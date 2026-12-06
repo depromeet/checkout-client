@@ -237,3 +237,28 @@ export function saveLimitStatus(save: ItemDailyLimit): SaveLimitStatus {
     exhausted: remaining === 0,
   };
 }
+
+/** 메모 최대 글자 수 (스펙 I-1 `memo`) */
+export const MEMO_MAX_LENGTH = 200;
+
+/** 메모 글자 수 — 서버와 같이 앞뒤 공백을 뺀 JS `length` (스펙 컬렉션 S-6 세는 법) */
+export function memoLength(memo: string): number {
+  return memo.trim().length;
+}
+
+/** 메모가 200자를 넘었나 — 입력을 자르지 않고 바로 알린다 (PRD 4-1 '메모가 200자를 넘음') */
+export function isMemoTooLong(memo: string): boolean {
+  return memoLength(memo) > MEMO_MAX_LENGTH;
+}
+
+/**
+ * [링크 담기]를 끌지 — 링크가 비었거나(PRD '빈 입력') 메모가 200자를 넘었거나 하루 한도를 다 썼으면 끈다.
+ * 잘못된 링크 · 너무 긴 링크는 서버가 글에서 링크를 뽑아 판단하므로 여기서 보지 않는다 (스펙 I-1)
+ */
+export function isSaveDisabled(
+  url: string,
+  memo: string,
+  exhausted: boolean,
+): boolean {
+  return url.trim() === '' || isMemoTooLong(memo) || exhausted;
+}

@@ -4,7 +4,8 @@
 // 한도가 다시 채워지기 전에 다시 받거나 이미 지난 시각에 음수로 기다리는 것,
 // 정리 시작 시점을 경계(1분 · 1시간 · 하루)에서 잘못 내리는 것, 원문 접근 제한에 [다시 정리]를 보이거나 다시 정리할 수 없는 카드에서 누를 수 있게 하는 것,
 // 카드 아래 줄에서 재분류 문구보다 링크만 안내를 먼저 보이는 것,
-// 남은 저장 횟수의 강조 · 끄기 경계(4 → 3, 1 → 0)를 어긋나게 잡는 것
+// 남은 저장 횟수의 강조 · 끄기 경계(4 → 3, 1 → 0)를 어긋나게 잡는 것,
+// 메모 글자 수를 서버와 다르게 세거나 [링크 담기]를 켜 둘 때 켜는 것
 import { describe, expect, it } from 'vitest';
 
 import { getImportItemsSchema } from '@/features/import/api/get-import-items.schema';
@@ -17,7 +18,9 @@ import {
   cardStatusRow,
   failNotice,
   formatRequestedAgo,
+  isSaveDisabled,
   LIMIT_RESET_DELAY_MS,
+  memoLength,
   msUntilReset,
   pollingItemIds,
   prependToPages,
@@ -376,5 +379,35 @@ describe('saveLimitStatus', () => {
   it('쓴 횟수가 한도를 넘어도 0으로 보인다', () => {
     expect(saveLimitStatus(save(21)).label).toBe('남은 횟수 0/20');
     expect(saveLimitStatus(save(21)).exhausted).toBe(true);
+  });
+});
+
+describe('memoLength', () => {
+  it('서버처럼 앞뒤 공백을 빼고 센다', () => {
+    expect(memoLength('  주말에 볼 것  ')).toBe(7);
+    expect(memoLength('   ')).toBe(0);
+  });
+});
+
+describe('isSaveDisabled', () => {
+  const url = 'https://brunch.co.kr/@example/123';
+
+  it('링크가 있고 메모가 200자 이하이고 한도가 남았으면 켠다', () => {
+    expect(isSaveDisabled(url, '', false)).toBe(false);
+    expect(isSaveDisabled(url, 'a'.repeat(200), false)).toBe(false);
+  });
+
+  it('링크가 비었거나 공백뿐이면 끈다', () => {
+    expect(isSaveDisabled('', '', false)).toBe(true);
+    expect(isSaveDisabled('   ', '메모', false)).toBe(true);
+  });
+
+  it('메모가 200자를 넘으면 끈다 — 앞뒤 공백은 세지 않는다', () => {
+    expect(isSaveDisabled(url, 'a'.repeat(201), false)).toBe(true);
+    expect(isSaveDisabled(url, ` ${'a'.repeat(200)} `, false)).toBe(false);
+  });
+
+  it('하루 한도를 다 썼으면 끈다', () => {
+    expect(isSaveDisabled(url, '', true)).toBe(true);
   });
 });
