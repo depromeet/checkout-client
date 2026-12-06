@@ -138,6 +138,39 @@ function cachedBookmarked(queryClient: QueryClient, itemId: number) {
   return card === undefined ? null : card.bookmarked;
 }
 
+/** 카드와 상세가 같이 가진 값 중 저장으로 바뀌는 것 */
+type ItemPatch = Partial<Pick<ItemCard, 'bookmarked' | 'memo'>>;
+
+/** 이 저장물이 보이는 모든 캐시(상세 · 최근 저장한 정보 · 세 목록)를 같은 값으로 고친다 */
+function patchItem(queryClient: QueryClient, itemId: number, patch: ItemPatch) {
+  const withPatch = <T extends ItemCard | ItemDetail>(item: T): T => ({
+    ...item,
+    ...patch,
+  });
+
+  queryClient.setQueryData<ItemDetail>(collectionKeys.detail(itemId), (item) =>
+    item === undefined ? item : withPatch(item),
+  );
+  queryClient.setQueryData<ItemSummary>(collectionKeys.summary(), (summary) =>
+    summary === undefined
+      ? summary
+      : { ...summary, recent: updateCard(summary.recent, itemId, withPatch) },
+  );
+  queryClient.setQueriesData<ItemListData>(
+    { queryKey: collectionKeys.lists() },
+    (data) =>
+      data === undefined
+        ? data
+        : {
+            ...data,
+            pages: data.pages.map((page) => ({
+              ...page,
+              items: updateCard(page.items, itemId, withPatch),
+            })),
+          },
+  );
+}
+
 /**
  * 이 저장물의 북마크를 `bookmarked` 로 바꾸고 북마크 개수를 맞춘다.
  * 캐시가 이미 그 상태면 아무것도 하지 않는다 — 되돌리기에도 같은 함수를 써서,
@@ -150,35 +183,15 @@ function setBookmarked(
 ) {
   if (cachedBookmarked(queryClient, itemId) === bookmarked) return;
   const delta = bookmarked ? 1 : -1;
-  const withBookmark = <T extends ItemCard | ItemDetail>(item: T): T => ({
-    ...item,
-    bookmarked,
-  });
 
-  queryClient.setQueryData<ItemDetail>(collectionKeys.detail(itemId), (item) =>
-    item === undefined ? item : withBookmark(item),
-  );
+  patchItem(queryClient, itemId, { bookmarked });
   queryClient.setQueryData<ItemSummary>(collectionKeys.summary(), (summary) =>
     summary === undefined
       ? summary
       : {
           ...summary,
           bookmarked: { count: summary.bookmarked.count + delta },
-          recent: updateCard(summary.recent, itemId, withBookmark),
         },
-  );
-  queryClient.setQueriesData<ItemListData>(
-    { queryKey: collectionKeys.lists() },
-    (data) =>
-      data === undefined
-        ? data
-        : {
-            ...data,
-            pages: data.pages.map((page) => ({
-              ...page,
-              items: updateCard(page.items, itemId, withBookmark),
-            })),
-          },
   );
   // 이 필터의 전체 개수는 첫 쪽에만 있다 (S-2)
   queryClient.setQueryData<ItemListData>(
