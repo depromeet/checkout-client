@@ -75,7 +75,7 @@ export function Checkbox({
           ref={handleRef}
           type="checkbox"
           className={cn(
-            'peer appearance-none rounded-checkbox-radius border-[1.5px] border-border-strong bg-bg checked:border-0 checked:bg-control-on indeterminate:border-0 indeterminate:bg-control-on focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900 disabled:border-border disabled:bg-disabled-bg disabled:checked:bg-disabled-fg disabled:indeterminate:bg-disabled-fg',
+            'peer appearance-none rounded-checkbox-radius border-[1.5px] border-border-strong bg-bg checked:border-0 checked:bg-control-on indeterminate:border-0 indeterminate:bg-control-on focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text-strong disabled:border-border disabled:bg-disabled-bg disabled:checked:bg-disabled-fg disabled:indeterminate:bg-disabled-fg',
             BOX_SIZE_CLASS[size],
           )}
           {...props}
