@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 
-import { Button } from '@/components/button/Button';
-import { ContentBadge } from '@/components/content-badge/ContentBadge';
+import { Badge } from '@/components/badge/Badge';
+import { IconButton } from '@/components/icon-button/IconButton';
 import { SendFillIcon } from '@/components/icons/SendFillIcon';
 import { Textarea } from '@/components/textarea/Textarea';
 
@@ -19,9 +19,9 @@ export const WithCount: Story = {
     'aria-label': '메모',
     placeholder: '메모를 입력할 수 있어요.',
     leading: (
-      <ContentBadge size="small" variant="solid" color="neutral">
+      <Badge size="small" variant="tonal" color="neutral">
         0/200
-      </ContentBadge>
+      </Badge>
     ),
   },
 };
@@ -33,9 +33,9 @@ export const WithSendButton: Story = {
     rows: 4,
     placeholder: '하려는 일이나 기억나는 단서를 적어 주세요',
     trailing: (
-      <Button
+      <IconButton
         variant="solid"
-        size="xsmall"
+        size="small"
         icon={SendFillIcon}
         aria-label="보내기"
       />

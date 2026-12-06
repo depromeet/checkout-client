@@ -1,110 +1,69 @@
 /**
- * ⚠️ 임시 시안 값 — 시안 `Button/Button` 이 디자인 시스템에 등록되면 맞춘다(결정 기록 0008).
- * 시안 Wireframe 화면에 쓰인 조합만 옮겼다 — 글자 버튼은 Small · Medium · Large, 아이콘 버튼(Icon Only=True)은 Xsmall · Medium.
- * 시안 속성은 같은 이름의 props 로(C-57): Variant → `variant` · Size → `size` · Icon Only → `icon` 을 주면 아이콘 버튼 · Disable → `disabled`.
- * Color 는 Variant 마다 하나뿐(Solid → Primary, Outlined → Assistive)이라 props 를 만들지 않는다 — 다른 색이 쓰이면 `color` 를 더한다.
- * 누름 상태(`Interaction/*` State=Pressed)는 시안에 버튼 값이 없어 아직 없다.
+ * 시안 `Button` (Depromeet19 Design System · 🧩 Components) 을 따른다.
+ * 시안 속성은 같은 이름의 props 로(C-57): Size → `size`(Large 56 · Medium 48 · Small 36),
+ * Type → `variant` — HTML `type` 속성과 겹쳐 이름을 바꿨다. Primary(오렌지) · Action(검정) · Secondary · Outlined · Text · Negative(빨간 글씨 고스트).
+ * State 는 props 가 아니라 브라우저 상태로: Pressed → `active:`, Disabled → `disabled`.
+ * 쓰는 토큰: 크기 `button/height-*` · `button/padding-*` · `button/radius(-small)`, 색 `color/primary` · `color/action` · `color/fill-tonal` · `color/border`
+ * · `color/text-strong` · `color/text-neutral` · `color/negative`, 눌림 `*-pressed` · `color/fill-pressed` · `color/negative-surface`, 꺼짐 `color/disabled-bg` · `color/disabled-fg`.
+ * 시안 버튼에는 아이콘 자리가 없어 `leading`/`trailing` 슬롯은 두지 않는다. 아이콘만 있는 버튼은 `IconButton`.
  */
-import type { ComponentProps, ComponentType, ReactNode } from 'react';
+import type { ComponentProps } from 'react';
 
-import type { IconProps } from '@/components/icons/SvgIcon';
 import { cn } from '@/lib/cn';
 
-type ButtonVariant = 'solid' | 'outlined';
-type TextButtonSize = 'small' | 'medium' | 'large';
-type IconButtonSize = 'xsmall' | 'medium';
+export type ButtonVariant =
+  'primary' | 'action' | 'secondary' | 'outlined' | 'text' | 'negative';
+export type ButtonSize = 'large' | 'medium' | 'small';
 
-interface ButtonBaseProps extends Omit<
-  ComponentProps<'button'>,
-  'children' | 'aria-label'
-> {
+export interface ButtonProps extends ComponentProps<'button'> {
   variant: ButtonVariant;
+  size: ButtonSize;
 }
-
-interface TextButtonProps extends ButtonBaseProps {
-  size: TextButtonSize;
-  children: ReactNode;
-  icon?: never;
-  'aria-label'?: string;
-}
-
-interface IconOnlyButtonProps extends ButtonBaseProps {
-  size: IconButtonSize;
-  icon: ComponentType<IconProps>;
-  /** 아이콘만 보여서 화면 낭독기가 읽을 이름 (C-42) */
-  'aria-label': string;
-  children?: never;
-}
-
-type ButtonProps = TextButtonProps | IconOnlyButtonProps;
 
 const BASE_CLASS =
-  'inline-flex shrink-0 items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900';
+  'inline-flex shrink-0 items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text-strong';
 
-// ⚠️ C-56 예외: 시안 `Surface/Brand/Primary`(#0066ff) · 반경 10 · 14 는 토큰 파일(figma-tokens.json)에 없어 시안 값 그대로 쓴다 — 토큰이 생기면 바꾼다
+// 꺼진 버튼에는 눌림 색이 들지 않게 `enabled:active:` 로 건다
 const VARIANT_CLASS: Record<ButtonVariant, string> = {
-  // Solid·Primary: 바탕 `Surface/Brand/Primary` · 글자 `Static/White`, Disable=True 는 `Surface/Disable/Primary` · `Foreground/Disable/Primary`
-  solid:
-    'bg-[#0066ff] text-white disabled:bg-surface-disable-primary disabled:text-foreground-disable-primary',
-  // Outlined·Assistive: 테두리 `Line/Neutral/Secondary`(= gray-500 16%) · 글자 `Foreground/Neutral/Primary`(= gray-900). Disable=True 는 시안에 없다
-  outlined: 'border border-gray-500/16 text-gray-900',
+  primary:
+    'bg-primary text-on-primary enabled:active:bg-primary-pressed disabled:bg-disabled-bg disabled:text-disabled-fg',
+  action:
+    'bg-action text-on-action enabled:active:bg-action-pressed disabled:bg-disabled-bg disabled:text-disabled-fg',
+  secondary:
+    'bg-fill-tonal text-text-strong enabled:active:bg-fill-tonal-pressed disabled:bg-disabled-bg disabled:text-disabled-fg',
+  outlined:
+    'border border-border text-text-strong enabled:active:bg-fill-pressed disabled:text-disabled-fg',
+  text: 'text-text-neutral enabled:active:bg-fill-pressed disabled:text-disabled-fg',
+  negative:
+    'text-negative enabled:active:bg-negative-surface disabled:text-disabled-fg',
 };
 
-const TEXT_SIZE_CLASS: Record<TextButtonSize, string> = {
-  small: 'h-dimension-32 gap-4 rounded-[10px] px-12 typo-caption-1-bold',
-  medium: 'h-dimension-40 gap-4 rounded-12 px-16 typo-label-1-normal-bold',
-  large: 'h-dimension-48 gap-6 rounded-[14px] px-20 typo-body-2-normal-bold',
+const SIZE_CLASS: Record<ButtonSize, string> = {
+  large:
+    'h-dimension-button-height-large gap-6 rounded-button-radius px-button-padding-large typo-body-1-normal-bold',
+  medium:
+    'h-dimension-button-height-medium gap-4 rounded-button-radius px-button-padding-medium typo-body-2-normal-bold',
+  small:
+    'h-dimension-button-height-small gap-4 rounded-button-radius-small px-button-padding-small typo-label-1-normal-bold',
 };
 
-const ICON_BUTTON_SIZE_CLASS: Record<IconButtonSize, string> = {
-  xsmall: 'size-dimension-28 rounded-8',
-  medium: 'size-dimension-40 rounded-12',
-};
-
-const ICON_SIZE_CLASS: Record<IconButtonSize, string> = {
-  xsmall: 'size-dimension-14',
-  medium: 'size-dimension-18',
-};
-
-export function Button(props: ButtonProps) {
-  if (props.icon) {
-    const {
-      variant,
-      size,
-      icon: Icon,
-      type = 'button',
-      className,
-      ...rest
-    } = props;
-
-    return (
-      <button
-        type={type}
-        className={cn(
-          BASE_CLASS,
-          VARIANT_CLASS[variant],
-          ICON_BUTTON_SIZE_CLASS[size],
-          className,
-        )}
-        {...rest}
-      >
-        <Icon className={ICON_SIZE_CLASS[size]} />
-      </button>
-    );
-  }
-
-  const { variant, size, type = 'button', className, ...rest } = props;
-
+export function Button({
+  variant,
+  size,
+  type = 'button',
+  className,
+  ...props
+}: ButtonProps) {
   return (
     <button
       type={type}
       className={cn(
         BASE_CLASS,
         VARIANT_CLASS[variant],
-        TEXT_SIZE_CLASS[size],
+        SIZE_CLASS[size],
         className,
       )}
-      {...rest}
+      {...props}
     />
   );
 }

@@ -28,7 +28,11 @@ function WithdrawSheet() {
           </p>
         </div>
         <ActionArea variant="strong">
-          <Button variant="solid" size="large" onClick={() => setIsOpen(false)}>
+          <Button
+            variant="primary"
+            size="large"
+            onClick={() => setIsOpen(false)}
+          >
             탈퇴하기
           </Button>
           <Button

@@ -8,9 +8,9 @@
  */
 import { useState } from 'react';
 
+import { Button } from '@/components/button/Button';
 import { Dialog } from '@/components/dialog/Dialog';
 import { ChevronRightTightSmallIcon } from '@/components/icons/ChevronRightTightSmallIcon';
-import { TextButton } from '@/components/text-button/TextButton';
 import { ApiError } from '@/lib/api/api-error';
 import { logout } from '@/lib/api/session';
 
@@ -67,20 +67,22 @@ export function LogoutMenuItem() {
         }
         actions={
           <>
-            <TextButton
-              color="assistive"
+            <Button
+              variant="text"
+              size="medium"
               disabled={isPending}
               onClick={() => handleOpenChange(false)}
             >
               취소
-            </TextButton>
-            <TextButton
-              color="primary"
+            </Button>
+            <Button
+              variant="negative"
+              size="medium"
               disabled={isPending}
               onClick={handleLogout}
             >
               로그아웃
-            </TextButton>
+            </Button>
           </>
         }
       />

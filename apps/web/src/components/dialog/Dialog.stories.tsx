@@ -3,8 +3,8 @@ import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
+import { Button } from '@/components/button/Button';
 import { Dialog } from '@/components/dialog/Dialog';
-import { TextButton } from '@/components/text-button/TextButton';
 
 interface DialogExampleProps {
   title: string;
@@ -34,12 +34,20 @@ function DialogExample({
         description={description}
         actions={
           <>
-            <TextButton color="assistive" onClick={() => setIsOpen(false)}>
+            <Button
+              variant="text"
+              size="medium"
+              onClick={() => setIsOpen(false)}
+            >
               취소
-            </TextButton>
-            <TextButton color={actionColor} onClick={() => setIsOpen(false)}>
+            </Button>
+            <Button
+              variant={actionColor}
+              size="medium"
+              onClick={() => setIsOpen(false)}
+            >
               {action}
-            </TextButton>
+            </Button>
           </>
         }
       />

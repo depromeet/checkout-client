@@ -3,12 +3,12 @@
  * 동의한 날은 지금 시안 자리 값 — 동의 조회 API 가 생기면 받은 값. 보내는 정보(OQ-36) · 보내는 곳(COMMON-03 확정)은 시안 고정 글자.
  * ⚠️ 임시: 줄은 시안 `Settings/Info Row` 를 옮긴 것 — 공용 부품이 생기면 바꾼다.
  * 카드 흰 바탕 · 모서리 12 · 안쪽 16 · 사이 8(색은 시안에 변수 없음), 제목 묶음은 위아래 4 · 사이 4.
- * 줄 높이는 시안 52 — 뱃지(28) 줄은 위아래 -2 로 글자 줄(24)과 같은 높이를 맞춘다. 긴 값은 오른쪽 정렬로 줄을 넘긴다(시안 보내는 곳 두 줄). 설명 `foreground/inactive/primary`, "전문 보기"는 `Foreground/Neutral/Tertiary` 밑줄.
+ * 줄 높이는 시안 52 — 뱃지는 디자인 시스템 `Badge` Large(높이 24)라 글자 줄(24)과 높이가 같다. 동의함은 Tonal · Primary, 철회함은 Tonal · Neutral. 긴 값은 오른쪽 정렬로 줄을 넘긴다(시안 보내는 곳 두 줄). 설명 `foreground/inactive/primary`, "전문 보기"는 `Foreground/Neutral/Tertiary` 밑줄.
  */
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 
-import { ContentBadge } from '@/components/content-badge/ContentBadge';
+import { Badge } from '@/components/badge/Badge';
 import { PLACEHOLDER_CONSENT } from '@/features/mypage/placeholders';
 import { ROUTES } from '@/lib/routes';
 
@@ -20,14 +20,14 @@ interface ConsentCardProps {
 
 const STATUS_BADGE: Record<ConsentStatus, ReactNode> = {
   agreed: (
-    <ContentBadge variant="solid" color="accent" size="medium">
+    <Badge variant="tonal" color="primary" size="large">
       동의함
-    </ContentBadge>
+    </Badge>
   ),
   withdrawn: (
-    <ContentBadge variant="solid" color="neutral" size="medium">
+    <Badge variant="tonal" color="neutral" size="large">
       철회함
-    </ContentBadge>
+    </Badge>
   ),
 };
 
@@ -35,7 +35,7 @@ export function ConsentCard({ status }: ConsentCardProps) {
   const rows = [
     {
       label: '동의 상태',
-      value: <span className="-my-2 flex">{STATUS_BADGE[status]}</span>,
+      value: <span className="flex">{STATUS_BADGE[status]}</span>,
     },
     { label: '동의한 날', value: PLACEHOLDER_CONSENT.agreedAt },
     { label: '보내는 정보', value: '링크 내용 · 메모 · 질문' },

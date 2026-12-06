@@ -52,7 +52,7 @@ export function WithdrawResult(props: WithdrawResultProps) {
       {props.variant === 'done' ? (
         <div className="px-20 pt-12 pb-20">
           <Button
-            variant="solid"
+            variant="primary"
             size="large"
             className="w-full"
             onClick={props.onGoHome}
@@ -65,7 +65,7 @@ export function WithdrawResult(props: WithdrawResultProps) {
           <Button variant="outlined" size="large" onClick={props.onCancel}>
             취소
           </Button>
-          <Button variant="solid" size="large" onClick={props.onRetry}>
+          <Button variant="primary" size="large" onClick={props.onRetry}>
             다시 시도하기
           </Button>
         </ActionArea>
