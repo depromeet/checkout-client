@@ -59,6 +59,8 @@ export const collectionKeys = {
   details: () => ['collection', 'item'] as const,
   detail: (itemId: number) => ['collection', 'item', itemId] as const,
   categories: () => ['collection', 'categories'] as const,
+  /** 북마크 뮤테이션 — 같은 저장물에 남은 요청을 셀 때 쓴다 */
+  bookmark: (itemId: number) => ['collection', 'bookmark', itemId] as const,
 };
 
 /** S-2 의 `cursor`. 첫 쪽은 null */
@@ -234,10 +236,30 @@ function removeFromBookmarkedList(queryClient: QueryClient, itemId: number) {
   );
 }
 
+/**
+ * 저장물마다 서버가 마지막으로 확인해 준 북마크 상태. 연달아 누르는 동안만 두고, 마지막 요청이 끝나면 지운다.
+ * 처음 누르기 직전 캐시 값으로 시작해 요청이 성공할 때마다 바꾼다 — 앞 요청이 성공했으면
+ * 실패한 뒤 되돌릴 곳은 "누르기 직전"이 아니라 이 값이다. QueryClient 마다 따로 둔다(테스트끼리 섞이지 않게)
+ */
+const confirmedBookmarks = new WeakMap<
+  QueryClient,
+  Map<number, boolean | null>
+>();
+
+function confirmedBookmarksOf(queryClient: QueryClient) {
+  const existing = confirmedBookmarks.get(queryClient);
+  if (existing !== undefined) return existing;
+  const created = new Map<number, boolean | null>();
+  confirmedBookmarks.set(queryClient, created);
+  return created;
+}
+
 // ── 저장 ─────────────────────────────────────────────
 
 /**
  * S-5 북마크 켜기(`true`) · 끄기(`false`). 누르는 순간 화면이 바뀌고, 실패하면 되돌린다.
+ * 연달아 눌렀으면 같은 저장물의 마지막 요청이 실패할 때만 서버가 마지막으로 확인해 준 상태로 되돌린다 —
+ * 앞 요청이 실패해도 뒤 요청이 남아 있으면 그 결과가 최종 상태다.
  * 실패 토스트("북마크하지 못했어요." / "북마크를 해제하지 못했어요.")는 화면이 `onError` 로 띄운다.
  *
  * 같은 저장물의 요청은 `scope` 로 줄을 세운다 — 앞 요청의 응답을 받은 뒤 보낸다(S-5).
@@ -248,7 +270,13 @@ function removeFromBookmarkedList(queryClient: QueryClient, itemId: number) {
  */
 export function useToggleBookmark(itemId: number) {
   const queryClient = useQueryClient();
+  const confirmed = confirmedBookmarksOf(queryClient);
+  /** 지금 끝나는 요청 말고 같은 저장물에 남은 북마크 요청이 없나 */
+  const isLastRequest = () =>
+    queryClient.isMutating({ mutationKey: collectionKeys.bookmark(itemId) }) ===
+    1;
   return useMutation({
+    mutationKey: collectionKeys.bookmark(itemId),
     scope: { id: `collection-bookmark-${itemId}` },
     mutationFn: (bookmarked: boolean) =>
       bookmarked
@@ -258,6 +286,9 @@ export function useToggleBookmark(itemId: number) {
             bookmarkItemResponseSchema,
           ),
     onMutate: async (bookmarked) => {
+      // 연달아 누르기의 첫 요청이면 바꾸기 전 값을 서버 상태로 둔다 (await 앞에서 — 뒤 요청보다 먼저)
+      if (!confirmed.has(itemId))
+        confirmed.set(itemId, cachedBookmarked(queryClient, itemId));
       // 받는 중인 조회가 끝나며 바꾼 값을 덮지 않게 먼저 멈춘다
       await Promise.all([
         queryClient.cancelQueries({ queryKey: collectionKeys.detail(itemId) }),
@@ -267,6 +298,7 @@ export function useToggleBookmark(itemId: number) {
       setBookmarked(queryClient, itemId, bookmarked);
     },
     onSuccess: (_data, bookmarked) => {
+      confirmed.set(itemId, bookmarked);
       if (bookmarked) {
         void queryClient.invalidateQueries({
           queryKey: collectionKeys.list('BOOKMARKED'),
@@ -278,8 +310,18 @@ export function useToggleBookmark(itemId: number) {
         removeFromBookmarkedList(queryClient, itemId);
       }
     },
-    onError: (_error, bookmarked) => {
-      setBookmarked(queryClient, itemId, !bookmarked);
+    onError: () => {
+      if (!isLastRequest()) return;
+      const serverValue = confirmed.get(itemId);
+      // 어느 캐시에도 없던 저장물이라 되돌릴 값을 모르면 서버에서 다시 받는다
+      if (serverValue === undefined || serverValue === null) {
+        void queryClient.invalidateQueries({ queryKey: collectionKeys.all });
+        return;
+      }
+      setBookmarked(queryClient, itemId, serverValue);
+    },
+    onSettled: () => {
+      if (isLastRequest()) confirmed.delete(itemId);
     },
   });
 }

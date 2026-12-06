@@ -195,6 +195,82 @@ describe('북마크 (S-5)', () => {
     ]);
   });
 
+  it.each([
+    // 앞 요청만 실패하고 뒤 요청이 성공하면 뒤 요청이 최종 상태다 (PR #45 리뷰)
+    { presses: [true, false, true], failAt: [1], server: true, count: 1 },
+    // 모두 실패하면 처음 누르기 전 상태로 돌아간다
+    { presses: [true, false], failAt: [1, 2], server: false, count: 0 },
+    // 앞 요청이 성공하고 마지막만 실패하면 앞 요청이 확인해 준 상태로 돌아간다
+    { presses: [true, false], failAt: [2], server: true, count: 1 },
+  ])(
+    '연달아 $presses 를 누르고 실패가 섞여도 화면 · 개수가 서버와 같다',
+    async ({ presses, failAt, server, count: bookmarkedCount }) => {
+      fake.state.failBookmarkCalls = failAt;
+      const { result } = await renderLoadedFlow();
+      const release = fake.hold();
+
+      for (const bookmarked of presses)
+        act(() => result.current.bookmark.mutate(bookmarked));
+      await waitFor(() =>
+        expect(shown(result.current)).toMatchObject({
+          card: { bookmarked: presses.at(-1) },
+        }),
+      );
+
+      release();
+      await waitFor(() =>
+        expect(
+          fake.state.calls.filter((call) => call.includes('bookmark')),
+        ).toHaveLength(presses.length),
+      );
+      await waitFor(() =>
+        expect(result.current.bookmark.isPending).toBe(false),
+      );
+      expect(serverItem()).toMatchObject({ bookmarked: server });
+      expect(shown(result.current)).toMatchObject({
+        detail: { bookmarked: server },
+        card: { bookmarked: server },
+        recent: { bookmarked: server },
+        bookmarkedCount,
+      });
+    },
+  );
+
+  it('연달아 누르기가 끝난 뒤 다른 기기에서 바뀌었으면, 다음 실패는 새로 받은 상태로 되돌린다', async () => {
+    fake.state.failBookmarkCalls = [2];
+    const { result } = await renderLoadedFlow();
+
+    act(() => result.current.bookmark.mutate(true));
+    await waitFor(() => expect(result.current.bookmark.isSuccess).toBe(true));
+
+    // 다른 기기에서 끄고, 이 화면이 다시 받았다
+    fake.state.items = fake.state.items.map((item) =>
+      item.itemId === ITEM_ID ? { ...item, bookmarked: false } : item,
+    );
+    await act(async () => {
+      await Promise.all([
+        result.current.detail.refetch(),
+        result.current.summary.refetch(),
+        result.current.list.refetch(),
+      ]);
+    });
+    await waitFor(() =>
+      expect(shown(result.current)).toMatchObject({
+        detail: { bookmarked: false },
+        card: { bookmarked: false },
+        bookmarkedCount: 0,
+      }),
+    );
+
+    act(() => result.current.bookmark.mutate(true));
+    await waitFor(() => expect(result.current.bookmark.isError).toBe(true));
+    expect(shown(result.current)).toMatchObject({
+      detail: { bookmarked: false },
+      card: { bookmarked: false },
+      bookmarkedCount: 0,
+    });
+  });
+
   it('북마크 목록에서 끄면 응답을 받은 뒤 그 카드를 빼고 개수를 줄인다', async () => {
     fake.state.items = buildItemDetails(3, { bookmarked: true });
     const { result } = await renderLoadedFlow('BOOKMARKED');

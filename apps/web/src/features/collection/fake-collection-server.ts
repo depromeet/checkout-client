@@ -13,6 +13,8 @@ export interface FakeCollectionState {
   items: ItemDetail[];
   /** 앞에서부터 이만큼의 S-5 요청은 응답 없이 끊긴다 */
   failBookmarks: number;
+  /** 이 순번(1부터)의 S-5 요청은 응답 없이 끊긴다 — 연달아 누른 요청 중 몇 번째만 실패시키려고 */
+  failBookmarkCalls: number[];
   /** 한꺼번에 받고 있던 S-5 요청 수의 최댓값 — 같은 저장물의 요청은 하나씩 와야 한다 (S-5) */
   maxBookmarksInFlight: number;
   /** 받은 요청 `METHOD /경로` */
@@ -72,6 +74,7 @@ export function createFakeCollectionServer(
   const state: FakeCollectionState = {
     items: [],
     failBookmarks: 0,
+    failBookmarkCalls: [],
     maxBookmarksInFlight: 0,
     calls: [],
     views: [],
@@ -81,6 +84,7 @@ export function createFakeCollectionServer(
   let gate: Promise<void> | null = null;
   let openGate = () => {};
   let bookmarksInFlight = 0;
+  let bookmarkCalls = 0;
 
   /** 정리 완료만, 최근 저장순 */
   const collection = () =>
@@ -145,6 +149,9 @@ export function createFakeCollectionServer(
   }
 
   function setBookmark(id: string | undefined, bookmarked: boolean) {
+    bookmarkCalls += 1;
+    if (state.failBookmarkCalls.includes(bookmarkCalls))
+      throw new TypeError('Failed to fetch');
     if (state.failBookmarks > 0) {
       state.failBookmarks -= 1;
       throw new TypeError('Failed to fetch');
