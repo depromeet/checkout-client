@@ -7,20 +7,16 @@
  */
 import { useSearchParams } from 'next/navigation';
 
-import { Toast } from '@/components/toast/Toast';
 import { KakaoLoginButton } from '@/features/auth/components/KakaoLoginButton';
 import {
   LOGIN_ERROR_MESSAGES,
-  LOGIN_NOTICE_MESSAGES,
   toLoginErrorCode,
   toKakaoLoginPath,
-  toLoginNotice,
 } from '@/features/auth/utils';
 import { toSafeNextPath } from '@/lib/api/session-routes';
 
 export function LoginPanel() {
   const searchParams = useSearchParams();
-  const notice = toLoginNotice(searchParams.get('notice'));
   const errorCode = toLoginErrorCode(searchParams.get('error'));
   const kakaoLoginPath = toKakaoLoginPath(
     toSafeNextPath(searchParams.get('next')),
@@ -35,9 +31,6 @@ export function LoginPanel() {
       </section>
 
       <div className="flex flex-col gap-14 px-20 pt-12 pb-48">
-        {notice !== null && (
-          <Toast variant="positive">{LOGIN_NOTICE_MESSAGES[notice]}</Toast>
-        )}
         {errorCode !== null && (
           <p
             role="alert"

@@ -1,4 +1,4 @@
-// 잡으려는 실패: 로그인 실패 · 로그아웃 안내가 화면에 안 보임, 로그인 뒤 돌아갈 곳이 카카오 로그인 주소에 안 실림,
+// 잡으려는 실패: 로그인 실패가 화면에 안 보임, 로그인 뒤 돌아갈 곳이 카카오 로그인 주소에 안 실림,
 // 앞 계정의 액세스 토큰이 남아 새 로그인 뒤에도 쓰임
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -39,22 +39,6 @@ describe('LoginPanel', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(
       '로그인 서비스에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.',
     );
-  });
-
-  it('로그아웃하고 오면 "로그아웃했어요." 를 띄운다', () => {
-    searchParams.current = new URLSearchParams({ notice: 'logged-out' });
-
-    render(<LoginPanel />);
-
-    expect(screen.getByRole('status')).toHaveTextContent('로그아웃했어요.');
-  });
-
-  it('안내가 없거나 모르는 값이면 토스트를 띄우지 않는다', () => {
-    searchParams.current = new URLSearchParams({ notice: 'other' });
-
-    render(<LoginPanel />);
-
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
   it('모르는 error 값은 보이지 않는다', () => {

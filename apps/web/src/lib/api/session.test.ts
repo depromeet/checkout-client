@@ -1,4 +1,4 @@
-// 잡으려는 실패: 로그아웃 뒤 토큰이 남음, 로그아웃이 실패했는데 "로그아웃했어요." 화면으로 감,
+// 잡으려는 실패: 로그아웃 뒤 토큰이 남음, 로그아웃이 실패했는데 로그인 화면으로 감,
 // 재발급이 응답 없이 멈춰 401 을 받은 요청이 끝없이 기다림
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -22,7 +22,7 @@ afterEach(() => {
 });
 
 describe('logout', () => {
-  it('성공하면 토큰을 지우고 로그아웃 안내가 붙은 로그인 화면으로 간다', async () => {
+  it('성공하면 토큰을 지우고 안내 없이 로그인 화면으로 간다', async () => {
     fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
 
     await logout();
@@ -33,7 +33,7 @@ describe('logout', () => {
       expect.anything(),
     );
     expect(getAccessToken()).toBeNull();
-    expect(assignMock).toHaveBeenCalledWith('/login?notice=logged-out');
+    expect(assignMock).toHaveBeenCalledWith('/login');
   });
 
   it('실패하면 토큰은 지우되 이동하지 않고 실패를 던진다', async () => {

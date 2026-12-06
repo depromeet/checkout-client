@@ -1,8 +1,6 @@
 import { ApiError } from '@/lib/api/api-error';
 import {
   AUTH_ROUTES,
-  LOGIN_NOTICES,
-  type LoginNotice,
   toSafeNextPath,
   withNextPath,
 } from '@/lib/api/session-routes';
@@ -30,17 +28,6 @@ export const LOGIN_ERROR_MESSAGES: Record<LoginErrorCode, string> = {
   AUTH_OAUTH_UNAVAILABLE:
     '로그인 서비스에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.',
 };
-
-/** 로그인 화면 안내 문구 — 시안 COMMON-01(78번) 토스트 글자 그대로 */
-export const LOGIN_NOTICE_MESSAGES: Record<LoginNotice, string> = {
-  [LOGIN_NOTICES.loggedOut]: '로그아웃했어요.',
-};
-
-export function toLoginNotice(value: string | null): LoginNotice | null {
-  return (
-    Object.values(LOGIN_NOTICES).find((notice) => notice === value) ?? null
-  );
-}
 
 export function toLoginErrorCode(value: string | null): LoginErrorCode | null {
   return LOGIN_ERROR_CODES.find((code) => code === value) ?? null;
