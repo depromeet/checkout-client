@@ -112,6 +112,46 @@ describe('buildTokensCss', () => {
     expect(buildTokensCss(tokens())).toContain('--grid-gutter: 12px;');
   });
 
+  it('웹 이름이 없는 원색도 --color- 이름으로 테마에 넣어 색 클래스가 생기고, 그 색을 가리키는 값도 같은 이름을 쓴다', () => {
+    const base = tokens();
+    const [color, scale, status] = base.collections;
+    const css = buildTokensCss({
+      ...base,
+      collections: [
+        {
+          ...color,
+          variables: [
+            ...color.variables,
+            {
+              name: 'primary/500',
+              type: 'COLOR',
+              values: { Value: '#FF4524' },
+              codeSyntax: {},
+            },
+          ],
+        },
+        scale,
+        {
+          ...status,
+          variables: [
+            {
+              ...status.variables[0],
+              values: {
+                Light: { alias: 'Color:primary/500' },
+                Dark: '#000000',
+              },
+            },
+          ],
+        },
+      ],
+    });
+
+    expect(css).toMatch(/@theme static \{[^}]*--color-primary-500: #FF4524;/);
+    expect(css).toContain(
+      '--semantic-foreground-inactive-primary: var(--color-primary-500);',
+    );
+  });
+
   it('의미 색은 Light 를 기본, Dark 를 속성 아래 두고, 다른 변수를 가리키면 그 변수를 쓴다', () => {
     const css = buildTokensCss(tokens());
 

@@ -44,7 +44,11 @@ export function toPreview(tokens: FigmaTokens) {
   const status = collection(tokens, SEMANTIC_COLLECTION);
   // 값은 tokens.css 와 같게 그 변수가 속한 컬렉션의 기본 모드로 고른다
   const scaleVariables = tokens.collections.flatMap((c) =>
-    c.variables.map((variable) => ({ variable, mode: c.defaultMode })),
+    c.variables.map((variable) => ({
+      variable,
+      collection: c.name,
+      mode: c.defaultMode,
+    })),
   );
 
   return {
@@ -55,7 +59,7 @@ export function toPreview(tokens: FigmaTokens) {
         ? []
         : color.variables.map((v) => ({
             name: v.name,
-            cssVar: cssName(v),
+            cssVar: cssName(v, COLOR_COLLECTION),
             value: displayValue(v, color.defaultMode),
           })),
     statusModes: status === undefined ? [] : status.modes,
@@ -64,7 +68,7 @@ export function toPreview(tokens: FigmaTokens) {
         ? []
         : status.variables.map((v) => ({
             name: v.name,
-            cssVar: cssName(v),
+            cssVar: cssName(v, SEMANTIC_COLLECTION),
             className: semanticThemeName(v).replace('--color-', ''),
             values: status.modes.map((mode) => displayValue(v, mode)),
           })),
@@ -72,9 +76,9 @@ export function toPreview(tokens: FigmaTokens) {
       group,
       items: scaleVariables
         .filter(({ variable }) => groupOf(variable.name) === group)
-        .map(({ variable, mode }) => ({
+        .map(({ variable, collection, mode }) => ({
           name: variable.name,
-          cssVar: cssName(variable),
+          cssVar: cssName(variable, collection),
           value: displayValue(variable, mode),
         })),
     })),

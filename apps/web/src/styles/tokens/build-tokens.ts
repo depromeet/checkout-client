@@ -66,10 +66,14 @@ const DIMENSION_UTILITIES = [
 ];
 
 export function buildTokensCss(tokens: FigmaTokens) {
-  const byQualifiedName = new Map<string, FigmaVariable>();
+  /** `컬렉션:이름` → 그 변수의 CSS 변수 이름 — 다른 변수를 가리키는 값을 `var()` 로 바꿀 때 쓴다 */
+  const cssNameByQualifiedName = new Map<string, string>();
   for (const collection of tokens.collections) {
     for (const variable of collection.variables) {
-      byQualifiedName.set(`${collection.name}:${variable.name}`, variable);
+      cssNameByQualifiedName.set(
+        `${collection.name}:${variable.name}`,
+        cssName(variable, collection.name),
+      );
     }
   }
 
@@ -79,12 +83,12 @@ export function buildTokensCss(tokens: FigmaTokens) {
       throw new Error(`${variable.name} 에 ${mode} 모드 값이 없다`);
     }
     if (typeof value === 'object') {
-      const target = byQualifiedName.get(value.alias);
-      if (!target)
+      const target = cssNameByQualifiedName.get(value.alias);
+      if (target === undefined)
         throw new Error(
           `${variable.name} 이 가리키는 ${value.alias} 를 찾지 못했다`,
         );
-      return `var(${cssName(target)})`;
+      return `var(${target})`;
     }
     if (typeof value === 'number')
       return `${value}${numberUnit(variable.name)}`;
@@ -101,17 +105,16 @@ export function buildTokensCss(tokens: FigmaTokens) {
 
     if (collection.name === SEMANTIC_COLLECTION) {
       for (const variable of collection.variables) {
-        root.push(`  ${cssName(variable)}: ${cssValue(variable, LIGHT_MODE)};`);
-        dark.push(`  ${cssName(variable)}: ${cssValue(variable, DARK_MODE)};`);
-        themeInline.push(
-          `  ${semanticThemeName(variable)}: var(${cssName(variable)});`,
-        );
+        const name = cssName(variable, collection.name);
+        root.push(`  ${name}: ${cssValue(variable, LIGHT_MODE)};`);
+        dark.push(`  ${name}: ${cssValue(variable, DARK_MODE)};`);
+        themeInline.push(`  ${semanticThemeName(variable)}: var(${name});`);
       }
       continue;
     }
 
     for (const variable of collection.variables) {
-      const declaration = `  ${cssName(variable)}: ${cssValue(variable, mode)};`;
+      const declaration = `  ${cssName(variable, collection.name)}: ${cssValue(variable, mode)};`;
       const inTheme =
         THEME_COLLECTIONS.includes(collection.name) ||
         THEME_SCALE_GROUPS.includes(groupOf(variable.name));
