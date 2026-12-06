@@ -41,6 +41,7 @@ const specDetail = {
   retry: 'HIDDEN',
   linkOnly: false,
   reclassify: 'HIDDEN',
+  reclassifyResult: null,
 };
 
 describe('컬렉션 응답 스키마', () => {
@@ -118,6 +119,24 @@ describe('컬렉션 응답 스키마', () => {
         retry: 'AVAILABLE',
       }).success,
     ).toBe(true);
+  });
+
+  it('재분류에 실패한 미분류 상세(reclassifyResult)를 받고, 모르는 결과는 거부한다', () => {
+    const unclassified = { ...specDetail, category: null };
+    expect(
+      getItemSchema.safeParse({
+        ...unclassified,
+        reclassifyResult: 'NOT_FOUND',
+      }).success,
+    ).toBe(true);
+    expect(
+      getItemSchema.safeParse({ ...unclassified, reclassifyResult: 'ERROR' })
+        .success,
+    ).toBe(true);
+    expect(
+      getItemSchema.safeParse({ ...unclassified, reclassifyResult: 'TIMEOUT' })
+        .success,
+    ).toBe(false);
   });
 
   it('S-6 · S-7 · S-8 응답 예시를 받는다', () => {

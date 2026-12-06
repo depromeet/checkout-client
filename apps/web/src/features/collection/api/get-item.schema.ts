@@ -38,6 +38,9 @@ export const reclassifyStateSchema = z.enum([
   'AVAILABLE',
 ]);
 
+/** 마지막 재분류 결과 — NOT_FOUND 못 찾음, ERROR 분류 중 오류 (PRD 4-1 화면 상태) */
+export const reclassifyResultSchema = z.enum(['NOT_FOUND', 'ERROR']);
+
 // S-3 `GET /api/v1/items/{itemId}` — 저장물 상세. 정리 상태와 관계없이 준다. 조회 기록은 남기지 않는다(S-11)
 // 404 ITEM_NOT_FOUND — 없는 저장물, 다른 회원의 저장물, 지운 저장물
 export const getItemSchema = z.object({
@@ -61,10 +64,13 @@ export const getItemSchema = z.object({
   /** 참이면 "링크만 저장된 자료예요". 정리 실패 저장물은 거짓이다 */
   linkOnly: z.boolean(),
   reclassify: reclassifyStateSchema,
+  /** 카테고리가 있거나(찾았거나 직접 고름) · 재분류 중이거나 · 재분류한 적이 없으면 null */
+  reclassifyResult: reclassifyResultSchema.nullable(),
 });
 
 export type ProcessStatus = z.infer<typeof processStatusSchema>;
 export type FailReason = z.infer<typeof failReasonSchema>;
 export type RetryState = z.infer<typeof retryStateSchema>;
 export type ReclassifyState = z.infer<typeof reclassifyStateSchema>;
+export type ReclassifyResult = z.infer<typeof reclassifyResultSchema>;
 export type ItemDetail = z.infer<typeof getItemSchema>;
