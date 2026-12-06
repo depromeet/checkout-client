@@ -195,6 +195,23 @@ function setBookmarked(
   );
 }
 
+/** 북마크 목록에서 카드를 뺀다. 개수는 누를 때 `setBookmarked` 가 이미 줄였다 */
+function removeFromBookmarkedList(queryClient: QueryClient, itemId: number) {
+  queryClient.setQueryData<ItemListData>(
+    collectionKeys.list('BOOKMARKED'),
+    (data) =>
+      data === undefined
+        ? data
+        : {
+            ...data,
+            pages: data.pages.map((page) => ({
+              ...page,
+              items: page.items.filter((card) => card.itemId !== itemId),
+            })),
+          },
+  );
+}
+
 // ── 저장 ─────────────────────────────────────────────
 
 /**
@@ -204,8 +221,8 @@ function setBookmarked(
  * 같은 저장물의 요청은 `scope` 로 줄을 세운다 — 앞 요청의 응답을 받은 뒤 보낸다(S-5).
  * `onMutate` 는 줄과 상관없이 바로 돌아서 연달아 눌러도 화면은 바로 바뀐다.
  *
- * TODO: 북마크 목록에서 끈 카드를 바로 뺄지, 다음에 들어올 때 뺄지는 디자인 · 서버에 묻는 중이다.
- * 정해지면 `onSuccess` 에서 북마크 목록을 그 방식대로 무효화한다
+ * 북마크 목록은 응답을 받은 뒤 고친다 — 끄면 그 카드를 바로 빼고(디자인 · 서버 논의 12/7),
+ * 켜면 어디에 끼울지 웹이 알 수 없어 다시 받는다
  */
 export function useToggleBookmark(itemId: number) {
   const queryClient = useQueryClient();
@@ -226,6 +243,18 @@ export function useToggleBookmark(itemId: number) {
         queryClient.cancelQueries({ queryKey: collectionKeys.lists() }),
       ]);
       setBookmarked(queryClient, itemId, bookmarked);
+    },
+    onSuccess: (_data, bookmarked) => {
+      if (bookmarked) {
+        void queryClient.invalidateQueries({
+          queryKey: collectionKeys.list('BOOKMARKED'),
+        });
+        return;
+      }
+      // 응답을 기다리는 사이 다시 켰으면 빼지 않는다 — 뒤 요청이 켜진 상태로 끝난다
+      if (cachedBookmarked(queryClient, itemId) === false) {
+        removeFromBookmarkedList(queryClient, itemId);
+      }
     },
     onError: (_error, bookmarked) => {
       setBookmarked(queryClient, itemId, !bookmarked);
