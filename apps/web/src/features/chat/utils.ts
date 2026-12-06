@@ -30,13 +30,13 @@ export function flattenMessages(pages: readonly CurrentChatPage[]) {
   return pages.toReversed().flatMap((page) => page.messages);
 }
 
-/** 기다리는 답변 — 서버는 만드는 중인 답변을 하나만 둔다(C-2 `CHAT_ANSWER_IN_PROGRESS`) */
 /** 마지막 메시지의 id — 대화가 비었으면 null */
 export function lastMessageId(messages: readonly ChatMessage[]) {
   const last = messages.at(-1);
   return last === undefined ? null : last.id;
 }
 
+/** 기다리는 답변 — 서버는 만드는 중인 답변을 하나만 둔다(C-2 `CHAT_ANSWER_IN_PROGRESS`) */
 export function findGeneratingMessage(messages: readonly ChatMessage[]) {
   return messages.find((message) => message.status === 'GENERATING') ?? null;
 }
