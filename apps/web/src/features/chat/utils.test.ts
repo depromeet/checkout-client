@@ -1,0 +1,414 @@
+// 잡으려는 실패: 답변 글 · 원문 주소 · 버튼 켜짐 판단, 보내기 실패 가르기 · 다시 부르기 상한 · 대화 캐시 고치기가
+// 스펙(PRD 4-4 · 채팅 API)과 다르게 나뉘는 것 — 진짜 서버로는 만들기 어렵고 틀려도 화면이 조용히 어긋나는 분기들이다
+import type { InfiniteData } from '@tanstack/react-query';
+import { describe, expect, it } from 'vitest';
+
+import type {
+  ChatMessage,
+  DailyLimit,
+  Reference,
+} from '@/features/chat/api/chat-message.schema';
+import type { CurrentChatPage } from '@/features/chat/api/get-current-chat.schema';
+import {
+  appendSentMessages,
+  canRetryAnswer,
+  canSendQuestion,
+  canStartNewChat,
+  findGeneratingMessage,
+  flattenMessages,
+  formatSavedDate,
+  hasPollAttemptsLeft,
+  hasQuestionAfter,
+  isLastPollAttempt,
+  isSendableQuestion,
+  isUnknownOutcome,
+  MAX_QUESTION_LENGTH,
+  parseAnswerContent,
+  pollAttempts,
+  replaceMessageIn,
+  shouldShowProcessingNotice,
+  splitReferences,
+  toSafeExternalUrl,
+} from '@/features/chat/utils';
+import { ApiError } from '@/lib/api/api-error';
+
+type SavedReference = Extract<Reference, { deleted: false }>;
+
+function buildMessage(overrides: Partial<ChatMessage> = {}): ChatMessage {
+  return {
+    id: 1,
+    role: 'ASSISTANT',
+    status: 'DONE',
+    content: '답변',
+    failCode: null,
+    retryable: false,
+    createdAt: '2026-12-12T03:00:10Z',
+    references: [],
+    ...overrides,
+  };
+}
+
+function buildReference(
+  overrides: Partial<SavedReference> = {},
+): SavedReference {
+  return {
+    savedItemId: 55,
+    deleted: false,
+    title: '노션 회의록 템플릿',
+    savedAt: '2026-11-20T01:00:00Z',
+    originalUrl: 'https://example.com/notion',
+    cited: true,
+    memoOnly: false,
+    ...overrides,
+  };
+}
+
+function buildLimit(used: number): DailyLimit {
+  return { used, limit: 30, resetAt: '2026-12-12T15:00:00Z' };
+}
+
+function buildPage(overrides: Partial<CurrentChatPage> = {}): CurrentChatPage {
+  return {
+    chatId: 7,
+    hasSavedItems: true,
+    hasProcessingItems: false,
+    dailyLimit: buildLimit(0),
+    messages: [],
+    hasMore: false,
+    ...overrides,
+  };
+}
+
+function buildChat(
+  pages: CurrentChatPage[],
+): InfiniteData<CurrentChatPage, number | null> {
+  return {
+    pages,
+    pageParams: pages.map((_, index) => (index === 0 ? null : index)),
+  };
+}
+
+const question = buildMessage({ id: 1, role: 'USER', content: '질문' });
+const generating = buildMessage({ id: 2, status: 'GENERATING', content: '' });
+const failed = buildMessage({
+  id: 2,
+  status: 'FAILED',
+  failCode: 'ERROR',
+  retryable: true,
+  content: '',
+});
+
+describe('parseAnswerContent', () => {
+  it('굵게 · 목록 · 줄바꿈을 나누고, 빈 줄은 문단을 나눈다', () => {
+    expect(
+      parseAnswerContent(
+        '**찾은 정보 2개예요.**\n둘째 줄\n\n- 첫 **항목**\n- 둘째 항목\n끝',
+      ),
+    ).toEqual([
+      {
+        kind: 'paragraph',
+        lines: [
+          [{ text: '찾은 정보 2개예요.', bold: true }],
+          [{ text: '둘째 줄', bold: false }],
+        ],
+      },
+      {
+        kind: 'list',
+        items: [
+          [
+            { text: '첫 ', bold: false },
+            { text: '항목', bold: true },
+          ],
+          [{ text: '둘째 항목', bold: false }],
+        ],
+      },
+      { kind: 'paragraph', lines: [[{ text: '끝', bold: false }]] },
+    ]);
+  });
+
+  it('짝이 없는 ** 와 HTML · 링크 표시는 해석하지 않고 글자 그대로 둔다', () => {
+    expect(
+      parseAnswerContent(
+        '<img src=x onerror=alert(1)> [링크](https://a.b) **열림',
+      ),
+    ).toEqual([
+      {
+        kind: 'paragraph',
+        lines: [
+          [
+            {
+              text: '<img src=x onerror=alert(1)> [링크](https://a.b) **열림',
+              bold: false,
+            },
+          ],
+        ],
+      },
+    ]);
+  });
+
+  it('빈 글은 그릴 것이 없다', () => {
+    expect(parseAnswerContent('')).toEqual([]);
+  });
+});
+
+describe('toSafeExternalUrl', () => {
+  it.each(['https://example.com/a?b=1', 'http://example.com'])(
+    '%s 는 링크로 쓴다',
+    (url) => {
+      expect(toSafeExternalUrl(url)).toBe(new URL(url).href);
+    },
+  );
+
+  it.each([
+    'javascript:alert(1)',
+    'JAVASCRIPT:alert(1)',
+    'data:text/html,<script>alert(1)</script>',
+    'ftp://example.com',
+    '주소 아님',
+  ])('%s 는 막는다', (url) => {
+    expect(toSafeExternalUrl(url)).toBeNull();
+  });
+});
+
+describe('대화 상태 판단', () => {
+  it('여러 쪽은 오래된 쪽부터 편다 — 첫 쪽이 가장 최근이다', () => {
+    const latest = { messages: [buildMessage({ id: 3 })] };
+    const older = {
+      messages: [buildMessage({ id: 1 }), buildMessage({ id: 2 })],
+    };
+    const page = {
+      chatId: 7,
+      hasSavedItems: true,
+      hasProcessingItems: false,
+      hasMore: false,
+      dailyLimit: { used: 0, limit: 30, resetAt: '2026-12-12T15:00:00Z' },
+    };
+    expect(
+      flattenMessages([
+        { ...page, ...latest },
+        { ...page, ...older },
+      ]).map((message) => message.id),
+    ).toEqual([1, 2, 3]);
+  });
+
+  it('답변을 기다리는 동안에는 보내기 · 새 대화를 막는다', () => {
+    const messages = [question, generating];
+    expect(findGeneratingMessage(messages)).toMatchObject({ id: 2 });
+    expect(canSendQuestion({ hasSavedItems: true }, messages)).toBe(false);
+    expect(canStartNewChat(messages)).toBe(false);
+  });
+
+  it('저장물이 0개면 보내기를 막는다', () => {
+    expect(canSendQuestion({ hasSavedItems: false }, [])).toBe(false);
+    expect(canSendQuestion({ hasSavedItems: true }, [])).toBe(true);
+  });
+
+  it('다시 묻기는 retryable 이고 마지막 메시지일 때만', () => {
+    expect(canRetryAnswer(failed, [question, failed])).toBe(true);
+
+    const nextQuestion = buildMessage({ id: 3, role: 'USER' });
+    expect(canRetryAnswer(failed, [question, failed, nextQuestion])).toBe(
+      false,
+    );
+
+    const limitExceeded = {
+      ...failed,
+      failCode: 'LIMIT_EXCEEDED' as const,
+      retryable: false,
+    };
+    expect(canRetryAnswer(limitExceeded, [question, limitExceeded])).toBe(
+      false,
+    );
+  });
+
+  it('정리 중 안내는 정리 중인 저장물이 있고 마지막이 완료된 답변일 때만', () => {
+    const done = buildMessage({ id: 2 });
+    const processing = { hasProcessingItems: true };
+    expect(shouldShowProcessingNotice(processing, [question, done])).toBe(true);
+    expect(shouldShowProcessingNotice(processing, [question, generating])).toBe(
+      false,
+    );
+    expect(shouldShowProcessingNotice(processing, [question, failed])).toBe(
+      false,
+    );
+    expect(shouldShowProcessingNotice(processing, [])).toBe(false);
+    expect(
+      shouldShowProcessingNotice({ hasProcessingItems: false }, [
+        question,
+        done,
+      ]),
+    ).toBe(false);
+  });
+
+  it('보낸 질문이 서버에 저장됐는지는 앞서 본 마지막 메시지 뒤의 질문으로 본다', () => {
+    const answer = buildMessage({ id: 2 });
+    expect(hasQuestionAfter([question, answer], null)).toBe(true);
+    expect(hasQuestionAfter([question, answer], 2)).toBe(false);
+    expect(
+      hasQuestionAfter(
+        [question, answer, buildMessage({ id: 3, role: 'USER' })],
+        2,
+      ),
+    ).toBe(true);
+    expect(hasQuestionAfter([], null)).toBe(false);
+  });
+});
+
+describe('질문 · 관련 저장물', () => {
+  it('질문은 앞뒤 공백을 뺀 1 ~ 500자만 보낼 수 있다', () => {
+    expect(isSendableQuestion('   ')).toBe(false);
+    expect(isSendableQuestion(` ${'가'.repeat(MAX_QUESTION_LENGTH)} `)).toBe(
+      true,
+    );
+    expect(isSendableQuestion('가'.repeat(MAX_QUESTION_LENGTH + 1))).toBe(
+      false,
+    );
+  });
+
+  it('관련 저장물은 순서를 지키며 답변에 쓴 것과 관련자료로 나뉜다', () => {
+    const first = buildReference({ savedItemId: 1, cited: false });
+    const second = buildReference({ savedItemId: 2, cited: true });
+    const third = buildReference({ savedItemId: 3, cited: false });
+    expect(splitReferences([first, second, third])).toEqual({
+      cited: [second],
+      related: [first, third],
+    });
+  });
+
+  it('저장일은 보는 사람의 지역 날짜로 2026.11.20 모양이다', () => {
+    const localNoon = new Date(2026, 10, 20, 12).toISOString();
+    expect(formatSavedDate(localNoon)).toBe('2026.11.20');
+  });
+});
+
+describe('보내기 실패 가르기', () => {
+  const URL = '/api/v1/chats/current/messages';
+
+  it('연결 끊김 · 시간 초과 · 서버 오류(5xx)만 저장 여부를 모르는 실패다 — 이때만 대화를 다시 받아 확인한다', () => {
+    expect(
+      isUnknownOutcome(ApiError.fromNetwork(new TypeError('끊김'), URL)),
+    ).toBe(true);
+    expect(
+      isUnknownOutcome(
+        ApiError.fromNetwork(new DOMException('늦음', 'TimeoutError'), URL),
+      ),
+    ).toBe(true);
+    expect(
+      isUnknownOutcome(
+        ApiError.fromResponse(502, { code: 'INTERNAL', message: 'x' }, URL),
+      ),
+    ).toBe(true);
+    expect(
+      isUnknownOutcome(
+        ApiError.fromResponse(
+          409,
+          { code: 'CHAT_ANSWER_IN_PROGRESS', message: 'x' },
+          URL,
+        ),
+      ),
+    ).toBe(false);
+    expect(
+      isUnknownOutcome(
+        ApiError.fromNetwork(new DOMException('떠남', 'AbortError'), URL),
+      ),
+    ).toBe(false);
+    expect(isUnknownOutcome(new Error('모르는 오류'))).toBe(false);
+  });
+});
+
+describe('답변 다시 부르기 상한', () => {
+  const MAX = 20;
+
+  it('부른 횟수는 성공과 실패를 더한다 — 첫 응답이 실패해도 센다', () => {
+    expect(pollAttempts(undefined)).toBe(0);
+    expect(pollAttempts({ dataUpdateCount: 2, errorUpdateCount: 1 })).toBe(3);
+  });
+
+  it('상한 바로 앞이 마지막 시도이고, 상한에 닿으면 더 부르지 않는다', () => {
+    expect(isLastPollAttempt(MAX - 2, MAX)).toBe(false);
+    expect(isLastPollAttempt(MAX - 1, MAX)).toBe(true);
+    expect(hasPollAttemptsLeft(MAX - 1, MAX)).toBe(true);
+    expect(hasPollAttemptsLeft(MAX, MAX)).toBe(false);
+  });
+});
+
+describe('대화 캐시 고치기', () => {
+  it('보낸 질문 · 답변은 첫 쪽(가장 최근) 끝에 붙고, 한도 · 정리 중 · 대화 id 도 그 쪽에서 바뀐다', () => {
+    const older = buildPage({
+      messages: [buildMessage({ id: 1, role: 'USER' })],
+    });
+    const latest = buildPage({
+      chatId: null,
+      messages: [buildMessage({ id: 5 })],
+    });
+    const asked = buildMessage({ id: 6, role: 'USER', content: '질문' });
+    const answer = buildMessage({ id: 7, status: 'GENERATING', content: '' });
+
+    const next = appendSentMessages(buildChat([latest, older]), {
+      chatId: 7,
+      question: asked,
+      answer,
+      dailyLimit: buildLimit(1),
+      hasProcessingItems: true,
+    });
+
+    expect(next).toMatchObject({
+      pages: [
+        {
+          chatId: 7,
+          dailyLimit: { used: 1 },
+          hasProcessingItems: true,
+          messages: [latest.messages[0], asked, answer],
+        },
+        older,
+      ],
+    });
+  });
+
+  it('다시 묻기 · 도착한 답변은 같은 id 자리에서 바뀌고(앞 쪽에 있어도), 한도 · 정리 중은 첫 쪽에서 바뀐다', () => {
+    const failedAnswer = buildMessage({
+      id: 2,
+      status: 'FAILED',
+      failCode: 'ERROR',
+      retryable: true,
+    });
+    const latest = buildPage({
+      messages: [buildMessage({ id: 3 })],
+      hasProcessingItems: true,
+    });
+    const older = buildPage({
+      messages: [buildMessage({ id: 1, role: 'USER' }), failedAnswer],
+    });
+    const answered = buildMessage({ id: 2, content: '**찾았어요.**' });
+
+    const next = replaceMessageIn(buildChat([latest, older]), {
+      message: answered,
+      dailyLimit: buildLimit(4),
+      hasProcessingItems: false,
+    });
+
+    expect(next).toMatchObject({
+      pages: [
+        {
+          dailyLimit: { used: 4 },
+          hasProcessingItems: false,
+          messages: latest.messages,
+        },
+        {
+          dailyLimit: older.dailyLimit,
+          messages: [older.messages[0], answered],
+        },
+      ],
+    });
+  });
+
+  it('대화를 아직 못 받았으면 그대로 둔다', () => {
+    expect(
+      replaceMessageIn(undefined, {
+        message: buildMessage(),
+        dailyLimit: buildLimit(0),
+        hasProcessingItems: false,
+      }),
+    ).toBeUndefined();
+  });
+});
