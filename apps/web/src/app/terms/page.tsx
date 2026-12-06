@@ -1,5 +1,8 @@
 import { PolicyDocumentView } from '@/features/consent/components/PolicyDocumentView';
-import { TERMS_DOCUMENT } from '@/features/consent/documents';
+import {
+  POLICY_EFFECTIVE_DATE,
+  TERMS_DOCUMENT,
+} from '@/features/consent/documents';
 import { BackPageHeader } from '@/features/navigation/components/BackPageHeader';
 
 // 서비스 이용약관(COMMON-04) — 시안 `COMMON-04 / 서비스 이용약관`. 마이페이지와 가입 동의가 같이 연다.
@@ -8,7 +11,10 @@ export default function TermsPage() {
   return (
     <>
       <BackPageHeader>서비스 이용약관</BackPageHeader>
-      <PolicyDocumentView document={TERMS_DOCUMENT} />
+      <PolicyDocumentView
+        meta={POLICY_EFFECTIVE_DATE}
+        document={TERMS_DOCUMENT}
+      />
     </>
   );
 }
