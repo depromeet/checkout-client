@@ -144,6 +144,9 @@ export function useAnswerPolling(messageId: number | null) {
       hasPollAttemptsLeft(pollAttempts(query.state), ANSWER_POLL_MAX_ATTEMPTS)
         ? ANSWER_POLL_INTERVAL_MS
         : false,
+    // 실패해도 2초 뒤 다음 부르기가 이어진다 — 앱 기본 재시도까지 받으면 상한(20번 ≈ 40초)이 재시도 시간만큼 늘고,
+    // 마지막 시도에서 대화 다시 받기가 재시도마다 겹친다(시도 횟수는 재시도가 끝나야 오른다)
+    retry: false,
     // 기다리는 동안은 늘 서버 값을 본다
     staleTime: 0,
     gcTime: 0,
