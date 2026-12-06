@@ -193,6 +193,9 @@ export function useImportStatusPolling(
               onCompleted: (ids) => onCompletedRef.current(ids),
             }),
     refetchInterval: STATUS_POLL_INTERVAL_MS,
+    // 실패해도 5초 뒤 다음 확인이 이어진다 — 앱 기본 재시도까지 받으면 실패 직후 1 · 2초 간격으로 더 부른다.
+    // 스펙 I-5 웹 흐름 "5초는 앞 응답(실패 포함)을 받은 때부터 센다"
+    retry: false,
     // 확인하는 동안은 늘 서버 값을 본다
     staleTime: 0,
     gcTime: 0,
