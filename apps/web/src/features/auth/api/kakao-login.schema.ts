@@ -7,7 +7,7 @@ export const kakaoLoginSchema = z.object({
   memberId: z.number(),
   /** 이번 로그인으로 가입했는지 */
   newMember: z.boolean(),
-  /** 참이면 약관 동의를 받아야 한다(COMMON-03, 화면은 논의 중) */
+  /** 참이면 약관 동의가 남았다 — 로그인 콜백이 가입 동의로 보낸다(COMMON-03) */
   termsAgreementRequired: z.boolean(),
   accessToken: z.string().min(1),
   accessTokenExpiresAt: z.iso.datetime({ offset: true }),

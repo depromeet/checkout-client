@@ -11,7 +11,13 @@ import {
   toKakaoRedirectUri,
   toLoginErrorPath,
 } from '@/features/auth/utils';
-import { toLoginPath, toSafeNextPath } from '@/lib/api/session-routes';
+import { api } from '@/lib/api/client';
+import {
+  toLoginPath,
+  toSafeNextPath,
+  withNextPath,
+} from '@/lib/api/session-routes';
+import { ROUTES } from '@/lib/routes';
 
 /** 카카오 인가 화면에서 사용자가 "취소"를 누르면 오는 값 */
 const KAKAO_USER_CANCELLED = 'access_denied';
@@ -45,11 +51,22 @@ export async function GET(request: NextRequest) {
 
   try {
     // 서버는 이 주소로 카카오와 코드를 바꾼다 — 카카오 인가 요청에 보낸 주소와 같아야 한다(W-09-3)
-    const login = await kakaoLogin({
-      code,
-      redirectUri: toKakaoRedirectUri(request.nextUrl.origin),
-    });
-    const response = redirect(next);
+    const login = await api.post(
+      KAKAO_LOGIN_API_PATH,
+      kakaoLoginResponseSchema,
+      {
+        body: {
+          code,
+          redirectUri: toKakaoRedirectUri(request.nextUrl.origin),
+        },
+      },
+    );
+    // 약관 동의가 남았으면(첫 로그인 등) 가입 동의를 거쳐 가려던 곳으로 간다(A-1 · COMMON-03)
+    const response = redirect(
+      login.termsAgreementRequired
+        ? withNextPath(ROUTES.signupConsent, next)
+        : next,
+    );
     setRefreshCookie(
       request,
       response,
