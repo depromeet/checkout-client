@@ -8,7 +8,11 @@ import {
 } from '@tanstack/react-query';
 
 import { bookmarkItemResponseSchema } from '@/features/collection/api/bookmark-item.schema';
-import type { ItemCard } from '@/features/collection/api/collection-item.schema';
+import { chooseItemCategorySchema } from '@/features/collection/api/choose-item-category.schema';
+import type {
+  CategoryCode,
+  ItemCard,
+} from '@/features/collection/api/collection-item.schema';
 import { getCategoriesSchema } from '@/features/collection/api/get-categories.schema';
 import {
   getItemSummarySchema,
@@ -23,6 +27,11 @@ import {
   type ItemFilter,
   type ItemPage,
 } from '@/features/collection/api/get-items.schema';
+import { updateItemMemoSchema } from '@/features/collection/api/update-item-memo.schema';
+import {
+  type ViewEntryPath,
+  viewItemResponseSchema,
+} from '@/features/collection/api/view-item.schema';
 import { api } from '@/lib/api/client';
 
 // 서버 `be/api-collection.md` S-1 ~ S-11 (S-9 재분류는 가져오기와 걸쳐 있어 뺀다)
@@ -272,5 +281,61 @@ export function useToggleBookmark(itemId: number) {
     onError: (_error, bookmarked) => {
       setBookmarked(queryClient, itemId, !bookmarked);
     },
+  });
+}
+
+/**
+ * S-6 메모 쓰기 · 고치기 · 지우기. `null` · 빈 문자열 · 공백만이면 지운다.
+ * 지운 뒤 실행 취소는 지우기 전 메모로 다시 부른다 (INSIGHT-05).
+ * 캐시는 응답의 메모로 고친다 — 서버가 앞뒤 공백을 빼고, 지웠으면 null 로 돌려준다.
+ * 실패(`ITEM_MEMO_TOO_LONG` · `ITEM_MEMO_NOT_EDITABLE` 등)는 화면이 `onError` 로 알린다
+ */
+export function useUpdateItemMemo(itemId: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (memo: string | null) =>
+      api.post(COLLECTION_API.memo(itemId), updateItemMemoSchema, {
+        body: { memo },
+      }),
+    onSuccess: ({ memo }) => {
+      patchItem(queryClient, itemId, { memo });
+    },
+  });
+}
+
+/**
+ * S-7 카테고리 직접 고르기. 카드에는 카테고리가 없어 상세만 고친다.
+ * 고르면 서버가 재분류 버튼 · 결과도 바꾸므로(S-7) 상세를 다시 받는다.
+ * 실패(`ITEM_CATEGORY_NOT_EDITABLE` 등)는 화면이 `onError` 로 알린다
+ */
+export function useChooseItemCategory(itemId: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (category: CategoryCode) =>
+      api.post(COLLECTION_API.category(itemId), chooseItemCategorySchema, {
+        body: { category },
+      }),
+    onSuccess: ({ category }) => {
+      queryClient.setQueryData<ItemDetail>(
+        collectionKeys.detail(itemId),
+        (item) => (item === undefined ? item : { ...item, category }),
+      );
+      return queryClient.invalidateQueries({
+        queryKey: collectionKeys.detail(itemId),
+      });
+    },
+  });
+}
+
+/**
+ * S-11 조회 기록. 상세에 들어올 때 한 번만 부른다 — S-3 을 다시 받을 때는 부르지 않는다.
+ * 사용자가 한 일이 아니라 기록이라 실패해도 화면에 알리지 않는다 (C-25)
+ */
+export function useRecordItemView(itemId: number) {
+  return useMutation({
+    mutationFn: (entryPath: ViewEntryPath) =>
+      api.post(COLLECTION_API.view(itemId), viewItemResponseSchema, {
+        body: { entryPath },
+      }),
   });
 }
