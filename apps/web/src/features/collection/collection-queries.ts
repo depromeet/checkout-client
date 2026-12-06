@@ -1,11 +1,27 @@
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import {
+  type InfiniteData,
+  type QueryClient,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 
+import { bookmarkItemResponseSchema } from '@/features/collection/api/bookmark-item.schema';
+import type { ItemCard } from '@/features/collection/api/collection-item.schema';
 import { getCategoriesSchema } from '@/features/collection/api/get-categories.schema';
-import { getItemSummarySchema } from '@/features/collection/api/get-item-summary.schema';
-import { getItemSchema } from '@/features/collection/api/get-item.schema';
+import {
+  getItemSummarySchema,
+  type ItemSummary,
+} from '@/features/collection/api/get-item-summary.schema';
+import {
+  getItemSchema,
+  type ItemDetail,
+} from '@/features/collection/api/get-item.schema';
 import {
   getItemsSchema,
   type ItemFilter,
+  type ItemPage,
 } from '@/features/collection/api/get-items.schema';
 import { api } from '@/lib/api/client';
 
@@ -39,6 +55,8 @@ export const collectionKeys = {
 /** S-2 의 `cursor`. 첫 쪽은 null */
 type ItemPageParam = string | null;
 const FIRST_PAGE: ItemPageParam = null;
+
+type ItemListData = InfiniteData<ItemPage, ItemPageParam>;
 
 // ── 조회 ─────────────────────────────────────────────
 
@@ -87,5 +105,130 @@ export function useCategories() {
     queryFn: ({ signal }) =>
       api.get(COLLECTION_API.categories, getCategoriesSchema, { signal }),
     staleTime: Infinity,
+  });
+}
+
+// ── 캐시 고치기 ───────────────────────────────────────
+// 북마크는 응답을 기다리지 않고 캐시를 먼저 바꾼다 (S-5 · PRD 4-3: 실패하면 바꾸기 전 상태로)
+
+function updateCard<T extends Pick<ItemCard, 'itemId'>>(
+  cards: T[],
+  itemId: number,
+  update: (card: T) => T,
+) {
+  return cards.map((card) => (card.itemId === itemId ? update(card) : card));
+}
+
+/** 캐시에 보이는 이 저장물의 북마크 상태. 어디에도 없으면 null */
+function cachedBookmarked(queryClient: QueryClient, itemId: number) {
+  const detail = queryClient.getQueryData<ItemDetail>(
+    collectionKeys.detail(itemId),
+  );
+  if (detail !== undefined) return detail.bookmarked;
+  const summary = queryClient.getQueryData<ItemSummary>(
+    collectionKeys.summary(),
+  );
+  const lists = queryClient
+    .getQueriesData<ItemListData>({ queryKey: collectionKeys.lists() })
+    .flatMap(([, data]) =>
+      data === undefined ? [] : data.pages.flatMap((page) => page.items),
+    );
+  const cards = [...(summary === undefined ? [] : summary.recent), ...lists];
+  const card = cards.find((item) => item.itemId === itemId);
+  return card === undefined ? null : card.bookmarked;
+}
+
+/**
+ * 이 저장물의 북마크를 `bookmarked` 로 바꾸고 북마크 개수를 맞춘다.
+ * 캐시가 이미 그 상태면 아무것도 하지 않는다 — 되돌리기에도 같은 함수를 써서,
+ * 연달아 누른 뒤 앞 요청만 실패해도 개수가 두 번 움직이지 않는다
+ */
+function setBookmarked(
+  queryClient: QueryClient,
+  itemId: number,
+  bookmarked: boolean,
+) {
+  if (cachedBookmarked(queryClient, itemId) === bookmarked) return;
+  const delta = bookmarked ? 1 : -1;
+  const withBookmark = <T extends ItemCard | ItemDetail>(item: T): T => ({
+    ...item,
+    bookmarked,
+  });
+
+  queryClient.setQueryData<ItemDetail>(collectionKeys.detail(itemId), (item) =>
+    item === undefined ? item : withBookmark(item),
+  );
+  queryClient.setQueryData<ItemSummary>(collectionKeys.summary(), (summary) =>
+    summary === undefined
+      ? summary
+      : {
+          ...summary,
+          bookmarked: { count: summary.bookmarked.count + delta },
+          recent: updateCard(summary.recent, itemId, withBookmark),
+        },
+  );
+  queryClient.setQueriesData<ItemListData>(
+    { queryKey: collectionKeys.lists() },
+    (data) =>
+      data === undefined
+        ? data
+        : {
+            ...data,
+            pages: data.pages.map((page) => ({
+              ...page,
+              items: updateCard(page.items, itemId, withBookmark),
+            })),
+          },
+  );
+  // 이 필터의 전체 개수는 첫 쪽에만 있다 (S-2)
+  queryClient.setQueryData<ItemListData>(
+    collectionKeys.list('BOOKMARKED'),
+    (data) => {
+      if (data === undefined) return data;
+      const [first, ...rest] = data.pages;
+      if (first === undefined || first.count === null) return data;
+      return {
+        ...data,
+        pages: [{ ...first, count: first.count + delta }, ...rest],
+      };
+    },
+  );
+}
+
+// ── 저장 ─────────────────────────────────────────────
+
+/**
+ * S-5 북마크 켜기(`true`) · 끄기(`false`). 누르는 순간 화면이 바뀌고, 실패하면 되돌린다.
+ * 실패 토스트("북마크하지 못했어요." / "북마크를 해제하지 못했어요.")는 화면이 `onError` 로 띄운다.
+ *
+ * 같은 저장물의 요청은 `scope` 로 줄을 세운다 — 앞 요청의 응답을 받은 뒤 보낸다(S-5).
+ * `onMutate` 는 줄과 상관없이 바로 돌아서 연달아 눌러도 화면은 바로 바뀐다.
+ *
+ * TODO: 북마크 목록에서 끈 카드를 바로 뺄지, 다음에 들어올 때 뺄지는 디자인 · 서버에 묻는 중이다.
+ * 정해지면 `onSuccess` 에서 북마크 목록을 그 방식대로 무효화한다
+ */
+export function useToggleBookmark(itemId: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    scope: { id: `collection-bookmark-${itemId}` },
+    mutationFn: (bookmarked: boolean) =>
+      bookmarked
+        ? api.post(COLLECTION_API.bookmark(itemId), bookmarkItemResponseSchema)
+        : api.delete(
+            COLLECTION_API.bookmark(itemId),
+            bookmarkItemResponseSchema,
+          ),
+    onMutate: async (bookmarked) => {
+      // 받는 중인 조회가 끝나며 바꾼 값을 덮지 않게 먼저 멈춘다
+      await Promise.all([
+        queryClient.cancelQueries({ queryKey: collectionKeys.detail(itemId) }),
+        queryClient.cancelQueries({ queryKey: collectionKeys.summary() }),
+        queryClient.cancelQueries({ queryKey: collectionKeys.lists() }),
+      ]);
+      setBookmarked(queryClient, itemId, bookmarked);
+    },
+    onError: (_error, bookmarked) => {
+      setBookmarked(queryClient, itemId, !bookmarked);
+    },
   });
 }
