@@ -10,25 +10,23 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 
-import {
-  getImportItemsSchema,
-  type ImportFilter,
-  type ImportItemsPage,
+import type {
+  ImportFilter,
+  ImportItemsPage,
 } from '@/features/import/api/get-import-items.schema';
-import {
-  getImportLimitsSchema,
-  type ImportLimits,
-} from '@/features/import/api/get-import-limits.schema';
-import {
-  getImportStatusSchema,
-  type ImportStatus,
-} from '@/features/import/api/get-import-status.schema';
+import type { ImportLimits } from '@/features/import/api/get-import-limits.schema';
+import type { ImportStatus } from '@/features/import/api/get-import-status.schema';
 import type {
   ImportCard,
   ItemDailyLimit,
 } from '@/features/import/api/import-card.schema';
-import { retryItemSchema } from '@/features/import/api/retry-item.schema';
-import { saveItemSchema } from '@/features/import/api/save-item.schema';
+import {
+  getImportItems,
+  getImportLimits,
+  getImportStatus,
+  retryItem,
+  saveItem,
+} from '@/features/import/import-api';
 import {
   hasNewUnclassified,
   prependToPages,
@@ -36,19 +34,9 @@ import {
   replaceInPages,
   toSaveErrorKind,
 } from '@/features/import/utils';
-import { api } from '@/lib/api/client';
 
-// 서버 `be/api-import.md` I-1 ~ I-5
-export const IMPORT_API = {
-  save: '/items',
-  retry: (itemId: number) => `/items/${itemId}/retry`,
-  items: '/import/items',
-  limits: '/import/limits',
-  status: '/import/items/status',
-} as const;
-
-/** 정리 상태 목록을 한 번에 받을 수 — 서버 기본값과 같다 (1~50) */
-export const IMPORT_PAGE_SIZE = 20;
+// 가져오기 쿼리 · 뮤테이션 훅 — 서버 호출은 import-api.ts, 판단 · 캐시 바꾸기 계산은 utils.ts 에 있다.
+// 여기는 쿼리 키, 다시 부르는 간격, 받은 값을 목록 · 한도 캐시에 넣는 일만 한다.
 
 /** 가져오기 탭을 보는 동안 정리 전 · 정리 중 카드를 확인하는 간격 (IMPORT-03) */
 export const STATUS_POLL_INTERVAL_MS = 5_000;
@@ -139,10 +127,7 @@ export function useImportItems(filter: ImportFilter) {
   return useInfiniteQuery({
     queryKey: importKeys.list(filter),
     queryFn: ({ pageParam, signal }) =>
-      api.get(IMPORT_API.items, getImportItemsSchema, {
-        query: { filter, cursor: pageParam, size: IMPORT_PAGE_SIZE },
-        signal,
-      }),
+      getImportItems({ filter, cursor: pageParam, signal }),
     initialPageParam: FIRST_PAGE,
     getNextPageParam: (page) => page.nextCursor,
   });
@@ -152,13 +137,30 @@ export function useImportItems(filter: ImportFilter) {
 export function useImportLimits() {
   return useQuery({
     queryKey: importKeys.limits(),
-    queryFn: ({ signal }) =>
-      api.get(IMPORT_API.limits, getImportLimitsSchema, { signal }),
+    queryFn: ({ signal }) => getImportLimits(signal),
     refetchInterval: (query) =>
       query.state.data === undefined
         ? false
         : msUntilReset(query.state.data.save.resetAt, Date.now()),
   });
+}
+
+interface PollStatusContext {
+  client: QueryClient;
+  signal: AbortSignal;
+  /** 정리가 끝난 카드가 있으면 그 ID 로 부른다 */
+  onCompleted: (itemIds: number[]) => void;
+}
+
+/** 정리 상태를 한 번 확인하고, 받은 카드를 목록 캐시에 넣은 뒤 끝난 카드를 알린다 */
+async function pollStatus(
+  itemIds: readonly number[],
+  { client, signal, onCompleted }: PollStatusContext,
+) {
+  const status = await getImportStatus(itemIds, signal);
+  applyStatus(client, status);
+  if (status.completedItemIds.length > 0) onCompleted(status.completedItemIds);
+  return status;
 }
 
 /**
@@ -184,18 +186,12 @@ export function useImportStatusPolling(
     queryFn:
       itemIds.length === 0
         ? skipToken
-        : async ({ signal, client }) => {
-            const status = await api.get(
-              IMPORT_API.status,
-              getImportStatusSchema,
-              // 스펙은 쉼표로 잇는다 (예: 41,42,43)
-              { query: { ids: itemIds.join(',') }, signal },
-            );
-            applyStatus(client, status);
-            if (status.completedItemIds.length > 0)
-              onCompletedRef.current(status.completedItemIds);
-            return status;
-          },
+        : ({ client, signal }) =>
+            pollStatus(itemIds, {
+              client,
+              signal,
+              onCompleted: (ids) => onCompletedRef.current(ids),
+            }),
     refetchInterval: STATUS_POLL_INTERVAL_MS,
     // 확인하는 동안은 늘 서버 값을 본다
     staleTime: 0,
@@ -205,12 +201,6 @@ export function useImportStatusPolling(
 
 // ── 변경 ─────────────────────────────────────────────
 
-export interface SaveItemInput {
-  url: string;
-  /** 비었거나 공백만이면 서버가 메모 없음으로 저장한다 */
-  memo: string;
-}
-
 /**
  * I-1 링크 저장. 새로 저장하면 전체 목록 맨 위에 붙이고 '오늘 N개 남음'을 고친다.
  * 이미 저장한 링크(`alreadySaved`)는 목록을 건드리지 않는다 — 화면이 결과의 `item` 으로 팝업을 띄운다.
@@ -219,8 +209,7 @@ export interface SaveItemInput {
 export function useSaveItem() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: SaveItemInput) =>
-      api.post(IMPORT_API.save, saveItemSchema, { body: input }),
+    mutationFn: saveItem,
     onSuccess: (result) => {
       if (!result.alreadySaved) prependCard(queryClient, result.item);
       updateLimit(queryClient, 'save', result.saveLimit);
@@ -237,8 +226,7 @@ export function useSaveItem() {
 export function useRetryItem() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (itemId: number) =>
-      api.post(IMPORT_API.retry(itemId), retryItemSchema),
+    mutationFn: retryItem,
     onSuccess: (result) => {
       replaceCards(queryClient, [result.item]);
       updateLimit(queryClient, 'retry', result.retryLimit);
