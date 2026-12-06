@@ -1,6 +1,10 @@
 import type { ImportItemsPage } from '@/features/import/api/get-import-items.schema';
 import type { ImportStatus } from '@/features/import/api/get-import-status.schema';
-import type { ImportCard } from '@/features/import/api/import-card.schema';
+import type {
+  FailReason,
+  ImportCard,
+  ItemDailyLimit,
+} from '@/features/import/api/import-card.schema';
 import { ApiError } from '@/lib/api/api-error';
 
 /** 링크 저장(I-1) 실패를 화면 상태로 나눈 값. 안내 문구는 화면이 붙인다 */
@@ -125,4 +129,111 @@ export const LIMIT_RESET_DELAY_MS = 1_000;
 /** 한도가 다시 채워질 때까지 남은 시간(ms). 이미 지났으면 더 기다리는 시간만 */
 export function msUntilReset(resetAt: string, now: number): number {
   return Math.max(Date.parse(resetAt) - now, 0) + LIMIT_RESET_DELAY_MS;
+}
+
+const MINUTE_MS = 60_000;
+const HOUR_MS = 60 * MINUTE_MS;
+const DAY_MS = 24 * HOUR_MS;
+
+/**
+ * 카드의 정리 시작 시점 — `requestedAt` 부터 지금까지 지난 시간 (PRD 4-1 "방금 전", "3분 전").
+ * 1시간 · 하루가 넘은 표기("N시간 전", "N일 전")는 시안 · PRD 에 없어 임시로 정했다 — 디자인 확인 필요.
+ * 서버와 시계가 어긋나 `requestedAt` 이 미래면 "방금 전"이다
+ */
+export function formatRequestedAgo(requestedAt: string, now: number): string {
+  const elapsed = now - Date.parse(requestedAt);
+  if (elapsed < MINUTE_MS) return '방금 전';
+  if (elapsed < HOUR_MS) return `${Math.floor(elapsed / MINUTE_MS)}분 전`;
+  if (elapsed < DAY_MS) return `${Math.floor(elapsed / HOUR_MS)}시간 전`;
+  return `${Math.floor(elapsed / DAY_MS)}일 전`;
+}
+
+/** [다시 정리] 버튼 — `hidden` 없음, `enabled` 누를 수 있음, `disabled` 보이지만 누를 수 없음 */
+export type RetryButtonState = 'hidden' | 'enabled' | 'disabled';
+
+export interface FailNotice {
+  message: string;
+  retry: RetryButtonState;
+}
+
+// 일시적 오류 · 원문 접근 제한은 가져오기 화면 시안(IMPORT-04 정리 현황) 문구.
+// 하루 한도 초과는 카드 시안이 없어 PRD 4-1 정리 실패 표 문구 — 디자인 확인 필요
+const FAIL_MESSAGE: Record<FailReason, string> = {
+  TEMPORARY: '일시적인 오류로 정리하지 못했어요.',
+  ACCESS_DENIED: '원문에 접근할 수 없어요.',
+  DAILY_LIMIT: '오늘의 정리 한도를 초과했어요',
+};
+
+/**
+ * 정리 실패 카드의 안내와 [다시 정리] 상태 (스펙 6절 정리 상태 목록 4번).
+ * [다시 정리]는 원문 접근 제한이 아닐 때 보이고, `retryable` 일 때 누를 수 있다.
+ * 정리 실패가 아니면 `null` — 안내 줄이 없다
+ */
+export function failNotice(card: ImportCard): FailNotice | null {
+  if (card.chip !== 'FAILED' || card.failReason === null) return null;
+  const message = FAIL_MESSAGE[card.failReason];
+  if (card.failReason === 'ACCESS_DENIED') return { message, retry: 'hidden' };
+  return { message, retry: card.retryable ? 'enabled' : 'disabled' };
+}
+
+interface ReclassifyingRow {
+  kind: 'reclassifying';
+  message: string;
+}
+
+interface FailedRow extends FailNotice {
+  kind: 'failed';
+}
+
+interface MemoNeededRow {
+  kind: 'memoNeeded';
+  message: string;
+}
+
+/** 카드 아래 줄(시안 Status Row). `reclassifying` 은 로딩 표시와, `failed` 는 [다시 정리]와 함께 그린다 */
+export type CardStatusRow = ReclassifyingRow | FailedRow | MemoNeededRow;
+
+// 가져오기 화면 시안(IMPORT-04 정리 현황 · 전체)의 재분류 중 카드 문구
+const RECLASSIFYING_MESSAGE = '카테고리 분류 중';
+
+// 링크만 저장된 카드는 시안이 없어 PRD 4-1 '정리가 끝나지 않은 저장물' 문구 — 디자인 확인 필요
+// (넣을지, 상세 시안의 "링크만 담아둔 정보예요."와 맞출지)
+const MEMO_NEEDED_MESSAGE = '링크만 저장된 자료예요. 메모를 입력해주세요.';
+
+/**
+ * 카드 아래 줄에 무엇을 보일지. 재분류 중 → 정리 실패 → 링크만 저장됨 순서다 (스펙 6절 정리 상태 목록 4 · 5번).
+ * 재분류 문구가 링크만 안내보다 먼저다. 정리 실패 저장물은 재분류 중이거나 링크만 저장된 것이 아니다.
+ * 아래 줄이 없으면 `null`
+ */
+export function cardStatusRow(card: ImportCard): CardStatusRow | null {
+  if (card.reclassifying)
+    return { kind: 'reclassifying', message: RECLASSIFYING_MESSAGE };
+  const notice = failNotice(card);
+  if (notice !== null) return { kind: 'failed', ...notice };
+  if (card.memoNeeded)
+    return { kind: 'memoNeeded', message: MEMO_NEEDED_MESSAGE };
+  return null;
+}
+
+/** 이만큼 이하로 남으면 남은 횟수를 강조한다 (PRD 4-1 하루 한도 "1~3개 남으면", 시안 '한도 3회 이하') */
+export const SAVE_LIMIT_WARNING = 3;
+
+export interface SaveLimitStatus {
+  /** 시안 문구 "남은 횟수 N/20" */
+  label: string;
+  /** 참이면 남은 횟수를 강조한다 — 3개 이하, 다 쓴 때 포함(시안 '한도 3회 이하' · 'Limit') */
+  emphasized: boolean;
+  /** 참이면 링크 · 메모 입력과 저장 버튼을 끄고 하루 한도 안내를 보인다 (스펙 I-4) */
+  exhausted: boolean;
+}
+
+/** 오늘 남은 저장 횟수 — I-4 `save` · I-1 `saveLimit` 으로 '남은 횟수'를 그린다 */
+export function saveLimitStatus(save: ItemDailyLimit): SaveLimitStatus {
+  // 동시에 저장해 used 가 limit 을 넘어도 음수로 보이지 않게 한다
+  const remaining = Math.max(save.limit - save.used, 0);
+  return {
+    label: `남은 횟수 ${remaining}/${save.limit}`,
+    emphasized: remaining <= SAVE_LIMIT_WARNING,
+    exhausted: remaining === 0,
+  };
 }

@@ -1,7 +1,10 @@
 // 잡으려는 실패: 서버 에러 코드를 다른 화면 상태로 잘못 나누는 것, 더 바뀌지 않을 카드까지 5초마다 확인하는 것,
 // 저장 · 정리 상태 확인 결과를 목록에 잘못 넣는 것(중복 · 다른 쪽에 붙음 · 끝난 카드가 남음 · 미분류 목록을 안 다시 받음),
 // 같은 상태 확인 응답을 두 번 반영해 정리 완료를 두 번 알리거나 미분류 목록을 또 받는 것,
-// 한도가 다시 채워지기 전에 다시 받거나 이미 지난 시각에 음수로 기다리는 것
+// 한도가 다시 채워지기 전에 다시 받거나 이미 지난 시각에 음수로 기다리는 것,
+// 정리 시작 시점을 경계(1분 · 1시간 · 하루)에서 잘못 내리는 것, 원문 접근 제한에 [다시 정리]를 보이거나 다시 정리할 수 없는 카드에서 누를 수 있게 하는 것,
+// 카드 아래 줄에서 재분류 문구보다 링크만 안내를 먼저 보이는 것,
+// 남은 저장 횟수의 강조 · 끄기 경계(4 → 3, 1 → 0)를 어긋나게 잡는 것
 import { describe, expect, it } from 'vitest';
 
 import { getImportItemsSchema } from '@/features/import/api/get-import-items.schema';
@@ -11,12 +14,16 @@ import {
   importCardSchema,
 } from '@/features/import/api/import-card.schema';
 import {
+  cardStatusRow,
+  failNotice,
+  formatRequestedAgo,
   LIMIT_RESET_DELAY_MS,
   msUntilReset,
   pollingItemIds,
   prependToPages,
   removeFromPages,
   replaceInPages,
+  saveLimitStatus,
   statusChanges,
   toSaveErrorKind,
 } from '@/features/import/utils';
@@ -215,5 +222,159 @@ describe('msUntilReset', () => {
 
   it('다시 채워지는 시각이 이미 지났으면 더 기다리는 시간만 기다린다', () => {
     expect(msUntilReset(resetAt, resetMs + 60_000)).toBe(LIMIT_RESET_DELAY_MS);
+  });
+});
+
+describe('formatRequestedAgo', () => {
+  const requestedAt = '2026-12-12T03:00:00Z';
+  const after = (ms: number) => Date.parse(requestedAt) + ms;
+  const SECOND = 1_000;
+  const MINUTE = 60 * SECOND;
+  const HOUR = 60 * MINUTE;
+  const DAY = 24 * HOUR;
+
+  it('1분이 안 됐으면 방금 전이다', () => {
+    expect(formatRequestedAgo(requestedAt, after(0))).toBe('방금 전');
+    expect(formatRequestedAgo(requestedAt, after(59 * SECOND))).toBe('방금 전');
+  });
+
+  it('1시간이 안 됐으면 분 단위로 내린다', () => {
+    expect(formatRequestedAgo(requestedAt, after(MINUTE))).toBe('1분 전');
+    expect(
+      formatRequestedAgo(requestedAt, after(3 * MINUTE + 59 * SECOND)),
+    ).toBe('3분 전');
+    expect(formatRequestedAgo(requestedAt, after(59 * MINUTE))).toBe('59분 전');
+  });
+
+  it('하루가 안 됐으면 시간, 넘으면 일 단위다', () => {
+    expect(formatRequestedAgo(requestedAt, after(HOUR))).toBe('1시간 전');
+    expect(formatRequestedAgo(requestedAt, after(23 * HOUR))).toBe('23시간 전');
+    expect(formatRequestedAgo(requestedAt, after(DAY))).toBe('1일 전');
+    expect(formatRequestedAgo(requestedAt, after(40 * DAY))).toBe('40일 전');
+  });
+
+  it('서버와 시계가 어긋나 미래 시각이 오면 방금 전이다', () => {
+    expect(formatRequestedAgo(requestedAt, after(-5 * MINUTE))).toBe('방금 전');
+  });
+});
+
+describe('failNotice', () => {
+  const failed = { ...card, chip: 'FAILED' as const };
+
+  it('일시적 오류는 다시 정리 한도가 남았으면 누를 수 있고, 아니면 보이기만 한다', () => {
+    expect(
+      failNotice({ ...failed, failReason: 'TEMPORARY', retryable: true }),
+    ).toEqual({
+      message: '일시적인 오류로 정리하지 못했어요.',
+      retry: 'enabled',
+    });
+    expect(
+      failNotice({ ...failed, failReason: 'TEMPORARY', retryable: false }),
+    ).toEqual({
+      message: '일시적인 오류로 정리하지 못했어요.',
+      retry: 'disabled',
+    });
+  });
+
+  it('원문 접근 제한에는 [다시 정리]가 없다', () => {
+    expect(
+      failNotice({ ...failed, failReason: 'ACCESS_DENIED', retryable: false }),
+    ).toEqual({ message: '원문에 접근할 수 없어요.', retry: 'hidden' });
+  });
+
+  it('하루 한도 초과는 실패한 날이면 보이기만 하고, 다음 날 한도가 남았으면 누를 수 있다', () => {
+    expect(
+      failNotice({ ...failed, failReason: 'DAILY_LIMIT', retryable: false }),
+    ).toEqual({ message: '오늘의 정리 한도를 초과했어요', retry: 'disabled' });
+    expect(
+      failNotice({ ...failed, failReason: 'DAILY_LIMIT', retryable: true }),
+    ).toEqual({ message: '오늘의 정리 한도를 초과했어요', retry: 'enabled' });
+  });
+
+  it('정리 실패가 아니면 안내가 없다', () => {
+    expect(failNotice({ ...card, chip: 'PENDING' })).toBeNull();
+    expect(failNotice({ ...card, chip: 'PROCESSING' })).toBeNull();
+    expect(failNotice({ ...card, chip: null })).toBeNull();
+  });
+});
+
+describe('cardStatusRow', () => {
+  it('재분류 중이면 링크만 저장된 카드라도 재분류 문구를 보인다', () => {
+    expect(
+      cardStatusRow({
+        ...card,
+        chip: 'PROCESSING',
+        reclassifying: true,
+        memoNeeded: true,
+      }),
+    ).toEqual({ kind: 'reclassifying', message: '카테고리 분류 중' });
+  });
+
+  it('정리 실패면 실패 안내와 [다시 정리] 상태를 보인다', () => {
+    expect(
+      cardStatusRow({
+        ...card,
+        chip: 'FAILED',
+        failReason: 'TEMPORARY',
+        retryable: true,
+      }),
+    ).toEqual({
+      kind: 'failed',
+      message: '일시적인 오류로 정리하지 못했어요.',
+      retry: 'enabled',
+    });
+  });
+
+  it('링크만 저장되고 메모가 없으면 링크만 안내를 보인다', () => {
+    expect(cardStatusRow({ ...card, chip: null, memoNeeded: true })).toEqual({
+      kind: 'memoNeeded',
+      message: '링크만 저장된 자료예요. 메모를 입력해주세요.',
+    });
+  });
+
+  it('정리 전 · 정리 중 · 칩 없는 카드는 아래 줄이 없다', () => {
+    expect(cardStatusRow({ ...card, chip: 'PENDING' })).toBeNull();
+    expect(cardStatusRow({ ...card, chip: 'PROCESSING' })).toBeNull();
+    expect(cardStatusRow({ ...card, chip: null })).toBeNull();
+  });
+});
+
+describe('saveLimitStatus', () => {
+  const save = (used: number) => ({
+    used,
+    limit: 20,
+    resetAt: '2026-12-12T15:00:00Z',
+  });
+
+  it('남은 횟수를 "남은 횟수 N/20"으로 보인다', () => {
+    expect(saveLimitStatus(save(0)).label).toBe('남은 횟수 20/20');
+    expect(saveLimitStatus(save(17)).label).toBe('남은 횟수 3/20');
+  });
+
+  it('4개 남으면 강조하지 않고, 3개 이하부터 강조한다', () => {
+    expect(saveLimitStatus(save(16))).toEqual({
+      label: '남은 횟수 4/20',
+      emphasized: false,
+      exhausted: false,
+    });
+    expect(saveLimitStatus(save(17)).emphasized).toBe(true);
+    expect(saveLimitStatus(save(19))).toEqual({
+      label: '남은 횟수 1/20',
+      emphasized: true,
+      exhausted: false,
+    });
+  });
+
+  it('다 쓰면 강조한 채 입력을 끈다', () => {
+    expect(saveLimitStatus(save(20))).toEqual({
+      label: '남은 횟수 0/20',
+      emphasized: true,
+      exhausted: true,
+    });
+  });
+
+  it('쓴 횟수가 한도를 넘어도 0으로 보인다', () => {
+    expect(saveLimitStatus(save(21)).label).toBe('남은 횟수 0/20');
+    expect(saveLimitStatus(save(21)).exhausted).toBe(true);
   });
 });
