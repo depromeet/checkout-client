@@ -1,6 +1,7 @@
 // @vitest-environment node
 // 잡으려는 실패: state 가 다른 콜백의 코드를 서버에 보냄(로그인 CSRF), 리프레시 쿠키가 httpOnly · Path=/auth 가 아님,
-// 쓸 수 없는 리프레시 쿠키가 남음, 다른 출처의 POST 로 재발급 · 로그아웃이 됨, 카카오 인가 주소의 값이 틀림
+// 쓸 수 없는 리프레시 쿠키가 남음, 다른 출처의 POST 로 재발급 · 로그아웃이 됨, 카카오 인가 주소의 값이 틀림,
+// 로그인됨 표시 쿠키가 리프레시 쿠키와 같이 심기거나 지워지지 않아 proxy 가 로그인 여부를 잘못 가름
 import { NextRequest } from 'next/server';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -54,14 +55,23 @@ function setCookieOf(response: Response) {
   return response.headers.getSetCookie().join('\n');
 }
 
-/** 리프레시 쿠키 한 줄의 속성 — 순서와 상관없이 본다 */
-function refreshCookieOf(response: Response) {
+/** 쿠키 한 줄의 값과 속성 — 속성은 순서와 상관없이 본다 */
+function cookieOf(response: Response, name: string) {
   const line =
     response.headers
       .getSetCookie()
-      .find((cookie) => cookie.startsWith('checkout_refresh=')) ?? '';
+      .find((cookie) => cookie.startsWith(`${name}=`)) ?? '';
   const [pair = '', ...attributes] = line.split('; ');
-  return { value: pair.slice('checkout_refresh='.length), attributes };
+  return { value: pair.slice(`${name}=`.length), attributes };
+}
+
+function refreshCookieOf(response: Response) {
+  return cookieOf(response, 'checkout_refresh');
+}
+
+/** 로그인됨 표시 — proxy 가 읽는다 */
+function sessionCookieOf(response: Response) {
+  return cookieOf(response, 'checkout_session');
 }
 
 beforeEach(() => {
@@ -157,6 +167,15 @@ describe('GET /auth/kakao/callback', () => {
         `Expires=${new Date(TOKENS.refreshTokenExpiresAt).toUTCString()}`,
       ]),
     );
+    // 로그인됨 표시는 토큰 없이 모든 경로에, 리프레시와 같은 만료로
+    expect(sessionCookieOf(response)).toEqual({
+      value: '1',
+      attributes: expect.arrayContaining([
+        'Path=/',
+        'HttpOnly',
+        `Expires=${new Date(TOKENS.refreshTokenExpiresAt).toUTCString()}`,
+      ]),
+    });
     // 액세스 토큰은 쿠키 · 주소로 넘기지 않는다
     expect(cookies).not.toContain('access-1');
     expect(response.headers.get('location')).not.toContain('access-1');
@@ -270,6 +289,7 @@ describe('POST /auth/refresh', () => {
     expect(refreshCookie.attributes).toEqual(
       expect.arrayContaining(['Path=/auth', 'HttpOnly']),
     );
+    expect(sessionCookieOf(response).value).toBe('1');
   });
 
   it('쿠키가 없으면 서버에 묻지 않고 401', async () => {
@@ -302,6 +322,10 @@ describe('POST /auth/refresh', () => {
     expect(refreshCookieOf(response)).toMatchObject({
       value: '',
       attributes: expect.arrayContaining(['Max-Age=0', 'Path=/auth']),
+    });
+    expect(sessionCookieOf(response)).toMatchObject({
+      value: '',
+      attributes: expect.arrayContaining(['Max-Age=0', 'Path=/']),
     });
   });
 
@@ -359,6 +383,10 @@ describe('POST /auth/logout', () => {
       value: '',
       attributes: expect.arrayContaining(['Max-Age=0', 'Path=/auth']),
     });
+    expect(sessionCookieOf(response)).toMatchObject({
+      value: '',
+      attributes: expect.arrayContaining(['Max-Age=0', 'Path=/']),
+    });
   });
 
   it('서버에 닿지 못해도 쿠키는 지우고, 실패는 알린다', async () => {
@@ -376,6 +404,10 @@ describe('POST /auth/logout', () => {
     expect(refreshCookieOf(response)).toMatchObject({
       value: '',
       attributes: expect.arrayContaining(['Max-Age=0', 'Path=/auth']),
+    });
+    expect(sessionCookieOf(response)).toMatchObject({
+      value: '',
+      attributes: expect.arrayContaining(['Max-Age=0', 'Path=/']),
     });
   });
 });

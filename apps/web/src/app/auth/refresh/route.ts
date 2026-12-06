@@ -2,9 +2,9 @@ import { type NextRequest, NextResponse } from 'next/server';
 
 import { reissue } from '@/features/auth/auth-api';
 import {
-  clearRefreshCookie,
+  clearSessionCookies,
   readRefreshCookie,
-  setRefreshCookie,
+  setSessionCookies,
 } from '@/features/auth/server/cookies';
 import {
   forbiddenOriginResponse,
@@ -30,7 +30,7 @@ export async function POST(request: NextRequest) {
     const tokens = await reissue(refreshToken);
     const body: RefreshResult = { data: { accessToken: tokens.accessToken } };
     const response = NextResponse.json(body);
-    setRefreshCookie(
+    setSessionCookies(
       request,
       response,
       tokens.refreshToken,
@@ -40,7 +40,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     const response = upstreamErrorResponse(error);
     if (error instanceof ApiError && error.status === 401)
-      clearRefreshCookie(request, response);
+      clearSessionCookies(request, response);
     return response;
   }
 }

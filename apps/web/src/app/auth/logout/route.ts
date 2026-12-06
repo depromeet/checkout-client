@@ -2,7 +2,7 @@ import { type NextRequest, NextResponse } from 'next/server';
 
 import { logout } from '@/features/auth/auth-api';
 import {
-  clearRefreshCookie,
+  clearSessionCookies,
   readRefreshCookie,
 } from '@/features/auth/server/cookies';
 import {
@@ -27,6 +27,6 @@ export async function POST(request: NextRequest) {
       response = upstreamErrorResponse(error);
     }
   }
-  clearRefreshCookie(request, response);
+  clearSessionCookies(request, response);
   return response;
 }
