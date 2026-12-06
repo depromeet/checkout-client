@@ -17,8 +17,3 @@ export const ROUTES = {
   privacyPolicy: '/privacy-policy',
   aiConsent: '/ai-consent',
 } as const;
-
-/** 지금 주소가 그 경로이거나 그 아래 화면인가 — 하단 탭의 "지금 탭" 표시에 쓴다 */
-export function isRouteActive(pathname: string, route: string) {
-  return pathname === route || pathname.startsWith(`${route}/`);
-}

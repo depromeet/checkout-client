@@ -1,4 +1,5 @@
-// 잡으려는 실패: 탭이 빠지거나 순서가 바뀌는 것, 지금 탭 표시(aria-current)가 엉뚱한 탭에 붙는 것
+// 잡으려는 실패: 탭이 빠지거나 순서가 바뀌는 것, 지금 탭 표시(aria-current)가 엉뚱한 탭에 붙는 것,
+// 탭 아래 화면(상세) · 탭이 아닌 화면에 하단 탭이 보이는 것
 import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -26,8 +27,8 @@ describe('MainTabBar', () => {
     ]);
   });
 
-  it('지금 주소의 아래 화면이어도 그 탭에만 지금 탭 표시를 단다', () => {
-    usePathname.mockReturnValue('/collection/3');
+  it('지금 탭에만 지금 탭 표시를 단다', () => {
+    usePathname.mockReturnValue('/collection');
     render(<MainTabBar />);
 
     expect(screen.getByRole('link', { name: '컬렉션' })).toHaveAttribute(
@@ -41,4 +42,16 @@ describe('MainTabBar', () => {
       'aria-current',
     );
   });
+
+  it.each(['/collection/3', '/mypage', '/login', '/chatting'])(
+    '탭 첫 화면이 아니면(%s) 그리지 않는다',
+    (pathname) => {
+      usePathname.mockReturnValue(pathname);
+      render(<MainTabBar />);
+
+      expect(
+        screen.queryByRole('navigation', { name: '하단 탭' }),
+      ).not.toBeInTheDocument();
+    },
+  );
 });

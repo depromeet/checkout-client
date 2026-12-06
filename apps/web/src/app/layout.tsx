@@ -1,9 +1,11 @@
 import type { Metadata } from 'next';
 import { Geist_Mono } from 'next/font/google';
+import { Suspense } from 'react';
 // 시안 글꼴 — 화면에 나온 글자 묶음만 받는다(결정 기록 0007)
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 
 import { Providers } from '@/app/providers';
+import { MainTabBar } from '@/features/navigation/components/MainTabBar';
 import '@/app/globals.css';
 
 const geistMono = Geist_Mono({
@@ -15,11 +17,25 @@ export const metadata: Metadata = {
   title: 'CheckOut',
 };
 
+// 화면 폴더는 주소대로 둔다 — 하단 탭이 있는지로 폴더를 나누지 않는다(탭 아래 상세 화면은 하단 탭이 없다).
+// 서비스 화면은 모바일 폭 한 칸으로 가운데에 둔다 — 시안이 모바일(393)뿐이라 넓은 화면은 양옆을 회색으로 비운다.
+// ⚠️ 임시 — 칸 최대 폭(max-w-md = 448)과 양옆 색(gray-100)은 시안에 없는 값이라 디자인에 물어 바꾼다.
+// 하단 탭은 여기 두어 탭을 옮겨도 다시 그려지지 않고, 탭 첫 화면에서만 보인다(`MainTabBar`).
+// 지금 주소를 읽으므로 Suspense 로 감싼다 — 아래에 동적 주소(/collection/[id] 등)가 생겨도 미리 그리기가 멈추지 않게.
 export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
     <html lang="ko" className={geistMono.variable}>
       <body className="font-sans antialiased">
-        <Providers>{children}</Providers>
+        <Providers>
+          <div className="min-h-dvh bg-gray-100">
+            <div className="mx-auto flex min-h-dvh max-w-md flex-col bg-white">
+              {children}
+              <Suspense>
+                <MainTabBar />
+              </Suspense>
+            </div>
+          </div>
+        </Providers>
       </body>
     </html>
   );
