@@ -5,13 +5,21 @@ export interface IconProps {
   className?: string;
 }
 
+/** 시안 `Icon/<이름>` 세트의 Weight — Regular 기본 UI · Fill 선택 상태 · Bold 강조 */
+export type IconWeight = 'regular' | 'fill' | 'bold';
+
+export interface WeightIconProps extends IconProps {
+  weight?: IconWeight;
+}
+
 interface SvgIconProps extends IconProps {
   viewBox: string;
   children: ReactNode;
 }
 
 /**
- * ⚠️ 임시 시안 값 — `icons/` 의 아이콘은 전부 Wireframe 시안의 SVG 를 옮긴 것이다. 디자인 시스템에 등록되면 맞춘다(결정 기록 0008).
+ * `icons/` 는 디자인 시스템 `Icon/<이름>` 세트(Phosphor Icons) — weight props 하나로 Regular · Fill · Bold 를 고른다.
+ * weight 가 없는 것은 세트가 아닌 자리표시(`PlaceholderIcon`) 하나다.
  * 아이콘 바탕 — 글자색(`currentColor`)으로 칠하고, 화면 낭독기에는 숨긴다.
  * 뜻이 있는 아이콘은 감싼 버튼 · 링크가 이름(`aria-label` · 글자)을 갖는다.
  */
