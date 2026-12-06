@@ -56,7 +56,7 @@ const CASES = [
   // 통과 — 자기 작업만 잃는 명령은 팀 훅이 다루지 않는다 (각자 설정 몫)
   ['git push origin feat/a', 'pass'],
   ['git push --force-with-lease origin feat/a', 'pass'],
-  ['pnpm --filter @team1/web add zod', 'pass'],
+  ['pnpm --filter @checkout/web add zod', 'pass'],
   ['npx expo install expo-camera', 'pass'],
   ['git reset --hard origin/dev', 'pass'],
   ['git checkout .', 'pass'],
@@ -73,7 +73,7 @@ const CASES = [
   ["cat <<'EOF'\ncat .env 는 쓰지 않는다 — $(cat .env)\nEOF", 'pass'],
   ['cp apps/web/.env.example apps/web/.env.local', 'pass'],
   ['pnpm install', 'pass'],
-  ['pnpm --filter @team1/web test', 'pass'],
+  ['pnpm --filter @checkout/web test', 'pass'],
   ['npx expo start', 'pass'],
   ['git status && git diff', 'pass'],
   ['git checkout -b feat/a', 'pass'],

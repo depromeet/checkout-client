@@ -21,7 +21,7 @@ import {
 
 /**
  * Figma 에서 내보낸 토큰 JSON(`figma-tokens.json`)을 Tailwind 4 CSS(`tokens.css`)로 바꾼다.
- * 시안이 바뀌면 JSON 을 다시 받아 `pnpm --filter @team1/web tokens` 로 다시 만든다.
+ * 시안이 바뀌면 JSON 을 다시 받아 `pnpm --filter @checkout/web tokens` 로 다시 만든다.
  */
 
 /** Tailwind 테마(클래스가 생기는 이름공간)로 넣는 컬렉션 — 나머지는 `:root` 변수로만 둔다 */
@@ -139,7 +139,7 @@ export function buildTokensCss(tokens: FigmaTokens) {
   });
 
   return [
-    `/* 자동 생성 파일 — 손으로 고치지 않는다. figma-tokens.json 을 바꾼 뒤 \`pnpm --filter @team1/web tokens\` */`,
+    `/* 자동 생성 파일 — 손으로 고치지 않는다. figma-tokens.json 을 바꾼 뒤 \`pnpm --filter @checkout/web tokens\` */`,
     `/* 원본: ${tokens.source.file} (${tokens.source.exportedAt}) */`,
     '',
     '/* 시안에 있는 값만 클래스로 만든다 — 시안이 정하는 종류의 Tailwind 기본값은 끈다 */',

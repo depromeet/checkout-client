@@ -205,7 +205,7 @@ describe('buildTokensCss', () => {
 });
 
 describe('tokens.css', () => {
-  it('figma-tokens.json 에서 다시 만든 결과와 같다 — 다르면 `pnpm --filter @team1/web tokens`', () => {
+  it('figma-tokens.json 에서 다시 만든 결과와 같다 — 다르면 `pnpm --filter @checkout/web tokens`', () => {
     expect(readTokensCss()).toBe(buildTokensCss(readFigmaTokens()));
   });
 });

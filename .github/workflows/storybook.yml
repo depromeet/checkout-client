@@ -76,10 +76,10 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: 브라우저 설치
-        run: pnpm --filter @team1/web exec playwright install --with-deps chromium
+        run: pnpm --filter @checkout/web exec playwright install --with-deps chromium
 
       - name: 스토리 (실제 브라우저)
-        run: pnpm --filter @team1/web test:stories
+        run: pnpm --filter @checkout/web test:stories
 
   chromatic:
     # 포크에서 온 PR 은 Secrets 를 받지 못한다 — 같은 레포 브랜치에서만 돈다

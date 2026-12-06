@@ -48,7 +48,7 @@ export const teamRules = [
         },
       ],
       'no-console': ['warn', { allow: ['warn', 'error'] }],
-      // import 순서 — react·next → 외부 패키지 → 우리 워크스페이스(@team1) → 앱 내부(@/) → 상대 경로.
+      // import 순서 — react·next → 외부 패키지 → 우리 워크스페이스(@checkout) → 앱 내부(@/) → 상대 경로.
       // 줄 순서만 바뀐 diff 를 없앤다. --fix 가 자동으로 정렬한다.
       // import 플러그인은 Next·Expo 공식 설정에 들어 있다.
       'import/order': [
@@ -67,7 +67,7 @@ export const teamRules = [
               group: 'external',
               position: 'before',
             },
-            { pattern: '@team1/**', group: 'internal', position: 'before' },
+            { pattern: '@checkout/**', group: 'internal', position: 'before' },
             { pattern: '@/**', group: 'internal', position: 'after' },
           ],
           // 기본값은 external 에 pathGroups 를 적용하지 않아 react·next 를 앞으로 못 뺀다

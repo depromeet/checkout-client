@@ -436,7 +436,7 @@
 ### C-56 색 · 간격 · 반경 · 그림자 · 글자는 디자인 토큰 클래스로 · `초안` · `기계`(일부)
 
 - 기준: 시안의 토큰 이름 그대로인 클래스를 쓴다 — `p-16` · `rounded-12` · `bg-gray-50` · `text-foreground-negative-primary` · `shadow-normal-small` · `typo-body-1-normal-bold`. 아이콘 · 컨트롤 크기는 `size-dimension-24` · `w-dimension-18` · `h-dimension-48`. 임의값(`p-[13px]` · `bg-[#fff]`)과 `var(--…)` 직접 참조를 쓰지 않는다. 시안에 없는 값이 필요하면 디자인 파트에 묻는다.
-  토큰은 `apps/web/src/styles/tokens/tokens.css` 에 있고 손으로 고치지 않는다 — Figma 에서 내보낸 `figma-tokens.json` 을 바꾼 뒤 `pnpm --filter @team1/web tokens` 로 다시 만든다.
+  토큰은 `apps/web/src/styles/tokens/tokens.css` 에 있고 손으로 고치지 않는다 — Figma 에서 내보낸 `figma-tokens.json` 을 바꾼 뒤 `pnpm --filter @checkout/web tokens` 로 다시 만든다.
   `tokens.css` 에 정의되지 않은 토큰 클래스는 오류 없이 CSS 가 생기지 않는다 — 린트 · 타입 검사 · 빌드가 모두 통과한다. 크기 토큰은 `size-dimension-*` · `w-dimension-*` · `h-dimension-*` 셋뿐이라 `min-h-dimension-48` 은 아무 일도 하지 않는다(#15 에서 입력 칸 · 글자 버튼 높이가 이렇게 빠져 있었다). 처음 쓰는 토큰 클래스는 `tokens.css` 에서 이름을 찾거나 빌드된 CSS 에 생겼는지 본다. Prettier 가 그 클래스를 맨 앞으로 보내면 Tailwind 가 모르는 클래스라는 신호다.
 - 왜: 숫자가 시안의 px 과 같아(`p-16` = 16px) 시안을 보고 그대로 옮길 수 있고, 시안이 바뀌면 토큰 한 곳만 바뀐다.
 - 기계(일부): 시안이 정하는 종류의 Tailwind 기본값(색 · 간격 · 반경 · 글자 크기 · 굵기 · 자간 · 행간 · 그림자)을 꺼서 시안 밖 값(`p-13` · `bg-red-500` · `rounded-lg` · `text-2xl` · `font-bold` · `shadow-md`)은 클래스가 생기지 않는다. 글자 크기 · 굵기 · 자간 · 행간은 `typo-*` 한 클래스로만 쓴다. 임의값과 Tailwind 가 따로 만드는 `leading-<간격>` · `leading-none`, 정의되지 않은 토큰 클래스(`min-h-dimension-*`)는 막지 못한다.

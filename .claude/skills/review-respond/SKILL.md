@@ -10,7 +10,7 @@ description: PR 에 달린 리뷰 댓글(사람 · Claude 리뷰)에 대응한�
 
 1. **모으기** — 안 닫힌 스레드만.
    ```bash
-   gh api graphql -f query='query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){reviewThreads(first:100){nodes{isResolved path line comments(first:20){nodes{author{login} body url}}}}}}}' -F o=depromeet -F r=19th-team1-client -F n=<번호>
+   gh api graphql -f query='query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){reviewThreads(first:100){nodes{isResolved path line comments(first:20){nodes{author{login} body url}}}}}}}' -F o=depromeet -F r=checkout-client -F n=<번호>
    ```
 2. **검증** — 스레드마다 지적한 코드를 실제로 열어 본다. 지적이 맞는지 코드로 판단한다. Claude 지적도 틀릴 수 있다 — `[결함]` 이면 적힌 예시 입력을 실제로 따라가 본다(시험 · 명령으로 재현할 수 있으면 재현한다).
 3. **분류표** — 사람에게 보여 준다. 사람이 "다 반영해"라고 미리 말했으면 추천대로 하고, 아니면 고르게 하고 멈춘다.

@@ -1,6 +1,6 @@
-# 19th-team1-client
+# checkout-client
 
-디프만 19기 1팀 클라이언트 — Expo 앱 안에 Next.js 웹을 웹뷰로 띄우는 구조의 pnpm 모노레포.
+CheckOut 클라이언트(디프만 19기 1팀) — Expo 앱 안에 Next.js 웹을 웹뷰로 띄우는 구조의 pnpm 모노레포.
 백엔드는 서버 파트 레포에서 관리한다.
 
 ## 구성
@@ -44,7 +44,7 @@ pnpm install
 | `pnpm format`       | 전체 포맷                             |
 
 E2E · 스토리 시험을 처음 돌리기 전에 브라우저를 한 번 설치한다:
-`pnpm --filter @team1/web exec playwright install chromium webkit`.
+`pnpm --filter @checkout/web exec playwright install chromium webkit`.
 E2E 는 3000 에 떠 있는 서버를 그대로 쓴다 — 우리 웹(`pnpm dev:web`)이 떠 있으면 끄지 않아도 된다.
 다른 프로젝트가 3000 을 쓰고 있으면 그 화면을 테스트하게 되니 `E2E_PORT=3001 pnpm test:e2e` 로 돌린다.
 
@@ -67,8 +67,8 @@ E2E 는 3000 에 떠 있는 서버를 그대로 쓴다 — 우리 웹(`pnpm dev:
 
 ## 관련 레포
 
-- 기획 정본(PRD): [`depromeet/19th-team1-spec`](https://github.com/depromeet/19th-team1-spec)
-- 서버(API): [`depromeet/19th-team1-server`](https://github.com/depromeet/19th-team1-server)
+- 기획 정본(PRD): [`depromeet/checkout-spec`](https://github.com/depromeet/checkout-spec)
+- 서버(API): [`depromeet/checkout-server`](https://github.com/depromeet/checkout-server)
 
 ## 에이전트 (Claude Code · Codex)
 

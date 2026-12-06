@@ -1,3 +1,3 @@
-import next from '@team1/eslint-config/next';
+import next from '@checkout/eslint-config/next';
 
 export default next;

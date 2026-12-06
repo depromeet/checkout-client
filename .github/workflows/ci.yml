@@ -100,10 +100,10 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: 브라우저 설치
-        run: pnpm --filter @team1/web exec playwright install --with-deps chromium webkit
+        run: pnpm --filter @checkout/web exec playwright install --with-deps chromium webkit
 
       - name: 웹 빌드
-        run: pnpm --filter @team1/web build
+        run: pnpm --filter @checkout/web build
 
       - name: E2E
         run: pnpm test:e2e

@@ -3,7 +3,7 @@ import type { StorybookConfig } from '@storybook/nextjs-vite';
 
 const config: StorybookConfig = {
   stories: ['../src/**/*.stories.tsx'],
-  // 스토리를 실제 브라우저에서 테스트로 돌린다 — `pnpm --filter @team1/web test:stories`
+  // 스토리를 실제 브라우저에서 테스트로 돌린다 — `pnpm --filter @checkout/web test:stories`
   addons: ['@storybook/addon-vitest'],
   framework: '@storybook/nextjs-vite',
 };

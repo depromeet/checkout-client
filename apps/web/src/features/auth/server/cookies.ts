@@ -8,11 +8,11 @@ import { AUTH_BASE_PATH, AUTH_ROUTES } from '@/lib/api/session-routes';
 // 모두 httpOnly 라 스크립트가 못 읽는다. 로컬(http)에서는 Secure 를 붙이면 브라우저가 받지 않아 https 일 때만 붙인다.
 
 /** 리프레시 토큰. `/auth/*` 요청에만 실린다 */
-const REFRESH_COOKIE = 'team1_refresh';
+const REFRESH_COOKIE = 'checkout_refresh';
 const REFRESH_COOKIE_PATH = AUTH_BASE_PATH;
 
 /** 카카오 인가 요청의 state 와 로그인 뒤 갈 곳. 콜백에서만 읽고 바로 지운다 */
-const OAUTH_STATE_COOKIE = 'team1_oauth_state';
+const OAUTH_STATE_COOKIE = 'checkout_oauth_state';
 /** 카카오 화면에서 로그인을 마칠 때까지 기다리는 시간(초) */
 const OAUTH_STATE_MAX_AGE_SECONDS = 10 * 60;
 

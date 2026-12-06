@@ -21,9 +21,12 @@ const eslintIn = (pkg, dir) => (files) => {
 };
 
 module.exports = {
-  'apps/web/**/*.{ts,tsx,js,jsx,mjs,cjs}': eslintIn('@team1/web', 'apps/web'),
+  'apps/web/**/*.{ts,tsx,js,jsx,mjs,cjs}': eslintIn(
+    '@checkout/web',
+    'apps/web',
+  ),
   'apps/mobile/**/*.{ts,tsx,js,jsx,mjs,cjs}': eslintIn(
-    '@team1/mobile',
+    '@checkout/mobile',
     'apps/mobile',
   ),
   'scripts/**/*.{js,mjs,cjs}': (files) => `prettier --write ${quote(files)}`,

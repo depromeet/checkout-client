@@ -1,5 +1,5 @@
 {
-  "name": "@team1/web",
+  "name": "@checkout/web",
   "version": "0.0.0",
   "private": true,
   "scripts": {
@@ -33,7 +33,7 @@
     "@storybook/nextjs-vite": "^10.6.9",
     "@tailwindcss/postcss": "^4.3.5",
     "@tanstack/react-query-devtools": "^5.107.1",
-    "@team1/eslint-config": "workspace:*",
+    "@checkout/eslint-config": "workspace:*",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^16.3.3",

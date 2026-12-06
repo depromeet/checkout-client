@@ -5,15 +5,15 @@ description: Vercel 의 dev 배포(또는 PR 미리보기)에서 변경이 실�
 
 # dev 배포 확인
 
-| 무엇         | 주소                                                         |
-| ------------ | ------------------------------------------------------------ |
-| `dev` 브랜치 | https://19th-team1-client-git-dev-sik02s-projects.vercel.app |
-| PR 미리보기  | PR 에 Vercel 이 다는 댓글·검사의 주소                        |
+| 무엇         | 주소                                  |
+| ------------ | ------------------------------------- |
+| `dev` 브랜치 | https://dev.check-out.dev             |
+| PR 미리보기  | PR 에 Vercel 이 다는 댓글·검사의 주소 |
 
 1. **배포가 끝났나** — 확인할 커밋의 Vercel 배포가 성공했는지 본다.
    ```bash
    gh pr checks <번호>                                    # PR 미리보기 — Vercel 줄
-   gh api repos/depromeet/19th-team1-client/commits/<커밋>/status \
+   gh api repos/depromeet/checkout-client/commits/<커밋>/status \
      -q '.statuses[] | select(.context | test("Vercel")) | .state + " " + .target_url'   # dev 에 병합된 커밋
    ```
    빌드가 실패했으면 Vercel 로그 주소를 보고하고 멈춘다(로그는 Vercel 프로젝트 관리자만 본다).

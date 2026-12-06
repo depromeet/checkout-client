@@ -1,5 +1,5 @@
 {
-  "name": "@team1/mobile",
+  "name": "@checkout/mobile",
   "version": "0.0.0",
   "private": true,
   "main": "index.ts",
@@ -18,7 +18,7 @@
     "react-native": "0.88.1"
   },
   "devDependencies": {
-    "@team1/eslint-config": "workspace:*",
+    "@checkout/eslint-config": "workspace:*",
     "@types/react": "catalog:",
     "eslint": "catalog:",
     "typescript": "catalog:",

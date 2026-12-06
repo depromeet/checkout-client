@@ -1,5 +1,5 @@
 {
-  "name": "@team1/eslint-config",
+  "name": "@checkout/eslint-config",
   "version": "0.0.0",
   "private": true,
   "type": "module",

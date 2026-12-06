@@ -5,13 +5,13 @@ description: main 이 운영에 배포된 뒤 운영 주소에서 이번 배포�
 
 # 운영 확인
 
-운영 주소: https://19th-team1-client.vercel.app
+운영 주소: https://check-out.dev
 
 **읽기만 한다.** 가입·저장·삭제·결제처럼 운영 데이터를 만들거나 바꾸는 동작은 하지 않는다. 그런 흐름을 봐야 하면 사람에게 넘긴다.
 
 1. **배포가 끝났나** — 병합된 배포 PR 의 병합 커밋에서 Vercel 배포가 성공했는지 본다.
    ```bash
-   gh api repos/depromeet/19th-team1-client/commits/<병합 커밋>/status \
+   gh api repos/depromeet/checkout-client/commits/<병합 커밋>/status \
      -q '.statuses[] | select(.context | test("Vercel")) | .state + " " + .target_url'
    ```
 2. **무엇을 볼지** — 배포 PR 의 "포함된 PR" 중 사용자가 겪는 변화가 있는 것. 그리고 늘 보는 것: 첫 화면, 주요 화면 진입.

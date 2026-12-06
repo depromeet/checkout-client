@@ -75,17 +75,17 @@ Claude Code 와 Codex 로 이 레포를 작업할 때 무엇이 자동으로 걸
 ## Claude 리뷰
 
 - `dev` 로 가는 PR 을 열면 Claude 가 리뷰하고, 커밋을 더 올리면 그 커밋분만 다시 본다(`.github/workflows/claude-review.yml`, 지시문 `.github/claude-review.md`).
-- 처음 한 번(레포 관리자): Claude Console 에서 리뷰 전용 API 키를 만들고 월 한도를 건 뒤 `gh secret set ANTHROPIC_API_KEY -R depromeet/19th-team1-client` 로 넣는다. 키는 채팅·커밋에 붙이지 않는다.
+- 처음 한 번(레포 관리자): Claude Console 에서 리뷰 전용 API 키를 만들고 월 한도를 건 뒤 `gh secret set ANTHROPIC_API_KEY -R depromeet/checkout-client` 로 넣는다. 키는 채팅·커밋에 붙이지 않는다.
 - 요약 · 비용: PR 댓글 "Claude 리뷰 — 최신 요약" 하나에 결론 · 지적 표가 있고, 접힌 "비용" 칸에 리뷰마다 한 줄(비용 · 토큰 · 턴)과 PR 누적이 쌓인다. 월 합계는 Console 의 키 사용량.
 - 로컬 사전 리뷰: PR 을 올리기 전에 `claude -p "$(cat .github/claude-review.md) 범위: git diff origin/dev...HEAD — 지적 목록만 출력" --allowedTools "Bash(git diff:*),Read,Grep,Glob"` — 구독 사용량으로 돌고, 걸린 것을 먼저 고치면 PR 리뷰가 짧아진다.
 
 ## 배포 (Vercel)
 
-| 브랜치 | 주소                                                         |
-| ------ | ------------------------------------------------------------ |
-| `dev`  | https://19th-team1-client-git-dev-sik02s-projects.vercel.app |
-| `main` | https://19th-team1-client.vercel.app (운영)                  |
-| PR     | PR 마다 Vercel 이 미리보기 주소를 댓글로 단다                |
+| 브랜치 | 주소                                          |
+| ------ | --------------------------------------------- |
+| `dev`  | https://dev.check-out.dev                     |
+| `main` | https://check-out.dev (운영)                  |
+| PR     | PR 마다 Vercel 이 미리보기 주소를 댓글로 단다 |
 
 - 루트 `apps/web`. `dev`·`main` 에 병합되거나 PR 에 푸시하면 자동으로 배포된다.
 - Vercel 프로젝트 관리자: @sikkzz — 환경 변수 · 도메인 · 빌드 로그 · 되돌리기는 관리자에게 요청한다.

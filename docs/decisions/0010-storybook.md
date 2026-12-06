@@ -10,11 +10,11 @@
 - 스토리는 컴포넌트 폴더 안 `*.stories.tsx`(0009). 시안 변형 하나 = 스토리 하나(C-57), 문구는 시안 문구.
 - 설정은 `apps/web/.storybook/` — 앱과 같은 글꼴(Pretendard) · 토큰 CSS(`globals.css`)를 싣는다.
 - 토큰 페이지는 지웠던 `/design-system` 미리 보기(#9)의 토큰 칸을 `src/styles/tokens/preview/` 로 옮겨 스토리 하나로 그린다. 운영 숨김(`getDeployEnv`) · 예시 칸은 되살리지 않는다.
-- 스토리는 테스트로도 돈다 — `pnpm --filter @team1/web test:stories`(Vitest 브라우저 모드 · Chromium). 모든 스토리가 그려지는지, `play` 가 있는 스토리는 그 확인까지.
+- 스토리는 테스트로도 돈다 — `pnpm --filter @checkout/web test:stories`(Vitest 브라우저 모드 · Chromium). 모든 스토리가 그려지는지, `play` 가 있는 스토리는 그 확인까지.
   - jsdom 이 흉내만 내는 것만 `play` 로 본다: Dialog · BottomSheet 가 진짜 모달(`:modal`)로 뜨고 포커스가 안으로 들어가며 닫으면 연 버튼으로 돌아오는지, 탭의 좌우 화살표.
   - Esc 는 못 본다 — 스크립트가 만든 키 입력에는 브라우저가 `cancel` 을 보내지 않는다. Esc → `onOpenChange` 는 단위 테스트(`Dialog.test`)가 본다.
 - `pnpm test` 는 지금처럼 jsdom 단위 · 통합 테스트만(`--project unit`). 스토리 테스트는 `.github/workflows/storybook.yml` 의 `stories` 작업에서 돈다.
-- 실행: `pnpm --filter @team1/web storybook`(http://localhost:6006) · 빌드 `build-storybook`(결과 `storybook-static/` 은 커밋하지 않는다).
+- 실행: `pnpm --filter @checkout/web storybook`(http://localhost:6006) · 빌드 `build-storybook`(결과 `storybook-static/` 은 커밋하지 않는다).
 - 배포는 **Chromatic** — `.github/workflows/storybook.yml` 의 `chromatic` 작업이 올린다. 한 번에 셋이 돈다: 브랜치 · PR 마다 Storybook 주소(Publish) · 바뀐 스토리 사진 비교(UI Tests, TurboSnap 으로 바뀐 파일이 닿는 스토리만) · 디자이너가 스토리 위에 댓글 · 승인(UI Review).
   - UI Tests 는 처음에 PR 을 막지 않는다(`exitZeroOnChanges`). 컴포넌트가 임시 시안 값이라 바뀔 때마다 승인만 한다 — 시안이 디자인 시스템에 등록되면 빼고 필수 검사로 건다.
   - `test:stories`(동작 — 모달 · 포커스 · 키보드)와 Chromatic UI Tests(모양 — 색 · 간격 · 글자)는 겹치지 않는다. C-47 "동작은 테스트, 모양은 스토리"의 모양 쪽을 기계가 본다.

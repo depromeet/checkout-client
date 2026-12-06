@@ -11,9 +11,8 @@ const geistMono = Geist_Mono({
   subsets: ['latin'],
 });
 
-// 서비스명이 정해지면 바꾼다
 export const metadata: Metadata = {
-  title: '1팀',
+  title: 'CheckOut',
 };
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {

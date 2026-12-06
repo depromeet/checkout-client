@@ -1,4 +1,4 @@
-# 19th-team1-client — 에이전트 안내
+# checkout-client — 에이전트 안내
 
 Claude Code 와 Codex 가 함께 읽는 정본이다. `CLAUDE.md` 는 이 파일을 불러오기만 한다.
 사람용 설명은 `README.md`, 에이전트 도구 사용법은 `docs/agent-guide.md`.
@@ -21,10 +21,10 @@ Expo 앱 안에 Next.js 웹을 웹뷰로 띄우는 pnpm 모노레포다. 서버(
 
 ## 관련 레포
 
-| 레포                                                                                 | 무엇                                                                                                           | 언제 읽나                               |
-| ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
-| [`depromeet/19th-team1-spec`](https://github.com/depromeet/19th-team1-spec) `PRD.md` | 기획 정본. 요구사항 ID(`도메인-번호`, 예: `IMPORT-01`) · 상태(확정·논의·보류) · 범위 밖 · 열린 질문(`OQ-번호`) | 기능·화면을 만들기 전                   |
-| [`depromeet/19th-team1-server`](https://github.com/depromeet/19th-team1-server)      | 서버(API). 규칙은 `.claude/rules/api.md`, 문서는 `docs/`                                                       | API 를 붙이기 전, 응답이 예상과 다를 때 |
+| 레포                                                                             | 무엇                                                                                                           | 언제 읽나                               |
+| -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| [`depromeet/checkout-spec`](https://github.com/depromeet/checkout-spec) `PRD.md` | 기획 정본. 요구사항 ID(`도메인-번호`, 예: `IMPORT-01`) · 상태(확정·논의·보류) · 범위 밖 · 열린 질문(`OQ-번호`) | 기능·화면을 만들기 전                   |
+| [`depromeet/checkout-server`](https://github.com/depromeet/checkout-server)      | 서버(API). 규칙은 `.claude/rules/api.md`, 문서는 `docs/`                                                       | API 를 붙이기 전, 응답이 예상과 다를 때 |
 
 GitHub 에서 읽거나(`gh api repos/depromeet/<레포>/contents/<경로>`) 옆 폴더에 받아 읽는다. 두 레포는 읽기만 한다 — 고칠 것이 있으면 사람에게 알린다.
 
@@ -33,7 +33,7 @@ GitHub 에서 읽거나(`gh api repos/depromeet/<레포>/contents/<경로>`) 옆
 - `확정` 인 요구사항만 만든다. `논의` 이거나 열린 질문(OQ)에 걸린 것은 만들기 전에 사람에게 묻는다. "범위 밖"은 만들지 않는다.
 - PRD 에 없는 화면 문구·기능·필드를 지어내지 않는다. 디자인 시안이 있으면 시안이 문구의 정본이다.
 - PR 본문에 관련 요구사항 ID 를 적는다.
-- PRD 는 기획 레포 `main` 의 `PRD.md` 를 본다(`gh api repos/depromeet/19th-team1-spec/contents/PRD.md`).
+- PRD 는 기획 레포 `main` 의 `PRD.md` 를 본다(`gh api repos/depromeet/checkout-spec/contents/PRD.md`).
 
 **서버(API)**
 
@@ -46,12 +46,12 @@ GitHub 에서 읽거나(`gh api repos/depromeet/<레포>/contents/<경로>`) 옆
 | -------------------------------------------- | ---------------------------------------------- |
 | `pnpm dev:web` / `pnpm dev:mobile`           | 개발 서버                                      |
 | `pnpm lint` · `pnpm typecheck` · `pnpm test` | 전체 린트 · 타입 검사 · 단위 테스트            |
-| `pnpm --filter @team1/web <명령>`            | 웹만 (예: `pnpm --filter @team1/web test`)     |
+| `pnpm --filter @checkout/web <명령>`         | 웹만 (예: `pnpm --filter @checkout/web test`)  |
 | `pnpm test:e2e`                              | 웹 E2E (Playwright)                            |
 | `pnpm storybook` · `pnpm test:stories`       | 공용 컴포넌트 Storybook · 스토리 브라우저 시험 |
 | `pnpm test:hooks`                            | 위험 명령 막기 훅 시험                         |
 
-- 웹 패키지 추가: `pnpm --filter @team1/web add <패키지>`. 앱 패키지는 `apps/mobile` 에서 `npx expo install <패키지>`.
+- 웹 패키지 추가: `pnpm --filter @checkout/web add <패키지>`. 앱 패키지는 `apps/mobile` 에서 `npx expo install <패키지>`.
 - npm·yarn·bun 은 쓰지 않는다 (훅이 막는다).
 - 공개된 지 7일이 안 된 버전은 새로 설치되지 않는다 (`pnpm-workspace.yaml` 의 `minimumReleaseAge`, 잠금 파일에 이미 있는 버전은 예외). 설치가 실패하면 예외를 넣지 말고 사람에게 알린다.
 
@@ -122,7 +122,7 @@ Claude 는 `paths` 머리말로 위 룰을 자동으로 읽는다. **Codex 는 �
 ## 실제로 밟은 함정
 
 - **React 두 벌** — 앱과 웹의 React 버전이 다르면 앱이 런타임에 죽는다. 버전은 `pnpm-workspace.yaml` 의 `catalog` 한 곳에서만 바꾼다.
-- **`next typegen` 먼저** — 웹 타입 검사는 라우트 타입을 만든 뒤 돈다. `tsc` 만 따로 돌리면 라우트 타입 오류가 난다. `pnpm --filter @team1/web typecheck` 를 쓴다.
+- **`next typegen` 먼저** — 웹 타입 검사는 라우트 타입을 만든 뒤 돈다. `tsc` 만 따로 돌리면 라우트 타입 오류가 난다. `pnpm --filter @checkout/web typecheck` 를 쓴다.
 - **ESLint 는 실행 위치에서 설정을 찾는다** — 루트에서 `eslint apps/web/...` 를 돌리면 설정을 못 찾는다. 워크스페이스 안에서 돌리거나 `pnpm --filter` 로.
 - **corepack `Cannot find matching keyid`** — corepack 이 오래된 것이다. `npm i -g corepack@latest` 는 사람이 직접 실행한다 (훅이 npm 설치를 막는다).
 - **Next 문서는 설치된 버전을 본다** — 학습한 Next 와 API 가 다르다. `apps/web/node_modules/next/dist/docs/` 를 먼저 읽는다.

@@ -1,3 +1,3 @@
-import expo from '@team1/eslint-config/expo';
+import expo from '@checkout/eslint-config/expo';
 
 export default expo;

@@ -47,7 +47,7 @@ function request(
 }
 
 function stateCookie(state: string, next: string) {
-  return `team1_oauth_state=${encodeURIComponent(JSON.stringify({ state, next }))}`;
+  return `checkout_oauth_state=${encodeURIComponent(JSON.stringify({ state, next }))}`;
 }
 
 function setCookieOf(response: Response) {
@@ -59,9 +59,9 @@ function refreshCookieOf(response: Response) {
   const line =
     response.headers
       .getSetCookie()
-      .find((cookie) => cookie.startsWith('team1_refresh=')) ?? '';
+      .find((cookie) => cookie.startsWith('checkout_refresh=')) ?? '';
   const [pair = '', ...attributes] = line.split('; ');
-  return { value: pair.slice('team1_refresh='.length), attributes };
+  return { value: pair.slice('checkout_refresh='.length), attributes };
 }
 
 beforeEach(() => {
@@ -91,7 +91,7 @@ describe('GET /auth/kakao/login', () => {
     expect(location.searchParams.get('response_type')).toBe('code');
 
     const state = location.searchParams.get('state') ?? '';
-    const saved = response.cookies.get('team1_oauth_state');
+    const saved = response.cookies.get('checkout_oauth_state');
     if (saved === undefined) throw new Error('state 쿠키를 심지 않았다');
     expect(JSON.parse(saved.value)).toEqual({ state, next: '/items' });
     expect(setCookieOf(response)).toMatch(/HttpOnly/i);
@@ -204,7 +204,7 @@ describe('GET /auth/kakao/callback', () => {
     expect(unreachable.headers.get('location')).toBe(
       `${ORIGIN}/login?error=AUTH_OAUTH_UNAVAILABLE`,
     );
-    expect(setCookieOf(rejected)).not.toContain('team1_refresh=');
+    expect(setCookieOf(rejected)).not.toContain('checkout_refresh=');
   });
 
   it('서버 허용 목록에 없는 콜백 주소면 그 코드를 싣는다', async () => {
@@ -231,7 +231,7 @@ describe('POST /auth/refresh', () => {
     const response = await refresh(
       request('/auth/refresh', {
         method: 'POST',
-        cookie: 'team1_refresh=old',
+        cookie: 'checkout_refresh=old',
         origin: ORIGIN,
       }),
     );
@@ -270,7 +270,7 @@ describe('POST /auth/refresh', () => {
     const response = await refresh(
       request('/auth/refresh', {
         method: 'POST',
-        cookie: 'team1_refresh=old',
+        cookie: 'checkout_refresh=old',
         origin: ORIGIN,
       }),
     );
@@ -292,7 +292,7 @@ describe('POST /auth/refresh', () => {
     const response = await refresh(
       request('/auth/refresh', {
         method: 'POST',
-        cookie: 'team1_refresh=old',
+        cookie: 'checkout_refresh=old',
         origin: ORIGIN,
       }),
     );
@@ -305,7 +305,7 @@ describe('POST /auth/refresh', () => {
     const response = await refresh(
       request('/auth/refresh', {
         method: 'POST',
-        cookie: 'team1_refresh=old',
+        cookie: 'checkout_refresh=old',
         origin: 'https://evil.com',
       }),
     );
@@ -322,7 +322,7 @@ describe('POST /auth/logout', () => {
     const response = await logout(
       request('/auth/logout', {
         method: 'POST',
-        cookie: 'team1_refresh=old',
+        cookie: 'checkout_refresh=old',
         origin: ORIGIN,
       }),
     );
@@ -345,7 +345,7 @@ describe('POST /auth/logout', () => {
     const response = await logout(
       request('/auth/logout', {
         method: 'POST',
-        cookie: 'team1_refresh=old',
+        cookie: 'checkout_refresh=old',
         origin: ORIGIN,
       }),
     );

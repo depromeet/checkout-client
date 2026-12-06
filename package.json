@@ -1,5 +1,5 @@
 {
-  "name": "team1-client",
+  "name": "checkout-client",
   "private": true,
   "packageManager": "pnpm@10.34.9",
   "engines": {
@@ -8,15 +8,15 @@
   "scripts": {
     "prepare": "husky",
     "dev": "turbo run dev",
-    "dev:web": "turbo run dev --filter=@team1/web",
-    "dev:mobile": "turbo run dev --filter=@team1/mobile",
+    "dev:web": "turbo run dev --filter=@checkout/web",
+    "dev:mobile": "turbo run dev --filter=@checkout/mobile",
     "build": "turbo run build",
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
-    "test:e2e": "pnpm --filter @team1/web test:e2e",
-    "test:stories": "pnpm --filter @team1/web test:stories",
-    "storybook": "pnpm --filter @team1/web storybook",
+    "test:e2e": "pnpm --filter @checkout/web test:e2e",
+    "test:stories": "pnpm --filter @checkout/web test:stories",
+    "storybook": "pnpm --filter @checkout/web storybook",
     "test:hooks": "node --test \"scripts/**/*.test.mjs\"",
     "sync:skills": "node scripts/sync-skills.mjs",
     "format": "prettier --write .",
