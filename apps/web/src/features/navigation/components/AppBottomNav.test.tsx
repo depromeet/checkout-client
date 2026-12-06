@@ -3,7 +3,7 @@
 import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { MainTabBar } from '@/features/navigation/components/MainTabBar';
+import { AppBottomNav } from '@/features/navigation/components/AppBottomNav';
 
 const usePathname = vi.fn<() => string>();
 
@@ -13,9 +13,9 @@ beforeEach(() => {
   usePathname.mockReturnValue('/chat');
 });
 
-describe('MainTabBar', () => {
+describe('AppBottomNav', () => {
   it('컬렉션 · 챗봇 · 가져오기 순서로 각 탭 주소에 연결한다', () => {
-    render(<MainTabBar />);
+    render(<AppBottomNav />);
 
     const links = screen.getAllByRole('link');
     expect(
@@ -29,7 +29,7 @@ describe('MainTabBar', () => {
 
   it('지금 탭에만 지금 탭 표시를 단다', () => {
     usePathname.mockReturnValue('/collection');
-    render(<MainTabBar />);
+    render(<AppBottomNav />);
 
     expect(screen.getByRole('link', { name: '컬렉션' })).toHaveAttribute(
       'aria-current',
@@ -47,7 +47,7 @@ describe('MainTabBar', () => {
     '탭 첫 화면이 아니면(%s) 그리지 않는다',
     (pathname) => {
       usePathname.mockReturnValue(pathname);
-      render(<MainTabBar />);
+      render(<AppBottomNav />);
 
       expect(
         screen.queryByRole('navigation', { name: '하단 탭' }),

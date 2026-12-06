@@ -39,7 +39,7 @@ const TABS = [
   },
 ] as const;
 
-export function MainTabBar() {
+export function AppBottomNav() {
   const pathname = usePathname();
   const activeTab = TABS.find((tab) => pathname === tab.href);
 
