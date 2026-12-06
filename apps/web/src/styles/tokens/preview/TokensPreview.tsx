@@ -1,4 +1,5 @@
 import { ColorSection } from '@/styles/tokens/preview/ColorSection';
+import { ComponentSection } from '@/styles/tokens/preview/ComponentSection';
 import { ScaleSection } from '@/styles/tokens/preview/ScaleSection';
 import { ShadowSection } from '@/styles/tokens/preview/ShadowSection';
 import { StatusSection } from '@/styles/tokens/preview/StatusSection';
@@ -19,11 +20,17 @@ export function TokensPreview({ preview }: TokensPreviewProps) {
           {preview.exportedAt}
         </p>
       </header>
-      <ColorSection colors={preview.colors} />
+      <ColorSection id="colors" title="Colors" colors={preview.colors} />
+      <ColorSection id="brand" title="Brand" colors={preview.brandColors} />
       <StatusSection modes={preview.statusModes} statuses={preview.statuses} />
       <TypographySection typography={preview.typography} />
       <ScaleSection scales={preview.scales} />
       <ShadowSection shadows={preview.shadows} />
+      <ComponentSection
+        modes={preview.componentModes}
+        tokens={preview.componentTokens}
+        glasses={preview.glasses}
+      />
     </main>
   );
 }

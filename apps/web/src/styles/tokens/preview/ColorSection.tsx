@@ -2,12 +2,15 @@ import { PreviewSection } from '@/styles/tokens/preview/PreviewSection';
 import type { DesignSystemPreviewData } from '@/styles/tokens/preview/utils';
 
 interface ColorSectionProps {
+  /** 원색(Color) 칸과 Brand 칸이 같은 모양을 쓴다 */
+  id: string;
+  title: string;
   colors: DesignSystemPreviewData['colors'];
 }
 
-export function ColorSection({ colors }: ColorSectionProps) {
+export function ColorSection({ id, title, colors }: ColorSectionProps) {
   return (
-    <PreviewSection id="colors" title="Colors">
+    <PreviewSection id={id} title={title}>
       <ul className="grid grid-cols-2 gap-12 md:grid-cols-4 xl:grid-cols-8">
         {colors.map((color) => (
           <li key={color.name} className="flex flex-col gap-8">
