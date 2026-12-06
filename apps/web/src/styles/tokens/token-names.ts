@@ -47,18 +47,30 @@ export function groupOf(name: string) {
   return name.split('/')[0];
 }
 
-/** 디자이너가 Figma 에 적은 웹 이름(`var(--color-gray-50)`)을 쓰고, 없으면 이름에서 만든다 */
-export function cssName(variable: FigmaVariable) {
+/**
+ * 웹 이름이 비어 있을 때 컬렉션별로 이름 앞에 붙이는 말.
+ * 원색은 Tailwind 색 이름공간(`--color-*`)에 들어가야 `bg-primary-500` 같은 클래스가 생긴다 — 웹 이름이 있는 `gray/50` 도 `--color-gray-50` 이다
+ */
+const FALLBACK_PREFIXES: Record<string, string> = {
+  Color: '--color-',
+};
+
+/** 디자이너가 Figma 에 적은 웹 이름(`var(--color-gray-50)`)을 쓰고, 없으면 컬렉션과 이름에서 만든다 */
+export function cssName(variable: FigmaVariable, collection: string) {
+  const fallback = `${FALLBACK_PREFIXES[collection] ?? '--'}${slug(variable.name)}`;
   const webName =
     variable.codeSyntax === undefined ? undefined : variable.codeSyntax.WEB;
-  if (webName === undefined) return `--${slug(variable.name)}`;
+  if (webName === undefined) return fallback;
   const match = webName.match(/^var\((--[\w-]+)\)$/);
-  return match ? match[1] : `--${slug(variable.name)}`;
+  return match ? match[1] : fallback;
 }
 
 /** 의미 색의 Tailwind 색 이름 — `--semantic-foreground-…` → `--color-foreground-…` */
 export function semanticThemeName(variable: FigmaVariable) {
-  return cssName(variable).replace(SEMANTIC_PREFIX, '--color-');
+  return cssName(variable, SEMANTIC_COLLECTION).replace(
+    SEMANTIC_PREFIX,
+    '--color-',
+  );
 }
 
 export function numberUnit(name: string) {

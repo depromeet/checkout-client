@@ -1,5 +1,5 @@
 /* 자동 생성 파일 — 손으로 고치지 않는다. figma-tokens.json 을 바꾼 뒤 `pnpm --filter @checkout/web tokens` */
-/* 원본: Depromeet19 Design System (2026-11-30T09:45:49.573Z) */
+/* 원본: Depromeet19 Design System (2026-12-06T15:48:03.000Z) */
 
 /* 시안에 있는 값만 클래스로 만든다 — 시안이 정하는 종류의 Tailwind 기본값은 끈다 */
 @theme {
@@ -32,6 +32,26 @@
   --color-gray-100: #EAEBEC;
   --color-gray-50: #F4F4F5;
   --color-gray-0: #F7F7F8;
+  --color-primary-50: #FFF4F0;
+  --color-primary-100: #FFE5DC;
+  --color-primary-200: #FFC9B8;
+  --color-primary-300: #FFA08A;
+  --color-primary-400: #FF7357;
+  --color-primary-500: #FF4524;
+  --color-primary-600: #DC331A;
+  --color-primary-700: #B52A15;
+  --color-primary-800: #912616;
+  --color-primary-900: #762217;
+  --color-secondary-50: #F0FBFF;
+  --color-secondary-100: #D8F4FF;
+  --color-secondary-200: #A7E8FF;
+  --color-secondary-300: #73DCFF;
+  --color-secondary-400: #3ED2FF;
+  --color-secondary-500: #36B3E5;
+  --color-secondary-600: #3293C5;
+  --color-secondary-700: #2D729F;
+  --color-secondary-800: #28547A;
+  --color-secondary-900: #233D58;
   --spacing-0_5: 0.5px;
   --spacing-0: 0px;
   --spacing-2: 2px;
