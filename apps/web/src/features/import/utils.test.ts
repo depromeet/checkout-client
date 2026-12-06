@@ -1,8 +1,21 @@
-// 잡으려는 실패: 서버 에러 코드를 다른 화면 상태로 잘못 나누는 것, 더 바뀌지 않을 카드까지 5초마다 확인하는 것
+// 잡으려는 실패: 서버 에러 코드를 다른 화면 상태로 잘못 나누는 것, 더 바뀌지 않을 카드까지 5초마다 확인하는 것,
+// 저장 · 정리 상태 확인 결과를 목록에 잘못 넣는 것(중복 · 다른 쪽에 붙음 · 끝난 카드가 남음 · 미분류 목록을 안 다시 받음)
 import { describe, expect, it } from 'vitest';
 
-import { importCardSchema } from '@/features/import/api/import-card.schema';
-import { pollingItemIds, toSaveErrorKind } from '@/features/import/utils';
+import { getImportItemsSchema } from '@/features/import/api/get-import-items.schema';
+import { getImportStatusSchema } from '@/features/import/api/get-import-status.schema';
+import {
+  type ImportCard,
+  importCardSchema,
+} from '@/features/import/api/import-card.schema';
+import {
+  hasNewUnclassified,
+  pollingItemIds,
+  prependToPages,
+  removeFromPages,
+  replaceInPages,
+  toSaveErrorKind,
+} from '@/features/import/utils';
 import { ApiError } from '@/lib/api/api-error';
 
 function httpError(code: string | null) {
@@ -70,5 +83,88 @@ describe('pollingItemIds', () => {
       itemId: index + 1,
     }));
     expect(pollingItemIds(cards)).toHaveLength(50);
+  });
+});
+
+// ── 목록 캐시 계산 ─────────────────────────────────────
+
+const page = (cards: ImportCard[], nextCursor: string | null = null) =>
+  getImportItemsSchema.parse({ items: cards, nextCursor });
+
+const cardOf = (itemId: number, chip: ImportCard['chip'] = 'PENDING') => ({
+  ...card,
+  itemId,
+  chip,
+});
+
+const idsOf = (pages: ReturnType<typeof page>[]) =>
+  pages.map((each) => each.items.map((item) => item.itemId));
+
+describe('prependToPages', () => {
+  it('새로 저장한 카드를 첫 쪽 맨 위에만 붙인다', () => {
+    const pages = [page([cardOf(1), cardOf(2)], 'next'), page([cardOf(3)])];
+    expect(idsOf(prependToPages(pages, cardOf(100)))).toEqual([
+      [100, 1, 2],
+      [3],
+    ]);
+  });
+
+  it('같은 ID 가 이미 있으면 그 자리에서 빼고 맨 위로 올린다', () => {
+    const pages = [page([cardOf(1), cardOf(2)], 'next'), page([cardOf(3)])];
+    expect(idsOf(prependToPages(pages, cardOf(3)))).toEqual([[3, 1, 2], []]);
+  });
+
+  it('다음 쪽 커서는 그대로 둔다', () => {
+    const pages = [page([cardOf(1)], 'next')];
+    expect(prependToPages(pages, cardOf(100))[0]).toHaveProperty(
+      'nextCursor',
+      'next',
+    );
+  });
+});
+
+describe('replaceInPages', () => {
+  it('같은 ID 의 카드만 받은 카드로 바꿔 끼운다', () => {
+    const pages = [page([cardOf(1), cardOf(2)]), page([cardOf(3)])];
+    const result = replaceInPages(pages, [
+      cardOf(2, 'PROCESSING'),
+      cardOf(3, 'FAILED'),
+    ]);
+    expect(result.map((each) => each.items.map((item) => item.chip))).toEqual([
+      ['PENDING', 'PROCESSING'],
+      ['FAILED'],
+    ]);
+  });
+
+  it('목록에 없는 카드는 더하지 않는다', () => {
+    const pages = [page([cardOf(1)])];
+    expect(idsOf(replaceInPages(pages, [cardOf(99, 'PROCESSING')]))).toEqual([
+      [1],
+    ]);
+  });
+});
+
+describe('removeFromPages', () => {
+  it('끝난 카드를 모든 쪽에서 뺀다', () => {
+    const pages = [page([cardOf(1), cardOf(2)]), page([cardOf(3)])];
+    expect(idsOf(removeFromPages(pages, [2, 3]))).toEqual([[1], []]);
+  });
+});
+
+describe('hasNewUnclassified', () => {
+  it('칩이 없어진 카드(정리가 끝난 미분류)가 있으면 참이다', () => {
+    const status = getImportStatusSchema.parse({
+      items: [cardOf(1, 'PROCESSING'), cardOf(2, null)],
+      completedItemIds: [],
+    });
+    expect(hasNewUnclassified(status)).toBe(true);
+  });
+
+  it('정리 전 · 정리 중 · 실패 카드와 끝나 빠진 카드만 있으면 거짓이다', () => {
+    const status = getImportStatusSchema.parse({
+      items: [cardOf(1, 'PENDING'), cardOf(2, 'FAILED')],
+      completedItemIds: [3],
+    });
+    expect(hasNewUnclassified(status)).toBe(false);
   });
 });

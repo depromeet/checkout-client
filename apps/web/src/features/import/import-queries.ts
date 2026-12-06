@@ -29,7 +29,13 @@ import type {
 } from '@/features/import/api/import-card.schema';
 import { retryItemSchema } from '@/features/import/api/retry-item.schema';
 import { saveItemSchema } from '@/features/import/api/save-item.schema';
-import { toSaveErrorKind } from '@/features/import/utils';
+import {
+  hasNewUnclassified,
+  prependToPages,
+  removeFromPages,
+  replaceInPages,
+  toSaveErrorKind,
+} from '@/features/import/utils';
 import { api } from '@/lib/api/client';
 
 // 서버 `be/api-import.md` I-1 ~ I-5
@@ -71,48 +77,34 @@ const FIRST_PAGE: ImportPageParam = null;
 type ImportListData = InfiniteData<ImportItemsPage, ImportPageParam>;
 
 // ── 캐시 고치기 ───────────────────────────────────────
-// 저장 · 다시 정리 · 상태 확인은 목록을 다시 받지 않고 받은 카드를 목록 캐시에 바로 넣는다 (스펙 I-2 "목록을 다시 부르지 않는다")
+// 계산은 `utils.ts` 에 있다 — 여기서는 그 결과를 목록 캐시에 넣기만 한다
 
-function updateCards(
+function updatePages(
   queryClient: QueryClient,
   filter: ImportFilter,
-  update: (cards: ImportCard[], pageIndex: number) => ImportCard[],
+  update: (pages: ImportItemsPage[]) => ImportItemsPage[],
 ) {
-  queryClient.setQueryData<ImportListData>(importKeys.list(filter), (data) => {
-    if (data === undefined) return data;
-    return {
-      ...data,
-      pages: data.pages.map((page, index) => ({
-        ...page,
-        items: update(page.items, index),
-      })),
-    };
-  });
+  queryClient.setQueryData<ImportListData>(importKeys.list(filter), (data) =>
+    data === undefined ? data : { ...data, pages: update(data.pages) },
+  );
 }
 
-/** 새로 저장한 카드를 전체 목록 맨 위에 붙인다 (PRD 4-1 화면 상태 '저장 성공') */
+/** 새로 저장한 카드를 전체 목록 맨 위에 붙인다 */
 function prependCard(queryClient: QueryClient, card: ImportCard) {
-  updateCards(queryClient, 'ALL', (cards, pageIndex) => {
-    const rest = cards.filter((item) => item.itemId !== card.itemId);
-    return pageIndex === 0 ? [card, ...rest] : rest;
-  });
+  updatePages(queryClient, 'ALL', (pages) => prependToPages(pages, card));
 }
 
 /** 같은 ID 의 카드를 두 목록에서 바꿔 끼운다 */
 function replaceCards(queryClient: QueryClient, cards: readonly ImportCard[]) {
-  const byId = new Map(cards.map((card) => [card.itemId, card]));
   for (const filter of IMPORT_FILTERS)
-    updateCards(queryClient, filter, (items) =>
-      items.map((item) => byId.get(item.itemId) ?? item),
-    );
+    updatePages(queryClient, filter, (pages) => replaceInPages(pages, cards));
 }
 
 /** 정리 · 분류가 끝난 카드를 두 목록에서 뺀다 */
 function removeCards(queryClient: QueryClient, itemIds: readonly number[]) {
-  const removed = new Set(itemIds);
   for (const filter of IMPORT_FILTERS)
-    updateCards(queryClient, filter, (items) =>
-      items.filter((item) => !removed.has(item.itemId)),
+    updatePages(queryClient, filter, (pages) =>
+      removeFromPages(pages, itemIds),
     );
 }
 
@@ -129,9 +121,7 @@ function updateLimit(
 function applyStatus(queryClient: QueryClient, status: ImportStatus) {
   replaceCards(queryClient, status.items);
   removeCards(queryClient, status.completedItemIds);
-  // 칩이 없어진 카드는 정리가 끝난 미분류다 — 미분류 목록에도 들어가야 해서 그 목록만 다시 받는다.
-  // 카드가 목록에서 빠지는 시점은 PRD OQ-48 — 정해지면 여기를 다시 본다
-  if (status.items.some((card) => card.chip === null))
+  if (hasNewUnclassified(status))
     void queryClient.invalidateQueries({
       queryKey: importKeys.list('UNCLASSIFIED'),
     });

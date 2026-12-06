@@ -1,3 +1,5 @@
+import type { ImportItemsPage } from '@/features/import/api/get-import-items.schema';
+import type { ImportStatus } from '@/features/import/api/get-import-status.schema';
 import type { ImportCard } from '@/features/import/api/import-card.schema';
 import { ApiError } from '@/lib/api/api-error';
 
@@ -39,4 +41,51 @@ export function pollingItemIds(cards: readonly ImportCard[]): number[] {
     .filter((card) => POLLING_CHIPS.has(card.chip))
     .map((card) => card.itemId)
     .slice(0, STATUS_IDS_MAX);
+}
+
+// ── 목록 캐시 계산 ─────────────────────────────────────
+// 저장 · 다시 정리 · 상태 확인은 목록을 다시 받지 않고 받은 카드를 목록에 바로 넣는다 (스펙 I-2 "목록을 다시 부르지 않는다").
+// 훅은 이 함수의 결과를 캐시에 넣기만 한다 (C-44)
+
+/** 새로 저장한 카드를 첫 쪽 맨 위에 붙인다. 같은 ID 가 이미 있으면 그 자리에서 뺀다 (PRD 4-1 화면 상태 '저장 성공') */
+export function prependToPages(
+  pages: readonly ImportItemsPage[],
+  card: ImportCard,
+): ImportItemsPage[] {
+  return pages.map((page, index) => {
+    const rest = page.items.filter((item) => item.itemId !== card.itemId);
+    return { ...page, items: index === 0 ? [card, ...rest] : rest };
+  });
+}
+
+/** 같은 ID 의 카드를 받은 카드로 바꿔 끼운다. 목록에 없는 카드는 더하지 않는다 */
+export function replaceInPages(
+  pages: readonly ImportItemsPage[],
+  cards: readonly ImportCard[],
+): ImportItemsPage[] {
+  const byId = new Map(cards.map((card) => [card.itemId, card]));
+  return pages.map((page) => ({
+    ...page,
+    items: page.items.map((item) => byId.get(item.itemId) ?? item),
+  }));
+}
+
+/** 정리 · 분류가 끝난 카드를 뺀다 */
+export function removeFromPages(
+  pages: readonly ImportItemsPage[],
+  itemIds: readonly number[],
+): ImportItemsPage[] {
+  const removed = new Set(itemIds);
+  return pages.map((page) => ({
+    ...page,
+    items: page.items.filter((item) => !removed.has(item.itemId)),
+  }));
+}
+
+/**
+ * 정리 상태 확인 결과에 칩이 없어진 카드(정리가 끝난 미분류)가 있는지 — 있으면 미분류 목록에도 들어가야 해서 그 목록을 다시 받는다.
+ * 카드가 목록에서 빠지는 시점은 PRD OQ-48 — 정해지면 여기를 다시 본다
+ */
+export function hasNewUnclassified(status: ImportStatus): boolean {
+  return status.items.some((card) => card.chip === null);
 }
