@@ -14,6 +14,24 @@ import type {
 export const SEMANTIC_COLLECTION = 'Status';
 const SEMANTIC_PREFIX = '--semantic-';
 
+export const COLOR_COLLECTION = 'Color';
+/** 브랜드 색 별칭 — `:root` 에 `--brand-*` 로만 둔다. 컴포넌트는 Component 토큰을 거쳐 쓴다 */
+export const BRAND_COLLECTION = 'Brand';
+/** 컴포넌트 토큰 — 색은 `--color-*`, 숫자는 Figma 쓰임 범위에 맞는 Tailwind 이름공간으로 */
+export const COMPONENT_COLLECTION = 'Component';
+/** Component 토큰의 브랜드색(오렌지) 바탕 위 값 — `data-tone='on-brand'` 를 건 요소 안에서만 쓴다 */
+export const ON_BRAND_MODE = 'On Brand';
+
+/** Component 숫자 토큰의 쓰임 범위 → Tailwind 이름공간. `button/radius` → `--radius-button-radius` → `rounded-button-radius` */
+const COMPONENT_SCOPE_NAMESPACES: Record<string, string> = {
+  CORNER_RADIUS: 'radius',
+  WIDTH_HEIGHT: 'dimension',
+  GAP: 'spacing',
+  STROKE_FLOAT: 'border-width',
+  // 쓰임 범위를 정하지 않은 숫자(`bottom-nav/item-size`)는 크기로 본다
+  ALL_SCOPES: 'dimension',
+};
+
 /** Figma 글꼴 굵기 이름 → CSS 굵기. 시안의 "Bold" 스타일이 실제로는 SemiBold 인 단계가 있어 이름이 아니라 이 값을 따른다 */
 const FONT_WEIGHTS: Record<string, number> = {
   Regular: 400,
@@ -50,19 +68,46 @@ export function groupOf(name: string) {
 /**
  * 웹 이름이 비어 있을 때 컬렉션별로 이름 앞에 붙이는 말.
  * 원색은 Tailwind 색 이름공간(`--color-*`)에 들어가야 `bg-primary-500` 같은 클래스가 생긴다 — 웹 이름이 있는 `gray/50` 도 `--color-gray-50` 이다
+ * 브랜드 색 별칭은 `:root` 의 `--brand-*` 로만 둔다
  */
 const FALLBACK_PREFIXES: Record<string, string> = {
-  Color: '--color-',
+  [COLOR_COLLECTION]: '--color-',
+  [BRAND_COLLECTION]: '--brand-',
 };
+
+/** On Brand 값이 0 이면 디자이너가 아직 안 채운 것으로 본다 — 숫자 토큰이 0 이 되면 컴포넌트가 사라지므로 Default 값을 그대로 쓴다 */
+export function isUnfilledOnBrand(variable: FigmaVariable) {
+  return variable.values[ON_BRAND_MODE] === 0;
+}
 
 /** 디자이너가 Figma 에 적은 웹 이름(`var(--color-gray-50)`)을 쓰고, 없으면 컬렉션과 이름에서 만든다 */
 export function cssName(variable: FigmaVariable, collection: string) {
-  const fallback = `${FALLBACK_PREFIXES[collection] ?? '--'}${slug(variable.name)}`;
   const webName =
     variable.codeSyntax === undefined ? undefined : variable.codeSyntax.WEB;
-  if (webName === undefined) return fallback;
-  const match = webName.match(/^var\((--[\w-]+)\)$/);
-  return match ? match[1] : fallback;
+  const match =
+    webName === undefined ? null : webName.match(/^var\((--[\w-]+)\)$/);
+  return match ? match[1] : fallbackName(variable, collection);
+}
+
+/** 웹 이름이 없을 때 — Color `primary/500` → `--color-primary-500` · Brand `primary/normal` → `--brand-primary-normal` */
+function fallbackName(variable: FigmaVariable, collection: string) {
+  if (collection === COMPONENT_COLLECTION) return componentName(variable);
+  return `${FALLBACK_PREFIXES[collection] ?? '--'}${slug(variable.name)}`;
+}
+
+/** Component — 색은 이름 그대로(`color/action` → `--color-action`), 숫자는 쓰임 범위의 이름공간 아래 */
+function componentName(variable: FigmaVariable) {
+  const name = slug(variable.name);
+  if (variable.type === 'COLOR') return `--${name}`;
+  const scope = (variable.scopes ?? []).find(
+    (candidate) => COMPONENT_SCOPE_NAMESPACES[candidate] !== undefined,
+  );
+  if (scope === undefined) {
+    throw new Error(
+      `${variable.name} 의 쓰임 범위 ${(variable.scopes ?? []).join(',')} 로 이름공간을 정하지 못했다`,
+    );
+  }
+  return `--${COMPONENT_SCOPE_NAMESPACES[scope]}-${name}`;
 }
 
 /** 의미 색의 Tailwind 색 이름 — `--semantic-foreground-…` → `--color-foreground-…` */
@@ -115,6 +160,28 @@ export function shadowLayers(style: FigmaEffectStyle, withSpread: boolean) {
   return style.effects
     .filter((effect) => effect.visible && effect.type === 'DROP_SHADOW')
     .map((effect) => shadowLayer(effect, withSpread));
+}
+
+const GLASS_PREFIX = 'Glass/';
+
+/**
+ * 유리 효과 스타일 → `shadow-glass-*` · `backdrop-blur-glass-*` 선언. `Glass/` 로 시작하지 않으면 빈 배열.
+ * 반투명 면 색은 효과가 아니라 쓰는 컴포넌트의 채우기다.
+ * Figma 배경 흐림 값은 CSS `blur()` 의 두 배라 반으로 옮긴다(Dev Mode 가 내는 CSS 와 같게).
+ */
+export function glassDeclarations(style: FigmaEffectStyle) {
+  if (!style.name.startsWith(GLASS_PREFIX)) return [];
+  const name = `glass-${slug(style.name.slice(GLASS_PREFIX.length))}`;
+  const shadows = shadowLayers(style, true);
+  const blur = style.effects.find(
+    (effect) => effect.visible && effect.type === 'BACKGROUND_BLUR',
+  );
+  return [
+    ...(shadows.length > 0
+      ? [`  --shadow-${name}: ${shadows.join(', ')};`]
+      : []),
+    ...(blur === undefined ? [] : [`  --blur-${name}: ${blur.radius / 2}px;`]),
+  ];
 }
 
 function shadowLayer(effect: FigmaEffect, withSpread: boolean) {

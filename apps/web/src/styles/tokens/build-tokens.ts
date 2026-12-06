@@ -8,9 +8,13 @@ import {
   figmaTokensSchema,
 } from './figma-tokens.schema.ts';
 import {
+  COMPONENT_COLLECTION,
   cssName,
+  glassDeclarations,
   groupOf,
+  isUnfilledOnBrand,
   numberUnit,
+  ON_BRAND_MODE,
   SEMANTIC_COLLECTION,
   semanticThemeName,
   shadowLayers,
@@ -63,6 +67,10 @@ const DIMENSION_UTILITIES = [
   '@utility h-dimension-* {',
   '  height: --value(--dimension-*);',
   '}',
+  '',
+  '@utility border-width-* {',
+  '  border-width: --value(--border-width-*);',
+  '}',
 ];
 
 export function buildTokensCss(tokens: FigmaTokens) {
@@ -99,6 +107,7 @@ export function buildTokensCss(tokens: FigmaTokens) {
   const themeInline: string[] = [];
   const root: string[] = [];
   const dark: string[] = [];
+  const onBrand: string[] = [];
 
   for (const collection of tokens.collections) {
     const mode = collection.defaultMode;
@@ -109,6 +118,18 @@ export function buildTokensCss(tokens: FigmaTokens) {
         root.push(`  ${name}: ${cssValue(variable, LIGHT_MODE)};`);
         dark.push(`  ${name}: ${cssValue(variable, DARK_MODE)};`);
         themeInline.push(`  ${semanticThemeName(variable)}: var(${name});`);
+      }
+      continue;
+    }
+
+    if (collection.name === COMPONENT_COLLECTION) {
+      for (const variable of collection.variables) {
+        const name = cssName(variable, collection.name);
+        const value = cssValue(variable, mode);
+        theme.push(`  ${name}: ${value};`);
+        if (isUnfilledOnBrand(variable)) continue;
+        const onBrandValue = cssValue(variable, ON_BRAND_MODE);
+        if (onBrandValue !== value) onBrand.push(`  ${name}: ${onBrandValue};`);
       }
       continue;
     }
@@ -128,6 +149,7 @@ export function buildTokensCss(tokens: FigmaTokens) {
     const layers = shadowLayers(style, token.namespace === 'shadow');
     return [`  --${token.namespace}-${token.name}: ${layers.join(', ')};`];
   });
+  const glass = tokens.effectStyles.flatMap(glassDeclarations);
 
   const typoUtilities = tokens.textStyles.map((style) => {
     const values = typoValues(style);
@@ -154,6 +176,7 @@ export function buildTokensCss(tokens: FigmaTokens) {
     '@theme static {',
     ...theme,
     ...shadows,
+    ...glass,
     '}',
     '',
     '@theme inline {',
@@ -167,6 +190,11 @@ export function buildTokensCss(tokens: FigmaTokens) {
     '/* Dark 모드 값 — 켜는 방식(시스템 설정 · 앱이 알려 주기)은 아직 정하지 않았다. 이 속성을 건 요소 안에서만 Dark 값이 된다 */',
     "[data-theme='dark'] {",
     ...dark,
+    '}',
+    '',
+    '/* On Brand 값 — 브랜드색 바탕 요소에 이 속성을 걸면 안의 컴포넌트 토큰이 바탕 위 값이 된다 */',
+    "[data-tone='on-brand'] {",
+    ...onBrand,
     '}',
     '',
     ...DIMENSION_UTILITIES,
