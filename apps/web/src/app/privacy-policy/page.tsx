@@ -1,4 +1,4 @@
-import { PolicyDocumentView } from '@/features/consent/components/PolicyDocumentView';
+import { PolicyDocumentBody } from '@/features/consent/components/PolicyDocumentBody';
 import {
   POLICY_EFFECTIVE_DATE,
   PRIVACY_POLICY_DOCUMENT,
@@ -11,7 +11,7 @@ export default function PrivacyPolicyPage() {
   return (
     <>
       <BackPageHeader>개인정보 처리방침</BackPageHeader>
-      <PolicyDocumentView
+      <PolicyDocumentBody
         meta={POLICY_EFFECTIVE_DATE}
         document={PRIVACY_POLICY_DOCUMENT}
       />

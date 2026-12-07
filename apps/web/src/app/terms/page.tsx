@@ -1,4 +1,4 @@
-import { PolicyDocumentView } from '@/features/consent/components/PolicyDocumentView';
+import { PolicyDocumentBody } from '@/features/consent/components/PolicyDocumentBody';
 import {
   POLICY_EFFECTIVE_DATE,
   TERMS_DOCUMENT,
@@ -11,7 +11,7 @@ export default function TermsPage() {
   return (
     <>
       <BackPageHeader>서비스 이용약관</BackPageHeader>
-      <PolicyDocumentView
+      <PolicyDocumentBody
         meta={POLICY_EFFECTIVE_DATE}
         document={TERMS_DOCUMENT}
       />

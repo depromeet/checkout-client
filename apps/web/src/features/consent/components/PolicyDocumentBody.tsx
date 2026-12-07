@@ -8,22 +8,23 @@ import type { ReactNode } from 'react';
 
 import type { PolicyDocument } from '@/features/consent/documents';
 
-interface PolicyDocumentViewProps {
+interface PolicyDocumentBodyProps {
   /** 맨 위 회색 한 줄 — 약관 · 처리방침은 시행일, 동의 전문은 동의한 날 */
   meta: ReactNode;
   document: PolicyDocument;
 }
 
-export function PolicyDocumentView({
+export function PolicyDocumentBody({
   meta,
   document,
-}: PolicyDocumentViewProps) {
+}: PolicyDocumentBodyProps) {
   return (
     <div className="flex flex-col gap-24 px-20 py-8 typo-body-1-normal-regular text-gray-900">
       <div className="flex flex-col gap-12">
-        <p className="typo-label-1-reading-medium text-foreground-inactive-primary">
+        {/* 문단이 아닌 칸 — 동의 전문은 여기에 조회 경계(실패 문구 · 버튼)가 들어온다 */}
+        <div className="typo-label-1-reading-medium text-foreground-inactive-primary">
           {meta}
-        </p>
+        </div>
         <p>{document.intro}</p>
       </div>
       {document.sections.map((section) => (
