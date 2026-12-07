@@ -52,19 +52,6 @@ export function LogoutMenuItem() {
         open={isOpen}
         onOpenChange={handleOpenChange}
         title="로그아웃할까요?"
-        description={
-          <>
-            다시 로그인하면 저장한 정보와 대화를 그대로 볼 수 있어요.
-            {errorMessage !== null && (
-              <span
-                role="alert"
-                className="mt-8 block text-foreground-negative-primary"
-              >
-                {errorMessage}
-              </span>
-            )}
-          </>
-        }
         actions={
           <>
             <Button
@@ -85,7 +72,17 @@ export function LogoutMenuItem() {
             </Button>
           </>
         }
-      />
+      >
+        다시 로그인하면 저장한 정보와 대화를 그대로 볼 수 있어요.
+        {errorMessage !== null && (
+          <span
+            role="alert"
+            className="mt-8 block text-foreground-negative-primary"
+          >
+            {errorMessage}
+          </span>
+        )}
+      </Dialog>
     </>
   );
 }

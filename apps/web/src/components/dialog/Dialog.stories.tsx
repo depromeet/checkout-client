@@ -31,7 +31,6 @@ function DialogExample({
         open={isOpen}
         onOpenChange={setIsOpen}
         title={title}
-        description={description}
         actions={
           <>
             <Button
@@ -50,7 +49,9 @@ function DialogExample({
             </Button>
           </>
         }
-      />
+      >
+        {description}
+      </Dialog>
     </>
   );
 }

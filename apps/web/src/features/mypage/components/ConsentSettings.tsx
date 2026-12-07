@@ -87,18 +87,6 @@ export function ConsentSettings() {
         open={isDialogOpen}
         onOpenChange={setIsDialogOpen}
         title={action.dialogTitle}
-        description={
-          <span className="flex flex-col gap-8 pt-6">
-            {action.dialogDescription.map((line) => (
-              <span key={line} className="flex gap-10">
-                <span aria-hidden="true" className="w-dimension-12 text-center">
-                  •
-                </span>
-                <span className="min-w-0 flex-1">{line}</span>
-              </span>
-            ))}
-          </span>
-        }
         actions={
           <>
             <Button
@@ -113,7 +101,18 @@ export function ConsentSettings() {
             </Button>
           </>
         }
-      />
+      >
+        <span className="flex flex-col gap-8 pt-6">
+          {action.dialogDescription.map((line) => (
+            <span key={line} className="flex gap-10">
+              <span aria-hidden="true" className="w-dimension-12 text-center">
+                •
+              </span>
+              <span className="min-w-0 flex-1">{line}</span>
+            </span>
+          ))}
+        </span>
+      </Dialog>
     </div>
   );
 }
