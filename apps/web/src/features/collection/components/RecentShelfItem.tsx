@@ -26,7 +26,8 @@ export function RecentShelfItem({ item, className }: RecentShelfItemProps) {
           />
         </span>
       )}
-      {/* C-56. 진열용 썸네일 92×116과 대체 그래픽 높이 96은 시안 치수를 쓴다. */}
+      {/* ⚠️ C-56 예외: 진열대 / G안 한 줄 · 흘려쓰기 썸네일(92×116px) */}
+      {/* ⚠️ C-56 예외: 진열대 / G안 한 줄 · 흘려쓰기 대체 그래픽 높이(96px) */}
       {item.cardType === 'A' ? (
         <ItemThumbnail
           thumbnailUrl={item.thumbnailUrl}

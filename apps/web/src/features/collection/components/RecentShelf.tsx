@@ -17,7 +17,7 @@ interface RecentShelfProps {
 /** 선반 하나에 올리는 칸 수 */
 const SLOTS_PER_SHELF = 2;
 
-// ⚠️ C-56 예외: 시안 진열 칸 높이 176 은 크기 토큰에 없어 시안 값 그대로 쓴다
+// ⚠️ C-56 예외: 진열대 / G안 한 줄 · 흘려쓰기 진열 칸 높이(176px)
 const SLOT_CLASS =
   'flex h-[176px] min-w-0 flex-1 flex-col gap-6 overflow-hidden rounded-12 bg-bg px-10 pt-10 shadow-normal-small';
 

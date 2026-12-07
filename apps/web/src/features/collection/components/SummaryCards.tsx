@@ -31,7 +31,7 @@ export function SummaryCards({ summary, now }: SummaryCardsProps) {
   const { unconfirmed } = summary;
 
   return (
-    // C-56. 카드 높이와 두 칸 폭 비율은 대응 토큰이 없어 와이어프레임 치수를 쓴다.
+    // ⚠️ C-56 예외: Collection (1) 현황 카드 배치(높이 284px, 열 비율 176.5:144.5)
     <section
       aria-label="현황"
       className="grid h-[284px] grid-cols-[176.5fr_144.5fr] gap-12 px-20"
@@ -66,6 +66,7 @@ export function SummaryCards({ summary, now }: SummaryCardsProps) {
       </div>
       <div className="flex flex-col gap-12">
         {SECONDARY_CARDS.map((card) => (
+          // ⚠️ C-56 예외: Collection (1) 전체·북마크 카드 높이(134px)
           <div
             key={card.key}
             className={cn(CARD_CLASS, 'h-[134px]', card.colors)}
