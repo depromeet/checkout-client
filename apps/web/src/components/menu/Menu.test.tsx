@@ -15,7 +15,7 @@ describe('Menu · MenuItem', () => {
     render(
       <form onSubmit={onSubmit}>
         <Menu aria-label="더보기">
-          <MenuItem variant="default">새 대화 시작하기</MenuItem>
+          <MenuItem>새 대화 시작하기</MenuItem>
           <MenuItem variant="destructive" disabled onClick={onClick}>
             삭제
           </MenuItem>
@@ -34,12 +34,8 @@ describe('Menu · MenuItem', () => {
   it('aria-checked 를 준 칸은 골라진 상태로 읽힌다', () => {
     render(
       <Menu aria-label="정렬">
-        <MenuItem variant="default" aria-checked>
-          최신순
-        </MenuItem>
-        <MenuItem variant="default" aria-checked={false}>
-          오래된순
-        </MenuItem>
+        <MenuItem aria-checked>최신순</MenuItem>
+        <MenuItem aria-checked={false}>오래된순</MenuItem>
       </Menu>,
     );
 
@@ -52,11 +48,9 @@ describe('Menu · MenuItem', () => {
   it('위아래 화살표 · Home · End 로 꺼진 칸을 건너뛰며 포커스를 옮긴다', async () => {
     render(
       <Menu aria-label="정렬">
-        <MenuItem variant="default">최신순</MenuItem>
-        <MenuItem variant="default" disabled>
-          오래된순
-        </MenuItem>
-        <MenuItem variant="default">이름순</MenuItem>
+        <MenuItem>최신순</MenuItem>
+        <MenuItem disabled>오래된순</MenuItem>
+        <MenuItem>이름순</MenuItem>
         <MenuItem variant="destructive">삭제</MenuItem>
       </Menu>,
     );

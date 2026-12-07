@@ -11,7 +11,8 @@ import { cn } from '@/lib/cn';
 type DividerVariant = 'thick' | 'normal';
 
 interface DividerProps extends Omit<ComponentProps<'hr'>, 'children'> {
-  variant: DividerVariant;
+  /** 옛 시안 `Divider/Divider` 기본 변형 Variant=Normal */
+  variant?: DividerVariant;
 }
 
 const VARIANT_CLASS: Record<DividerVariant, string> = {
@@ -19,7 +20,11 @@ const VARIANT_CLASS: Record<DividerVariant, string> = {
   normal: 'border-0 border-t border-divider',
 };
 
-export function Divider({ variant, className, ...props }: DividerProps) {
+export function Divider({
+  variant = 'normal',
+  className,
+  ...props
+}: DividerProps) {
   return (
     <hr
       className={cn('shrink-0', VARIANT_CLASS[variant], className)}

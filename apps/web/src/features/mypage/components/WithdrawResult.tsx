@@ -52,7 +52,7 @@ export function WithdrawResult(props: WithdrawResultProps) {
         </div>
       </div>
       {props.variant === 'done' ? (
-        <Cta variant="single" safeArea={false}>
+        <Cta safeArea={false}>
           <Button variant="primary" size="large" onClick={props.onGoHome}>
             처음으로
           </Button>

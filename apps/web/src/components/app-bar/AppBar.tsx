@@ -15,7 +15,8 @@ import { cn } from '@/lib/cn';
 export type AppBarVariant = 'default' | 'center' | 'large';
 
 export interface AppBarProps extends ComponentProps<'header'> {
-  variant: AppBarVariant;
+  /** 시안 기본 변형 Type=Default */
+  variant?: AppBarVariant;
   /** 제목 왼쪽 — 뒤로 가기 버튼 자리 */
   leading?: ReactNode;
   /** 오른쪽 — 액션 버튼 자리(시안은 둘) */
@@ -35,7 +36,7 @@ const BAR_TITLE_CLASS: Record<Exclude<AppBarVariant, 'large'>, string> = {
 };
 
 export function AppBar({
-  variant,
+  variant = 'default',
   leading,
   trailing,
   className,

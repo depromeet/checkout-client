@@ -110,7 +110,6 @@ export function ConsentSettings() {
         open={isDialogOpen}
         onOpenChange={handleDialogOpenChange}
         variant="double"
-        align="left"
         title={action.dialogTitle}
         actions={
           <>

@@ -18,7 +18,7 @@ function ContentPlaceholder() {
 }
 
 const FOOTER = (
-  <Cta variant="single" safeArea>
+  <Cta safeArea>
     <Button variant="primary" size="large">
       확인
     </Button>

@@ -26,8 +26,10 @@ export type DialogAlign = 'left' | 'center';
 interface DialogBaseProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  variant: DialogVariant;
-  align: DialogAlign;
+  /** 시안 기본 변형 Type=Single */
+  variant?: DialogVariant;
+  /** 시안 기본 변형 Align=Left */
+  align?: DialogAlign;
   /** 본문(시안 "설명") — 제목 아래에 놓이고 창 설명(`aria-describedby`)이 된다 */
   children?: ReactNode;
   /** 시안 "콘텐츠 Slot" — 글 칸과 버튼 칸 사이 */
@@ -67,8 +69,8 @@ const ALIGN_CLASS: Record<DialogAlign, string> = {
 export function Dialog({
   open,
   onOpenChange,
-  variant,
-  align,
+  variant = 'single',
+  align = 'left',
   title,
   'aria-label': ariaLabel,
   children,

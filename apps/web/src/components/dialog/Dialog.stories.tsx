@@ -164,7 +164,6 @@ function DialogExample() {
         open={isOpen}
         onOpenChange={setIsOpen}
         variant="double"
-        align="left"
         title={BASE.title}
         actions={
           <>

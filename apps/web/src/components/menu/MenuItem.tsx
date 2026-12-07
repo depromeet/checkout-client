@@ -13,7 +13,8 @@ import { cn } from '@/lib/cn';
 export type MenuItemVariant = 'default' | 'destructive';
 
 export interface MenuItemProps extends ComponentProps<'button'> {
-  variant: MenuItemVariant;
+  /** 시안 기본 변형 Type=Default */
+  variant?: MenuItemVariant;
 }
 
 const VARIANT_CLASS: Record<MenuItemVariant, string> = {
@@ -22,7 +23,7 @@ const VARIANT_CLASS: Record<MenuItemVariant, string> = {
 };
 
 export function MenuItem({
-  variant,
+  variant = 'default',
   type = 'button',
   className,
   children,

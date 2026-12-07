@@ -14,7 +14,8 @@ import { cn } from '@/lib/cn';
 export type CtaVariant = 'single' | 'double' | 'vertical';
 
 export interface CtaProps extends ComponentProps<'div'> {
-  variant: CtaVariant;
+  /** 시안 기본 변형 Type=Single */
+  variant?: CtaVariant;
   /** 시안 Safe Area on-off — 켜면 아래에 기기 아래 안전 영역만큼 비운다 */
   safeArea: boolean;
 }
@@ -27,7 +28,7 @@ const VARIANT_CLASS: Record<CtaVariant, string> = {
 };
 
 export function Cta({
-  variant,
+  variant = 'single',
   safeArea,
   className,
   children,

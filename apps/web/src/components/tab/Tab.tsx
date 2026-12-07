@@ -29,7 +29,8 @@ export function useTabContext() {
 }
 
 export interface TabProps extends Omit<ComponentProps<'div'>, 'aria-label'> {
-  variant: TabVariant;
+  /** 시안 기본 변형 Type=Fixed */
+  variant?: TabVariant;
   /** 탭 묶음을 화면 낭독기가 읽을 이름 */
   'aria-label': string;
   /** 고른 탭의 `value` — 늘 칸 중 하나와 같아야 한다. 맞는 칸이 없으면 모든 칸이 `tabIndex=-1` 이라 키보드로 들어올 수 없다 */
@@ -43,7 +44,7 @@ const VARIANT_CLASS: Record<TabVariant, string> = {
 };
 
 export function Tab({
-  variant,
+  variant = 'fixed',
   value,
   onValueChange,
   className,

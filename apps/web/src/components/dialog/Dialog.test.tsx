@@ -23,8 +23,6 @@ describe('Dialog', () => {
       <Dialog
         open
         onOpenChange={vi.fn()}
-        variant="single"
-        align="left"
         title="새 대화를 시작할까요?"
         actions={
           <Button variant="primary" size="medium">
@@ -50,7 +48,6 @@ describe('Dialog', () => {
       <Dialog
         open
         onOpenChange={vi.fn()}
-        variant="single"
         align="center"
         aria-label="알림"
         actions={null}
@@ -69,7 +66,6 @@ describe('Dialog', () => {
         open
         onOpenChange={onOpenChange}
         variant="double"
-        align="left"
         title="로그아웃할까요?"
         actions={null}
       >
@@ -87,7 +83,6 @@ describe('Dialog', () => {
         open={false}
         onOpenChange={onOpenChange}
         variant="double"
-        align="left"
         title="로그아웃할까요?"
         actions={null}
       >
@@ -104,7 +99,6 @@ describe('Dialog', () => {
         open
         onOpenChange={onOpenChange}
         variant="vertical"
-        align="left"
         title="로그아웃할까요?"
         actions={null}
       >

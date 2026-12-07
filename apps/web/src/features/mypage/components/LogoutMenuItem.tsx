@@ -47,7 +47,6 @@ export function LogoutMenuItem() {
         open={isOpen}
         onOpenChange={handleOpenChange}
         variant="double"
-        align="left"
         title="로그아웃할까요?"
         actions={
           <>

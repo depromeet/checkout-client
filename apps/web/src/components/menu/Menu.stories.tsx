@@ -26,15 +26,9 @@ export const Default: Story = {
     style: { width: 200 },
     children: (
       <>
-        <MenuItem variant="default" aria-checked>
-          최신순
-        </MenuItem>
-        <MenuItem variant="default" aria-checked={false}>
-          오래된순
-        </MenuItem>
-        <MenuItem variant="default" aria-checked={false}>
-          이름순
-        </MenuItem>
+        <MenuItem aria-checked>최신순</MenuItem>
+        <MenuItem aria-checked={false}>오래된순</MenuItem>
+        <MenuItem aria-checked={false}>이름순</MenuItem>
         <MenuItem variant="destructive">삭제</MenuItem>
       </>
     ),
