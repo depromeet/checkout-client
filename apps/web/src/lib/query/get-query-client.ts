@@ -4,7 +4,8 @@ import { ApiError } from '@/lib/api/api-error';
 
 const MAX_RETRIES = 2;
 
-function makeQueryClient() {
+/** 새 QueryClient — 앱은 `getQueryClient` 를 쓰고, 시험은 캐시에 데이터를 심으려고 이것으로 하나씩 만든다(C-44) */
+export function makeQueryClient() {
   return new QueryClient({
     defaultOptions: {
       queries: {
