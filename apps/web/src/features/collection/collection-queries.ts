@@ -101,9 +101,9 @@ export const collectionQueries = {
     }),
 };
 
-/** 뮤테이션 키 — 같은 저장물의 북마크 요청을 뮤테이션 캐시에서 찾는다 */
+/** 뮤테이션 키 — 같은 저장물의 북마크 요청을 뮤테이션 캐시에서 찾는다. 앞부분은 팩토리 키 (C-23) */
 const bookmarkMutationKey = (itemId: number) =>
-  ['collection', 'bookmark', itemId] as const;
+  [...collectionQueries.all, 'bookmark', itemId] as const;
 
 // ── 캐시 고치기 ───────────────────────────────────────
 // 무엇으로 바꿀지는 `utils.ts` 의 순수 함수가 정하고, 여기서는 캐시에 잇기만 한다 (C-44)
@@ -212,7 +212,7 @@ export function useToggleBookmark(itemId: number) {
     mutationKey: bookmarkMutationKey(itemId),
     // 같은 저장물의 요청은 앞 요청의 응답을 받은 뒤 보낸다(S-5).
     // `nextBookmarkAction` 은 결과가 누른 순서대로 온다는 이 전제에 기댄다 — 지우면 되돌리기가 틀린다 (C-44)
-    scope: { id: `collection-bookmark-${itemId}` },
+    scope: { id: bookmarkMutationKey(itemId).join('-') },
     mutationFn: (bookmarked: boolean) => setItemBookmark(itemId, bookmarked),
     // `onMutate` 는 줄과 상관없이 바로 돈다 — 연달아 눌러도 화면은 바로 바뀐다
     onMutate: async (bookmarked): Promise<BookmarkPress> => {
