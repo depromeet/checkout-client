@@ -1,6 +1,6 @@
 /**
  * 디자인 시스템 시안(Depromeet19 Design System · 🧩 Components) `Checkbox` 세트를 따른다.
- * 변형: Size(Medium · Small) → `size`. Checked(Off · On · Indeterminate) · State(Default · Disabled)는 상태라 props 를 따로 만들지 않고(C-57)
+ * 변형: Size(Medium · Small) → `size`, 기본은 시안 기본 변형 Medium. Checked(Off · On · Indeterminate) · State(Default · Disabled)는 상태라 props 를 따로 만들지 않고(C-57)
  * 네이티브 체크박스의 `checked` · `defaultChecked` · `onChange` · `disabled` 를 그대로 받는다(C-58 · C-62). Indeterminate 만 HTML 속성이 없어 `indeterminate` 로 받는다.
  * 토큰: 상자 `dimension/20 · 16` · 반경 `checkbox/radius` · 상자와 글자 사이 `spacing/8`.
  * - Off: 바탕 `color/bg` · 테두리 `color/border-strong` / Disabled: 바탕 `color/disabled-bg` · 테두리 `color/border`
@@ -15,7 +15,8 @@ import { cn } from '@/lib/cn';
 type CheckboxSize = 'medium' | 'small';
 
 interface CheckboxProps extends Omit<ComponentProps<'input'>, 'type' | 'size'> {
-  size: CheckboxSize;
+  /** 시안 기본 변형 Size=Medium */
+  size?: CheckboxSize;
   /** 시안 Checked=Indeterminate — 일부만 골랐을 때. 켜져 있으면 `checked` 보다 먼저 보인다 */
   indeterminate?: boolean;
 }
@@ -46,7 +47,7 @@ const MARK_CLASS =
   'pointer-events-none absolute inset-0 m-auto hidden overflow-visible text-on-control';
 
 export function Checkbox({
-  size,
+  size = 'medium',
   indeterminate = false,
   ref,
   className,

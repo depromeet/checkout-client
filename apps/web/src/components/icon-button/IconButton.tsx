@@ -2,6 +2,7 @@
  * 시안 `Icon Button` (Depromeet19 Design System · 🧩 Components) 을 따른다.
  * 시안 속성은 같은 이름의 props 로(C-57): Size → `size`(Large 48 · Medium 40 · Small 32, 아이콘 24 · 20 · 16),
  * Type → `variant` — HTML `type` 속성과 겹쳐 이름을 바꿨다. Solid(검정) · Tonal · Outlined · White(회색 바탕 위) · Ghost.
+ * 기본값은 시안 세트의 기본 변형(Size=Large, Type=Solid) — 그 변형을 쓸 때는 props 를 적지 않는다.
  * State 는 props 가 아니라 브라우저 상태로: Pressed → `active:`, Disabled → `disabled`.
  * 아이콘은 컴포넌트로 받고 크기는 여기서 정한다(C-59). 글자가 없어 `aria-label` 이 필수다(C-42 · C-58).
  * 쓰는 토큰: 크기 `dimension/48 · 40 · 32` · `icon-button/radius(-small)`, 색 `color/action` · `color/on-action` · `color/fill-tonal` · `color/border`
@@ -20,8 +21,10 @@ export interface IconButtonProps extends Omit<
   ComponentProps<'button'>,
   'children' | 'aria-label'
 > {
-  variant: IconButtonVariant;
-  size: IconButtonSize;
+  /** 시안 기본 변형 Type=Solid */
+  variant?: IconButtonVariant;
+  /** 시안 기본 변형 Size=Large */
+  size?: IconButtonSize;
   icon: ComponentType<IconProps>;
   /** 아이콘만 보여서 화면 낭독기가 읽을 이름 (C-42) */
   'aria-label': string;
@@ -57,8 +60,8 @@ const ICON_SIZE_CLASS: Record<IconButtonSize, string> = {
 };
 
 export function IconButton({
-  variant,
-  size,
+  variant = 'solid',
+  size = 'large',
   icon: Icon,
   type = 'button',
   className,

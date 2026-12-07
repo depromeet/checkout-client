@@ -2,6 +2,7 @@
  * 시안 `Button` (Depromeet19 Design System · 🧩 Components) 을 따른다.
  * 시안 속성은 같은 이름의 props 로(C-57): Size → `size`(Large 56 · Medium 48 · Small 36),
  * Type → `variant` — HTML `type` 속성과 겹쳐 이름을 바꿨다. Primary(오렌지) · Action(검정) · Secondary · Outlined · Text · Negative(빨간 글씨 고스트).
+ * 기본값은 시안 세트의 기본 변형(Size=Large, Type=Primary) — 그 변형을 쓸 때는 props 를 적지 않는다.
  * State 는 props 가 아니라 브라우저 상태로: Pressed → `active:`, Disabled → `disabled`.
  * 쓰는 토큰: 크기 `button/height-*` · `button/padding-*` · `button/radius(-small)`, 색 `color/primary` · `color/action` · `color/fill-tonal` · `color/border`
  * · `color/text-strong` · `color/text-neutral` · `color/negative`, 눌림 `*-pressed` · `color/fill-pressed` · `color/negative-surface`, 꺼짐 `color/disabled-bg` · `color/disabled-fg`.
@@ -16,8 +17,10 @@ export type ButtonVariant =
 export type ButtonSize = 'large' | 'medium' | 'small';
 
 export interface ButtonProps extends ComponentProps<'button'> {
-  variant: ButtonVariant;
-  size: ButtonSize;
+  /** 시안 기본 변형 Type=Primary */
+  variant?: ButtonVariant;
+  /** 시안 기본 변형 Size=Large */
+  size?: ButtonSize;
 }
 
 const BASE_CLASS =
@@ -48,8 +51,8 @@ const SIZE_CLASS: Record<ButtonSize, string> = {
 };
 
 export function Button({
-  variant,
-  size,
+  variant = 'primary',
+  size = 'large',
   type = 'button',
   className,
   ...props
