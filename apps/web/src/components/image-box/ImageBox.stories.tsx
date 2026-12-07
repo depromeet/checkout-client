@@ -17,17 +17,7 @@ export const Ratio1To1: Story = {
   args: { ratio: '1:1' },
 };
 
-/** 시안 Ratio=4:3 */
-export const Ratio4To3: Story = {
-  args: { ratio: '4:3' },
-};
-
-/** 시안 Ratio=3:4 */
-export const Ratio3To4: Story = {
-  args: { ratio: '3:4' },
-};
-
-/** 시안 Ratio=16:9 */
-export const Ratio16To9: Story = {
-  args: { ratio: '16:9' },
+/** 시안 Ratio=3:2 */
+export const Ratio3To2: Story = {
+  args: { ratio: '3:2' },
 };

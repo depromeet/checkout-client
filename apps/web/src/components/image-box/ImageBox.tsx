@@ -1,6 +1,6 @@
 /**
  * 디자인 시스템 시안(Depromeet19 Design System · 🧩 Components) `Image Box` 세트를 따른다.
- * 변형: Ratio(1:1 · 4:3 · 3:4 · 16:9) → `ratio`. 시안 설명 "Image 레이어의 채우기를 이미지로 바꿔서 사용" 대로
+ * 변형: Ratio(1:1 · 3:2) → `ratio` — 2026-12-07 16:13 시안에서 4:3 · 3:4 · 16:9 가 빠지고 3:2 가 생겼다. 시안 설명 "Image 레이어의 채우기를 이미지로 바꿔서 사용" 대로
  * `src` 가 있으면 이미지로 채우고(`object-cover`), `null` 이면 시안 그대로 자리 표시(`Icon/image` Regular 24)를 보인다.
  * 폭은 쓰는 쪽이 `className` 으로 정하고, 높이는 비율이 정한다.
  * 토큰: 반경 `image/radius` · 바탕 `color/fill-tonal` · 아이콘 `color/text-assistive` · 아이콘 `dimension/24`.
@@ -12,7 +12,7 @@ import type { ComponentProps } from 'react';
 import { ImageIcon } from '@/components/icons/ImageIcon';
 import { cn } from '@/lib/cn';
 
-type ImageBoxRatio = '1:1' | '4:3' | '3:4' | '16:9';
+type ImageBoxRatio = '1:1' | '3:2';
 
 interface ImageBoxBaseProps extends Omit<ComponentProps<'div'>, 'children'> {
   ratio: ImageBoxRatio;
@@ -37,9 +37,7 @@ type ImageBoxProps = ImageBoxWithImageProps | ImageBoxEmptyProps;
 
 const RATIO_CLASS: Record<ImageBoxRatio, string> = {
   '1:1': 'aspect-square',
-  '4:3': 'aspect-4/3',
-  '3:4': 'aspect-3/4',
-  '16:9': 'aspect-video',
+  '3:2': 'aspect-3/2',
 };
 
 export function ImageBox({

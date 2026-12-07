@@ -21,7 +21,7 @@ describe('ImageBox', () => {
   });
 
   it('src 가 null 이면 이미지를 그리지 않는다', () => {
-    render(<ImageBox ratio="16:9" src={null} />);
+    render(<ImageBox ratio="3:2" src={null} />);
 
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
   });
