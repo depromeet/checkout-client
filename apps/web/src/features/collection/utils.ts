@@ -199,3 +199,46 @@ function confirmedBefore(requests: BookmarkRequest[]) {
   }
   return null;
 }
+
+// ── 컬렉션 탭 (대시보드) ──────────────────────────────
+
+/** 최근 담아둔 정보 진열 칸 수. 모양과 자리는 고정이다 (INSIGHT-03) */
+export const SHELF_SLOT_COUNT = 4;
+
+/** 진열 칸 하나 — 저장물이거나, 남는 칸의 대체 그래픽 */
+export type ShelfSlot =
+  { kind: 'item'; item: ItemCard } | { kind: 'filler'; position: number };
+
+/**
+ * 최근 저장순 저장물로 진열 칸 4개를 채운다. 모자라는 칸은 대체 그래픽이다.
+ * 대체 그래픽은 개수에 세지 않고 상세로 가지 않는다 (PRD 4-3 최근 저장한 정보 진열)
+ */
+export function fillShelfSlots(recent: ItemCard[]): ShelfSlot[] {
+  return Array.from({ length: SHELF_SLOT_COUNT }, (_, position) => {
+    const item = recent.at(position);
+    return item === undefined
+      ? { kind: 'filler', position }
+      : { kind: 'item', item };
+  });
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** 이 기기 시간대의 달력 날짜로 센 날 수. 자정을 넘기면 하루다 */
+function calendarDaysBetween(from: Date, to: Date) {
+  const fromDay = Date.UTC(from.getFullYear(), from.getMonth(), from.getDate());
+  const toDay = Date.UTC(to.getFullYear(), to.getMonth(), to.getDate());
+  return Math.round((toDay - fromDay) / DAY_MS);
+}
+
+/**
+ * 저장 시점 — "오늘 저장" · "어제 저장" · "3일 전 저장" (시안 목록 카드 Status Badge).
+ * 지금보다 뒤인 시각(기기 시계가 늦을 때)은 오늘로 본다.
+ * ⚠️ 시안에 4일 전까지만 있어 일주일 · 한 달이 넘을 때도 "N일 전"으로 둔다 — 디자인에 묻는다
+ */
+export function savedAgoLabel(savedAt: string, now: Date) {
+  const days = Math.max(0, calendarDaysBetween(new Date(savedAt), now));
+  if (days === 0) return '오늘 저장';
+  if (days === 1) return '어제 저장';
+  return `${days}일 전 저장`;
+}

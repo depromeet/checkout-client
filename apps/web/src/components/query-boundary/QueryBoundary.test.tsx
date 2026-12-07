@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { QueryBoundary } from '@/components/query-boundary/QueryBoundary';
+import type { QueryErrorRenderer } from '@/components/query-boundary/QueryErrorBoundary';
 import { ApiError } from '@/lib/api/api-error';
 import { makeQueryClient } from '@/lib/query/get-query-client';
 
@@ -25,10 +26,13 @@ function Nickname({ queryFn }: NicknameProps) {
   return <p>{data}</p>;
 }
 
-function renderBoundary(queryFn: () => Promise<string>) {
+function renderBoundary(
+  queryFn: () => Promise<string>,
+  renderError?: QueryErrorRenderer,
+) {
   render(
     <QueryClientProvider client={makeQueryClient()}>
-      <QueryBoundary fallback={<p>불러오는 중</p>}>
+      <QueryBoundary fallback={<p>불러오는 중</p>} renderError={renderError}>
         <Nickname queryFn={queryFn} />
       </QueryBoundary>
     </QueryClientProvider>,
@@ -62,6 +66,29 @@ describe('QueryBoundary', () => {
       screen.getByRole('button', { name: '다시 시도하기' }),
     );
 
+    expect(await screen.findByText('체크아웃')).toBeInTheDocument();
+    expect(queryFn).toHaveBeenCalledTimes(2);
+  });
+
+  it('화면별 오류 UI에 원래 오류와 다시 받는 함수를 넘긴다', async () => {
+    const queryFn = vi
+      .fn<() => Promise<string>>()
+      .mockRejectedValueOnce(FAILURE)
+      .mockResolvedValueOnce('체크아웃');
+    const renderError = vi.fn<QueryErrorRenderer>(({ retry }) => (
+      <button type="button" onClick={retry}>
+        다시 불러오기
+      </button>
+    ));
+    renderBoundary(queryFn, renderError);
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: '다시 불러오기' }),
+    );
+    expect(renderError).toHaveBeenLastCalledWith({
+      error: FAILURE,
+      retry: expect.any(Function),
+    });
     expect(await screen.findByText('체크아웃')).toBeInTheDocument();
     expect(queryFn).toHaveBeenCalledTimes(2);
   });
