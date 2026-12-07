@@ -1,5 +1,5 @@
 // 잡으려는 실패: 입력이 화면 값으로 올라가지 않는 것, 오류를 엉뚱한 칸에 보이거나 보이지 않는 것,
-// 메모가 200자를 넘어도 알리지 않는 것, 하루 한도를 다 써도 입력이 켜져 있는 것
+// 메모 글자 수를 서버와 다르게 세는 것, 메모가 200자를 넘어도 알리지 않는 것, 하루 한도를 다 써도 입력이 켜져 있는 것
 import { useState } from 'react';
 
 import { render, screen } from '@testing-library/react';
@@ -52,6 +52,12 @@ describe('SaveInputGroup', () => {
     expect(screen.getByRole('textbox', { name: '링크' })).toHaveValue(
       'https://brunch.co.kr/@example/123',
     );
+    expect(screen.getByText('7/200')).toBeInTheDocument();
+  });
+
+  it('메모 글자 수는 서버처럼 앞뒤 공백을 빼고 센다', () => {
+    render(<Harness initial={{ url: '', memo: '  주말에 볼 것  ' }} />);
+
     expect(screen.getByText('7/200')).toBeInTheDocument();
   });
 

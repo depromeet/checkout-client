@@ -3,13 +3,11 @@
  * 시트 제목 · '남은 횟수' · [링크 담기]는 시안에서 Bottom Sheet 의 머리 · 바닥이라 화면(#43)이 붙인다.
  * 버튼을 끌지는 `isSaveDisabled` 로 화면이 정한다.
  * 값은 화면이 쥔다(C-62) — 저장에 성공하면 비우고, 실패하면 그대로 둔다(PRD 4-1). 입력을 고치면 서버 오류(`error`)를 지우는 것도 화면이다.
- * ⚠️ 임시: 입력칸은 공용 `Textfield` · `Textarea` 로 그린다 — 시안의 오류 테두리(빨강) · 꺼진 바탕(회색)이 공용 컴포넌트에 없어
- * 오류는 아래 글자로만, 한도를 다 쓰면 입력만 끈다. 공용 입력칸을 시안에 맞추는 #33 에서 맞춘다.
+ * 오류는 공용 입력 칸의 `aria-invalid`(빨간 테두리) · `helper`(칸 아래 빨간 글자)로 보이고, 한도를 다 쓰면 입력을 끈다(꺼진 바탕).
+ * 메모 카운터는 서버처럼 앞뒤 공백을 뺀 수(`memoLength`)를 보인다 — 200자 넘음 오류와 같은 기준이다.
  */
-import { useId } from 'react';
-
-import { Textarea } from '@/components/textarea/Textarea';
-import { Textfield } from '@/components/textfield/Textfield';
+import { TextArea } from '@/components/text-area/TextArea';
+import { TextField } from '@/components/text-field/TextField';
 import type { ItemDailyLimit } from '@/features/import/api/import-card.schema';
 import type { SaveItemInput } from '@/features/import/import-api';
 import {
@@ -42,9 +40,6 @@ export function SaveInputGroup({
   error,
   save,
 }: SaveInputGroupProps) {
-  const urlErrorId = useId();
-  const memoErrorId = useId();
-
   const { exhausted } = saveLimitStatus(save);
   const urlError = error === null ? undefined : URL_ERROR[error];
   const memoError =
@@ -59,7 +54,7 @@ export function SaveInputGroup({
           {`하루에 ${save.limit}개까지 담아둘 수 있어요. 내일 다시 담아주세요.`}
         </p>
       )}
-      <Textfield
+      <TextField
         aria-label="링크"
         placeholder="담아둘 링크를 붙여넣어 주세요."
         value={value.url}
@@ -68,45 +63,22 @@ export function SaveInputGroup({
         }
         disabled={exhausted}
         aria-invalid={urlError !== undefined}
-        aria-describedby={urlError === undefined ? undefined : urlErrorId}
+        helper={urlError}
       />
-      <FieldError id={urlErrorId} message={urlError} />
-      <Textarea
+      <TextArea
         aria-label="메모"
         placeholder="내용을 입력해주세요"
-        rows={3}
         value={value.memo}
         onChange={(event) =>
           onValueChange({ ...value, memo: event.target.value })
         }
         disabled={exhausted}
         aria-invalid={memoError !== undefined}
-        aria-describedby={memoError === undefined ? undefined : memoErrorId}
-        trailing={
-          <span className="ml-auto typo-caption-1-regular text-gray-400">
-            {`${memoLength(value.memo)}/${MEMO_MAX_LENGTH}`}
-          </span>
-        }
+        helper={memoError}
+        showCounter
+        maxLength={MEMO_MAX_LENGTH}
+        count={memoLength(value.memo)}
       />
-      <FieldError id={memoErrorId} message={memoError} />
     </div>
-  );
-}
-
-interface FieldErrorProps {
-  id: string;
-  message: string | undefined;
-}
-
-/** 입력 칸 아래 빨간 글자 — 시안 `Caption 1/Regular` · `negative`(#ff4242). 바뀌면 화면 낭독기가 읽는다 */
-function FieldError({ id, message }: FieldErrorProps) {
-  return (
-    <p
-      id={id}
-      aria-live="polite"
-      className="typo-caption-1-regular text-foreground-negative-primary empty:hidden"
-    >
-      {message}
-    </p>
   );
 }
