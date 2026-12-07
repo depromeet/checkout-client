@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useEffectEvent } from 'react';
 
 import {
   infiniteQueryOptions,
@@ -199,13 +199,14 @@ function applyStatus(queryClient: QueryClient, status: ImportStatus) {
  *
  * 쿼리 캐시의 받음 알림을 구독한다(C-18) — 처음 그릴 때 · 다시 들어올 때 · StrictMode 에서는 돌지 않고 새 응답마다 한 번 돈다.
  * `onCompleted` 는 구독 콜백 안에서 불려 토스트 state 를 바꿔도 된다(효과 본문이 아니다).
- * `onCompleted` 는 다시 그려도 바뀌지 않는 함수(`setState` 등)를 넘긴다 — 바뀌면 그릴 때마다 구독을 끊고 다시 건다(동작은 같다).
+ * `onCompleted` 는 `useEffectEvent` 로 감싸 늘 최신 함수를 부른다 — 어떤 함수를 넘겨도 구독은 `queryClient` 가 바뀔 때만 다시 건다.
  * 직접 넣은 값(`setQueryData`, `manual`)은 서버 응답이 아니라 건너뛴다.
  * 확인할 ID 가 바뀌면 키도 바뀌어 해시 하나로 고를 수 없다 — 키 앞부분(`['import', 'status']`)으로 고른다.
  * 같은 응답을 두 번 반영해도 알림 · 다시 받기가 되풀이되지 않게 목록과 비교해 고른다(`statusChanges`)
  */
 export function useApplyImportStatus(onCompleted: (itemIds: number[]) => void) {
   const queryClient = useQueryClient();
+  const handleCompleted = useEffectEvent(onCompleted);
   useEffect(
     () =>
       queryClient.getQueryCache().subscribe((event) => {
@@ -217,9 +218,9 @@ export function useApplyImportStatus(onCompleted: (itemIds: number[]) => void) {
         );
         if (status === undefined) return;
         const completed = applyStatus(queryClient, status);
-        if (completed.length > 0) onCompleted(completed);
+        if (completed.length > 0) handleCompleted(completed);
       }),
-    [queryClient, onCompleted],
+    [queryClient],
   );
 }
 
