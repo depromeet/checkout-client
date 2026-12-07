@@ -18,6 +18,8 @@ export interface RequestOptions {
   signal?: AbortSignal;
   /** 응답을 기다릴 최대 시간(ms) */
   timeoutMs?: number;
+  /** 참이면 페이지를 떠나도 요청을 끝까지 보낸다 — 새 탭을 연 뒤 보내는 기록용 요청 */
+  keepalive?: boolean;
 }
 
 const DEFAULT_TIMEOUT_MS = 10_000;
@@ -115,7 +117,7 @@ function buildHeaders(body: unknown, accessToken: string | null) {
 async function send(
   method: Method,
   url: string,
-  { body, signal, timeoutMs = DEFAULT_TIMEOUT_MS }: RequestOptions,
+  { body, signal, timeoutMs = DEFAULT_TIMEOUT_MS, keepalive }: RequestOptions,
   accessToken: string | null,
 ): Promise<RawResponse> {
   const timeout = withTimeout(signal, timeoutMs);
@@ -125,6 +127,7 @@ async function send(
       headers: buildHeaders(body, accessToken),
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: timeout.signal,
+      keepalive,
     });
     const parsedBody = parseBody(await response.text());
     if (!response.ok)

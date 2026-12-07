@@ -1,0 +1,262 @@
+import {
+  type InfiniteData,
+  type QueryClient,
+  skipToken,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
+
+import type { CurrentChatPage } from '@/features/chat/api/get-current-chat.schema';
+import type { MessageResult } from '@/features/chat/api/get-message.schema';
+import type { SendMessageResult } from '@/features/chat/api/send-message.schema';
+import {
+  getCurrentChat,
+  getMessage,
+  openItem,
+  retryMessage,
+  sendMessage,
+  startNewChat,
+} from '@/features/chat/chat-api';
+import {
+  appendSentMessages,
+  flattenMessages,
+  hasPollAttemptsLeft,
+  hasQuestionAfter,
+  isLastPollAttempt,
+  isUnknownOutcome,
+  lastMessageId,
+  pollAttempts,
+  replaceMessageIn,
+} from '@/features/chat/utils';
+import { ApiError } from '@/lib/api/api-error';
+
+// 채팅 쿼리 · 뮤테이션 훅 — 서버 호출은 chat-api.ts, 판단 · 캐시 바꾸기 규칙은 utils.ts 에 있다.
+// 여기는 쿼리 키, 다시 부르는 간격, 받은 값을 대화 캐시에 넣는 일만 한다.
+
+/** 답변을 기다리는 동안 C-3 을 다시 부르는 간격. 스펙은 "2~3초마다" */
+export const ANSWER_POLL_INTERVAL_MS = 2_000;
+
+/**
+ * 답변을 기다리는 최대 시간. 서버는 30초가 지나면 C-1 · C-3 을 읽는 순간 FAILED 로 준다 —
+ * 그래도 못 받으면(연결이 계속 끊김) 여기서 멈추고 대화를 다시 받는다. 서버 제안 35~40초 (서버 답변 12/2 3번)
+ */
+export const ANSWER_POLL_LIMIT_MS = 40_000;
+const ANSWER_POLL_MAX_ATTEMPTS = ANSWER_POLL_LIMIT_MS / ANSWER_POLL_INTERVAL_MS;
+
+export const chatKeys = {
+  all: ['chat'] as const,
+  current: () => ['chat', 'current'] as const,
+  /** 기다릴 답변이 없으면 null — 그때 쿼리는 꺼져 있다 */
+  message: (messageId: number | null) =>
+    ['chat', 'message', messageId] as const,
+};
+
+/** C-1 의 `before`. 첫 쪽(가장 최근)은 null */
+type ChatPageParam = number | null;
+const LATEST_PAGE: ChatPageParam = null;
+
+type ChatData = InfiniteData<CurrentChatPage, ChatPageParam>;
+
+// ── 대화 캐시 ─────────────────────────────────────────
+
+function replaceMessage(queryClient: QueryClient, result: MessageResult) {
+  queryClient.setQueryData<ChatData>(chatKeys.current(), (data) =>
+    replaceMessageIn(data, result),
+  );
+}
+
+function appendSent(queryClient: QueryClient, result: SendMessageResult) {
+  queryClient.setQueryData<ChatData>(chatKeys.current(), (data) =>
+    appendSentMessages(data, result),
+  );
+}
+
+function refetchChat(queryClient: QueryClient) {
+  return queryClient.invalidateQueries({ queryKey: chatKeys.current() });
+}
+
+function cachedMessages(queryClient: QueryClient) {
+  const data = queryClient.getQueryData<ChatData>(chatKeys.current());
+  return data === undefined ? [] : flattenMessages(data.pages);
+}
+
+// ── 조회 ─────────────────────────────────────────────
+
+/** C-1 채팅 화면 불러오기. 첫 쪽이 가장 최근, `fetchNextPage` 가 더 앞의 메시지를 받는다 */
+export function useCurrentChat() {
+  return useInfiniteQuery({
+    queryKey: chatKeys.current(),
+    queryFn: ({ pageParam, signal }) =>
+      getCurrentChat({ before: pageParam, signal }),
+    initialPageParam: LATEST_PAGE,
+    getNextPageParam: (page) => {
+      const [oldest] = page.messages;
+      return page.hasMore && oldest !== undefined ? oldest.id : null;
+    },
+  });
+}
+
+interface PollAnswerContext {
+  client: QueryClient;
+  queryKey: ReturnType<typeof chatKeys.message>;
+  signal: AbortSignal;
+}
+
+/**
+ * 만드는 중인 답변을 한 번 불러온다. 끝났으면 대화 캐시의 그 자리에 넣는다 — 그러면 화면이 넘기는 id 가 null 이 되어 다시 부르기가 꺼진다.
+ * 404(다른 곳에서 대화를 비움)이거나 상한의 마지막 시도면 대화를 다시 받아 서버 판정(30초 FAILED)을 가져온다
+ */
+async function pollAnswer(
+  messageId: number,
+  { client, queryKey, signal }: PollAnswerContext,
+) {
+  const isLastAttempt = isLastPollAttempt(
+    pollAttempts(client.getQueryState(queryKey)),
+    ANSWER_POLL_MAX_ATTEMPTS,
+  );
+  const result = await getMessage(messageId, signal).catch((error: unknown) => {
+    if (isLastAttempt || (error instanceof ApiError && error.status === 404))
+      void refetchChat(client);
+    throw error;
+  });
+  if (result.message.status !== 'GENERATING') replaceMessage(client, result);
+  else if (isLastAttempt) void refetchChat(client);
+  return result;
+}
+
+/**
+ * C-3 답변 하나 다시 불러오기. 만드는 중인 답변의 id 를 넘기면 끝날 때까지 다시 부른다.
+ * 다시 들어왔을 때 마지막 답변이 GENERATING 이어도 같은 방법으로 이어 받는다 (W-04-1).
+ * 기다릴 답변이 없으면 `null` 을 넘긴다.
+ */
+export function useAnswerPolling(messageId: number | null) {
+  return useQuery({
+    queryKey: chatKeys.message(messageId),
+    queryFn:
+      messageId === null
+        ? skipToken
+        : ({ client, queryKey, signal }) =>
+            pollAnswer(messageId, { client, queryKey, signal }),
+    // 상한까지 다시 부른다. 응답값으로 멈추면 첫 응답이 실패했을 때 다시 부르지 않으므로, 끝난 답변은 위의 id(null 이면 꺼짐)로 멈춘다
+    refetchInterval: (query) =>
+      hasPollAttemptsLeft(pollAttempts(query.state), ANSWER_POLL_MAX_ATTEMPTS)
+        ? ANSWER_POLL_INTERVAL_MS
+        : false,
+    // 실패해도 2초 뒤 다음 부르기가 이어진다 — 앱 기본 재시도까지 받으면 상한(20번 ≈ 40초)이 재시도 시간만큼 늘고,
+    // 마지막 시도에서 대화 다시 받기가 재시도마다 겹친다(시도 횟수는 재시도가 끝나야 오른다)
+    retry: false,
+    // 기다리는 동안은 늘 서버 값을 본다
+    staleTime: 0,
+    gcTime: 0,
+  });
+}
+
+// ── 변경 ─────────────────────────────────────────────
+
+/**
+ * 응답을 못 받아 질문이 저장됐는지 모를 때, C-1 로 확인해 보니 저장되지 않았다.
+ * 이때만 같은 질문을 다시 보내도 된다 — 확인 없이 다시 보내면 같은 질문이 두 번 생긴다 (서버 답변 12/2 2번)
+ */
+export class QuestionNotSentError extends Error {
+  readonly content: string;
+
+  constructor(content: string, cause: unknown) {
+    super('질문을 보내지 못했어요.', { cause });
+    this.name = 'QuestionNotSentError';
+    this.content = content;
+  }
+}
+
+type SendOutcome =
+  | { kind: 'sent'; result: SendMessageResult }
+  /** 응답은 못 받았지만 서버에 저장돼 있었다 — 대화 캐시는 이미 서버 상태다 */
+  | { kind: 'synced' };
+
+/**
+ * 질문을 보낸다. 응답을 못 받았으면(저장 여부를 모름) C-1 을 다시 받아,
+ * 저장됐으면 `synced`, 저장 안 됐으면 `QuestionNotSentError` 로 끝난다.
+ * C-1 마저 못 받으면 원래 에러 그대로다 — 저장 여부를 모르니 화면은 다시 보내지 말고 대화를 다시 받게 한다.
+ */
+async function sendQuestionWithRecovery(
+  client: QueryClient,
+  content: string,
+): Promise<SendOutcome> {
+  const question = content.trim();
+  const lastIdBefore = lastMessageId(cachedMessages(client));
+  try {
+    return { kind: 'sent', result: await sendMessage(question) };
+  } catch (error) {
+    if (
+      !isUnknownOutcome(error) ||
+      client.getQueryState(chatKeys.current()) === undefined
+    )
+      throw error;
+    try {
+      await client.refetchQueries(
+        { queryKey: chatKeys.current() },
+        { throwOnError: true },
+      );
+    } catch {
+      throw error;
+    }
+    if (hasQuestionAfter(cachedMessages(client), lastIdBefore))
+      return { kind: 'synced' };
+    throw new QuestionNotSentError(question, error);
+  }
+}
+
+/**
+ * C-2 질문 보내기. 받은 질문과 답변(보통 GENERATING)을 대화 끝에 붙인다.
+ * 하루 한도를 넘어도 에러가 아니라 답변이 FAILED + LIMIT_EXCEEDED 로 온다.
+ */
+export function useSendQuestion() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (content: string, { client }) =>
+      sendQuestionWithRecovery(client, content),
+    onSuccess: (outcome) => {
+      if (outcome.kind === 'sent') appendSent(queryClient, outcome.result);
+    },
+    // 서버가 막았으면(만드는 중 · 저장물 0개 · 동의 필요) 화면이 모르는 상태가 있다 — 다시 받아 맞춘다.
+    // QuestionNotSentError 는 방금 확인해 대화가 이미 최신이다. 실패 안내는 화면이 mutation 의 error 로 그린다
+    onError: (error) => {
+      if (!(error instanceof QuestionNotSentError))
+        void refetchChat(queryClient);
+    },
+  });
+}
+
+/** C-4 다시 묻기. 실패한 답변 id 로 부르고, 그 답변이 같은 자리에서 GENERATING 으로 돌아간다 */
+export function useRetryAnswer() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: retryMessage,
+    onSuccess: (result) => replaceMessage(queryClient, result),
+    // 404(지금 대화의 메시지가 아님) · 409(다시 물을 수 없음)는 화면이 옛 대화를 보고 있다는 뜻이다
+    onError: () => refetchChat(queryClient),
+  });
+}
+
+/** C-5 새 대화 시작하기. 지금 대화를 비운다 — 비운 대화는 다시 볼 수 없다 */
+export function useStartNewChat() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: startNewChat,
+    onSuccess: async () => {
+      queryClient.removeQueries({ queryKey: chatKeys.all, type: 'inactive' });
+      await refetchChat(queryClient);
+    },
+    // 409(답변을 만드는 중)면 화면이 모르는 답변이 있다 — 다시 받아 맞춘다
+    onError: () => refetchChat(queryClient),
+  });
+}
+
+/**
+ * S-4 원문 열기. 관련 저장물을 새 탭으로 연 뒤 보내 저장물을 확인으로 바꾼다 (CHAT-02 · INSIGHT-02).
+ * 실패해도 원문은 이미 열려 있어 화면에 알리지 않는다 — 드물게 확인으로 바뀌지 않을 수 있다 (스펙 S-4 · PRD 4-3 제약)
+ */
+export function useOpenOriginal() {
+  return useMutation({ mutationFn: openItem });
+}
