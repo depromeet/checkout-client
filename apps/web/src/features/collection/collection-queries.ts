@@ -22,6 +22,7 @@ import {
   updateItemMemo,
 } from '@/features/collection/collection-api';
 import {
+  type BookmarkAction,
   type BookmarkEvent,
   type BookmarkQueue,
   type ItemListData,
@@ -167,8 +168,9 @@ function bookmarkQueuesOf(queryClient: QueryClient) {
  * 연달아 눌렀을 때 언제 무엇으로 되돌릴지는 `nextBookmarkQueue` 가 정한다.
  * 실패 토스트("북마크하지 못했어요." / "북마크를 해제하지 못했어요.")는 화면이 `onError` 로 띄운다.
  *
- * 북마크 목록은 응답을 받은 뒤 고친다 — 끄면 그 카드를 바로 빼고(디자인 · 서버 논의 12/7),
- * 켜면 어디에 끼울지 웹이 알 수 없어 다시 받는다
+ * 북마크 목록은 이 저장물의 마지막 결과를 받은 뒤 한 번 고친다 — 최종이 꺼짐이면 그 카드를 빼고
+ * (디자인 · 서버 논의 12/7), 켜짐이면 어디에 끼울지 웹이 알 수 없어 다시 받는다.
+ * 중간 결과에서 고치면 뒤 요청이 아직 안 끝나 서버와 다른 목록을 받거나 꺼진 카드가 남는다
  */
 export function useToggleBookmark(itemId: number) {
   const queryClient = useQueryClient();
@@ -203,30 +205,40 @@ export function useToggleBookmark(itemId: number) {
       setBookmarked(queryClient, itemId, bookmarked);
     },
     onSuccess: (_data, bookmarked) => {
-      dispatch({ type: 'success', bookmarked });
-      if (bookmarked) {
-        void queryClient.invalidateQueries({
-          queryKey: collectionKeys.list('BOOKMARKED'),
-        });
-        return;
-      }
-      // 응답을 기다리는 사이 다시 켰으면 빼지 않는다 — 뒤 요청이 켜진 상태로 끝난다
-      if (cachedBookmarked(queryClient, itemId) === false) {
-        queryClient.setQueryData<ItemListData>(
-          collectionKeys.list('BOOKMARKED'),
-          (data) => (data === undefined ? data : removeListItem(data, itemId)),
-        );
-      }
+      applyBookmarkAction(
+        queryClient,
+        itemId,
+        dispatch({ type: 'success', bookmarked }),
+      );
     },
     onError: () => {
-      const action = dispatch({ type: 'failure' });
-      if (action.type === 'revert') {
-        setBookmarked(queryClient, itemId, action.bookmarked);
-      } else if (action.type === 'refetch') {
-        void queryClient.invalidateQueries({ queryKey: collectionKeys.all });
-      }
+      applyBookmarkAction(queryClient, itemId, dispatch({ type: 'failure' }));
     },
   });
+}
+
+/** `nextBookmarkQueue` 가 돌려준 할 일을 캐시에 반영한다 */
+function applyBookmarkAction(
+  queryClient: QueryClient,
+  itemId: number,
+  action: BookmarkAction,
+) {
+  if (action.type === 'none') return;
+  if (action.type === 'refetch') {
+    void queryClient.invalidateQueries({ queryKey: collectionKeys.all });
+    return;
+  }
+  if (action.revert) setBookmarked(queryClient, itemId, action.bookmarked);
+  if (action.bookmarked) {
+    void queryClient.invalidateQueries({
+      queryKey: collectionKeys.list('BOOKMARKED'),
+    });
+    return;
+  }
+  queryClient.setQueryData<ItemListData>(
+    collectionKeys.list('BOOKMARKED'),
+    (data) => (data === undefined ? data : removeListItem(data, itemId)),
+  );
 }
 
 /**

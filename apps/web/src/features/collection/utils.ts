@@ -138,9 +138,15 @@ export type BookmarkEvent =
   | { type: 'success'; bookmarked: boolean }
   | { type: 'failure' };
 
+/**
+ * 캐시에 할 일. 줄이 비는 때(마지막 결과)만 `none` 이 아니다.
+ * `settle` — 최종 상태가 정해졌다. 북마크 목록은 이때 한 번만 정리한다(꺼짐이면 빼고, 켜짐이면 다시 받는다).
+ * 앞 결과마다 정리하면 뒤 요청이 아직 안 끝나 캐시와 서버가 다른 때에 목록을 고치게 된다.
+ * `revert` 가 true 면 마지막 요청이 실패한 것이라, 정리 전에 카드 값 · 개수를 `bookmarked` 로 되돌린다
+ */
 export type BookmarkAction =
   | { type: 'none' }
-  | { type: 'revert'; bookmarked: boolean }
+  | { type: 'settle'; bookmarked: boolean; revert: boolean }
   | { type: 'refetch' };
 
 /**
@@ -172,9 +178,16 @@ export function nextBookmarkQueue(
         : queue.confirmed;
   const next = pending > 0 ? { confirmed, pending } : undefined;
 
-  if (event.type === 'success' || pending > 0) {
-    return { queue: next, action: { type: 'none' } };
+  if (pending > 0) return { queue: next, action: { type: 'none' } };
+  if (event.type === 'success') {
+    return {
+      queue: next,
+      action: { type: 'settle', bookmarked: event.bookmarked, revert: false },
+    };
   }
   if (confirmed === null) return { queue: next, action: { type: 'refetch' } };
-  return { queue: next, action: { type: 'revert', bookmarked: confirmed } };
+  return {
+    queue: next,
+    action: { type: 'settle', bookmarked: confirmed, revert: true },
+  };
 }
