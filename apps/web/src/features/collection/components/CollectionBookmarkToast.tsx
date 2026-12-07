@@ -13,20 +13,31 @@ interface BookmarkFailure {
   message: string;
 }
 
-export function CollectionBookmarkToast({ itemId }: { itemId?: number }) {
+export function CollectionBookmarkToast() {
   const client = useQueryClient();
   const [failure, setFailure] = useState<BookmarkFailure | null>(null);
 
   useEffect(() => {
-    const mutationKey =
-      itemId === undefined
-        ? COLLECTION_BOOKMARK_MUTATION_KEY
-        : [...COLLECTION_BOOKMARK_MUTATION_KEY, itemId];
-
-    // 연타하면 mutate의 개별 콜백은 최신 요청만 받으므로 각 실패를 캐시에서 구독한다.
-    return client.getMutationCache().subscribe((event) => {
+    const cache = client.getMutationCache();
+    return cache.subscribe((event) => {
       if (event.type !== 'updated' || event.action.type !== 'error') return;
-      if (!matchMutation({ mutationKey }, event.mutation)) return;
+      if (
+        !matchMutation(
+          { mutationKey: COLLECTION_BOOKMARK_MUTATION_KEY },
+          event.mutation,
+        )
+      )
+        return;
+      const { mutationKey } = event.mutation.options;
+      if (mutationKey === undefined) return;
+
+      // 북마크 상태는 같은 저장물의 마지막 요청이 끝날 때 정리된다.
+      const pending = cache.find({
+        mutationKey,
+        exact: true,
+        status: 'pending',
+      });
+      if (pending !== undefined) return;
 
       setFailure({
         message:
@@ -35,7 +46,7 @@ export function CollectionBookmarkToast({ itemId }: { itemId?: number }) {
             : '북마크를 해제하지 못했어요.',
       });
     });
-  }, [client, itemId]);
+  }, [client]);
 
   useEffect(() => {
     if (failure === null) return;
@@ -48,9 +59,7 @@ export function CollectionBookmarkToast({ itemId }: { itemId?: number }) {
 
   return failure === null ? null : (
     <div className="pointer-events-none fixed inset-x-0 bottom-24 z-10 mx-auto max-w-md px-20">
-      <Toast variant="cautionary" className="bg-action">
-        {failure.message}
-      </Toast>
+      <Toast status="negative">{failure.message}</Toast>
     </div>
   );
 }
