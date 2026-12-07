@@ -292,13 +292,21 @@ describe('POST /auth/refresh', () => {
     expect(sessionCookieOf(response).value).toBe('1');
   });
 
-  it('쿠키가 없으면 서버에 묻지 않고 401', async () => {
+  it('리프레시 쿠키가 없으면 서버에 묻지 않고 401 이고, 남은 로그인됨 표시도 지운다', async () => {
     const response = await refresh(
-      request('/auth/refresh', { method: 'POST', origin: ORIGIN }),
+      request('/auth/refresh', {
+        method: 'POST',
+        cookie: 'checkout_session=1',
+        origin: ORIGIN,
+      }),
     );
 
     expect(response.status).toBe(401);
     expect(fetchMock).not.toHaveBeenCalled();
+    expect(sessionCookieOf(response)).toMatchObject({
+      value: '',
+      attributes: expect.arrayContaining(['Max-Age=0', 'Path=/']),
+    });
   });
 
   it('서버가 쓸 수 없는 토큰이라고 하면 401 을 넘기고 쿠키를 지운다', async () => {
