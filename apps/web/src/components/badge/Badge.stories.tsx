@@ -253,13 +253,13 @@ export const XlargeOutlinedNegative: Story = {
 };
 
 /**
- * 시안 "앞 아이콘 on" — 세트에 아이콘이 켜진 칸이 없어 아이콘 자리만 보인다(아이콘 대기 · 크기 미정)
+ * 시안 "앞 아이콘 on" — 세트의 아이콘 자리(`Leading Icon`, 기본은 자리표시 아이콘)를 켠 모양. 크기는 Badge 가 Size 따라 정한다
  */
-export const WithLeading: Story = {
+export const WithIcon: Story = {
   args: {
     size: 'large',
     variant: 'solid',
     color: 'primary',
-    leading: <PlaceholderIcon className="size-dimension-16" />,
+    icon: PlaceholderIcon,
   },
 };
