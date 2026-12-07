@@ -40,6 +40,7 @@ import { PencilSimpleIcon } from '@/components/icons/PencilSimpleIcon';
 import { PlaceholderIcon } from '@/components/icons/PlaceholderIcon';
 import { PlusIcon } from '@/components/icons/PlusIcon';
 import { PushPinIcon } from '@/components/icons/PushPinIcon';
+import { RefreshIcon } from '@/components/icons/RefreshIcon';
 import { ShareNetworkIcon } from '@/components/icons/ShareNetworkIcon';
 import { SignOutIcon } from '@/components/icons/SignOutIcon';
 import { SlidersHorizontalIcon } from '@/components/icons/SlidersHorizontalIcon';
@@ -93,6 +94,7 @@ const ICONS: Record<string, ComponentType<FillIconProps>> = {
   PencilSimpleIcon,
   PlusIcon,
   PushPinIcon,
+  RefreshIcon,
   ShareNetworkIcon,
   SignOutIcon,
   SlidersHorizontalIcon,

@@ -32,6 +32,8 @@ export default defineConfig({
         plugins: [
           storybookTest({ configDir: path.join(dirname, '.storybook') }),
         ],
+        // 조회 캐시를 쓰는 지연 로드 스토리가 실행 중 브라우저를 다시 띄우지 않게 한다.
+        optimizeDeps: { include: ['@tanstack/react-query'] },
         test: {
           name: 'storybook',
           browser: {

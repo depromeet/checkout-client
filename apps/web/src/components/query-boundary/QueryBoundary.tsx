@@ -11,7 +11,10 @@ import { Suspense, useSyncExternalStore } from 'react';
 
 import { QueryErrorResetBoundary } from '@tanstack/react-query';
 
-import { QueryErrorBoundary } from '@/components/query-boundary/QueryErrorBoundary';
+import {
+  QueryErrorBoundary,
+  type QueryErrorRenderer,
+} from '@/components/query-boundary/QueryErrorBoundary';
 
 // 구독할 바깥 값이 없다 — 서버 · 브라우저 스냅숏 차이만 쓴다
 const subscribe = () => () => {};
@@ -19,10 +22,16 @@ const subscribe = () => () => {};
 interface QueryBoundaryProps {
   /** 불러오는 동안 그 영역 자리를 지키는 모양 */
   fallback: ReactNode;
+  /** 조회에 실패했을 때 보여 줄 화면과 경계가 제공하는 재시도 동작 */
+  renderError?: QueryErrorRenderer;
   children: ReactNode;
 }
 
-export function QueryBoundary({ fallback, children }: QueryBoundaryProps) {
+export function QueryBoundary({
+  fallback,
+  renderError,
+  children,
+}: QueryBoundaryProps) {
   const isBrowser = useSyncExternalStore(
     subscribe,
     () => true,
@@ -32,7 +41,7 @@ export function QueryBoundary({ fallback, children }: QueryBoundaryProps) {
   return (
     <QueryErrorResetBoundary>
       {({ reset }) => (
-        <QueryErrorBoundary onReset={reset}>
+        <QueryErrorBoundary onReset={reset} renderError={renderError}>
           <Suspense fallback={fallback}>
             {isBrowser ? children : fallback}
           </Suspense>

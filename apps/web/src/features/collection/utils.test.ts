@@ -1,4 +1,5 @@
 // 잡으려는 실패: 북마크를 연달아 누르다 실패하면 화면이 서버와 다른 상태로 남거나, 북마크 개수가 틀어짐
+// 최근 담아둔 정보의 칸 수·순서와 자정 기준 저장 시점을 확인한다.
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 
@@ -11,9 +12,11 @@ import {
   type BookmarkRequest,
   type ItemListData,
   bookmarkCountDelta,
+  fillShelfSlots,
   findBookmarked,
   isFirstBookmarkPress,
   nextBookmarkAction,
+  savedAgoLabel,
   shiftListCount,
 } from '@/features/collection/utils';
 
@@ -226,5 +229,64 @@ describe('findBookmarked', () => {
     expect(findBookmarked(1, undefined, summary, [list])).toBe(true);
     expect(findBookmarked(1, undefined, undefined, [list])).toBe(false);
     expect(findBookmarked(2, undefined, summary, [list])).toBeNull();
+  });
+});
+
+// ── 컬렉션 탭 (대시보드) ──────────────────────────────
+
+describe('fillShelfSlots', () => {
+  const card = (itemId: number) =>
+    itemCardSchema.parse({ ...cardInput, itemId });
+
+  it('저장물이 4개면 받은 순서대로 4칸을 채운다', () => {
+    const slots = fillShelfSlots([card(4), card(3), card(2), card(1)]);
+
+    expect(
+      slots.map((slot) => (slot.kind === 'item' ? slot.item.itemId : null)),
+    ).toEqual([4, 3, 2, 1]);
+  });
+
+  it('저장물이 모자라면 남는 칸을 대체 그래픽으로 채워 4칸을 지킨다', () => {
+    const slots = fillShelfSlots([card(7), card(6)]);
+
+    expect(slots.map((slot) => slot.kind)).toEqual([
+      'item',
+      'item',
+      'filler',
+      'filler',
+    ]);
+  });
+
+  it('저장물이 0개면 4칸 모두 대체 그래픽이다', () => {
+    expect(fillShelfSlots([]).map((slot) => slot.kind)).toEqual([
+      'filler',
+      'filler',
+      'filler',
+      'filler',
+    ]);
+  });
+});
+
+describe('savedAgoLabel', () => {
+  // 시각은 이 기기 시간대로 만든다 — 어느 시간대에서 돌려도 같은 달력 날짜가 되게
+  const now = new Date(2026, 11, 7, 9, 0);
+  const at = (...args: [number, number, number, number, number]) =>
+    new Date(...args).toISOString();
+
+  it('같은 날이면 오늘', () => {
+    expect(savedAgoLabel(at(2026, 11, 7, 0, 5), now)).toBe('오늘 저장');
+  });
+
+  it('24시간이 안 지났어도 자정을 넘겼으면 어제', () => {
+    expect(savedAgoLabel(at(2026, 11, 6, 23, 50), now)).toBe('어제 저장');
+  });
+
+  it('그보다 전이면 며칠 전인지 센다', () => {
+    expect(savedAgoLabel(at(2026, 11, 4, 12, 0), now)).toBe('3일 전 저장');
+    expect(savedAgoLabel(at(2026, 10, 30, 12, 0), now)).toBe('7일 전 저장');
+  });
+
+  it('지금보다 뒤인 시각은 오늘로 본다', () => {
+    expect(savedAgoLabel(at(2026, 11, 8, 1, 0), now)).toBe('오늘 저장');
   });
 });
