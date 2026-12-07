@@ -49,4 +49,23 @@ describe('ImageBox', () => {
 
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
   });
+
+  it('http · https · 경로가 아닌 주소는 그리지 않고, 그린 이미지는 우리 페이지 주소를 넘기지 않는다', () => {
+    const { rerender } = render(
+      <ImageBox src="javascript:alert(1)" alt="썸네일" sizes="50vw" />,
+    );
+    expect(screen.queryByRole('img')).not.toBeInTheDocument();
+
+    rerender(
+      <ImageBox
+        src="https://example.com/thumbnail.png"
+        alt="썸네일"
+        sizes="50vw"
+      />,
+    );
+    expect(screen.getByRole('img', { name: '썸네일' })).toHaveAttribute(
+      'referrerpolicy',
+      'no-referrer',
+    );
+  });
 });
