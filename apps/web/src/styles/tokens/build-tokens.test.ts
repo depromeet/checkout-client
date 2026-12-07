@@ -381,6 +381,18 @@ describe('buildTokensCss — Brand · Component', () => {
     ).toThrow('button/bg');
   });
 
+  it('Color/Action 처럼 대문자로 시작해도 만들어진 이름이 --color- 라 멈추지 않는다', () => {
+    const css = withComponent([
+      {
+        name: 'Color/Action',
+        type: 'COLOR',
+        values: { Default: '#FF4524', 'On Brand': '#FFFFFF' },
+      },
+    ]);
+
+    expect(css).toMatch(/@theme static \{[^}]*--color-action: #FF4524;/);
+  });
+
   it('Glass 효과는 그림자와 배경 흐림(Figma 값의 반) 토큰이 된다', () => {
     const css = buildTokensCss(
       tokens({

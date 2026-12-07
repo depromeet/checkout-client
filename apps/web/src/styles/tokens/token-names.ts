@@ -103,7 +103,8 @@ function componentName(variable: FigmaVariable) {
   const name = slug(variable.name);
   if (variable.type === 'COLOR') {
     // `color/` 밖의 색(`button/bg` → `--button-bg`)은 Tailwind 색 이름공간이 아니라 클래스가 조용히 안 생긴다
-    if (groupOf(variable.name) !== COMPONENT_COLOR_GROUP) {
+    // 만들어진 이름으로 본다 — `Color/Action` 도 `--color-action` 이라 클래스가 생긴다
+    if (!name.startsWith(`${COMPONENT_COLOR_GROUP}-`)) {
       throw new Error(
         `${variable.name} 은 색인데 ${COMPONENT_COLOR_GROUP}/ 로 시작하지 않아 색 클래스를 만들지 못한다`,
       );
