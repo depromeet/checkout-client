@@ -13,4 +13,4 @@ paths:
 - `ios/` · `android/` 폴더는 생성물이다. 손으로 만들거나 고치지 않고 `app.json` 과 config plugin 으로 설정한다.
 - 네이티브 코드가 있는 라이브러리를 더하면 Expo Go 로는 못 띄운다. 개발 빌드가 필요하다고 보고에 적는다.
 - Expo API 는 SDK 마다 바뀐다. `package.json` 의 `expo` 메이저 버전에 맞는 문서(`https://docs.expo.dev/versions/v<메이저>.0.0/`)를 본다.
-- 컴포넌트 크기·메모이제이션 기준은 웹과 같다 (C-15 · C-20).
+- 컴포넌트 나누기·메모이제이션 기준은 웹과 같다 (C-55 · C-20).

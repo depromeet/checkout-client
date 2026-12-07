@@ -31,7 +31,7 @@ const SCHEMA = {
           kind: {
             type: 'string',
             description:
-              '`결함` 또는 장부 번호와 이름(`C-17 로딩은 위에서 끊는다`)',
+              '`결함` 또는 장부 번호와 이름(`C-13 컴포넌트는 파일당 하나`)',
           },
           title: {
             type: 'string',
