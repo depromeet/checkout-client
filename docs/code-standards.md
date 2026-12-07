@@ -367,6 +367,7 @@
 - 기준: 기능마다 `<기능>Queries` 객체에 고정 키(`all`)는 상수로, 조회는 `queryOptions(...)` 를 돌려주는 함수로 둔다. 컴포넌트는 `useSuspenseQuery(itemQueries.detail(id))` 처럼 바로 부른다(C-16 · C-17).
   무효화는 그 팩토리의 키로 하고 키 문자열을 다시 치지 않는다. 키에는 조회에 쓰는 값만 넣는다 — `null` · 화면 상태를 넣지 않고, 입력이 없으면 `skipToken` 으로 조회를 끈다. 데이터 가공은 `select` 에서.
   `queryFn` 은 값만 돌려준다 — 다른 캐시 쓰기 · 캐시 상태 읽기 · 콜백 · 이동을 하지 않는다. 폴링을 멈추는 조건은 `refetchInterval` 함수에서 정한다.
+  이어 불러오는 목록은 `infiniteQueryOptions(...)` 로 같은 팩토리에 두고 `useSuspenseInfiniteQuery` 로 부른다.
 - 왜: 키 하나만 틀려도 캐시가 안 지워지는데 타입이 못 잡는다. 키와 조회가 떨어져 있으면 같은 키에 다른 조회가 붙는다. `queryFn` 에 부작용이 있으면 다시 받을 때마다(창 포커스 · 재시도) 그 부작용이 되풀이된다.
 - 기계: `@tanstack/query/exhaustive-deps` 가 키에 빠진 값을 막는다. 팩토리를 한 곳에 두는 것은 글.
 - 예시:
@@ -411,7 +412,7 @@
 ### C-27 전역 상태 스토어 없이 시작한다 · `글`
 
 - 기준: 서버 값은 React Query, 화면 값은 `useState` · URL 파라미터 · Context. 여러 화면이 깊게 공유하는 값이 생기면 그때 논의한다.
-  모듈 전역 변수(`let` · `Map` · `WeakMap`)에 화면 · 서버 상태를 두지 않는다. 진행 중인 뮤테이션은 `useMutationState` 로, 낙관적 갱신의 되돌릴 값은 `onMutate` 의 context 로 다룬다.
+  모듈 전역 변수(`let` · `Map` · `WeakMap`)에 화면 · 서버 상태를 두지 않는다. 진행 중인 뮤테이션은 `useMutationState` 로(훅을 부를 수 없는 뮤테이션 콜백 안에서는 `queryClient.getMutationCache().findAll({ mutationKey })` 로), 낙관적 갱신의 되돌릴 값은 `onMutate` 의 context 로 다룬다. 같은 대상의 요청을 순서대로 보내는 일은 뮤테이션 `scope` 에 맡긴다(C-44).
 - 왜: 서버 값을 스토어에 복사하면 캐시가 두 벌이 되고 서로 어긋난다. 모듈 전역은 서버에서 요청 사이에 남아 사용자끼리 섞이고, React 가 바뀐 줄 몰라 다시 그리지 않는다.
 
 ### C-28 권한은 서버 값을 믿고, 분기는 순수 함수로 뺀다 · `글`
