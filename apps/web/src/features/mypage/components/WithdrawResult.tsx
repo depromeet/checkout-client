@@ -73,7 +73,7 @@ export function WithdrawResult(props: WithdrawResultProps) {
             취소
           </Button>
           <Button
-            variant="solid"
+            variant="primary"
             size="large"
             disabled={props.isRetrying}
             onClick={props.onRetry}

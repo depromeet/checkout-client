@@ -164,7 +164,7 @@ export function SignupConsentForm() {
           </p>
         )}
         <Button
-          variant="solid"
+          variant="primary"
           size="large"
           disabled={!isAllAgreed || isSaving}
           onClick={handleStart}

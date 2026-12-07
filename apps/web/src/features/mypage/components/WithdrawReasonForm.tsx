@@ -60,6 +60,7 @@ export function WithdrawReasonForm({
         {WITHDRAWAL_REASONS.map((reason) => (
           <Checkbox
             key={reason}
+            className="py-14"
             checked={reasons.includes(reason)}
             onChange={(event) =>
               handleToggleReason(reason, event.target.checked)
@@ -71,7 +72,7 @@ export function WithdrawReasonForm({
       </fieldset>
       <div className="px-20 pt-12 pb-20">
         <Button
-          variant="solid"
+          variant="primary"
           size="large"
           disabled={reasons.length === 0}
           onClick={() => onConfirmOpenChange(true)}
@@ -93,7 +94,7 @@ export function WithdrawReasonForm({
         </div>
         <ActionArea variant="strong">
           <Button
-            variant="solid"
+            variant="primary"
             size="large"
             disabled={isWithdrawing}
             onClick={() => onWithdraw(reasons)}
