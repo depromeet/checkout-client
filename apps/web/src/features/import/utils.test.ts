@@ -1,5 +1,6 @@
 // 잡으려는 실패: 서버 에러 코드를 다른 화면 상태로 잘못 나누는 것, 더 바뀌지 않을 카드까지 5초마다 확인하는 것,
-// 저장 · 정리 상태 확인 결과를 목록에 잘못 넣는 것(중복 · 다른 쪽에 붙음 · 끝난 카드가 남음 · 미분류 목록을 안 다시 받음)
+// 저장 · 정리 상태 확인 결과를 목록에 잘못 넣는 것(중복 · 다른 쪽에 붙음 · 끝난 카드가 남음 · 미분류 목록을 안 다시 받음),
+// 한도가 다시 채워지기 전에 다시 받거나 이미 지난 시각에 음수로 기다리는 것
 import { describe, expect, it } from 'vitest';
 
 import { getImportItemsSchema } from '@/features/import/api/get-import-items.schema';
@@ -10,6 +11,8 @@ import {
 } from '@/features/import/api/import-card.schema';
 import {
   hasNewUnclassified,
+  LIMIT_RESET_DELAY_MS,
+  msUntilReset,
   pollingItemIds,
   prependToPages,
   removeFromPages,
@@ -166,5 +169,20 @@ describe('hasNewUnclassified', () => {
       completedItemIds: [3],
     });
     expect(hasNewUnclassified(status)).toBe(false);
+  });
+});
+
+describe('msUntilReset', () => {
+  const resetAt = '2026-12-12T15:00:00Z';
+  const resetMs = Date.parse(resetAt);
+
+  it('다시 채워지기 전이면 남은 시간에 더 기다리는 시간을 더한다', () => {
+    expect(msUntilReset(resetAt, resetMs - 60_000)).toBe(
+      60_000 + LIMIT_RESET_DELAY_MS,
+    );
+  });
+
+  it('다시 채워지는 시각이 이미 지났으면 더 기다리는 시간만 기다린다', () => {
+    expect(msUntilReset(resetAt, resetMs + 60_000)).toBe(LIMIT_RESET_DELAY_MS);
   });
 });

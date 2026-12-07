@@ -89,3 +89,16 @@ export function removeFromPages(
 export function hasNewUnclassified(status: ImportStatus): boolean {
   return status.items.some((card) => card.chip === null);
 }
+
+// ── 한도 ─────────────────────────────────────────────
+
+/**
+ * 한도가 다시 채워지는 시각(`resetAt`)이 지난 뒤 한도를 다시 받기까지 더 기다리는 시간.
+ * 서버와 시계가 조금 어긋나도 채워진 뒤의 값을 받게 한다
+ */
+export const LIMIT_RESET_DELAY_MS = 1_000;
+
+/** 한도가 다시 채워질 때까지 남은 시간(ms). 이미 지났으면 더 기다리는 시간만 */
+export function msUntilReset(resetAt: string, now: number): number {
+  return Math.max(Date.parse(resetAt) - now, 0) + LIMIT_RESET_DELAY_MS;
+}

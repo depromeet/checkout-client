@@ -29,6 +29,7 @@ import {
 } from '@/features/import/import-api';
 import {
   hasNewUnclassified,
+  msUntilReset,
   prependToPages,
   removeFromPages,
   replaceInPages,
@@ -40,12 +41,6 @@ import {
 
 /** 가져오기 탭을 보는 동안 정리 전 · 정리 중 카드를 확인하는 간격 (IMPORT-03) */
 export const STATUS_POLL_INTERVAL_MS = 5_000;
-
-/**
- * 한도가 다시 채워지는 시각(`resetAt`)이 지난 뒤 한도를 다시 받기까지 더 기다리는 시간.
- * 서버와 시계가 조금 어긋나도 채워진 뒤의 값을 받게 한다
- */
-const LIMIT_RESET_DELAY_MS = 1_000;
 
 const IMPORT_FILTERS: readonly ImportFilter[] = ['ALL', 'UNCLASSIFIED'];
 
@@ -113,11 +108,6 @@ function applyStatus(queryClient: QueryClient, status: ImportStatus) {
     void queryClient.invalidateQueries({
       queryKey: importKeys.list('UNCLASSIFIED'),
     });
-}
-
-/** 한도가 다시 채워질 때까지 남은 시간(ms) */
-function msUntilReset(resetAt: string, now: number) {
-  return Math.max(Date.parse(resetAt) - now, 0) + LIMIT_RESET_DELAY_MS;
 }
 
 // ── 조회 ─────────────────────────────────────────────
