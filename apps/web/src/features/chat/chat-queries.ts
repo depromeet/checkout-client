@@ -1,14 +1,18 @@
+import { useEffect } from 'react';
+
 import {
-  type InfiniteData,
+  hashKey,
+  infiniteQueryOptions,
+  isCancelledError,
   type QueryClient,
+  type QueryFunctionContext,
+  type QueryKey,
+  queryOptions,
   skipToken,
-  useInfiniteQuery,
   useMutation,
-  useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
 
-import type { CurrentChatPage } from '@/features/chat/api/get-current-chat.schema';
 import type { MessageResult } from '@/features/chat/api/get-message.schema';
 import type { SendMessageResult } from '@/features/chat/api/send-message.schema';
 import {
@@ -22,18 +26,18 @@ import {
 import {
   appendSentMessages,
   flattenMessages,
-  hasPollAttemptsLeft,
   hasQuestionAfter,
-  isLastPollAttempt,
   isUnknownOutcome,
   lastMessageId,
-  pollAttempts,
   replaceMessageIn,
+  settledAnswerPollAction,
+  shouldPollAnswer,
 } from '@/features/chat/utils';
-import { ApiError } from '@/lib/api/api-error';
 
-// 채팅 쿼리 · 뮤테이션 훅 — 서버 호출은 chat-api.ts, 판단 · 캐시 바꾸기 규칙은 utils.ts 에 있다.
+// 채팅 조회 팩토리 · 뮤테이션 훅 — 서버 호출은 chat-api.ts, 판단 · 캐시 바꾸기 규칙은 utils.ts 에 있다.
 // 여기는 쿼리 키, 다시 부르는 간격, 받은 값을 대화 캐시에 넣는 일만 한다.
+// 조회는 화면이 바로 부른다 — 대화는 `useSuspenseInfiniteQuery(chatQueries.current())`,
+// 답변 기다리기는 `useQuery(chatQueries.message(id))` + `useApplyPolledAnswer(id)` (C-23 · C-26 · C-17 예외)
 
 /** 답변을 기다리는 동안 C-3 을 다시 부르는 간격. 스펙은 "2~3초마다" */
 export const ANSWER_POLL_INTERVAL_MS = 2_000;
@@ -45,112 +49,115 @@ export const ANSWER_POLL_INTERVAL_MS = 2_000;
 export const ANSWER_POLL_LIMIT_MS = 40_000;
 const ANSWER_POLL_MAX_ATTEMPTS = ANSWER_POLL_LIMIT_MS / ANSWER_POLL_INTERVAL_MS;
 
-export const chatKeys = {
-  all: ['chat'] as const,
-  current: () => ['chat', 'current'] as const,
-  /** 기다릴 답변이 없으면 null — 그때 쿼리는 꺼져 있다 */
-  message: (messageId: number | null) =>
-    ['chat', 'message', messageId] as const,
-};
-
 /** C-1 의 `before`. 첫 쪽(가장 최근)은 null */
 type ChatPageParam = number | null;
 const LATEST_PAGE: ChatPageParam = null;
 
-type ChatData = InfiniteData<CurrentChatPage, ChatPageParam>;
+export const chatQueries = {
+  all: ['chat'] as const,
+  /** C-1 채팅 화면 불러오기. 첫 쪽이 가장 최근, `fetchNextPage` 가 더 앞의 메시지를 받는다 */
+  current: () =>
+    infiniteQueryOptions({
+      queryKey: [...chatQueries.all, 'current'],
+      queryFn: ({
+        pageParam,
+        signal,
+      }: QueryFunctionContext<QueryKey, ChatPageParam>) =>
+        getCurrentChat({ before: pageParam, signal }),
+      initialPageParam: LATEST_PAGE,
+      getNextPageParam: (page) => {
+        const [oldest] = page.messages;
+        return page.hasMore && oldest !== undefined ? oldest.id : null;
+      },
+    }),
+  /**
+   * C-3 답변 하나 다시 불러오기. 만드는 중인 답변의 id 를 넘기면 끝날 때까지 다시 부른다.
+   * 다시 들어왔을 때 마지막 답변이 GENERATING 이어도 같은 방법으로 이어 받는다 (W-04-1).
+   * 기다릴 답변이 없으면 `null` — 키에 id 없이 조회를 끈다(C-23).
+   * 받은 답변을 대화에 넣는 일은 `useApplyPolledAnswer` 가 한다 — queryFn 은 값만 돌려준다
+   */
+  message: (messageId: number | null) =>
+    queryOptions({
+      queryKey:
+        messageId === null
+          ? [...chatQueries.all, 'message']
+          : [...chatQueries.all, 'message', messageId],
+      queryFn:
+        messageId === null
+          ? skipToken
+          : ({ signal }) => getMessage(messageId, signal),
+      // 끝난 답변을 받았거나 상한에 닿으면 멈춘다. 실패는 횟수에만 센다
+      refetchInterval: (query) =>
+        shouldPollAnswer(query.state, ANSWER_POLL_MAX_ATTEMPTS)
+          ? ANSWER_POLL_INTERVAL_MS
+          : false,
+      // 실패해도 2초 뒤 다음 부르기가 이어진다 — 앱 기본 재시도까지 받으면 상한(20번 ≈ 40초)이 재시도 시간만큼 늘고,
+      // 마지막 시도에서 대화 다시 받기가 재시도마다 겹친다(시도 횟수는 재시도가 끝나야 오른다)
+      retry: false,
+      // 기다리는 동안은 늘 서버 값을 본다
+      staleTime: 0,
+      gcTime: 0,
+    }),
+};
 
 // ── 대화 캐시 ─────────────────────────────────────────
 
 function replaceMessage(queryClient: QueryClient, result: MessageResult) {
-  queryClient.setQueryData<ChatData>(chatKeys.current(), (data) =>
+  queryClient.setQueryData(chatQueries.current().queryKey, (data) =>
     replaceMessageIn(data, result),
   );
 }
 
 function appendSent(queryClient: QueryClient, result: SendMessageResult) {
-  queryClient.setQueryData<ChatData>(chatKeys.current(), (data) =>
+  queryClient.setQueryData(chatQueries.current().queryKey, (data) =>
     appendSentMessages(data, result),
   );
 }
 
 function refetchChat(queryClient: QueryClient) {
-  return queryClient.invalidateQueries({ queryKey: chatKeys.current() });
+  return queryClient.invalidateQueries({
+    queryKey: chatQueries.current().queryKey,
+  });
 }
 
 function cachedMessages(queryClient: QueryClient) {
-  const data = queryClient.getQueryData<ChatData>(chatKeys.current());
+  const data = queryClient.getQueryData(chatQueries.current().queryKey);
   return data === undefined ? [] : flattenMessages(data.pages);
 }
 
-// ── 조회 ─────────────────────────────────────────────
-
-/** C-1 채팅 화면 불러오기. 첫 쪽이 가장 최근, `fetchNextPage` 가 더 앞의 메시지를 받는다 */
-export function useCurrentChat() {
-  return useInfiniteQuery({
-    queryKey: chatKeys.current(),
-    queryFn: ({ pageParam, signal }) =>
-      getCurrentChat({ before: pageParam, signal }),
-    initialPageParam: LATEST_PAGE,
-    getNextPageParam: (page) => {
-      const [oldest] = page.messages;
-      return page.hasMore && oldest !== undefined ? oldest.id : null;
-    },
-  });
-}
-
-interface PollAnswerContext {
-  client: QueryClient;
-  queryKey: ReturnType<typeof chatKeys.message>;
-  signal: AbortSignal;
-}
+// ── 답변 기다리기 ─────────────────────────────────────
 
 /**
- * 만드는 중인 답변을 한 번 불러온다. 끝났으면 대화 캐시의 그 자리에 넣는다 — 그러면 화면이 넘기는 id 가 null 이 되어 다시 부르기가 꺼진다.
- * 404(다른 곳에서 대화를 비움)이거나 상한의 마지막 시도면 대화를 다시 받아 서버 판정(30초 FAILED)을 가져온다
+ * 기다리는 답변을 받을 때마다 대화 캐시에 반영한다 — 끝났으면 대화의 그 자리에 넣고(그러면 화면이 넘기는 id 가 null 이 되어 다시 부르기가 꺼진다),
+ * 404 이거나 상한까지 못 끝났으면 대화를 다시 받는다. 화면이 `useQuery(chatQueries.message(id))` 옆에서 같은 id 로 부른다.
+ *
+ * 쿼리 캐시의 받음 · 실패 알림을 구독한다(C-18) — 렌더 · 효과가 다시 돌아도 한 번 받은 것은 한 번만 반영하려고.
+ * 알림은 상태를 바꾼 뒤에 오므로 그 자리에서 읽는 상태가 방금 받은 결과다. 직접 넣은 값(`setQueryData`, `manual`) · 취소는 서버 응답이 아니라 건너뛴다.
+ * 장부는 새 성공 응답만 말하지만 실패도 본다 — 답변 기다리기가 404 · 상한으로 끝나면 대화를 다시 받아야 "만드는 중"으로 남지 않는다
  */
-async function pollAnswer(
-  messageId: number,
-  { client, queryKey, signal }: PollAnswerContext,
-) {
-  const isLastAttempt = isLastPollAttempt(
-    pollAttempts(client.getQueryState(queryKey)),
-    ANSWER_POLL_MAX_ATTEMPTS,
-  );
-  const result = await getMessage(messageId, signal).catch((error: unknown) => {
-    if (isLastAttempt || (error instanceof ApiError && error.status === 404))
-      void refetchChat(client);
-    throw error;
-  });
-  if (result.message.status !== 'GENERATING') replaceMessage(client, result);
-  else if (isLastAttempt) void refetchChat(client);
-  return result;
-}
-
-/**
- * C-3 답변 하나 다시 불러오기. 만드는 중인 답변의 id 를 넘기면 끝날 때까지 다시 부른다.
- * 다시 들어왔을 때 마지막 답변이 GENERATING 이어도 같은 방법으로 이어 받는다 (W-04-1).
- * 기다릴 답변이 없으면 `null` 을 넘긴다.
- */
-export function useAnswerPolling(messageId: number | null) {
-  return useQuery({
-    queryKey: chatKeys.message(messageId),
-    queryFn:
-      messageId === null
-        ? skipToken
-        : ({ client, queryKey, signal }) =>
-            pollAnswer(messageId, { client, queryKey, signal }),
-    // 상한까지 다시 부른다. 응답값으로 멈추면 첫 응답이 실패했을 때 다시 부르지 않으므로, 끝난 답변은 위의 id(null 이면 꺼짐)로 멈춘다
-    refetchInterval: (query) =>
-      hasPollAttemptsLeft(pollAttempts(query.state), ANSWER_POLL_MAX_ATTEMPTS)
-        ? ANSWER_POLL_INTERVAL_MS
-        : false,
-    // 실패해도 2초 뒤 다음 부르기가 이어진다 — 앱 기본 재시도까지 받으면 상한(20번 ≈ 40초)이 재시도 시간만큼 늘고,
-    // 마지막 시도에서 대화 다시 받기가 재시도마다 겹친다(시도 횟수는 재시도가 끝나야 오른다)
-    retry: false,
-    // 기다리는 동안은 늘 서버 값을 본다
-    staleTime: 0,
-    gcTime: 0,
-  });
+export function useApplyPolledAnswer(messageId: number | null) {
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    if (messageId === null) return;
+    const { queryKey } = chatQueries.message(messageId);
+    const queryHash = hashKey(queryKey);
+    return queryClient.getQueryCache().subscribe((event) => {
+      if (event.type !== 'updated' || event.query.queryHash !== queryHash)
+        return;
+      if (event.action.type !== 'success' && event.action.type !== 'error')
+        return;
+      if (event.action.type === 'success' && event.action.manual === true)
+        return;
+      // 취소(창을 떠남 · 다시 부르기)는 서버 응답이 아니다 — 되돌려진 이전 상태로 한 번 더 반영하지 않게
+      if (event.action.type === 'error' && isCancelledError(event.action.error))
+        return;
+      const state = queryClient.getQueryState(queryKey);
+      if (state === undefined) return;
+      const action = settledAnswerPollAction(state, ANSWER_POLL_MAX_ATTEMPTS);
+      if (action.kind === 'replace') replaceMessage(queryClient, action.result);
+      else if (action.kind === 'refetchChat') void refetchChat(queryClient);
+    });
+  }, [queryClient, messageId]);
 }
 
 // ── 변경 ─────────────────────────────────────────────
@@ -190,12 +197,12 @@ async function sendQuestionWithRecovery(
   } catch (error) {
     if (
       !isUnknownOutcome(error) ||
-      client.getQueryState(chatKeys.current()) === undefined
+      client.getQueryState(chatQueries.current().queryKey) === undefined
     )
       throw error;
     try {
       await client.refetchQueries(
-        { queryKey: chatKeys.current() },
+        { queryKey: chatQueries.current().queryKey },
         { throwOnError: true },
       );
     } catch {
@@ -245,7 +252,10 @@ export function useStartNewChat() {
   return useMutation({
     mutationFn: startNewChat,
     onSuccess: async () => {
-      queryClient.removeQueries({ queryKey: chatKeys.all, type: 'inactive' });
+      queryClient.removeQueries({
+        queryKey: chatQueries.all,
+        type: 'inactive',
+      });
       await refetchChat(queryClient);
     },
     // 409(답변을 만드는 중)면 화면이 모르는 답변이 있다 — 다시 받아 맞춘다

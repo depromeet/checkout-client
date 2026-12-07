@@ -9,7 +9,9 @@ import type {
   Reference,
 } from '@/features/chat/api/chat-message.schema';
 import type { CurrentChatPage } from '@/features/chat/api/get-current-chat.schema';
+import { getMessageSchema } from '@/features/chat/api/get-message.schema';
 import {
+  answerPollAction,
   appendSentMessages,
   canRetryAnswer,
   canSendQuestion,
@@ -19,13 +21,14 @@ import {
   formatSavedDate,
   hasPollAttemptsLeft,
   hasQuestionAfter,
-  isLastPollAttempt,
   isSendableQuestion,
   isUnknownOutcome,
   MAX_QUESTION_LENGTH,
   parseAnswerContent,
   pollAttempts,
   replaceMessageIn,
+  settledAnswerPollAction,
+  shouldPollAnswer,
   shouldShowProcessingNotice,
   splitReferences,
   toSafeExternalUrl,
@@ -324,11 +327,148 @@ describe('답변 다시 부르기 상한', () => {
     expect(pollAttempts({ dataUpdateCount: 2, errorUpdateCount: 1 })).toBe(3);
   });
 
-  it('상한 바로 앞이 마지막 시도이고, 상한에 닿으면 더 부르지 않는다', () => {
-    expect(isLastPollAttempt(MAX - 2, MAX)).toBe(false);
-    expect(isLastPollAttempt(MAX - 1, MAX)).toBe(true);
+  it('상한에 닿으면 더 부르지 않는다', () => {
     expect(hasPollAttemptsLeft(MAX - 1, MAX)).toBe(true);
     expect(hasPollAttemptsLeft(MAX, MAX)).toBe(false);
+  });
+});
+
+describe('답변을 한 번 받은 뒤 할 일', () => {
+  const MAX = 20;
+  const URL = '/api/v1/chats/current/messages/2';
+  const answerOf = (message: ChatMessage) => ({
+    kind: 'answer' as const,
+    result: getMessageSchema.parse({
+      message,
+      dailyLimit: buildLimit(1),
+      hasProcessingItems: false,
+    }),
+  });
+  const errorOf = (error: unknown) => ({ kind: 'error' as const, error });
+  const notFound = ApiError.fromResponse(
+    404,
+    { code: 'NOT_FOUND', message: 'x' },
+    URL,
+  );
+  const disconnected = ApiError.fromNetwork(new TypeError('끊김'), URL);
+
+  it('끝난 답변(완료 · 실패)은 마지막 시도가 아니어도 대화의 그 자리에 넣는다', () => {
+    const done = answerOf(buildMessage({ id: 2 }));
+    expect(answerPollAction(done, 1, MAX)).toEqual({
+      kind: 'replace',
+      result: done.result,
+    });
+    expect(answerPollAction(answerOf(failed), MAX, MAX).kind).toBe('replace');
+  });
+
+  it('아직 만드는 중이면 상한의 마지막 시도에서만 대화를 다시 받는다', () => {
+    expect(answerPollAction(answerOf(generating), MAX - 1, MAX).kind).toBe(
+      'none',
+    );
+    expect(answerPollAction(answerOf(generating), MAX, MAX).kind).toBe(
+      'refetchChat',
+    );
+  });
+
+  it('404(다른 곳에서 대화를 비움)면 상한 전이라도 대화를 다시 받는다', () => {
+    expect(answerPollAction(errorOf(notFound), 1, MAX).kind).toBe(
+      'refetchChat',
+    );
+  });
+
+  it('다른 실패는 다음 부르기를 기다리고, 마지막 시도에서 실패하면 대화를 다시 받는다', () => {
+    expect(answerPollAction(errorOf(disconnected), MAX - 1, MAX).kind).toBe(
+      'none',
+    );
+    expect(answerPollAction(errorOf(disconnected), MAX, MAX).kind).toBe(
+      'refetchChat',
+    );
+  });
+
+  it('쿼리 상태로 볼 때, 앞서 받은 답변이 남아 있어도 마지막 결과가 실패면 실패로 본다', () => {
+    const state = {
+      status: 'error' as const,
+      data: answerOf(generating).result,
+      error: notFound,
+      dataUpdateCount: 1,
+      errorUpdateCount: 1,
+    };
+    expect(settledAnswerPollAction(state, MAX).kind).toBe('refetchChat');
+  });
+
+  it('쿼리 상태로 볼 때, 시도 횟수는 성공과 실패를 더해 상한과 비교한다', () => {
+    const state = {
+      status: 'success' as const,
+      data: answerOf(generating).result,
+      error: null,
+      dataUpdateCount: MAX - 1,
+      errorUpdateCount: 1,
+    };
+    expect(settledAnswerPollAction(state, MAX).kind).toBe('refetchChat');
+    expect(
+      settledAnswerPollAction({ ...state, errorUpdateCount: 0 }, MAX).kind,
+    ).toBe('none');
+  });
+
+  it('아직 받은 것이 없으면 할 일이 없다', () => {
+    const state = {
+      status: 'pending' as const,
+      data: undefined,
+      error: null,
+      dataUpdateCount: 0,
+      errorUpdateCount: 0,
+    };
+    expect(settledAnswerPollAction(state, MAX).kind).toBe('none');
+  });
+});
+
+describe('답변 다시 부르기 멈춤', () => {
+  const MAX = 20;
+  const resultOf = (message: ChatMessage) =>
+    getMessageSchema.parse({
+      message,
+      dailyLimit: buildLimit(1),
+      hasProcessingItems: false,
+    });
+
+  it('끝난 답변을 받으면 상한 전이라도 멈춘다', () => {
+    expect(
+      shouldPollAnswer(
+        { data: resultOf(failed), dataUpdateCount: 1, errorUpdateCount: 0 },
+        MAX,
+      ),
+    ).toBe(false);
+  });
+
+  it('첫 응답이 실패해 받은 답변이 없어도 상한까지 다시 부른다', () => {
+    expect(
+      shouldPollAnswer(
+        { data: undefined, dataUpdateCount: 0, errorUpdateCount: 1 },
+        MAX,
+      ),
+    ).toBe(true);
+    expect(
+      shouldPollAnswer(
+        { data: undefined, dataUpdateCount: 0, errorUpdateCount: MAX },
+        MAX,
+      ),
+    ).toBe(false);
+  });
+
+  it('만드는 중이면 상한까지 다시 부른다', () => {
+    const data = resultOf(generating);
+    expect(
+      shouldPollAnswer(
+        { data, dataUpdateCount: MAX - 1, errorUpdateCount: 0 },
+        MAX,
+      ),
+    ).toBe(true);
+    expect(
+      shouldPollAnswer(
+        { data, dataUpdateCount: MAX, errorUpdateCount: 0 },
+        MAX,
+      ),
+    ).toBe(false);
   });
 });
 

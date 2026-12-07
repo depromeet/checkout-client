@@ -377,6 +377,7 @@
 - 기준: 기능마다 `<기능>Queries` 객체에 고정 키(`all`)는 상수로, 조회는 `queryOptions(...)` 를 돌려주는 함수로 둔다. 컴포넌트는 `useSuspenseQuery(itemQueries.detail(id))` 처럼 바로 부른다(C-16 · C-17).
   무효화는 그 팩토리의 키로 하고 키 문자열을 다시 치지 않는다. 키에는 조회에 쓰는 값만 넣는다 — `null` · 화면 상태를 넣지 않고, 입력이 없으면 `skipToken` 으로 조회를 끈다. 데이터 가공은 `select` 에서.
   `queryFn` 은 값만 돌려준다 — 다른 캐시 쓰기 · 캐시 상태 읽기 · 콜백 · 이동을 하지 않는다. 폴링을 멈추는 조건은 `refetchInterval` 함수에서 정한다. 폴링 결과로 다른 캐시를 고치거나 알리는 일은 C-18 의 캐시 구독으로.
+  `mutationFn` 은 이 규칙 밖이다 — 사람이 누를 때 한 번만 돌아 창 포커스 · 재시도로 되풀이되지 않는다. 결과를 정하는 데 필요한 확인(끊긴 요청이 저장됐는지 다시 받아 보기 등)은 그 안에서 한다.
   이어 불러오는 목록은 `infiniteQueryOptions(...)` 로 같은 팩토리에 두고 `useSuspenseInfiniteQuery` 로 부른다.
 - 왜: 키 하나만 틀려도 캐시가 안 지워지는데 타입이 못 잡는다. 키와 조회가 떨어져 있으면 같은 키에 다른 조회가 붙는다. `queryFn` 에 부작용이 있으면 다시 받을 때마다(창 포커스 · 재시도) 그 부작용이 되풀이된다.
 - 기계: `@tanstack/query/exhaustive-deps` 가 키에 빠진 값을 막는다. 팩토리를 한 곳에 두는 것은 글.
@@ -418,7 +419,7 @@
   컴포넌트는 조회 팩토리를 `useSuspenseQuery` 로 바로 부르고, 조회만 감싸는 훅(`useItem()`)은 만들지 않는다. 훅 · 컴포넌트 안에서 `api.get` 을 바로 부르지 않는다.
 
 - 왜: 키 · 조회 · 무효화가 한 파일에 있어야 C-23 이 지켜진다. 호출 함수가 따로 있으면 쿼리 파일은 캐시만, 호출 파일은 서버 계약만 본다.
-- 예시: `apps/web/src/features/chat/` — `chat-api.ts` · `chat-queries.ts` · `api/`. 조회 팩토리(C-23)로는 아직 바뀌지 않았다.
+- 예시: `apps/web/src/features/chat/` — `chat-api.ts` · `chat-queries.ts`(조회 팩토리 `chatQueries`, C-23) · `api/`.
 
 ### C-27 전역 상태 스토어 없이 시작한다 · `글`
 
