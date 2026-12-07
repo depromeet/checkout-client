@@ -1,25 +1,158 @@
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
-import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 
 import { Button } from '@/components/button/Button';
-import { Dialog } from '@/components/dialog/Dialog';
+import { Dialog, type DialogVariant } from '@/components/dialog/Dialog';
 
-interface DialogExampleProps {
-  title: string;
-  description: string;
-  action: string;
-  actionColor: 'primary' | 'negative';
+type Tone = 'default' | 'negative';
+
+/** 시안 Tone × Type 별 버튼 — Tone 은 Dialog props 가 아니라 넣는 Button 의 variant 로 고른다 */
+const ACTIONS: Record<Tone, Record<DialogVariant, ReactNode>> = {
+  default: {
+    single: (
+      <Button variant="primary" size="medium">
+        확인
+      </Button>
+    ),
+    double: (
+      <>
+        <Button variant="secondary" size="medium">
+          취소
+        </Button>
+        <Button variant="primary" size="medium">
+          확인
+        </Button>
+      </>
+    ),
+    vertical: (
+      <>
+        <Button variant="primary" size="medium">
+          확인
+        </Button>
+        <Button variant="text" size="medium">
+          취소
+        </Button>
+      </>
+    ),
+  },
+  negative: {
+    single: (
+      <Button variant="negative" size="medium">
+        삭제
+      </Button>
+    ),
+    double: (
+      <>
+        <Button variant="text" size="medium">
+          취소
+        </Button>
+        <Button variant="negative" size="medium">
+          삭제
+        </Button>
+      </>
+    ),
+    vertical: (
+      <>
+        <Button variant="negative" size="medium">
+          삭제
+        </Button>
+        <Button variant="text" size="medium">
+          취소
+        </Button>
+      </>
+    ),
+  },
+};
+
+/** 시안 글자 그대로 · 처음부터 열린 창 */
+const BASE = {
+  open: true,
+  onOpenChange: fn(),
+  title: '다이얼로그 타이틀',
+  /** 본문(시안 "설명") */
+  children: '설명이 필요한 경우 여기에 두 줄 정도로 적어요.',
+};
+
+function storyArgs(
+  tone: Tone,
+  variant: DialogVariant,
+  align: 'left' | 'center',
+) {
+  return { ...BASE, variant, align, actions: ACTIONS[tone][variant] };
 }
 
-/** 부모가 open 을 쥐는 실제 쓰임새(C-22) — 버튼으로 열고, 취소 · Esc 로 닫는다 */
-function DialogExample({
-  title,
-  description,
-  action,
-  actionColor,
-}: DialogExampleProps) {
+const meta = {
+  title: '컴포넌트/Dialog',
+  component: Dialog,
+} satisfies Meta<typeof Dialog>;
+
+export default meta;
+type Story = StoryObj<typeof Dialog>;
+
+/** 시안 Tone=Default, Type=Single, Align=Left */
+export const DefaultSingleLeft: Story = {
+  args: storyArgs('default', 'single', 'left'),
+};
+
+/** 시안 Tone=Default, Type=Single, Align=Center */
+export const DefaultSingleCenter: Story = {
+  args: storyArgs('default', 'single', 'center'),
+};
+
+/** 시안 Tone=Default, Type=Double, Align=Left */
+export const DefaultDoubleLeft: Story = {
+  args: storyArgs('default', 'double', 'left'),
+};
+
+/** 시안 Tone=Default, Type=Double, Align=Center */
+export const DefaultDoubleCenter: Story = {
+  args: storyArgs('default', 'double', 'center'),
+};
+
+/** 시안 Tone=Default, Type=Vertical, Align=Left */
+export const DefaultVerticalLeft: Story = {
+  args: storyArgs('default', 'vertical', 'left'),
+};
+
+/** 시안 Tone=Default, Type=Vertical, Align=Center */
+export const DefaultVerticalCenter: Story = {
+  args: storyArgs('default', 'vertical', 'center'),
+};
+
+/** 시안 Tone=Negative, Type=Single, Align=Left */
+export const NegativeSingleLeft: Story = {
+  args: storyArgs('negative', 'single', 'left'),
+};
+
+/** 시안 Tone=Negative, Type=Single, Align=Center */
+export const NegativeSingleCenter: Story = {
+  args: storyArgs('negative', 'single', 'center'),
+};
+
+/** 시안 Tone=Negative, Type=Double, Align=Left */
+export const NegativeDoubleLeft: Story = {
+  args: storyArgs('negative', 'double', 'left'),
+};
+
+/** 시안 Tone=Negative, Type=Double, Align=Center */
+export const NegativeDoubleCenter: Story = {
+  args: storyArgs('negative', 'double', 'center'),
+};
+
+/** 시안 Tone=Negative, Type=Vertical, Align=Left */
+export const NegativeVerticalLeft: Story = {
+  args: storyArgs('negative', 'vertical', 'left'),
+};
+
+/** 시안 Tone=Negative, Type=Vertical, Align=Center */
+export const NegativeVerticalCenter: Story = {
+  args: storyArgs('negative', 'vertical', 'center'),
+};
+
+/** 부모가 open 을 쥐는 실제 쓰임새(C-22) — 버튼으로 열고, 취소로 닫는다 */
+function DialogExample() {
   const [isOpen, setIsOpen] = useState(false);
 
   return (
@@ -30,59 +163,47 @@ function DialogExample({
       <Dialog
         open={isOpen}
         onOpenChange={setIsOpen}
-        title={title}
+        variant="double"
+        title={BASE.title}
         actions={
           <>
             <Button
-              variant="text"
+              variant="secondary"
               size="medium"
               onClick={() => setIsOpen(false)}
             >
               취소
             </Button>
             <Button
-              variant={actionColor}
+              variant="primary"
               size="medium"
               onClick={() => setIsOpen(false)}
             >
-              {action}
+              확인
             </Button>
           </>
         }
       >
-        {description}
+        {BASE.children}
       </Dialog>
     </>
   );
 }
 
-const meta = {
-  title: '컴포넌트/Dialog',
-  component: DialogExample,
-} satisfies Meta<typeof DialogExample>;
-
-export default meta;
-type Story = StoryObj<typeof meta>;
-
 /**
- * 시안 새 대화 시작하기 확인(CHAT-07). 실제 브라우저에서 본다 — jsdom 은 showModal 을 흉내로만 한다:
+ * 실제 브라우저에서 본다 — jsdom 은 showModal 을 흉내로만 한다:
  * 열면 진짜 모달(`:modal`, 바깥 못 누름)로 뜨고 포커스가 안으로, 취소로 닫으면 포커스가 연 버튼으로 돌아온다.
  * Esc 는 여기서 못 본다 — 스크립트가 만든 키 입력에는 브라우저가 cancel 을 보내지 않는다. Esc → onOpenChange 는 Dialog.test 가 본다.
  */
-export const NewChat: Story = {
-  args: {
-    title: '새 대화를 시작할까요?',
-    description: '지금까지 나눈 대화는 다시 볼 수 없어요.',
-    action: '새 대화 시작하기',
-    actionColor: 'primary',
-  },
+export const OpenAndClose: Story = {
+  render: () => <DialogExample />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const opener = canvas.getByRole('button', { name: '대화창 열기' });
 
     await userEvent.click(opener);
     const dialog = await within(document.body).findByRole('dialog', {
-      name: '새 대화를 시작할까요?',
+      name: BASE.title,
     });
     await expect(dialog.matches(':modal')).toBe(true);
     await expect(dialog.contains(document.activeElement)).toBe(true);
@@ -90,16 +211,5 @@ export const NewChat: Story = {
     await userEvent.click(within(dialog).getByRole('button', { name: '취소' }));
     await waitFor(() => expect(dialog).not.toHaveAttribute('open'));
     await expect(opener).toHaveFocus();
-  },
-};
-
-/** 시안 동의 철회 확인(COMMON-03) — 동작 버튼이 Negative */
-export const Withdraw: Story = {
-  args: {
-    title: '외부 AI 전송 동의를 철회할까요?',
-    description:
-      '철회하면 새 링크 저장과 챗봇 질문을 쓸 수 없어요. 담아둔 정보와 대화는 그대로 볼 수 있어요. 다시 동의하면 바로 이전처럼 쓸 수 있어요.',
-    action: '철회하기',
-    actionColor: 'negative',
   },
 };

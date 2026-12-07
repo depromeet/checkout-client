@@ -6,8 +6,8 @@
  * 끝나면 내 정보 · 동의 상태를 다시 받아 화면이 바뀌고 창이 닫힌다. 창을 닫으면 저장 실패 문구를 지운다.
  * 불러오는 중 · 불러오기 실패는 부르는 쪽의 `QueryBoundary` 가 맡는다(C-63).
  * 저장 실패 문구는 시안에 없어 로그아웃 창처럼 창 설명 아래에 띄운다.
- * ⚠️ 임시: 시안 창은 설명이 점 목록 · 제목과 사이 12 인데 공용 `Dialog` 는 설명 한 칸 · 사이 6 이라,
- * 설명 칸 안에서 점 줄을 그리고 위 6 을 더 띄운다(점 위치 · 줄 사이 8 은 시안 사진에서 잰 값). `Dialog` 에 목록 칸이 생기면 옮긴다.
+ * ⚠️ 임시: 시안 창은 설명이 점 목록 · 제목과 사이 12 인데 공용 `Dialog` 는 설명 한 칸 · 사이 8 이라,
+ * 설명 칸 안에서 점 줄을 그리고 위 4 를 더 띄운다(점 위치 · 줄 사이 8 은 시안 사진에서 잰 값). 창은 Tone=Default · Type=Double, 버튼은 화면 시안대로 취소 Text · 동작 Primary.
  * 창 문구는 시안 · PRD COMMON-03(12/3 확정) 그대로. 보내는 정보는 OQ-36 이 닫히면 맞춘다.
  * 철회함일 때 시안 상단 제목("외부 AI 전송 동의")은 PRD 와 달라 바꾸지 않았다.
  */
@@ -17,7 +17,7 @@ import { useSuspenseQuery } from '@tanstack/react-query';
 
 import { Button } from '@/components/button/Button';
 import { Dialog } from '@/components/dialog/Dialog';
-import { ChevronRightTightSmallIcon } from '@/components/icons/ChevronRightTightSmallIcon';
+import { CaretRightIcon } from '@/components/icons/CaretRightIcon';
 import {
   ConsentCard,
   type ConsentStatus,
@@ -104,11 +104,12 @@ export function ConsentSettings() {
             {action.description}
           </span>
         </span>
-        <ChevronRightTightSmallIcon className="h-dimension-16 w-auto shrink-0 text-gray-700/28" />
+        <CaretRightIcon className="size-dimension-20 shrink-0 text-text-assistive" />
       </button>
       <Dialog
         open={isDialogOpen}
         onOpenChange={handleDialogOpenChange}
+        variant="double"
         title={action.dialogTitle}
         actions={
           <>
@@ -131,7 +132,7 @@ export function ConsentSettings() {
           </>
         }
       >
-        <span className="flex flex-col gap-8 pt-6">
+        <span className="flex flex-col gap-8 pt-4">
           {action.dialogDescription.map((line) => (
             <span key={line} className="flex gap-10">
               <span aria-hidden="true" className="w-dimension-12 text-center">

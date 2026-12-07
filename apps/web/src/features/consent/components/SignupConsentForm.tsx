@@ -120,7 +120,7 @@ export function SignupConsentForm() {
           >
             <span className="typo-body-1-normal-bold">모두 동의해요</span>
           </Checkbox>
-          <Divider variant="normal" className="mb-8" />
+          <Divider className="mb-8" />
           {CONSENT_ITEMS.map((item) => (
             <div key={item.key} className="flex flex-col gap-2 py-10">
               <div className="flex items-center gap-8">

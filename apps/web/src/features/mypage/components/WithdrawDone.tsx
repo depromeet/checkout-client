@@ -6,6 +6,7 @@
  */
 import { useEffect } from 'react';
 
+import { AppBar } from '@/components/app-bar/AppBar';
 import { WithdrawResult } from '@/features/mypage/components/WithdrawResult';
 import { ROUTES } from '@/lib/routes';
 
@@ -24,10 +25,8 @@ export function WithdrawDone() {
 
   return (
     <>
-      {/* ⚠️ 임시: 공용 PageHeader 에 뒤로가기 없는 모양이 없어 같은 높이 · 글자로 제목만 둔다 — 생기면 그것으로 바꾼다 */}
-      <header className="flex h-56 items-center justify-center px-8 text-gray-900">
-        <h1 className="truncate typo-body-1-normal-bold">회원탈퇴</h1>
-      </header>
+      {/* 시안은 제목만 있는 머리 — AppBar Center 에 뒤로 가기 버튼을 넣지 않는다 */}
+      <AppBar variant="center">회원탈퇴</AppBar>
       <WithdrawResult variant="done" onGoHome={goToLogin} />
     </>
   );

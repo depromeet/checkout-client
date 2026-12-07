@@ -2,7 +2,7 @@
 
 /**
  * 마이페이지 "로그아웃" 줄 — 누르면 시안 `COMMON-04 / 로그아웃 확인` 창이 열린다.
- * 줄 모양은 공용 `ListCell` 과 같다. `ListCell` 이 링크만 받아서, 버튼 변형이 생기면 그것으로 바꾼다.
+ * 줄은 공용 `ListCell`(Trailing=Chevron · 버튼 줄), 창은 공용 `Dialog`(Tone=Negative · Type=Double — 취소 Text · 로그아웃 Negative).
  * [로그아웃]은 `logout()` 을 부른다 — 끝나면 로그인 화면으로 간다. 토스트는 띄우지 않는다(PRD COMMON-04).
  * 실패 문구는 시안에 없어 `ApiError` 가 주는 문구를 창 설명 아래에 띄운다.
  */
@@ -10,7 +10,7 @@ import { useState } from 'react';
 
 import { Button } from '@/components/button/Button';
 import { Dialog } from '@/components/dialog/Dialog';
-import { ChevronRightTightSmallIcon } from '@/components/icons/ChevronRightTightSmallIcon';
+import { ListCell } from '@/components/list-cell/ListCell';
 import { ApiError } from '@/lib/api/api-error';
 import { logout } from '@/lib/api/session';
 
@@ -40,17 +40,13 @@ export function LogoutMenuItem() {
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setIsOpen(true)}
-        className="flex w-full items-center gap-8 py-12 text-left typo-body-1-normal-medium text-gray-900 focus-visible:outline-2 focus-visible:outline-gray-900"
-      >
-        <span className="min-w-0 flex-1">로그아웃</span>
-        <ChevronRightTightSmallIcon className="h-dimension-16 w-auto shrink-0 text-gray-700/28" />
-      </button>
+      <ListCell trailing="chevron" onClick={() => setIsOpen(true)}>
+        로그아웃
+      </ListCell>
       <Dialog
         open={isOpen}
         onOpenChange={handleOpenChange}
+        variant="double"
         title="로그아웃할까요?"
         actions={
           <>

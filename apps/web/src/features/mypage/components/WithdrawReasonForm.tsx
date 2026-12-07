@@ -4,14 +4,16 @@
  * 회원 탈퇴 사유 · 확인 시트 그리기 — 시안 `COMMON-04 / 회원 탈퇴 · 사유` · `사유 선택함` · `회원 탈퇴 확인`.
  * 사유를 하나라도 고르면 [탈퇴하기]가 켜지고, 누르면 확인 바텀시트가 열린다(PRD COMMON-04). [취소]는 시트만 닫는다.
  * 시트의 [탈퇴하기]는 고른 사유를 넘긴다 — 요청과 결과는 `WithdrawForm` 이 맡는다.
- * ⚠️ 임시 시안 값: 머리 글 위아래 24 · 좌우 20, 아래 버튼 칸 위 12(공용 `ActionArea` 는 20), 시트 제목 묶음 위 32 · 사이 12. 머리 글 #000000 은 시안에 변수 없어 gray-900.
+ * 아래 버튼 칸 · 시트 버튼은 디자인 시스템 `CTA`(Single · Vertical), 시트는 `Bottom Sheet` 핸들 + 푸터.
+ * ⚠️ 임시 시안 값: 머리 글 위아래 24 · 좌우 20, 시트 제목 묶음 위 24 · 사이 12. 머리 글 #000000 은 시안에 변수 없어 gray-900.
+ * 웹에서는 Safe Area 를 비우지 않는다(옛 ActionArea 판단 그대로).
  */
 import { useState } from 'react';
 
-import { ActionArea } from '@/components/action-area/ActionArea';
 import { BottomSheet } from '@/components/bottom-sheet/BottomSheet';
 import { Button } from '@/components/button/Button';
 import { Checkbox } from '@/components/checkbox/Checkbox';
+import { Cta } from '@/components/cta/Cta';
 import {
   WITHDRAWAL_REASONS,
   type WithdrawalReason,
@@ -70,46 +72,48 @@ export function WithdrawReasonForm({
           </Checkbox>
         ))}
       </fieldset>
-      <div className="px-20 pt-12 pb-20">
+      <Cta safeArea={false}>
         <Button
           variant="primary"
           size="large"
           disabled={reasons.length === 0}
           onClick={() => onConfirmOpenChange(true)}
-          className="w-full"
         >
           탈퇴하기
         </Button>
-      </div>
+      </Cta>
       <BottomSheet
         open={isConfirmOpen}
         onOpenChange={onConfirmOpenChange}
         aria-label="탈퇴할까요?"
+        handle
+        footer={
+          <Cta variant="vertical" safeArea={false}>
+            <Button
+              variant="primary"
+              size="large"
+              disabled={isWithdrawing}
+              onClick={() => onWithdraw(reasons)}
+            >
+              탈퇴하기
+            </Button>
+            <Button
+              variant="outlined"
+              size="large"
+              disabled={isWithdrawing}
+              onClick={() => onConfirmOpenChange(false)}
+            >
+              취소
+            </Button>
+          </Cta>
+        }
       >
-        <div className="flex flex-col items-center gap-12 px-20 pt-32 pb-20 text-center">
+        <div className="flex flex-col items-center gap-12 pt-24 pb-12 text-center">
           <p className="typo-heading-1-bold text-gray-900">탈퇴할까요?</p>
           <p className="typo-body-1-reading-regular whitespace-pre-line text-gray-900">
             {'모아둔 정보와 메모, 챗봇과 나눈 대화를\n다시 볼 수 없어요.'}
           </p>
         </div>
-        <ActionArea variant="strong">
-          <Button
-            variant="primary"
-            size="large"
-            disabled={isWithdrawing}
-            onClick={() => onWithdraw(reasons)}
-          >
-            탈퇴하기
-          </Button>
-          <Button
-            variant="outlined"
-            size="large"
-            disabled={isWithdrawing}
-            onClick={() => onConfirmOpenChange(false)}
-          >
-            취소
-          </Button>
-        </ActionArea>
       </BottomSheet>
     </div>
   );
