@@ -148,6 +148,26 @@ export function formatRequestedAgo(requestedAt: string, now: number): string {
   return `${Math.floor(elapsed / DAY_MS)}일 전`;
 }
 
+const KOREA_DATE = new Intl.DateTimeFormat('ko-KR', {
+  timeZone: 'Asia/Seoul',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+/**
+ * 처음 저장한 날짜 — 이미 저장한 링크 팝업(시안 `IMPORT-01 중복된 정보 팝업` "2026.11.30").
+ * 하루 한도와 같이 한국 시간으로 날짜를 센다 — 자정 무렵 저장한 것이 다른 날로 보이지 않게
+ */
+export function formatSavedDate(savedAt: string): string {
+  const parts = KOREA_DATE.formatToParts(new Date(savedAt));
+  const part = (type: Intl.DateTimeFormatPartTypes) => {
+    const found = parts.find((item) => item.type === type);
+    return found === undefined ? '' : found.value;
+  };
+  return `${part('year')}.${part('month')}.${part('day')}`;
+}
+
 /** [다시 정리] 버튼 — `hidden` 없음, `enabled` 누를 수 있음, `disabled` 보이지만 누를 수 없음 */
 export type RetryButtonState = 'hidden' | 'enabled' | 'disabled';
 
@@ -251,9 +271,29 @@ export function isMemoTooLong(memo: string): boolean {
   return memoLength(memo) > MEMO_MAX_LENGTH;
 }
 
+/** 링크로 보는 길이 상한 — 스펙 I-1 `ITEM_URL_TOO_LONG` */
+export const URL_MAX_LENGTH = 2_048;
+
+/** 링크로 보는 것 — `http://` · `https://` 로 시작하는 주소. 글이 섞여 있으면 첫 링크만 본다(스펙 I-1) */
+const URL_PATTERN = /https?:\/\/\S+/;
+
+/**
+ * 저장하기 전에 링크 칸을 서버와 같은 기준으로 본다(스펙 I-1) — 시안처럼 누르기 전에 칸 아래에 알리려고.
+ * 글이 섞여 있어도 링크가 있으면 통과시킨다(서버가 링크만 뽑는다). 비었으면 보지 않는다 — [링크 담기]가 꺼져 있다.
+ * 최종 판단은 서버다: 여기를 통과해도 서버가 400 을 주면 그 오류를 보인다.
+ */
+export function urlInputError(
+  url: string,
+): Extract<SaveErrorKind, 'invalidUrl' | 'urlTooLong'> | null {
+  if (url.trim() === '') return null;
+  const match = URL_PATTERN.exec(url);
+  if (match === null) return 'invalidUrl';
+  return match[0].length > URL_MAX_LENGTH ? 'urlTooLong' : null;
+}
+
 /**
  * [링크 담기]를 끌지 — 링크가 비었거나(PRD '빈 입력') 메모가 200자를 넘었거나 하루 한도를 다 썼으면 끈다.
- * 잘못된 링크 · 너무 긴 링크는 서버가 글에서 링크를 뽑아 판단하므로 여기서 보지 않는다 (스펙 I-1)
+ * 링크 형식은 칸 아래 안내가 보일 때만 끈다 — 화면이 `urlInputError` 결과로 따로 정한다
  */
 export function isSaveDisabled(
   url: string,

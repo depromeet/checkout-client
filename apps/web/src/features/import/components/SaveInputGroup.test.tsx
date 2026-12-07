@@ -32,6 +32,7 @@ function Harness({
       onValueChange={setValue}
       error={error}
       save={save(used)}
+      onUrlCheck={() => {}}
     />
   );
 }
