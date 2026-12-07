@@ -10,9 +10,9 @@
  */
 import { useState } from 'react';
 
+import { Button } from '@/components/button/Button';
 import { Dialog } from '@/components/dialog/Dialog';
 import { ChevronRightTightSmallIcon } from '@/components/icons/ChevronRightTightSmallIcon';
-import { TextButton } from '@/components/text-button/TextButton';
 import {
   ConsentCard,
   type ConsentStatus,
@@ -87,32 +87,32 @@ export function ConsentSettings() {
         open={isDialogOpen}
         onOpenChange={setIsDialogOpen}
         title={action.dialogTitle}
-        description={
-          <span className="flex flex-col gap-8 pt-6">
-            {action.dialogDescription.map((line) => (
-              <span key={line} className="flex gap-10">
-                <span aria-hidden="true" className="w-dimension-12 text-center">
-                  •
-                </span>
-                <span className="min-w-0 flex-1">{line}</span>
-              </span>
-            ))}
-          </span>
-        }
         actions={
           <>
-            <TextButton
-              color="assistive"
+            <Button
+              variant="text"
+              size="medium"
               onClick={() => setIsDialogOpen(false)}
             >
               취소
-            </TextButton>
-            <TextButton color="primary" onClick={handleConfirm}>
+            </Button>
+            <Button variant="primary" size="medium" onClick={handleConfirm}>
               {action.confirmLabel}
-            </TextButton>
+            </Button>
           </>
         }
-      />
+      >
+        <span className="flex flex-col gap-8 pt-6">
+          {action.dialogDescription.map((line) => (
+            <span key={line} className="flex gap-10">
+              <span aria-hidden="true" className="w-dimension-12 text-center">
+                •
+              </span>
+              <span className="min-w-0 flex-1">{line}</span>
+            </span>
+          ))}
+        </span>
+      </Dialog>
     </div>
   );
 }

@@ -8,9 +8,9 @@
  */
 import { useState } from 'react';
 
+import { Button } from '@/components/button/Button';
 import { Dialog } from '@/components/dialog/Dialog';
 import { ChevronRightTightSmallIcon } from '@/components/icons/ChevronRightTightSmallIcon';
-import { TextButton } from '@/components/text-button/TextButton';
 import { ApiError } from '@/lib/api/api-error';
 import { logout } from '@/lib/api/session';
 
@@ -52,38 +52,37 @@ export function LogoutMenuItem() {
         open={isOpen}
         onOpenChange={handleOpenChange}
         title="로그아웃할까요?"
-        description={
-          <>
-            다시 로그인하면 저장한 정보와 대화를 그대로 볼 수 있어요.
-            {errorMessage !== null && (
-              <span
-                role="alert"
-                className="mt-8 block text-foreground-negative-primary"
-              >
-                {errorMessage}
-              </span>
-            )}
-          </>
-        }
         actions={
           <>
-            <TextButton
-              color="assistive"
+            <Button
+              variant="text"
+              size="medium"
               disabled={isPending}
               onClick={() => handleOpenChange(false)}
             >
               취소
-            </TextButton>
-            <TextButton
-              color="primary"
+            </Button>
+            <Button
+              variant="negative"
+              size="medium"
               disabled={isPending}
               onClick={handleLogout}
             >
               로그아웃
-            </TextButton>
+            </Button>
           </>
         }
-      />
+      >
+        다시 로그인하면 저장한 정보와 대화를 그대로 볼 수 있어요.
+        {errorMessage !== null && (
+          <span
+            role="alert"
+            className="mt-8 block text-foreground-negative-primary"
+          >
+            {errorMessage}
+          </span>
+        )}
+      </Dialog>
     </>
   );
 }

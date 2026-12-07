@@ -18,7 +18,7 @@ export const Strong: Story = {
     variant: 'strong',
     children: (
       <>
-        <Button variant="solid" size="large">
+        <Button variant="primary" size="large">
           탈퇴하기
         </Button>
         <Button variant="outlined" size="large">
@@ -38,7 +38,7 @@ export const Neutral: Story = {
         <Button variant="outlined" size="large">
           취소
         </Button>
-        <Button variant="solid" size="large">
+        <Button variant="primary" size="large">
           다시 시도하기
         </Button>
       </>

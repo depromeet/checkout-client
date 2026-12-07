@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 
 import { Button } from '@/components/button/Button';
+import { IconButton } from '@/components/icon-button/IconButton';
 import { SendFillIcon } from '@/components/icons/SendFillIcon';
 import { Textfield } from '@/components/textfield/Textfield';
 
@@ -23,9 +24,9 @@ export const WithSendButton: Story = {
     'aria-label': '질문',
     placeholder: '하려는 일이나 기억나는 단서를 적어 주세요',
     trailing: (
-      <Button
+      <IconButton
         variant="solid"
-        size="xsmall"
+        size="small"
         icon={SendFillIcon}
         aria-label="보내기"
       />
@@ -39,7 +40,7 @@ export const WithSaveButton: Story = {
     'aria-label': '링크',
     placeholder: '담아둘 링크를 붙여넣어 주세요.',
     trailing: (
-      <Button variant="solid" size="small">
+      <Button variant="primary" size="small">
         저장하기
       </Button>
     ),

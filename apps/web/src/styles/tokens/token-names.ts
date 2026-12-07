@@ -83,13 +83,23 @@ export function isUnfilledOnBrand(variable: FigmaVariable) {
   return variable.values[ON_BRAND_MODE] === 0;
 }
 
-/** 디자이너가 Figma 에 적은 웹 이름(`var(--color-gray-50)`)을 쓰고, 없으면 컬렉션과 이름에서 만든다 */
+/**
+ * 디자이너가 Figma 에 적은 웹 이름(`var(--color-gray-50)`)을 쓰고, 없으면 컬렉션과 이름에서 만든다.
+ * 웹 이름이 변수 이름으로 끝나지 않으면 복사 실수로 보고 쓰지 않는다 — `radius/6` 에 `var(--radius-4)` 가 적히면
+ * `--radius-4` 가 두 번 정의돼 4 가 6 으로 조용히 덮인다(2026-12-07 시안)
+ */
 export function cssName(variable: FigmaVariable, collection: string) {
+  const { codeSyntax } = variable;
   const webName =
-    variable.codeSyntax === undefined ? undefined : variable.codeSyntax.WEB;
+    codeSyntax === undefined || codeSyntax === null
+      ? undefined
+      : codeSyntax.WEB;
   const match =
     webName === undefined ? null : webName.match(/^var\((--[\w-]+)\)$/);
-  return match ? match[1] : fallbackName(variable, collection);
+  if (match === null || !match[1].endsWith(slug(variable.name))) {
+    return fallbackName(variable, collection);
+  }
+  return match[1];
 }
 
 /** 웹 이름이 없을 때 — Color `primary/500` → `--color-primary-500` · Brand `primary/normal` → `--brand-primary-normal` */

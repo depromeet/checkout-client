@@ -2,8 +2,8 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { Button } from '@/components/button/Button';
 import { Dialog } from '@/components/dialog/Dialog';
-import { TextButton } from '@/components/text-button/TextButton';
 
 // jsdom 은 dialog 의 showModal · close 가 없다 — open 속성만 바꾸는 흉내로 채운다
 beforeEach(() => {
@@ -24,9 +24,14 @@ describe('Dialog', () => {
         open
         onOpenChange={vi.fn()}
         title="새 대화를 시작할까요?"
-        description="지금까지 나눈 대화는 다시 볼 수 없어요."
-        actions={<TextButton color="assistive">취소</TextButton>}
-      />,
+        actions={
+          <Button variant="text" size="medium">
+            취소
+          </Button>
+        }
+      >
+        지금까지 나눈 대화는 다시 볼 수 없어요.
+      </Dialog>,
     );
 
     const dialog = screen.getByRole('dialog', {
@@ -45,9 +50,10 @@ describe('Dialog', () => {
         open
         onOpenChange={onOpenChange}
         title="로그아웃할까요?"
-        description="설명"
         actions={null}
-      />,
+      >
+        설명
+      </Dialog>,
     );
 
     const dialog = screen.getByRole('dialog');
@@ -60,9 +66,10 @@ describe('Dialog', () => {
         open={false}
         onOpenChange={onOpenChange}
         title="로그아웃할까요?"
-        description="설명"
         actions={null}
-      />,
+      >
+        설명
+      </Dialog>,
     );
     expect(dialog).not.toHaveAttribute('open');
   });
@@ -74,9 +81,10 @@ describe('Dialog', () => {
         open
         onOpenChange={onOpenChange}
         title="로그아웃할까요?"
-        description="설명"
         actions={null}
-      />,
+      >
+        설명
+      </Dialog>,
     );
 
     fireEvent(screen.getByRole('dialog'), new Event('close'));

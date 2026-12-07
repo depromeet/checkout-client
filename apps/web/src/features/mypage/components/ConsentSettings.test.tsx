@@ -52,4 +52,19 @@ describe('ConsentSettings', () => {
       screen.queryByRole('dialog', { name: '외부 AI 전송 동의를 철회할까요?' }),
     ).not.toBeInTheDocument();
   });
+
+  it('철회 창의 점 목록이 창 설명으로 읽힌다', async () => {
+    const user = userEvent.setup();
+    render(<ConsentSettings />);
+
+    await user.click(screen.getByRole('button', { name: /동의 철회하기/ }));
+
+    expect(
+      screen.getByRole('dialog', { name: '외부 AI 전송 동의를 철회할까요?' }),
+    ).toHaveAccessibleDescription(
+      expect.stringContaining(
+        '새 링크 저장과 챗봇 질문을 쓸 수 없어요. 정리 중인 정보는 정리가 멈춰요.',
+      ),
+    );
+  });
 });

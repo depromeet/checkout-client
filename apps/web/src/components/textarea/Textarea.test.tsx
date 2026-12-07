@@ -11,8 +11,8 @@ describe('Textarea', () => {
     render(
       <Textarea
         aria-label="질문"
-        leading={<span>0/500</span>}
-        trailing={
+        counter={<span>0/500</span>}
+        send={
           <button type="button" onClick={onSend}>
             보내기
           </button>

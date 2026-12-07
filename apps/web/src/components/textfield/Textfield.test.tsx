@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
-import { Button } from '@/components/button/Button';
+import { IconButton } from '@/components/icon-button/IconButton';
 import { SendFillIcon } from '@/components/icons/SendFillIcon';
 import { Textfield } from '@/components/textfield/Textfield';
 
@@ -16,9 +16,9 @@ describe('Textfield', () => {
         placeholder="하려는 일이나 기억나는 단서를 적어 주세요"
         onChange={onChange}
         trailing={
-          <Button
+          <IconButton
             variant="solid"
-            size="xsmall"
+            size="small"
             icon={SendFillIcon}
             aria-label="보내기"
           />

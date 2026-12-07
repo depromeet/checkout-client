@@ -86,6 +86,7 @@ export function SignupConsentForm() {
         <fieldset className="flex flex-col">
           <legend className="sr-only">약관 동의</legend>
           <Checkbox
+            size="medium"
             checked={isAllAgreed}
             onChange={(event) => handleToggleAll(event.target.checked)}
             className="pt-12 pb-16"
@@ -97,15 +98,14 @@ export function SignupConsentForm() {
             <div key={item.key} className="flex flex-col gap-2 py-10">
               <div className="flex items-center gap-8">
                 <Checkbox
+                  size="medium"
                   checked={agreed.includes(item.key)}
                   onChange={(event) =>
                     handleToggleItem(item.key, event.target.checked)
                   }
-                  className="min-w-0 flex-1 py-0"
+                  className="min-w-0 flex-1"
                 >
-                  <span className="typo-body-2-normal-regular">
-                    {item.label}
-                  </span>
+                  {item.label}
                 </Checkbox>
                 {item.documentHref !== null && (
                   <Link
@@ -128,7 +128,7 @@ export function SignupConsentForm() {
       </div>
       <div className="pt-12">
         <Button
-          variant="solid"
+          variant="primary"
           size="large"
           disabled={!isAllAgreed}
           className="w-full"
