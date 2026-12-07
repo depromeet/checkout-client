@@ -244,6 +244,182 @@ describe('buildTokensCss', () => {
   });
 });
 
+describe('buildTokensCss — Brand · Component', () => {
+  function withComponent(
+    variables: FigmaTokens['collections'][number]['variables'],
+  ) {
+    const base = tokens();
+    return buildTokensCss({
+      ...base,
+      collections: [
+        ...base.collections,
+        {
+          name: 'Brand',
+          modes: ['Mode 1'],
+          defaultMode: 'Mode 1',
+          variables: [
+            {
+              name: 'primary/normal',
+              type: 'COLOR',
+              values: { 'Mode 1': { alias: 'Color:gray/400' } },
+            },
+          ],
+        },
+        {
+          name: 'Component',
+          modes: ['Default', 'On Brand'],
+          defaultMode: 'Default',
+          variables,
+        },
+      ],
+    });
+  }
+
+  it('웹 이름이 없으면 Brand 는 --brand-*, Component 색은 --color-* 로 Tailwind 색이 된다', () => {
+    const css = withComponent([
+      {
+        name: 'color/primary',
+        type: 'COLOR',
+        values: {
+          Default: { alias: 'Brand:primary/normal' },
+          'On Brand': '#FFFFFF',
+        },
+      },
+    ]);
+
+    expect(css).toMatch(
+      /:root \{[^}]*--brand-primary-normal: var\(--color-gray-400\);/,
+    );
+    expect(css).toMatch(
+      /@theme static \{[^}]*--color-primary: var\(--brand-primary-normal\);/,
+    );
+  });
+
+  it('Component 숫자는 쓰임 범위의 이름공간(radius · dimension · spacing · border-width)에 들어간다', () => {
+    const css = withComponent([
+      {
+        name: 'button/radius',
+        type: 'FLOAT',
+        values: { Default: 12, 'On Brand': 12 },
+        scopes: ['CORNER_RADIUS'],
+      },
+      {
+        name: 'button/height-large',
+        type: 'FLOAT',
+        values: { Default: 56, 'On Brand': 56 },
+        scopes: ['WIDTH_HEIGHT'],
+      },
+      {
+        name: 'button/padding-large',
+        type: 'FLOAT',
+        values: { Default: 20, 'On Brand': 20 },
+        scopes: ['GAP'],
+      },
+      {
+        name: 'field/border',
+        type: 'FLOAT',
+        values: { Default: 1, 'On Brand': 1 },
+        scopes: ['STROKE_FLOAT'],
+      },
+    ]);
+
+    expect(css).toContain('--radius-button-radius: 12px;');
+    expect(css).toContain('--dimension-button-height-large: 56px;');
+    expect(css).toContain('--spacing-button-padding-large: 20px;');
+    expect(css).toContain('--border-width-field-border: 1px;');
+    expect(css).toContain('@utility border-width-* {');
+  });
+
+  it('On Brand 값은 다를 때만 속성 아래 두고, 0 은 아직 안 채운 값으로 보고 넘긴다', () => {
+    const css = withComponent([
+      {
+        name: 'color/primary',
+        type: 'COLOR',
+        values: { Default: '#FF4524', 'On Brand': '#FFFFFF' },
+      },
+      {
+        name: 'color/bg-page',
+        type: 'COLOR',
+        values: { Default: '#F4F4F5', 'On Brand': '#F4F4F5' },
+      },
+      {
+        name: 'bottom-nav/radius',
+        type: 'FLOAT',
+        values: { Default: 20, 'On Brand': 0 },
+        scopes: ['CORNER_RADIUS'],
+      },
+    ]);
+    const onBrand = css.split("[data-tone='on-brand'] {")[1].split('}')[0];
+
+    expect(onBrand).toContain('--color-primary: #FFFFFF;');
+    expect(onBrand).not.toContain('--color-bg-page');
+    expect(onBrand).not.toContain('--radius-bottom-nav-radius');
+  });
+
+  it('쓰임 범위로 이름공간을 못 정하면 멈춘다', () => {
+    expect(() =>
+      withComponent([
+        {
+          name: 'button/opacity',
+          type: 'FLOAT',
+          values: { Default: 1, 'On Brand': 1 },
+          scopes: ['OPACITY'],
+        },
+      ]),
+    ).toThrow('button/opacity');
+  });
+
+  it('Component 색이 color/ 로 시작하지 않으면 색 클래스가 안 생기므로 멈춘다', () => {
+    expect(() =>
+      withComponent([
+        {
+          name: 'button/bg',
+          type: 'COLOR',
+          values: { Default: '#FF4524', 'On Brand': '#FFFFFF' },
+        },
+      ]),
+    ).toThrow('button/bg');
+  });
+
+  it('Color/Action 처럼 대문자로 시작해도 만들어진 이름이 --color- 라 멈추지 않는다', () => {
+    const css = withComponent([
+      {
+        name: 'Color/Action',
+        type: 'COLOR',
+        values: { Default: '#FF4524', 'On Brand': '#FFFFFF' },
+      },
+    ]);
+
+    expect(css).toMatch(/@theme static \{[^}]*--color-action: #FF4524;/);
+  });
+
+  it('Glass 효과는 그림자와 배경 흐림(Figma 값의 반) 토큰이 된다', () => {
+    const css = buildTokensCss(
+      tokens({
+        effectStyles: [
+          {
+            name: 'Glass/Medium',
+            effects: [
+              {
+                type: 'DROP_SHADOW',
+                color: '#17171712',
+                offset: { x: 0, y: 4 },
+                radius: 6,
+                spread: -2,
+                visible: true,
+              },
+              { type: 'BACKGROUND_BLUR', radius: 24, visible: true },
+            ],
+          },
+        ],
+      }),
+    );
+
+    expect(css).toContain('--shadow-glass-medium: 0px 4px 6px -2px #17171712;');
+    expect(css).toContain('--blur-glass-medium: 12px;');
+  });
+});
+
 describe('tokens.css', () => {
   it('figma-tokens.json 에서 다시 만든 결과와 같다 — 다르면 `pnpm --filter @checkout/web tokens`', () => {
     expect(readTokensCss()).toBe(buildTokensCss(readFigmaTokens()));

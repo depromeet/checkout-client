@@ -125,6 +125,45 @@ describe('toPreview', () => {
     expect(spacing.items.map((i) => i.value)).toEqual(['2px']);
   });
 
+  it('Component 토큰은 모드마다 값을 두고, 숫자는 쓰임 범위의 변수 이름을 보인다 — 빈 On Brand 값은 Default 를 쓴다고 적는다', () => {
+    const preview = toPreview({
+      ...tokens,
+      collections: [
+        ...tokens.collections,
+        {
+          name: 'Component',
+          modes: ['Default', 'On Brand'],
+          defaultMode: 'Default',
+          variables: [
+            {
+              name: 'button/radius',
+              type: 'FLOAT',
+              values: { Default: 12, 'On Brand': 999 },
+              scopes: ['CORNER_RADIUS'],
+            },
+            {
+              name: 'chat-bubble/radius',
+              type: 'FLOAT',
+              values: { Default: 12, 'On Brand': 0 },
+              scopes: ['CORNER_RADIUS'],
+            },
+          ],
+        },
+      ],
+    });
+
+    expect(preview.componentModes).toEqual(['Default', 'On Brand']);
+    expect(preview.componentTokens[0]).toMatchObject({
+      isColor: false,
+      cssVar: '--radius-button-radius',
+      values: ['12px', '999px'],
+    });
+    expect(preview.componentTokens[1].values).toEqual([
+      '12px',
+      '미입력 → Default 12px',
+    ]);
+  });
+
   it('drop-shadow 는 겹마다 drop-shadow() 로 나눠 그린다', () => {
     expect(preview.shadows[0]).toEqual({
       name: 'Shadow/Drop/Small',

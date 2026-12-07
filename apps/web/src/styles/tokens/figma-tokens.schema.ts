@@ -9,6 +9,8 @@ const variableSchema = z.object({
   name: z.string(),
   type: z.enum(['COLOR', 'FLOAT', 'STRING', 'BOOLEAN']),
   values: z.record(z.string(), variableValueSchema),
+  /** Figma 쓰임 범위(CORNER_RADIUS · WIDTH_HEIGHT · GAP …) — Component 숫자 토큰의 Tailwind 이름공간을 정한다 */
+  scopes: z.array(z.string()).optional(),
   codeSyntax: z.object({ WEB: z.string().optional() }).optional(),
 });
 

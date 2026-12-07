@@ -4,9 +4,15 @@ import type {
   FigmaVariable,
 } from '@/styles/tokens/figma-tokens.schema';
 import {
+  BRAND_COLLECTION,
+  COLOR_COLLECTION,
+  COMPONENT_COLLECTION,
   cssName,
+  glassDeclarations,
   groupOf,
+  isUnfilledOnBrand,
   numberUnit,
+  ON_BRAND_MODE,
   SEMANTIC_COLLECTION,
   semanticThemeName,
   shadowLayers,
@@ -15,8 +21,6 @@ import {
   typoValues,
 } from '@/styles/tokens/token-names';
 
-/** 원색 컬렉션 — 이 화면의 "Colors" 칸 */
-const COLOR_COLLECTION = 'Color';
 /** 크기 토큰 묶음 — Figma 문서 프레임 "Scale & Elevation" 의 순서 */
 export const SCALE_GROUPS = [
   'spacing',
@@ -50,6 +54,8 @@ export function toPreview(tokens: FigmaTokens) {
       mode: c.defaultMode,
     })),
   );
+  const brand = collection(tokens, BRAND_COLLECTION);
+  const component = collection(tokens, COMPONENT_COLLECTION);
 
   return {
     title: tokens.source.file,
@@ -62,6 +68,33 @@ export function toPreview(tokens: FigmaTokens) {
             cssVar: cssName(v, COLOR_COLLECTION),
             value: displayValue(v, color.defaultMode),
           })),
+    brandColors:
+      brand === undefined
+        ? []
+        : brand.variables.map((v) => ({
+            name: v.name,
+            cssVar: cssName(v, brand.name),
+            value: displayValue(v, brand.defaultMode),
+          })),
+    componentModes: component === undefined ? [] : component.modes,
+    // Component 토큰 — 색은 모드마다 칠해 보이고, 숫자는 CSS 변수 이름과 모드별 값을 적는다.
+    // On Brand 값이 비어(0) tokens.css 가 Default 를 쓰는 토큰은 그렇게 적는다
+    componentTokens:
+      component === undefined
+        ? []
+        : component.variables.map((v) => {
+            const name = cssName(v, component.name);
+            return {
+              name: v.name,
+              isColor: v.type === 'COLOR',
+              cssVar: name,
+              values: component.modes.map((mode) =>
+                mode === ON_BRAND_MODE && isUnfilledOnBrand(v)
+                  ? `미입력 → Default ${displayValue(v, component.defaultMode)}`
+                  : displayValue(v, mode),
+              ),
+            };
+          }),
     statusModes: status === undefined ? [] : status.modes,
     statuses:
       status === undefined
@@ -87,6 +120,13 @@ export function toPreview(tokens: FigmaTokens) {
       className: typoClassName(style),
       values: typoValues(style),
     })),
+    glasses: tokens.effectStyles.flatMap((style) => {
+      const declarations = glassDeclarations(style);
+      if (declarations.length === 0) return [];
+      return [
+        { name: style.name, declarations: declarations.map((d) => d.trim()) },
+      ];
+    }),
     shadows: tokens.effectStyles.flatMap((style) => {
       const token = shadowToken(style);
       if (!token) return [];
