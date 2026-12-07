@@ -5,8 +5,11 @@ import type { ItemSummary } from '@/features/collection/api/get-item-summary.sch
 import type { ItemDetail } from '@/features/collection/api/get-item.schema';
 import type { ItemPage } from '@/features/collection/api/get-items.schema';
 
-/** S-2 목록 캐시 — 이어 불러오기 쪽들 */
-export type ItemListData = InfiniteData<ItemPage, string | null>;
+/**
+ * S-2 목록 캐시 — 이어 불러오기 쪽들. 쪽 번호(`pageParams`)는 읽지 않아
+ * 조회 팩토리의 키가 다는 타입(`InfiniteData<ItemPage>`)과 그대로 맞춘다
+ */
+export type ItemListData = InfiniteData<ItemPage>;
 
 // ── 캐시 고치기 ───────────────────────────────────────
 

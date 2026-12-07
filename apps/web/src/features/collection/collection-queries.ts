@@ -1,14 +1,12 @@
 import {
+  infiniteQueryOptions,
   type QueryClient,
-  useInfiniteQuery,
+  queryOptions,
   useMutation,
-  useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
 
 import type { CategoryCode } from '@/features/collection/api/collection-item.schema';
-import type { ItemSummary } from '@/features/collection/api/get-item-summary.schema';
-import type { ItemDetail } from '@/features/collection/api/get-item.schema';
 import type { ItemFilter } from '@/features/collection/api/get-items.schema';
 import type { ViewEntryPath } from '@/features/collection/api/view-item.schema';
 import {
@@ -39,71 +37,73 @@ import {
   shiftSummaryBookmarkCount,
 } from '@/features/collection/utils';
 
-// 컬렉션 쿼리 · 뮤테이션 훅 — 서버 호출은 collection-api.ts, 판단 · 캐시 계산은 utils.ts 에 있다.
-// 여기는 쿼리 키와 받은 값을 캐시에 넣는 일만 한다.
-
-// 목록(`items`)과 상세(`item`)는 앞부분을 다르게 둔다 — 목록만 무효화할 때 상세까지 지우지 않게
-export const collectionKeys = {
-  all: ['collection'] as const,
-  summary: () => ['collection', 'summary'] as const,
-  lists: () => ['collection', 'items'] as const,
-  list: (filter: ItemFilter) => ['collection', 'items', filter] as const,
-  details: () => ['collection', 'item'] as const,
-  detail: (itemId: number) => ['collection', 'item', itemId] as const,
-  categories: () => ['collection', 'categories'] as const,
-};
-
-/** 뮤테이션 키 — 같은 저장물의 북마크 요청을 뮤테이션 캐시에서 찾는다 */
-const bookmarkMutationKey = (itemId: number) =>
-  ['collection', 'bookmark', itemId] as const;
+// 컬렉션 조회 팩토리와 뮤테이션 훅 — 서버 호출은 collection-api.ts, 판단 · 캐시 계산은 utils.ts 에 있다.
+// 여기는 쿼리 키 · 조회와 받은 값을 캐시에 넣는 일만 한다.
+// 화면은 조회 팩토리를 `useSuspenseQuery` · `useSuspenseInfiniteQuery` 로 바로 부른다 (C-23 · C-26)
 
 /** S-2 의 `cursor`. 첫 쪽은 null */
 type ItemPageParam = string | null;
 const FIRST_PAGE: ItemPageParam = null;
 
-// ── 조회 ─────────────────────────────────────────────
+const ALL_KEY = ['collection'] as const;
+// 목록(`items`)과 상세(`item`)는 앞부분을 다르게 둔다 — 목록만 무효화할 때 상세까지 지우지 않게
+const LISTS_KEY = [...ALL_KEY, 'items'] as const;
+const DETAILS_KEY = [...ALL_KEY, 'item'] as const;
 
-/** S-1 현황 카드 — 미확인 · 전체 · 북마크 개수와 최근 저장한 정보 */
-export function useItemSummary() {
-  return useQuery({
-    queryKey: collectionKeys.summary(),
-    queryFn: ({ signal }) => getItemSummary(signal),
-  });
-}
+export const collectionQueries = {
+  /** 컬렉션 전체 — 무효화용 */
+  all: ALL_KEY,
+  /** 목록 셋 모두 — 무효화 · 취소용 */
+  lists: LISTS_KEY,
 
-/**
- * S-2 목록. 최근 저장순, `fetchNextPage` 가 다음 쪽을 받는다.
- * 이 필터의 전체 개수(`count`)는 첫 쪽에만 온다 — 화면은 `data.pages[0].count` 를 쓴다
- */
-export function useCollectionItems(filter: ItemFilter) {
-  return useInfiniteQuery({
-    queryKey: collectionKeys.list(filter),
-    queryFn: ({ pageParam, signal }) =>
-      getItems({ filter, cursor: pageParam, signal }),
-    initialPageParam: FIRST_PAGE,
-    getNextPageParam: (page) => page.nextCursor,
-  });
-}
+  /** S-1 현황 카드 — 미확인 · 전체 · 북마크 개수와 최근 저장한 정보 */
+  summary: () =>
+    queryOptions({
+      queryKey: [...ALL_KEY, 'summary'] as const,
+      queryFn: ({ signal }) => getItemSummary(signal),
+    }),
 
-/**
- * S-3 저장물 상세. 조회 기록은 남기지 않아 몇 번을 불러도 된다 — 조회 기록은 S-11 로 따로 보낸다.
- * 없는 · 지운 · 다른 회원의 저장물이면 404 `ITEM_NOT_FOUND` (영구 실패라 재시도하지 않는다)
- */
-export function useItemDetail(itemId: number) {
-  return useQuery({
-    queryKey: collectionKeys.detail(itemId),
-    queryFn: ({ signal }) => getItem(itemId, signal),
-  });
-}
+  /**
+   * S-2 목록. 최근 저장순, `fetchNextPage` 가 다음 쪽을 받는다.
+   * 이 필터의 전체 개수(`count`)는 첫 쪽에만 온다 — 화면은 `data.pages[0].count` 를 쓴다
+   */
+  list: (filter: ItemFilter) =>
+    infiniteQueryOptions({
+      queryKey: [...LISTS_KEY, filter] as const,
+      // `FIRST_PAGE` 만 보면 쪽 번호가 null 로 좁혀져, 받는 쪽 타입을 적어 둔다
+      queryFn: ({
+        pageParam,
+        signal,
+      }: {
+        pageParam: ItemPageParam;
+        signal: AbortSignal;
+      }) => getItems({ filter, cursor: pageParam, signal }),
+      initialPageParam: FIRST_PAGE,
+      getNextPageParam: (page) => page.nextCursor,
+    }),
 
-/** S-8 고를 수 있는 카테고리. 서버가 고정 8개를 주므로 한 번 받으면 다시 받지 않는다 */
-export function useCategories() {
-  return useQuery({
-    queryKey: collectionKeys.categories(),
-    queryFn: ({ signal }) => getCategories(signal),
-    staleTime: Infinity,
-  });
-}
+  /**
+   * S-3 저장물 상세. 조회 기록은 남기지 않아 몇 번을 불러도 된다 — 조회 기록은 S-11 로 따로 보낸다.
+   * 없는 · 지운 · 다른 회원의 저장물이면 404 `ITEM_NOT_FOUND` (영구 실패라 재시도하지 않는다)
+   */
+  detail: (itemId: number) =>
+    queryOptions({
+      queryKey: [...DETAILS_KEY, itemId] as const,
+      queryFn: ({ signal }) => getItem(itemId, signal),
+    }),
+
+  /** S-8 고를 수 있는 카테고리. 서버가 고정 8개를 주므로 한 번 받으면 다시 받지 않는다 */
+  categories: () =>
+    queryOptions({
+      queryKey: [...ALL_KEY, 'categories'] as const,
+      queryFn: ({ signal }) => getCategories(signal),
+      staleTime: Infinity,
+    }),
+};
+
+/** 뮤테이션 키 — 같은 저장물의 북마크 요청을 뮤테이션 캐시에서 찾는다 */
+const bookmarkMutationKey = (itemId: number) =>
+  ['collection', 'bookmark', itemId] as const;
 
 // ── 캐시 고치기 ───────────────────────────────────────
 // 무엇으로 바꿀지는 `utils.ts` 의 순수 함수가 정하고, 여기서는 캐시에 잇기만 한다 (C-44)
@@ -111,24 +111,24 @@ export function useCategories() {
 function cachedBookmarked(queryClient: QueryClient, itemId: number) {
   return findBookmarked(
     itemId,
-    queryClient.getQueryData<ItemDetail>(collectionKeys.detail(itemId)),
-    queryClient.getQueryData<ItemSummary>(collectionKeys.summary()),
+    queryClient.getQueryData(collectionQueries.detail(itemId).queryKey),
+    queryClient.getQueryData(collectionQueries.summary().queryKey),
     queryClient
-      .getQueriesData<ItemListData>({ queryKey: collectionKeys.lists() })
+      .getQueriesData<ItemListData>({ queryKey: collectionQueries.lists })
       .flatMap(([, data]) => (data === undefined ? [] : [data])),
   );
 }
 
 /** 이 저장물이 보이는 모든 캐시(상세 · 최근 저장한 정보 · 세 목록)를 같은 값으로 고친다 */
 function patchItem(queryClient: QueryClient, itemId: number, patch: ItemPatch) {
-  queryClient.setQueryData<ItemDetail>(collectionKeys.detail(itemId), (item) =>
+  queryClient.setQueryData(collectionQueries.detail(itemId).queryKey, (item) =>
     item === undefined ? item : patchDetail(item, patch),
   );
-  queryClient.setQueryData<ItemSummary>(collectionKeys.summary(), (summary) =>
+  queryClient.setQueryData(collectionQueries.summary().queryKey, (summary) =>
     summary === undefined ? summary : patchSummaryItem(summary, itemId, patch),
   );
   queryClient.setQueriesData<ItemListData>(
-    { queryKey: collectionKeys.lists() },
+    { queryKey: collectionQueries.lists },
     (data) => (data === undefined ? data : patchListItem(data, itemId, patch)),
   );
 }
@@ -146,11 +146,11 @@ function setBookmarked(
   if (delta === 0) return;
 
   patchItem(queryClient, itemId, { bookmarked });
-  queryClient.setQueryData<ItemSummary>(collectionKeys.summary(), (summary) =>
+  queryClient.setQueryData(collectionQueries.summary().queryKey, (summary) =>
     summary === undefined ? summary : shiftSummaryBookmarkCount(summary, delta),
   );
-  queryClient.setQueryData<ItemListData>(
-    collectionKeys.list('BOOKMARKED'),
+  queryClient.setQueryData(
+    collectionQueries.list('BOOKMARKED').queryKey,
     (data) => (data === undefined ? data : shiftListCount(data, delta)),
   );
 }
@@ -223,9 +223,13 @@ export function useToggleBookmark(itemId: number) {
       };
       // 받는 중인 조회가 끝나며 바꾼 값을 덮지 않게 먼저 멈춘다
       await Promise.all([
-        queryClient.cancelQueries({ queryKey: collectionKeys.detail(itemId) }),
-        queryClient.cancelQueries({ queryKey: collectionKeys.summary() }),
-        queryClient.cancelQueries({ queryKey: collectionKeys.lists() }),
+        queryClient.cancelQueries({
+          queryKey: collectionQueries.detail(itemId).queryKey,
+        }),
+        queryClient.cancelQueries({
+          queryKey: collectionQueries.summary().queryKey,
+        }),
+        queryClient.cancelQueries({ queryKey: collectionQueries.lists }),
       ]);
       setBookmarked(queryClient, itemId, bookmarked);
       return press;
@@ -243,18 +247,18 @@ function applyBookmarkAction(
 ) {
   if (action.type === 'none') return;
   if (action.type === 'refetch') {
-    void queryClient.invalidateQueries({ queryKey: collectionKeys.all });
+    void queryClient.invalidateQueries({ queryKey: collectionQueries.all });
     return;
   }
   if (action.revert) setBookmarked(queryClient, itemId, action.bookmarked);
   if (action.bookmarked) {
     void queryClient.invalidateQueries({
-      queryKey: collectionKeys.list('BOOKMARKED'),
+      queryKey: collectionQueries.list('BOOKMARKED').queryKey,
     });
     return;
   }
-  queryClient.setQueryData<ItemListData>(
-    collectionKeys.list('BOOKMARKED'),
+  queryClient.setQueryData(
+    collectionQueries.list('BOOKMARKED').queryKey,
     (data) => (data === undefined ? data : removeListItem(data, itemId)),
   );
 }
@@ -286,12 +290,12 @@ export function useChooseItemCategory(itemId: number) {
     mutationFn: (category: CategoryCode) =>
       chooseItemCategory(itemId, category),
     onSuccess: ({ category }) => {
-      queryClient.setQueryData<ItemDetail>(
-        collectionKeys.detail(itemId),
+      queryClient.setQueryData(
+        collectionQueries.detail(itemId).queryKey,
         (item) => (item === undefined ? item : { ...item, category }),
       );
       return queryClient.invalidateQueries({
-        queryKey: collectionKeys.detail(itemId),
+        queryKey: collectionQueries.detail(itemId).queryKey,
       });
     },
   });
