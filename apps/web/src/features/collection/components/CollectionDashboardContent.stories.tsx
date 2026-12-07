@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import type { z } from 'zod';
 
 import {
@@ -8,6 +8,7 @@ import {
 } from '@/features/collection/api/get-item-summary.schema';
 import { collectionQueries } from '@/features/collection/collection-queries';
 import { CollectionDashboardContent } from '@/features/collection/components/CollectionDashboardContent';
+import { makeQueryClient } from '@/lib/query/get-query-client';
 
 // 시안 "01 · 컬렉션" 대시보드 프레임과 나란히 보려고 둔다 — 문구 · 개수는 시안 값
 const NOW = new Date('2026-12-07T09:00:00+09:00');
@@ -64,10 +65,10 @@ interface DashboardStoryArgs {
 const meta = {
   title: '컬렉션/대시보드',
   render: ({ summary }: DashboardStoryArgs) => {
-    const client = new QueryClient({
-      defaultOptions: { queries: { staleTime: Infinity } },
-    });
-    client.setQueryData(collectionQueries.summary().queryKey, summary, {
+    const { queryKey } = collectionQueries.summary();
+    const client = makeQueryClient();
+    client.setQueryDefaults(queryKey, { staleTime: Infinity });
+    client.setQueryData(queryKey, summary, {
       updatedAt: NOW.getTime(),
     });
     return (

@@ -1,6 +1,6 @@
 // 잡으려는 실패: 저장물 0개인데 이동 버튼이 전체 목록으로 가거나, 대체 그래픽 칸이 상세로 가는 링크가 되거나,
 // 현황 카드가 다른 목록으로 가는 것
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
@@ -8,6 +8,7 @@ import type { z } from 'zod';
 import { getItemSummarySchema } from '@/features/collection/api/get-item-summary.schema';
 import { collectionQueries } from '@/features/collection/collection-queries';
 import { CollectionDashboardContent } from '@/features/collection/components/CollectionDashboardContent';
+import { makeQueryClient } from '@/lib/query/get-query-client';
 import { ROUTES } from '@/lib/routes';
 
 const NOW = new Date(2026, 11, 7, 9, 0);
@@ -36,10 +37,10 @@ function summary(input: Partial<z.input<typeof getItemSummarySchema>>) {
 }
 
 function renderContent(data: ReturnType<typeof summary>) {
-  const client = new QueryClient({
-    defaultOptions: { queries: { staleTime: Infinity } },
-  });
-  client.setQueryData(collectionQueries.summary().queryKey, data, {
+  const { queryKey } = collectionQueries.summary();
+  const client = makeQueryClient();
+  client.setQueryDefaults(queryKey, { staleTime: Infinity });
+  client.setQueryData(queryKey, data, {
     updatedAt: NOW.getTime(),
   });
   render(
