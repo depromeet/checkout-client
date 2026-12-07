@@ -1,0 +1,68 @@
+// 잡으려는 실패: 불러오는 동안 영역 자리가 비거나, 실패가 안 보이거나, [다시 시도하기]가 다시 받지 않고 같은 실패를 그대로 보이는 것
+import { QueryClientProvider, useSuspenseQuery } from '@tanstack/react-query';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { QueryBoundary } from '@/components/query-boundary/QueryBoundary';
+import { ApiError } from '@/lib/api/api-error';
+import { makeQueryClient } from '@/lib/query/get-query-client';
+
+const FAILURE = new ApiError({
+  kind: 'http',
+  message: '요청을 처리하지 못했어요.',
+  url: '/members/me',
+  status: 400,
+  code: 'BAD_REQUEST',
+});
+
+interface NicknameProps {
+  queryFn: () => Promise<string>;
+}
+
+function Nickname({ queryFn }: NicknameProps) {
+  const { data } = useSuspenseQuery({ queryKey: ['nickname'], queryFn });
+  return <p>{data}</p>;
+}
+
+function renderBoundary(queryFn: () => Promise<string>) {
+  render(
+    <QueryClientProvider client={makeQueryClient()}>
+      <QueryBoundary fallback={<p>불러오는 중</p>}>
+        <Nickname queryFn={queryFn} />
+      </QueryBoundary>
+    </QueryClientProvider>,
+  );
+}
+
+// 일부러 실패를 던진다 — React 가 잡은 오류를 console.error 로 찍는다(C-49)
+beforeEach(() => vi.spyOn(console, 'error').mockImplementation(() => {}));
+afterEach(() => vi.restoreAllMocks());
+
+describe('QueryBoundary', () => {
+  it('불러오는 동안 fallback 을 그리고, 받으면 안을 그린다', async () => {
+    renderBoundary(() => Promise.resolve('체크아웃'));
+
+    expect(screen.getByText('불러오는 중')).toBeInTheDocument();
+    expect(await screen.findByText('체크아웃')).toBeInTheDocument();
+  });
+
+  it('실패하면 그 영역에 문구를 띄우고, [다시 시도하기]가 다시 받는다', async () => {
+    const queryFn = vi
+      .fn<() => Promise<string>>()
+      .mockRejectedValueOnce(FAILURE)
+      .mockResolvedValueOnce('체크아웃');
+    renderBoundary(queryFn);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      '요청을 처리하지 못했어요.',
+    );
+
+    await userEvent.click(
+      screen.getByRole('button', { name: '다시 시도하기' }),
+    );
+
+    expect(await screen.findByText('체크아웃')).toBeInTheDocument();
+    expect(queryFn).toHaveBeenCalledTimes(2);
+  });
+});

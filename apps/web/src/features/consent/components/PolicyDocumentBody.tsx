@@ -4,19 +4,27 @@
  * 칸 제목은 굵게, 본문 · 번호 목록은 `Body 1 Normal/Regular`. 동의 전문 맨 아래 안내 칸은 `Background/Neutral/Secondary`(#f7f7f8 = gray-0) · 모서리 12 · 위아래 12 · 좌우 16.
  * ⚠️ 임시: 번호 목록 들여쓰기는 시안 사진에서 잰 값(번호 칸 24).
  */
+import type { ReactNode } from 'react';
+
 import type { PolicyDocument } from '@/features/consent/documents';
 
-interface PolicyDocumentViewProps {
+interface PolicyDocumentBodyProps {
+  /** 맨 위 회색 한 줄 — 약관 · 처리방침은 시행일, 동의 전문은 동의한 날 */
+  meta: ReactNode;
   document: PolicyDocument;
 }
 
-export function PolicyDocumentView({ document }: PolicyDocumentViewProps) {
+export function PolicyDocumentBody({
+  meta,
+  document,
+}: PolicyDocumentBodyProps) {
   return (
     <div className="flex flex-col gap-24 px-20 py-8 typo-body-1-normal-regular text-gray-900">
       <div className="flex flex-col gap-12">
-        <p className="typo-label-1-reading-medium text-foreground-inactive-primary">
-          {document.meta}
-        </p>
+        {/* 문단이 아닌 칸 — 동의 전문은 여기에 조회 경계(실패 문구 · 버튼)가 들어온다 */}
+        <div className="typo-label-1-reading-medium text-foreground-inactive-primary">
+          {meta}
+        </div>
         <p>{document.intro}</p>
       </div>
       {document.sections.map((section) => (

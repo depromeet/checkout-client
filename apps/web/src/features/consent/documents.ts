@@ -14,13 +14,14 @@ interface PolicySection {
 }
 
 export interface PolicyDocument {
-  /** 맨 위 회색 한 줄(시행일 · 동의한 날) */
-  meta: string;
   intro: string;
   sections: readonly PolicySection[];
   /** 맨 아래 회색 안내 칸 — 없으면 null */
   caution: string | null;
 }
+
+/** 약관 · 처리방침 맨 위 회색 한 줄. 동의 전문은 그 자리에 동의한 날(A-6)을 받아 그린다 */
+export const POLICY_EFFECTIVE_DATE = '시행일: 2026년 12월 12일';
 
 const CATEGORY_NOTE =
   '카테고리는 AI가 자동으로 정하지만 회원의 권리나 의무에 영향을 주는 결정이 아니며, 회원이 직접 바꿀 수 있습니다.';
@@ -37,7 +38,6 @@ const PROCESSING_PURPOSES = [
 ] as const;
 
 export const TERMS_DOCUMENT: PolicyDocument = {
-  meta: '시행일: 2026년 12월 12일',
   intro: POLICY_INTRO,
   sections: [
     {
@@ -71,7 +71,6 @@ export const TERMS_DOCUMENT: PolicyDocument = {
 };
 
 export const PRIVACY_POLICY_DOCUMENT: PolicyDocument = {
-  meta: '시행일: 2026년 12월 12일',
   intro: POLICY_INTRO,
   sections: [
     { title: '1. 처리 목적', items: PROCESSING_PURPOSES, body: CATEGORY_NOTE },
@@ -85,7 +84,6 @@ export const PRIVACY_POLICY_DOCUMENT: PolicyDocument = {
 };
 
 export const AI_CONSENT_DOCUMENT: PolicyDocument = {
-  meta: '동의한 날 2026.12.12',
   intro:
     '담아둔 정보를 정리하고 챗봇 답변을 만들기 위해, 아래 정보를 외부 AI 서비스로 보내요.',
   sections: [
