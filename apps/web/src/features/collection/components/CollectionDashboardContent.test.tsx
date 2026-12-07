@@ -1,4 +1,4 @@
-// 잡으려는 실패: 저장물 개수와 진열 칸이 틀리거나, 현황 카드 · 이동 버튼이 다른 목록으로 가거나, 아직 없는 상세로 연결되는 것,
+// 잡으려는 실패: 저장물 개수와 진열 칸이 틀리거나, 현황 카드 · 이동 버튼이 다른 목록으로 가거나, 대체 그래픽 칸이 상세로 연결되는 것,
 // 썸네일을 불러오지 못한 칸이 빈 상자로 남는 것, 미확인 카드에 썸네일이 안 들어가거나 실패한 썸네일이 남는 것,
 // 진열대 + 칸이 가져오기 탭으로 가지 않거나, 같은 이름 링크가 화면 낭독기에 여러 번 읽히거나, 자정 이후에도 저장 시점이 그대로인 것
 import { QueryClientProvider } from '@tanstack/react-query';
@@ -76,7 +76,7 @@ describe('CollectionDashboardContent', () => {
     );
   });
 
-  it('저장물 2개를 진열하고, 다음 빈 칸 하나만 가져오기 탭으로 가고, 이동 버튼은 전체 목록으로 간다', () => {
+  it('저장물 2개는 상세로, 다음 빈 칸 하나만 가져오기 탭으로 가고, 이동 버튼은 전체 목록으로 간다', () => {
     renderContent(
       summary({
         total: { count: 2 },
@@ -90,10 +90,15 @@ describe('CollectionDashboardContent', () => {
     expect(shelf.getAllByRole('listitem')).toHaveLength(4);
     expect(shelf.getByText('성수 카페 투어')).toBeInTheDocument();
     expect(shelf.getByText('UX 트렌드 요약')).toBeInTheDocument();
-    const links = shelf.getAllByRole('link');
-    expect(links).toHaveLength(1);
-    expect(links[0]).toHaveAccessibleName('정보 가져오기');
-    expect(links[0]).toHaveAttribute('href', ROUTES.import);
+    expect(shelf.getAllByRole('link')).toHaveLength(3);
+    expect(shelf.getByRole('link', { name: /성수 카페 투어/ })).toHaveAttribute(
+      'href',
+      '/collection/items/7?from=dashboard',
+    );
+    expect(shelf.getByRole('link', { name: '정보 가져오기' })).toHaveAttribute(
+      'href',
+      ROUTES.import,
+    );
     expect(
       screen.getByRole('link', { name: '최근 저장물로 이동(전체보기)' }),
     ).toHaveAttribute('href', ROUTES.collectionAll);

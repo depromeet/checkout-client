@@ -14,8 +14,20 @@ export function isSafeUrl(url: string) {
     const resolved = parseUrl(url, SAME_SITE_BASE);
     return resolved !== null && resolved.origin === SAME_SITE_BASE;
   }
+  return parseExternalUrl(url) !== null;
+}
+
+/** 원문 열기에 쓸 HTTP(S) 절대 주소만 정규화한다. */
+export function toSafeExternalUrl(url: string) {
+  const absolute = parseExternalUrl(url);
+  return absolute === null ? null : absolute.href;
+}
+
+function parseExternalUrl(url: string) {
   const absolute = parseUrl(url);
-  return absolute !== null && ALLOWED_PROTOCOLS.includes(absolute.protocol);
+  return absolute !== null && ALLOWED_PROTOCOLS.includes(absolute.protocol)
+    ? absolute
+    : null;
 }
 
 /** 주소로 읽을 수 없으면 `null` — `URL.canParse` 는 iOS 17 아래 웹뷰에 없어 `new URL` 로 잰다 */

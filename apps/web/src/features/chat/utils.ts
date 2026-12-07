@@ -250,21 +250,6 @@ export function replaceMessageIn<P>(
 
 // ── 관련 저장물 ─────────────────────────────────────
 
-const SAFE_URL_PROTOCOLS = new Set(['http:', 'https:']);
-
-/**
- * 서버가 준 원문 주소를 링크로 써도 되나 (C-53). `http:` · `https:` 만 통과하고, 나머지(`javascript:` · `data:` · 깨진 주소)는 null.
- * 링크로 그릴 때는 이 함수가 돌려준 값만 쓴다.
- */
-export function toSafeExternalUrl(url: string) {
-  try {
-    const parsed = new URL(url);
-    return SAFE_URL_PROTOCOLS.has(parsed.protocol) ? parsed.href : null;
-  } catch {
-    return null;
-  }
-}
-
 /**
  * 관련 저장물을 답변에 쓴 것과 "관련자료"로 나눈다. 서버가 보일 순서대로 주므로 순서는 그대로 둔다 (CHAT-02).
  * 삭제된 저장물도 `cited` 는 그대로 와서 원래 자리에 남는다.

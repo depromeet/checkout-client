@@ -15,7 +15,9 @@ export type ItemListData = InfiniteData<ItemPage>;
 // ── 캐시 고치기 ───────────────────────────────────────
 
 /** 카드와 상세가 같이 가진 값 중 저장으로 바뀌는 것 */
-export type ItemPatch = Partial<Pick<ItemCard, 'bookmarked' | 'memo'>>;
+export type ItemPatch = Partial<
+  Pick<ItemCard, 'bookmarked' | 'confirmed' | 'memo'>
+>;
 
 function patchCards<T extends ItemCard>(
   cards: T[],
@@ -67,6 +69,22 @@ export function removeListItem(
       items: page.items.filter((card) => card.itemId !== itemId),
     })),
   };
+}
+
+/** 항목을 본 목록의 개수만 바로 맞춘다. 아직 받지 않은 쪽은 서버 조회로 맞춘다. */
+export function removeListItemAndCount(data: ItemListData, itemId: number) {
+  const hasItem = data.pages.some((page) =>
+    page.items.some((item) => item.itemId === itemId),
+  );
+  return hasItem ? shiftListCount(removeListItem(data, itemId), -1) : data;
+}
+
+/** 상세 와이어프레임의 저장 날짜. */
+export function formatSavedDate(isoDateTime: string) {
+  const date = new Date(isoDateTime);
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${date.getFullYear()}.${month}.${day}`;
 }
 
 /**

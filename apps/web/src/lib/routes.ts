@@ -20,3 +20,37 @@ export const ROUTES = {
   privacyPolicy: '/privacy-policy',
   aiConsent: '/ai-consent',
 } as const;
+
+const COLLECTION_ITEM_SOURCES = {
+  dashboard: { backHref: ROUTES.collection, entryPath: 'DASHBOARD' },
+  all: { backHref: ROUTES.collectionAll, entryPath: 'COLLECTION' },
+  unconfirmed: {
+    backHref: ROUTES.collectionUnconfirmed,
+    entryPath: 'COLLECTION',
+  },
+  bookmarked: {
+    backHref: ROUTES.collectionBookmarked,
+    entryPath: 'COLLECTION',
+  },
+  import: { backHref: ROUTES.import, entryPath: 'IMPORT_DETAIL' },
+} as const;
+
+export type CollectionItemSource = keyof typeof COLLECTION_ITEM_SOURCES;
+
+export function collectionItemRoute(
+  itemId: number,
+  source?: CollectionItemSource,
+) {
+  const path = `${ROUTES.collection}/items/${itemId}`;
+  return source === undefined ? path : `${path}?from=${source}`;
+}
+
+/** 주소의 진입 값은 등록된 화면으로만 돌아갈 수 있게 확인한다 */
+export function collectionItemNavigation(
+  source: string | string[] | undefined,
+) {
+  const match = Object.entries(COLLECTION_ITEM_SOURCES).find(
+    ([key]) => key === source,
+  );
+  return match === undefined ? COLLECTION_ITEM_SOURCES.all : match[1];
+}

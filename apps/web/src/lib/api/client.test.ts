@@ -137,6 +137,20 @@ describe('api', () => {
     expect(await pending).toMatchObject({ kind: 'timeout' });
   });
 
+  it('keepalive 로 보낸 기록 요청은 fetch 에 keepalive 를 넘긴다', async () => {
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
+
+    await api.post('/items/1/view', z.null(), {
+      body: { entryPath: 'COLLECTION' },
+      keepalive: true,
+    });
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining('/items/1/view'),
+      expect.objectContaining({ keepalive: true, method: 'POST' }),
+    );
+  });
+
   it('Next 서버에서는 서버 API 주소로 바로 부른다', async () => {
     vi.stubGlobal('window', undefined);
     fetchMock.mockResolvedValueOnce(respond(200, { data: null }));

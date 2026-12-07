@@ -35,7 +35,7 @@ import { api } from '@/lib/api/client';
 // 캐시는 쿼리 훅(collection-queries.ts)이, 판단 · 계산은 utils.ts 가 한다.
 
 // 서버 `be/api-collection.md` S-1 ~ S-11. 둘은 뺀다 —
-// S-4 원문 열기는 채팅(`chat-api.ts`) 것을 같이 쓰고, S-9 재분류는 가져오기와 걸쳐 있다
+// S-4 원문 열기는 채팅과 같이 쓰는 `@/lib/api/open-item` 에 있고, S-9 재분류는 가져오기와 걸쳐 있다
 export const COLLECTION_API = {
   summary: '/items/summary',
   items: '/items',
@@ -124,5 +124,6 @@ export function recordItemView(
 ): Promise<null> {
   return api.post(COLLECTION_API.view(itemId), viewItemResponseSchema, {
     body: { entryPath },
+    keepalive: true,
   });
 }
