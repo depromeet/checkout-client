@@ -1,0 +1,129 @@
+import type { Meta, StoryObj } from '@storybook/nextjs-vite';
+import { fn } from 'storybook/test';
+
+import { importCardSchema } from '@/features/import/api/import-card.schema';
+import { ImportListContent } from '@/features/import/components/ImportListContent';
+import { ImportLoadError } from '@/features/import/components/ImportLoadError';
+
+const NOW = Date.parse('2026-12-07T03:00:00Z');
+const minutesAgo = (minutes: number) =>
+  new Date(NOW - minutes * 60_000).toISOString();
+
+// 상태 하나씩 — 정리 전 · 정리 중 · 실패(다시 정리 가능) · 원문 접근 제한 · 미분류(메모 필요)
+const CARDS = [
+  {
+    itemId: 5,
+    originalUrl: 'https://brunch.co.kr/@example/123',
+    title: null,
+    platform: 'OTHER',
+    platformName: '브런치',
+    chip: 'PENDING',
+    failReason: null,
+    retryable: false,
+    memoNeeded: false,
+    reclassifying: false,
+    requestedAt: minutesAgo(0),
+    savedAt: minutesAgo(0),
+  },
+  {
+    itemId: 4,
+    originalUrl: 'https://www.youtube.com/watch?v=example',
+    title: '작은 습관을 만드는 방법',
+    platform: 'YOUTUBE',
+    platformName: '유튜브',
+    chip: 'PROCESSING',
+    failReason: null,
+    retryable: false,
+    memoNeeded: false,
+    reclassifying: false,
+    requestedAt: minutesAgo(3),
+    savedAt: minutesAgo(3),
+  },
+  {
+    itemId: 3,
+    originalUrl: 'https://blog.naver.com/example/1',
+    title: '성수동 감성 카페 투어 코스',
+    platform: 'BLOG',
+    platformName: '블로그',
+    chip: 'FAILED',
+    failReason: 'TEMPORARY',
+    retryable: true,
+    memoNeeded: false,
+    reclassifying: false,
+    requestedAt: minutesAgo(12),
+    savedAt: minutesAgo(12),
+  },
+  {
+    itemId: 2,
+    originalUrl: 'https://www.notion.so/example',
+    title: null,
+    platform: 'NOTION',
+    platformName: '노션',
+    chip: 'FAILED',
+    failReason: 'ACCESS_DENIED',
+    retryable: false,
+    memoNeeded: false,
+    reclassifying: false,
+    requestedAt: minutesAgo(40),
+    savedAt: minutesAgo(40),
+  },
+  {
+    itemId: 1,
+    originalUrl: 'https://www.instagram.com/p/example',
+    title: null,
+    platform: 'OTHER',
+    platformName: 'Instagram',
+    chip: null,
+    failReason: null,
+    retryable: false,
+    memoNeeded: true,
+    reclassifying: false,
+    requestedAt: minutesAgo(90),
+    savedAt: minutesAgo(90),
+  },
+].map((card) => importCardSchema.parse(card));
+
+const meta = {
+  title: '가져오기/정리 상태 목록',
+  component: ImportListContent,
+  parameters: { layout: 'fullscreen' },
+  decorators: [
+    (Story) => (
+      <div className="mx-auto min-h-dvh max-w-md bg-gray-50 px-20 py-16">
+        <Story />
+      </div>
+    ),
+  ],
+  args: {
+    filter: 'ALL',
+    cards: CARDS,
+    now: NOW,
+    hasMore: false,
+    onRetry: fn(),
+  },
+} satisfies Meta<typeof ImportListContent>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+export const All: Story = {};
+
+export const Unclassified: Story = {
+  args: {
+    filter: 'UNCLASSIFIED',
+    cards: CARDS.filter((card) => card.memoNeeded),
+  },
+};
+
+export const EmptyAll: Story = {
+  args: { cards: [] },
+};
+
+export const EmptyUnclassified: Story = {
+  args: { filter: 'UNCLASSIFIED', cards: [] },
+};
+
+/** 목록을 받지 못했을 때 — `ImportList` 가 목록 대신 그린다 */
+export const LoadError: Story = {
+  render: () => <ImportLoadError onRetry={fn()} />,
+};
