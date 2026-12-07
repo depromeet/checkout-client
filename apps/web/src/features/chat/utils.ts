@@ -109,17 +109,90 @@ export function pollAttempts(
   return state.dataUpdateCount + state.errorUpdateCount;
 }
 
-/** 이번에 부르는 것이 상한의 마지막인가 — 그러면 더 기다리지 않고 대화를 다시 받는다 */
-export function isLastPollAttempt(attemptsSoFar: number, maxAttempts: number) {
-  return attemptsSoFar + 1 >= maxAttempts;
-}
-
 /** 상한까지 남았으면 다시 부른다 — 응답이 실패여도 센다 */
 export function hasPollAttemptsLeft(
   attemptsSoFar: number,
   maxAttempts: number,
 ) {
   return attemptsSoFar < maxAttempts;
+}
+
+/** 답변(C-3)을 한 번 부른 결과 */
+export type AnswerPollOutcome =
+  { kind: 'answer'; result: MessageResult } | { kind: 'error'; error: unknown };
+
+/** 답변을 한 번 받은 뒤 대화 캐시에 할 일 */
+export type AnswerPollAction =
+  | { kind: 'replace'; result: MessageResult }
+  | { kind: 'refetchChat' }
+  | { kind: 'none' };
+
+const NO_POLL_ACTION: AnswerPollAction = { kind: 'none' };
+
+/**
+ * 답변을 한 번 받은 뒤 할 일. `attempts` 는 이번 것까지 센 횟수다.
+ * 끝난 답변이면 대화의 그 자리에 넣는다. 404(다른 곳에서 대화를 비움)이거나 상한의 마지막 시도였는데 못 끝났으면
+ * 대화를 다시 받아 서버 판정(30초 FAILED)을 가져온다
+ */
+export function answerPollAction(
+  outcome: AnswerPollOutcome,
+  attempts: number,
+  maxAttempts: number,
+): AnswerPollAction {
+  const isLastAttempt = !hasPollAttemptsLeft(attempts, maxAttempts);
+  if (outcome.kind === 'error') {
+    const isGone =
+      outcome.error instanceof ApiError && outcome.error.status === 404;
+    return isLastAttempt || isGone ? { kind: 'refetchChat' } : NO_POLL_ACTION;
+  }
+  if (outcome.result.message.status !== 'GENERATING')
+    return { kind: 'replace', result: outcome.result };
+  return isLastAttempt ? { kind: 'refetchChat' } : NO_POLL_ACTION;
+}
+
+/** 답변 쿼리의 상태 — TanStack `QueryState` 에서 쓰는 것만 */
+interface AnswerPollState {
+  status: 'pending' | 'success' | 'error';
+  data: MessageResult | undefined;
+  error: unknown;
+  dataUpdateCount: number;
+  errorUpdateCount: number;
+}
+
+/**
+ * 방금 받은 결과로 할 일 — 쿼리 상태를 읽어 `answerPollAction` 에 넘긴다.
+ * 실패해도 앞서 받은 `data` 는 남아 있으므로 마지막 결과는 `status` 로 가른다. 아직 받은 것이 없으면 할 일이 없다
+ */
+export function settledAnswerPollAction(
+  state: AnswerPollState,
+  maxAttempts: number,
+): AnswerPollAction {
+  const attempts = pollAttempts(state);
+  if (state.status === 'error')
+    return answerPollAction(
+      { kind: 'error', error: state.error },
+      attempts,
+      maxAttempts,
+    );
+  if (state.data === undefined) return NO_POLL_ACTION;
+  return answerPollAction(
+    { kind: 'answer', result: state.data },
+    attempts,
+    maxAttempts,
+  );
+}
+
+/**
+ * 답변을 다시 부를까 — 끝난 답변을 받았거나 상한에 닿으면 멈춘다.
+ * 실패는 횟수에만 센다 — 응답값만 보고 멈추면 첫 응답이 실패했을 때 다시 부르지 않는다
+ */
+export function shouldPollAnswer(
+  state: Pick<AnswerPollState, 'data' | 'dataUpdateCount' | 'errorUpdateCount'>,
+  maxAttempts: number,
+) {
+  const isFinished =
+    state.data !== undefined && state.data.message.status !== 'GENERATING';
+  return !isFinished && hasPollAttemptsLeft(pollAttempts(state), maxAttempts);
 }
 
 // ── 대화 캐시 고치기 ─────────────────────────────────
