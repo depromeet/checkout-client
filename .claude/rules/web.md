@@ -32,7 +32,7 @@ paths:
 - 컴포넌트 안에서 `queryKey` · `queryFn` · `mutationFn` 을 새로 쓰지 않고 기능 폴더의 것을 직접 부른다. 시험하려고 props 만 받는 안쪽 컴포넌트를 만들지 않는다 (C-16).
 - 조회 컴포넌트는 `useSuspenseQuery` 로 성공 화면만 그리고 `return` 은 하나. 빈 상태 · 뮤테이션 상태는 틀 안에서 가른다. 입력이 생겨야 시작하는 조회 · 폴링만 `useQuery` (C-17).
 - 로딩 · 에러 경계(`QueryBoundary`)는 따로 실패해도 나머지를 쓸 수 있는 영역마다 부르는 쪽이 둔다. 틀(제목 · 탭)은 경계 밖, 페이지 전체를 감싸지 않는다 (C-63).
-- `useEffect` 는 외부 이벤트·타이머·서드파티·포커스/스크롤에만. 폼 처음 값은 `defaultValues` 로. 그리는 중에 이동 · `window` 읽기 · 저장소 쓰기를 하지 않는다. 사용자 동작에 따른 일은 핸들러에서, 의존성 규칙은 끄지 않는다. 배열은 직접 바꾸지 않고 복사본으로 (C-18).
+- `useEffect` 는 외부 이벤트·타이머·서드파티·포커스/스크롤에만. 폼 처음 값은 `defaultValues` 로. 그리는 중에 이동 · `window` 읽기 · 저장소 쓰기를 하지 않는다. 사용자 동작에 따른 일은 핸들러에서, 의존성 규칙은 끄지 않는다. 배열은 직접 바꾸지 않고 복사본으로. 폴링 응답마다 할 일(다른 캐시 고치기 · 알림)은 쿼리 캐시 구독 콜백에서, 두 번 돌아도 결과가 같게 (C-18).
 - 중첩 삼항 대신 변수나 `Record` 매핑. `&&` 앞에는 boolean 만 — `count > 0 &&` (C-19). 메모이제이션은 필요할 때만, 쓰면 이유 주석 (C-20).
 - 핸들러는 `handle` + 동사(+ 명사), 이벤트 props 는 `on` + 동사, Props 타입은 `<컴포넌트>Props`. 핸들러는 한 줄이면 그 자리에, 두 줄·비동기면 함수로. Next 파일 · 스토리 파일(`export default meta`) 밖은 named export (C-21).
 - 창은 부모가 연다 — 대상이 있으면 `useState<T | null>` 로 대상이 있을 때만 그리고, 대상이 없는 확인 창은 `useState(false)` 를 `open` 으로. 닫기는 `onOpenChange` (C-22).
@@ -47,7 +47,7 @@ paths:
 
 ## 서버 데이터 (React Query)
 
-- 쿼리 키와 조회는 `<기능>Queries` 의 `queryOptions` 팩토리 하나로, 무효화도 그 키로. 키에 `null` 대신 `skipToken`, `queryFn` 은 값만 돌려준다. 이어 불러오는 목록은 `infiniteQueryOptions` + `useSuspenseInfiniteQuery` (C-23).
+- 쿼리 키와 조회는 `<기능>Queries` 의 `queryOptions` 팩토리 하나로, 무효화도 그 키로. 키에 `null` 대신 `skipToken`, `queryFn` 은 값만 돌려준다(폴링 결과로 다른 캐시를 고치는 일은 C-18 의 캐시 구독). 이어 불러오는 목록은 `infiniteQueryOptions` + `useSuspenseInfiniteQuery` (C-23).
 - 서버를 바꾸는 요청은 `useMutation`, 진행 · 실패는 `isPending` · `isError` 로(`useState` 복사 금지). 무효화는 뮤테이션 훅의 `onSuccess`, 창 닫기 · 토스트 · 이동은 부르는 쪽 `mutate(vars, { onSuccess })`. 연속 요청만 `mutateAsync` + `try/catch` (C-24).
 - 저장 실패는 화면에 닿는다 — 토스트·배너·`isError` 중 하나 (C-25).
 - 전역 스토어를 들이지 않는다. 서버 값은 React Query, 화면 값은 `useState` · URL · Context. 모듈 전역 변수에 상태를 두지 않는다 — 진행 중 뮤테이션은 `useMutationState`(콜백 안에서는 `getMutationCache().findAll`), 보내는 순서는 `scope`, 남은 요청을 보고 정할 일은 뮤테이션 캐시에서 센다 (C-27).
