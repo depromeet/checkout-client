@@ -1,5 +1,3 @@
-import { z } from 'zod';
-
 import {
   type CurrentChatPage,
   getCurrentChatSchema,
@@ -17,6 +15,7 @@ import {
   sendMessageSchema,
   type SendMessageResult,
 } from '@/features/chat/api/send-message.schema';
+import { startNewChatSchema } from '@/features/chat/api/start-new-chat.schema';
 import { api } from '@/lib/api/client';
 
 // 채팅이 부르는 서버 API — 주소를 정하고 부른 뒤 응답 스키마로 검사한 값을 돌려준다.
@@ -76,7 +75,7 @@ export function retryMessage(messageId: number): Promise<MessageResult> {
 
 /** C-5 새 대화 시작하기 (204) */
 export function startNewChat(): Promise<null> {
-  return api.post(CHAT_API.newChat, z.null());
+  return api.post(CHAT_API.newChat, startNewChatSchema);
 }
 
 /** S-4 원문 열기 (204). 새 탭을 연 뒤 보내므로 페이지를 떠나도 끝까지 가게 keepalive 로 보낸다 */
