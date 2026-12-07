@@ -80,7 +80,7 @@ GitHub 에서 읽거나(`gh api repos/depromeet/<레포>/contents/<경로>`) 옆
 
 ## 코드 기준
 
-기준 정본은 `docs/code-standards.md` (번호 `C-xx`). 지금은 전부 초안이고 PR 리뷰로 확정한다.
+기준 정본은 `docs/code-standards.md` (번호 `C-xx`). 장부를 고치는 PR 이 병합되면 정해진 것이다.
 기계(ESLint·훅·CI)가 막는 것은 여기 다시 쓰지 않는다 — `any` · `!` · 이중 단언 · 옵셔널 체이닝(`?.`) · 객체 모양 `type` · `@ts-ignore` · 상위 폴더 상대 경로(웹은 같은 폴더 `./` 도) · `process.env` 직접 접근 · import 순서 · `<div onClick>`·이름 없는 아이콘 버튼 · React 훅 규칙(효과 안 setState · 의존성 · 순수성 등, eslint-config-next 경유) · React Query 규칙. 경고도 `--max-warnings=0` 이라 막힌다.
 이 중 `@ts-ignore` · import 순서 · `console.log` 는 장부 번호 없이 린트 메시지로 충분하다. 긴 설명과 코드 예시는 장부에 있다. 경로별 룰은 번호와 한 줄만 둔다.
 
@@ -115,7 +115,7 @@ Claude 는 `paths` 머리말로 위 룰을 자동으로 읽는다. **Codex 는 �
 - 작업은 이슈에서 시작하고, `dev` 로 가는 PR 본문에는 `close #번호` 가 있어야 한다(CI 가 검사).
 - 기능 브랜치는 `dev` 에서 따고 PR 대상도 `dev`. PR 제목은 병합 커밋 제목이 되므로 커밋 규칙대로.
 - 배포는 Vercel — `dev` 브랜치는 dev 주소, `main` 은 운영 주소, PR 마다 미리보기. 배포 PR(`dev` → `main`) 제목은 `release: <배포 내용>`. 주소는 `docs/agent-guide.md`.
-- 리뷰 반영은 로컬에서 고쳐 커밋한다 (GitHub suggestion 버튼 쓰지 않음). 답글 게시와 resolve 는 사람이 한다. 답글 첫 단어는 `반영:` · `반영 안 함:` · `보류:` — 리뷰 사례로 모아 기준을 고친다. 자세히는 `docs/code-review.md`.
+- 리뷰 반영은 로컬에서 고쳐 커밋한다 (GitHub suggestion 버튼 쓰지 않음). 답글 게시와 resolve 는 사람이 한다. 답글 첫 단어는 `반영:` · `반영 안 함:` · `보류:`. 자세히는 `docs/code-review.md`.
 - `dev` 로 가는 PR 은 Claude 가 먼저 리뷰한다(커밋을 더 올리면 그 커밋분만). Claude 지적도 코드로 검증한다 — 틀리면 반영하지 않고 이유를 답한다.
 - 강제 푸시는 자기 브랜치에서 `--force-with-lease` 로만.
 
