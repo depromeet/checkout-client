@@ -6,6 +6,8 @@
  * Fixed(칸을 균등 분할) · Scrollable(칸은 글자 폭, 좌우 8 · 넘치면 가로 스크롤).
  * 탭 칸은 `TabItem` 을 children 으로 넣는다. 고른 탭은 부모가 `value` · `onValueChange` 로 쥔다(C-61 · C-62).
  * 아래 1px 선은 칸 높이(48)에 겹쳐 그린다 — 시안 탭 줄 높이가 48 그대로다. 고른 칸의 막대가 선 위에 온다.
+ * 선은 가로 스크롤 상자 바깥 감싸개에 그린다 — 스크롤 상자 안에 그리면 처음 보이는 폭에서 끊겨, 밀어 본 뒤쪽 칸 아래가 빈다.
+ * `className` 은 감싸개에, 나머지 속성(`aria-label` 등)은 탭 목록(`role="tablist"`)에 간다.
  * 쓰는 토큰: 바탕 `color/bg` · 아래 선 `color/border` · Scrollable 좌우 `spacing/8`.
  */
 import { type ComponentProps, createContext, use } from 'react';
@@ -50,14 +52,17 @@ export function Tab({
   return (
     <TabContext value={{ value, onValueChange }}>
       <div
-        role="tablist"
         className={cn(
-          'relative flex bg-bg before:absolute before:inset-x-0 before:bottom-0 before:h-px before:bg-border',
-          VARIANT_CLASS[variant],
+          'relative bg-bg before:absolute before:inset-x-0 before:bottom-0 before:h-px before:bg-border',
           className,
         )}
-        {...props}
-      />
+      >
+        <div
+          role="tablist"
+          className={cn('flex', VARIANT_CLASS[variant])}
+          {...props}
+        />
+      </div>
     </TabContext>
   );
 }
