@@ -34,12 +34,12 @@ import { api } from '@/lib/api/client';
 // 컬렉션이 부르는 서버 API — 주소를 정하고 부른 뒤 응답 스키마로 검사한 값을 돌려준다.
 // 캐시는 쿼리 훅(collection-queries.ts)이, 판단 · 계산은 utils.ts 가 한다.
 
-// 서버 `be/api-collection.md` S-1 ~ S-11 (S-9 재분류는 가져오기와 걸쳐 있어 뺀다)
+// 서버 `be/api-collection.md` S-1 ~ S-11. 둘은 뺀다 —
+// S-4 원문 열기는 채팅(`chat-api.ts`) 것을 같이 쓰고, S-9 재분류는 가져오기와 걸쳐 있다
 export const COLLECTION_API = {
   summary: '/items/summary',
   items: '/items',
   item: (itemId: number) => `/items/${itemId}`,
-  open: (itemId: number) => `/items/${itemId}/open`,
   bookmark: (itemId: number) => `/items/${itemId}/bookmark`,
   memo: (itemId: number) => `/items/${itemId}/memo`,
   category: (itemId: number) => `/items/${itemId}/category`,
