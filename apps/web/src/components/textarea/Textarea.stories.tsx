@@ -18,7 +18,7 @@ export const WithCount: Story = {
   args: {
     'aria-label': '메모',
     placeholder: '메모를 입력할 수 있어요.',
-    leading: (
+    counter: (
       <Badge size="small" variant="tonal" color="neutral">
         0/200
       </Badge>
@@ -32,7 +32,7 @@ export const WithSendButton: Story = {
     'aria-label': '질문',
     rows: 4,
     placeholder: '하려는 일이나 기억나는 단서를 적어 주세요',
-    trailing: (
+    send: (
       <IconButton
         variant="solid"
         size="small"
