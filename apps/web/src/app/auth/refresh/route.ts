@@ -1,9 +1,6 @@
 import { type NextRequest, NextResponse } from 'next/server';
 
-import {
-  REISSUE_API_PATH,
-  reissueResponseSchema,
-} from '@/features/auth/api/reissue';
+import { reissue } from '@/features/auth/auth-api';
 import {
   clearRefreshCookie,
   readRefreshCookie,
@@ -16,7 +13,6 @@ import {
   upstreamErrorResponse,
 } from '@/features/auth/server/responses';
 import { ApiError } from '@/lib/api/api-error';
-import { api } from '@/lib/api/client';
 import type { RefreshResult } from '@/lib/api/session';
 
 /**
@@ -31,9 +27,7 @@ export async function POST(request: NextRequest) {
   if (refreshToken === null) return invalidRefreshTokenResponse();
 
   try {
-    const tokens = await api.post(REISSUE_API_PATH, reissueResponseSchema, {
-      body: { refreshToken },
-    });
+    const tokens = await reissue(refreshToken);
     const body: RefreshResult = { data: { accessToken: tokens.accessToken } };
     const response = NextResponse.json(body);
     setRefreshCookie(
