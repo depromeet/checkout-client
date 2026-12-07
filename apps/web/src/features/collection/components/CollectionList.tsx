@@ -6,7 +6,6 @@ import { useSuspenseInfiniteQuery } from '@tanstack/react-query';
 
 import type { ItemFilter } from '@/features/collection/api/get-items.schema';
 import { collectionQueries } from '@/features/collection/collection-queries';
-import { CollectionBookmarkAction } from '@/features/collection/components/CollectionBookmarkAction';
 import { CollectionBookmarkToast } from '@/features/collection/components/CollectionBookmarkToast';
 import { CollectionItemCard } from '@/features/collection/components/CollectionItemCard';
 import { CollectionListEmpty } from '@/features/collection/components/CollectionListEmpty';
@@ -57,16 +56,7 @@ export function CollectionList({ filter }: CollectionListProps) {
           <ul>
             {items.map((item) => (
               <li key={item.itemId}>
-                <CollectionItemCard
-                  item={item}
-                  now={now}
-                  bookmarkAction={
-                    <CollectionBookmarkAction
-                      itemId={item.itemId}
-                      bookmarked={item.bookmarked}
-                    />
-                  }
-                />
+                <CollectionItemCard item={item} now={now} />
               </li>
             ))}
           </ul>

@@ -1,10 +1,13 @@
+'use client';
+
 import { IconButton } from '@/components/icon-button/IconButton';
 import { BookmarkSimpleIcon } from '@/components/icons/BookmarkSimpleIcon';
 import type { IconProps } from '@/components/icons/SvgIcon';
+import { useToggleBookmark } from '@/features/collection/collection-queries';
 
 interface CollectionBookmarkButtonProps {
+  itemId: number;
   bookmarked: boolean;
-  onToggle: (bookmarked: boolean) => void;
 }
 
 const filledBookmark = (props: IconProps) => (
@@ -12,9 +15,11 @@ const filledBookmark = (props: IconProps) => (
 );
 
 export function CollectionBookmarkButton({
+  itemId,
   bookmarked,
-  onToggle,
 }: CollectionBookmarkButtonProps) {
+  const { mutate } = useToggleBookmark(itemId);
+
   return (
     <IconButton
       icon={bookmarked ? filledBookmark : BookmarkSimpleIcon}
@@ -22,7 +27,7 @@ export function CollectionBookmarkButton({
       variant="ghost"
       aria-label="북마크"
       aria-pressed={bookmarked}
-      onClick={() => onToggle(!bookmarked)}
+      onClick={() => mutate(!bookmarked)}
     />
   );
 }

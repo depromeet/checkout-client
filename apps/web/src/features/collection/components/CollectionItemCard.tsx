@@ -1,21 +1,15 @@
-import type { ReactNode } from 'react';
-
 import { Badge } from '@/components/badge/Badge';
 import type { ItemCard } from '@/features/collection/api/collection-item.schema';
+import { CollectionBookmarkButton } from '@/features/collection/components/CollectionBookmarkButton';
 import { ItemThumbnail } from '@/features/collection/components/ItemThumbnail';
 import { savedAgoLabel } from '@/features/collection/utils';
 
 interface CollectionItemCardProps {
   item: ItemCard;
   now: Date;
-  bookmarkAction: ReactNode;
 }
 
-export function CollectionItemCard({
-  item,
-  now,
-  bookmarkAction,
-}: CollectionItemCardProps) {
+export function CollectionItemCard({ item, now }: CollectionItemCardProps) {
   const linkOnly = item.cardType === 'C';
   const title = linkOnly ? item.platformName : item.title;
   const thumbnailUrl = item.cardType === 'A' ? item.thumbnailUrl : null;
@@ -54,7 +48,10 @@ export function CollectionItemCard({
           </span>
         </span>
       </div>
-      {bookmarkAction}
+      <CollectionBookmarkButton
+        itemId={item.itemId}
+        bookmarked={item.bookmarked}
+      />
     </div>
   );
 }
