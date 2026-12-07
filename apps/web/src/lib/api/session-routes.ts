@@ -4,11 +4,6 @@
 
 import { ROUTES } from '@/lib/routes';
 
-/** 로그인 화면에 띄울 안내 — `?notice=` 값. 로그아웃 뒤 "로그아웃했어요." 토스트(시안 COMMON-01) */
-export const LOGIN_NOTICES = { loggedOut: 'logged-out' } as const;
-
-export type LoginNotice = (typeof LOGIN_NOTICES)[keyof typeof LOGIN_NOTICES];
-
 /** 인증 라우트 핸들러가 모인 곳. 리프레시 쿠키의 Path 이기도 하다 */
 export const AUTH_BASE_PATH = '/auth';
 
@@ -65,9 +60,4 @@ export function withNextPath(path: string, next: string) {
 /** 로그인 화면 주소 — 로그인 뒤 `next` 로 돌아온다 */
 export function toLoginPath(next: string): string {
   return withNextPath(ROUTES.login, next);
-}
-
-/** 로그아웃 뒤 가는 로그인 화면 — "로그아웃했어요." 를 띄운다 */
-export function toLoggedOutLoginPath(): string {
-  return `${ROUTES.login}?${new URLSearchParams({ notice: LOGIN_NOTICES.loggedOut }).toString()}`;
 }

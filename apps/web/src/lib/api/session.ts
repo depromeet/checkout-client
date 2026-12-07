@@ -2,11 +2,8 @@ import { z } from 'zod';
 
 import { clearAccessToken, setAccessToken } from '@/lib/api/access-token';
 import { ApiError } from '@/lib/api/api-error';
-import {
-  AUTH_ROUTES,
-  toLoggedOutLoginPath,
-  toLoginPath,
-} from '@/lib/api/session-routes';
+import { AUTH_ROUTES, toLoginPath } from '@/lib/api/session-routes';
+import { ROUTES } from '@/lib/routes';
 
 /** `/auth/refresh` 성공 응답. 리프레시 토큰은 httpOnly 쿠키라 본문에 없다 */
 export const refreshResultSchema = z.object({
@@ -67,11 +64,10 @@ export function expireSession() {
 }
 
 /**
- * 로그아웃 — 이 기기의 리프레시 쿠키를 지우고(서버에도 알림) 액세스 토큰을 지운 뒤,
- * 로그인 화면으로 가서 "로그아웃했어요." 를 띄운다. 실패하면 ApiError 를 던진다 — 부른 화면이 알린다.
- * 로그아웃 버튼(COMMON-04)이 정해지면 그 화면이 부른다.
+ * 이 기기의 로그인을 지운다 — 리프레시 쿠키를 지우고(서버에도 알림) 액세스 토큰을 지운다. 화면은 옮기지 않는다.
+ * 실패하면 ApiError 를 던진다. 액세스 토큰은 실패해도 지운다.
  */
-export async function logout() {
+export async function clearSession() {
   const url = AUTH_ROUTES.logout;
   try {
     // 서버 API 가 아니라 우리 Next 라우트라 api 클라이언트(C-52)를 쓰지 않는다
@@ -91,5 +87,13 @@ export async function logout() {
   } finally {
     clearAccessToken();
   }
-  window.location.assign(toLoggedOutLoginPath());
+}
+
+/**
+ * 로그아웃 — 이 기기의 로그인을 지우고 로그인 화면으로 간다. 토스트는 띄우지 않는다(PRD COMMON-04).
+ * 실패하면 ApiError 를 던진다 — 부른 화면(마이페이지 로그아웃 확인 창)이 알린다.
+ */
+export async function logout() {
+  await clearSession();
+  window.location.assign(ROUTES.login);
 }
