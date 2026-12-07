@@ -1,5 +1,6 @@
 // 잡으려는 실패: 서버 에러 코드를 다른 화면 상태로 잘못 나누는 것, 더 바뀌지 않을 카드까지 5초마다 확인하는 것,
 // 저장 · 정리 상태 확인 결과를 목록에 잘못 넣는 것(중복 · 다른 쪽에 붙음 · 끝난 카드가 남음 · 미분류 목록을 안 다시 받음),
+// 같은 상태 확인 응답을 두 번 반영해 정리 완료를 두 번 알리거나 미분류 목록을 또 받는 것,
 // 한도가 다시 채워지기 전에 다시 받거나 이미 지난 시각에 음수로 기다리는 것
 import { describe, expect, it } from 'vitest';
 
@@ -10,13 +11,13 @@ import {
   importCardSchema,
 } from '@/features/import/api/import-card.schema';
 import {
-  hasNewUnclassified,
   LIMIT_RESET_DELAY_MS,
   msUntilReset,
   pollingItemIds,
   prependToPages,
   removeFromPages,
   replaceInPages,
+  statusChanges,
   toSaveErrorKind,
 } from '@/features/import/utils';
 import { ApiError } from '@/lib/api/api-error';
@@ -154,21 +155,51 @@ describe('removeFromPages', () => {
   });
 });
 
-describe('hasNewUnclassified', () => {
-  it('칩이 없어진 카드(정리가 끝난 미분류)가 있으면 참이다', () => {
-    const status = getImportStatusSchema.parse({
-      items: [cardOf(1, 'PROCESSING'), cardOf(2, null)],
-      completedItemIds: [],
-    });
-    expect(hasNewUnclassified(status)).toBe(true);
+describe('statusChanges', () => {
+  const statusOf = (items: ImportCard[], completedItemIds: number[]) =>
+    getImportStatusSchema.parse({ items, completedItemIds });
+
+  it('목록에 있던 카드가 끝나면 알릴 카드로 고른다', () => {
+    const list = [cardOf(1, 'PROCESSING'), cardOf(2, 'PENDING')];
+    expect(
+      statusChanges(list, statusOf([cardOf(2, 'PROCESSING')], [1]))
+        .completedItemIds,
+    ).toEqual([1]);
   });
 
-  it('정리 전 · 정리 중 · 실패 카드와 끝나 빠진 카드만 있으면 거짓이다', () => {
-    const status = getImportStatusSchema.parse({
-      items: [cardOf(1, 'PENDING'), cardOf(2, 'FAILED')],
-      completedItemIds: [3],
-    });
-    expect(hasNewUnclassified(status)).toBe(false);
+  it('같은 응답을 두 번 반영해도 이미 목록에서 빠진 카드는 다시 알리지 않는다', () => {
+    const afterFirst = [cardOf(2, 'PROCESSING')];
+    expect(
+      statusChanges(afterFirst, statusOf([cardOf(2, 'PROCESSING')], [1]))
+        .completedItemIds,
+    ).toEqual([]);
+  });
+
+  it('칩이 있던 카드가 칩 없이 오면(정리가 끝난 미분류) 미분류 목록을 다시 받는다', () => {
+    const list = [cardOf(1, 'PROCESSING'), cardOf(2, 'PENDING')];
+    expect(
+      statusChanges(
+        list,
+        statusOf([cardOf(1, 'PROCESSING'), cardOf(2, null)], []),
+      ).refetchUnclassified,
+    ).toBe(true);
+  });
+
+  it('이미 칩 없이 목록에 넣은 카드가 다시 오면 미분류 목록을 또 받지 않는다', () => {
+    const list = [cardOf(2, null)];
+    expect(
+      statusChanges(list, statusOf([cardOf(2, null)], [])).refetchUnclassified,
+    ).toBe(false);
+  });
+
+  it('정리 전 · 정리 중 · 실패 카드와 끝나 빠진 카드만 있으면 미분류 목록을 다시 받지 않는다', () => {
+    const list = [cardOf(1, 'PENDING'), cardOf(2, 'PROCESSING'), cardOf(3)];
+    expect(
+      statusChanges(
+        list,
+        statusOf([cardOf(1, 'PENDING'), cardOf(2, 'FAILED')], [3]),
+      ).refetchUnclassified,
+    ).toBe(false);
   });
 });
 
