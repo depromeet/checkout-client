@@ -1,9 +1,6 @@
 import { type NextRequest, NextResponse } from 'next/server';
 
-import {
-  LOGOUT_API_PATH,
-  logoutResponseSchema,
-} from '@/features/auth/api/logout';
+import { logout } from '@/features/auth/auth-api';
 import {
   clearRefreshCookie,
   readRefreshCookie,
@@ -13,7 +10,6 @@ import {
   isSameOrigin,
   upstreamErrorResponse,
 } from '@/features/auth/server/responses';
-import { api } from '@/lib/api/client';
 
 /**
  * 이 기기의 리프레시 토큰을 서버에서 지우고 쿠키도 지운다(다른 기기는 그대로).
@@ -26,9 +22,7 @@ export async function POST(request: NextRequest) {
   let response = new NextResponse(null, { status: 204 });
   if (refreshToken !== null) {
     try {
-      await api.post(LOGOUT_API_PATH, logoutResponseSchema, {
-        body: { refreshToken },
-      });
+      await logout(refreshToken);
     } catch (error) {
       response = upstreamErrorResponse(error);
     }

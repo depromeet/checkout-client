@@ -1,10 +1,9 @@
 import { z } from 'zod';
 
-/** `POST /api/v1/auth/kakao/login` 경로 */
-export const KAKAO_LOGIN_API_PATH = '/auth/kakao/login';
+// `POST /api/v1/auth/kakao/login` — 카카오 인가 코드로 로그인
 
 /** 응답 — 서버 `AuthDtos.kt` 의 `LoginResponse` */
-export const kakaoLoginResponseSchema = z.object({
+export const kakaoLoginSchema = z.object({
   memberId: z.number(),
   /** 이번 로그인으로 가입했는지 */
   newMember: z.boolean(),
@@ -16,4 +15,4 @@ export const kakaoLoginResponseSchema = z.object({
   refreshTokenExpiresAt: z.iso.datetime({ offset: true }),
 });
 
-export type KakaoLoginResponse = z.infer<typeof kakaoLoginResponseSchema>;
+export type KakaoLoginResponse = z.infer<typeof kakaoLoginSchema>;

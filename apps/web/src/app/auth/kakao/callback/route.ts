@@ -1,9 +1,6 @@
 import { type NextRequest, NextResponse } from 'next/server';
 
-import {
-  KAKAO_LOGIN_API_PATH,
-  kakaoLoginResponseSchema,
-} from '@/features/auth/api/kakao-login';
+import { kakaoLogin } from '@/features/auth/auth-api';
 import {
   clearOAuthStateCookie,
   readOAuthStateCookie,
@@ -14,7 +11,6 @@ import {
   toKakaoRedirectUri,
   toLoginErrorPath,
 } from '@/features/auth/utils';
-import { api } from '@/lib/api/client';
 import { toLoginPath, toSafeNextPath } from '@/lib/api/session-routes';
 
 /** 카카오 인가 화면에서 사용자가 "취소"를 누르면 오는 값 */
@@ -49,16 +45,10 @@ export async function GET(request: NextRequest) {
 
   try {
     // 서버는 이 주소로 카카오와 코드를 바꾼다 — 카카오 인가 요청에 보낸 주소와 같아야 한다(W-09-3)
-    const login = await api.post(
-      KAKAO_LOGIN_API_PATH,
-      kakaoLoginResponseSchema,
-      {
-        body: {
-          code,
-          redirectUri: toKakaoRedirectUri(request.nextUrl.origin),
-        },
-      },
-    );
+    const login = await kakaoLogin({
+      code,
+      redirectUri: toKakaoRedirectUri(request.nextUrl.origin),
+    });
     const response = redirect(next);
     setRefreshCookie(
       request,
