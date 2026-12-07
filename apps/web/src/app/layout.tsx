@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { Geist_Mono } from 'next/font/google';
 import { Suspense } from 'react';
 // 시안 글꼴 — 화면에 나온 글자 묶음만 받는다(결정 기록 0007)
@@ -15,6 +15,11 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: 'CheckOut',
+};
+
+// 화면을 기기 끝까지 쓰고, 홈 바 · 노치 자리는 컴포넌트가 `env(safe-area-inset-*)` 로 비운다(하단 탭 · CTA)
+export const viewport: Viewport = {
+  viewportFit: 'cover',
 };
 
 // 화면 폴더는 주소대로 둔다 — 하단 탭이 있는지로 폴더를 나누지 않는다(탭 아래 상세 화면은 하단 탭이 없다).
