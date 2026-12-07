@@ -82,7 +82,7 @@ export function saveItem(input: SaveItemInput): Promise<SaveItemResult> {
   return api.post(IMPORT_API.save, saveItemSchema, { body: input });
 }
 
-/** I-3 다시 정리하기. 서버는 아직 501 이다 */
+/** I-3 다시 정리하기 */
 export function retryItem(itemId: number): Promise<RetryItemResult> {
   return api.post(IMPORT_API.retry(itemId), retryItemSchema);
 }

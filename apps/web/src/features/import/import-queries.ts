@@ -254,7 +254,7 @@ export function useSaveItem() {
   });
 }
 
-/** I-3 다시 정리하기. 받아들이면 카드가 정리 전으로 돌아간다. 서버는 아직 501 이다 */
+/** I-3 다시 정리하기. 받아들이면 카드가 정리 전으로 돌아간다 */
 export function useRetryItem() {
   const queryClient = useQueryClient();
   return useSingleFlightMutation({
