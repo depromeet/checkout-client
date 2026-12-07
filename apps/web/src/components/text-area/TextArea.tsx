@@ -3,7 +3,7 @@
  * State 는 Text Field 와 같게 브라우저 · ARIA 상태로(C-58): Focused → `focus-within:`, Error → `aria-invalid`, Disabled → `disabled`.
  * 레이블 · 도움말은 `label` · `helper`, 레이블이 없으면 `aria-label` 필수(C-43).
  * 글자 수 카운터(시안 "on-off")는 `showCounter` + `maxLength` 로 켜고, 칸 아래 줄 왼쪽에 "입력한 수/최대" 로 보인다.
- * 전송 버튼(시안 "on-off", AI 채팅 입력창용)은 그려진 변형이 없어 아래 줄 오른쪽 `trailing` 슬롯으로 받는다(C-59) —
+ * 전송 버튼(시안 "on-off", AI 채팅 입력창용)은 그려진 변형이 없어 아래 줄 오른쪽 자리 이름 슬롯 `send`(시안 레이어 `Bottom > Send`)로 받는다(C-59) —
  * "내용이 있을 때만 활성"은 버튼을 넣는 쪽이 `disabled` 로 정한다. 채팅 입력은 `ChatInput` 이 따로 있다.
  * 쓰는 토큰: 칸 `field/padding-x` · `spacing/12` · `field/radius` · `field/border(-focus)` · `spacing/8`, 색은 Text Field 와 같다.
  */
@@ -19,8 +19,8 @@ type TextAreaProps = Omit<
 > & {
   /** 도움말 — `aria-invalid` 이면 오류 메시지로 빨갛게 보인다 */
   helper?: ReactNode;
-  /** 아래 줄 오른쪽 — 시안 "전송 버튼 on-off" 자리 */
-  trailing?: ReactNode;
+  /** 아래 줄 오른쪽 — 시안 "전송 버튼 on-off" 자리(레이어 `Send`) */
+  send?: ReactNode;
 } & (
     | { showCounter: true; maxLength: number }
     | { showCounter?: false; maxLength?: number }
@@ -37,7 +37,7 @@ type TextAreaProps = Omit<
 export function TextArea({
   label,
   helper,
-  trailing,
+  send,
   showCounter = false,
   maxLength,
   id,
@@ -57,7 +57,7 @@ export function TextArea({
     String(defaultValue ?? '').length,
   );
   const length = value === undefined ? typedLength : String(value).length;
-  const hasBottom = showCounter || trailing !== undefined;
+  const hasBottom = showCounter || send !== undefined;
 
   const handleChange = (event: ChangeEvent<HTMLTextAreaElement>) => {
     setTypedLength(event.target.value.length);
@@ -110,8 +110,8 @@ export function TextArea({
                 {length}/{maxLength}
               </p>
             )}
-            {trailing !== undefined && (
-              <div className="ml-auto flex shrink-0">{trailing}</div>
+            {send !== undefined && (
+              <div className="ml-auto flex shrink-0">{send}</div>
             )}
           </div>
         )}

@@ -35,7 +35,7 @@ describe('TextArea', () => {
     render(
       <TextArea
         aria-label="질문"
-        trailing={
+        send={
           <button type="button" onClick={onSend}>
             보내기
           </button>
