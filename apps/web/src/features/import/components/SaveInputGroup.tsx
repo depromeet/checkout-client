@@ -23,7 +23,7 @@ const URL_ERROR: Partial<Record<SaveErrorKind, string>> = {
   invalidUrl: '링크 주소가 맞는지 확인해 주세요.',
   urlTooLong: '링크가 너무 길어요. 주소를 다시 확인해 주세요.',
 };
-const MEMO_ERROR = '메모는 200자까지 입력할 수 있어요.';
+const MEMO_ERROR = `메모는 ${MEMO_MAX_LENGTH}자까지 입력할 수 있어요.`;
 
 interface SaveInputGroupProps {
   value: SaveItemInput;
