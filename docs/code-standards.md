@@ -314,7 +314,7 @@
   변형 클래스는 `Record<변형, string>` 표로 고른다(C-19). 시안에 변형이 하나뿐이면 props 를 만들지 않고, 두 번째 변형이 생길 때 더한다.
   변형 props 에는 기본값을 둔다. 기본값은 시안 컴포넌트 세트의 기본 변형(Figma 에서 인스턴스를 처음 놓았을 때의 값)이고, 기본 변형을 쓸 때는 props 를 적지 않는다.
 - 왜: 시안과 코드의 이름이 같으면 시안이 바뀔 때 그대로 옮길 수 있다. boolean 여러 개는 `outlined solid` 처럼 말이 안 되는 조합을 허용한다.
-- 예시: `apps/web/src/components/button/Button.tsx` — 변형 표 · 상태 옮기기. 기본값은 아직 없어 이 기준대로 고칠 대상이다.
+- 예시: `apps/web/src/components/button/Button.tsx` — 변형 표 · 상태 옮기기 · 변형 props 기본값.
 
 ### C-58 HTML 요소 하나를 감싸는 컴포넌트는 그 요소의 속성을 그대로 받아 넘긴다 · `예시`
 
