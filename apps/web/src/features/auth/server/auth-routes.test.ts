@@ -111,7 +111,7 @@ describe('GET /auth/kakao/callback', () => {
     expect(fetchMock).toHaveBeenNthCalledWith(
       1,
       'https://api.test/api/v1/auth/kakao/login',
-      expect.anything(),
+      expect.objectContaining({ method: 'POST' }),
     );
     expect(fetchMock).toHaveBeenNthCalledWith(
       1,
@@ -238,8 +238,9 @@ describe('POST /auth/refresh', () => {
 
     expect(fetchMock).toHaveBeenNthCalledWith(
       1,
-      expect.anything(),
+      'https://api.test/api/v1/auth/reissue',
       expect.objectContaining({
+        method: 'POST',
         body: JSON.stringify({ refreshToken: 'old' }),
       }),
     );
@@ -331,7 +332,10 @@ describe('POST /auth/logout', () => {
     expect(fetchMock).toHaveBeenNthCalledWith(
       1,
       'https://api.test/api/v1/auth/logout',
-      expect.anything(),
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ refreshToken: 'old' }),
+      }),
     );
     expect(refreshCookieOf(response)).toMatchObject({
       value: '',
