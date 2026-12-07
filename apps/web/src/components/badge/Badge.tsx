@@ -2,7 +2,7 @@
  * 디자인 시스템 시안(Depromeet19 Design System · 🧩 Components) `Badge` 세트를 따른다.
  * 변형: Size(Small 18 · Medium 20 · Large 24 · XLarge 32) × Variant(Solid · Tonal · Outlined) × Color(Neutral · Primary · Secondary · Negative) · 앞 아이콘 on-off.
  * 앞 아이콘은 `leading` 슬롯으로 받는다(C-59) — 시안 세트에 아이콘이 켜진 칸이 없어 아이콘 크기는 쓰는 쪽이 정한다.
- * 토큰: 반경 `badge/radius` · 높이 `dimension/18~32` · 좌우 `spacing/6 · 8 · 12` · 사이 `spacing/2 · 4`,
+ * 토큰: 반경 `badge/radius-small`(12/7 16:13 시안은 네 크기 모두 small 을 건다 — medium 6 · large 8 은 토큰만 있다) · 높이 `dimension/18~32` · 좌우 `spacing/6 · 8 · 12` · 사이 `spacing/2 · 4`,
  * 글자 Small `Caption 2/Bold` · Medium `Caption 1/Bold` · Large `Label 2/Bold` · XLarge `Label 1 Normal/Bold`.
  * 색은 Variant × Color 표(`TONE_CLASS`) — 시안 칸마다 걸린 `color/*` 토큰 그대로.
  */
@@ -62,7 +62,7 @@ export function Badge({
   return (
     <span
       className={cn(
-        'inline-flex shrink-0 items-center justify-center rounded-badge-radius',
+        'inline-flex shrink-0 items-center justify-center rounded-badge-radius-small',
         SIZE_CLASS[size],
         TONE_CLASS[variant][color],
         className,

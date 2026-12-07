@@ -1,5 +1,5 @@
 /* 자동 생성 파일 — 손으로 고치지 않는다. figma-tokens.json 을 바꾼 뒤 `pnpm --filter @checkout/web tokens` */
-/* 원본: Depromeet19 Design System (2026-12-06T15:57:15.318Z) */
+/* 원본: Depromeet19 Design System (2026-12-07T07:13:33.734Z) */
 
 /* 시안에 있는 값만 클래스로 만든다 — 시안이 정하는 종류의 Tailwind 기본값은 끈다 */
 @theme {
@@ -73,7 +73,9 @@
   --spacing-80: 80px;
   --radius-0: 0px;
   --radius-4: 4px;
+  --radius-6: 6px;
   --radius-8: 8px;
+  --radius-10: 10px;
   --radius-12: 12px;
   --radius-16: 16px;
   --radius-20: 20px;
@@ -146,7 +148,9 @@
   --spacing-chip-padding-small: var(--spacing-10);
   --dimension-chip-height-large: var(--dimension-36);
   --spacing-chip-padding-large: var(--spacing-14);
-  --radius-badge-radius: var(--radius-4);
+  --radius-badge-radius-small: var(--radius-4);
+  --radius-badge-radius-medium: var(--radius-6);
+  --radius-badge-radius-large: var(--radius-8);
   --radius-menu-radius: var(--radius-12);
   --dimension-tab-height: var(--dimension-48);
   --radius-bottom-sheet-radius: var(--radius-12);
@@ -199,8 +203,10 @@
   --drop-shadow-xlarge: 0px 10px 5px #1717170D, 0px 24px 14px #1717170F;
   --shadow-spread-small: 0px 0px 60px 0px #1717171A;
   --shadow-spread-medium: 0px 15px 75px 0px #17171729;
-  --shadow-glass-medium: 0px 4px 6px 0px #EDE6E412, 0px 10px 15px -3px #EDE6E4;
+  --shadow-glass-medium: 0px 4px 22.600000381469727px 0px #7979791A, 0px 3px 20px -3px #EDEDED;
   --blur-glass-medium: 12px;
+  --shadow-glass-clear: 0px 4px 6px -2px #17171712, 0px 10px 15px -3px #17171712;
+  --blur-glass-clear: 5px;
 }
 
 @theme inline {
@@ -312,7 +318,9 @@
   --radius-icon-button-radius-small: var(--radius-full);
   --radius-field-radius: var(--radius-16);
   --radius-search-radius: var(--radius-full);
-  --radius-badge-radius: var(--radius-full);
+  --radius-badge-radius-small: var(--radius-full);
+  --radius-badge-radius-medium: var(--radius-full);
+  --radius-badge-radius-large: var(--radius-full);
   --radius-menu-radius: var(--radius-16);
   --radius-bottom-sheet-radius: var(--radius-20);
   --radius-image-radius: var(--radius-20);

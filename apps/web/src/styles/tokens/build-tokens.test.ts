@@ -112,6 +112,38 @@ describe('buildTokensCss', () => {
     expect(buildTokensCss(tokens())).toContain('--grid-gutter: 12px;');
   });
 
+  it('웹 이름이 변수 이름과 맞지 않으면(복사 실수) 쓰지 않아, 다른 변수를 덮지 않는다', () => {
+    const css = buildTokensCss(
+      tokens({
+        collections: [
+          {
+            name: 'Scale',
+            modes: ['Value'],
+            defaultMode: 'Value',
+            variables: [
+              {
+                name: 'radius/4',
+                type: 'FLOAT',
+                values: { Value: 4 },
+                codeSyntax: { WEB: 'var(--radius-4)' },
+              },
+              {
+                name: 'radius/6',
+                type: 'FLOAT',
+                values: { Value: 6 },
+                codeSyntax: { WEB: 'var(--radius-4)' },
+              },
+            ],
+          },
+        ],
+      }),
+    );
+
+    expect(css.match(/--radius-4:/g)).toHaveLength(1);
+    expect(css).toContain('--radius-4: 4px;');
+    expect(css).toContain('--radius-6: 6px;');
+  });
+
   it('웹 이름이 없는 원색도 --color- 이름으로 테마에 넣어 색 클래스가 생기고, 그 색을 가리키는 값도 같은 이름을 쓴다', () => {
     const base = tokens();
     const [color, scale, status] = base.collections;

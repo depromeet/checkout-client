@@ -1,7 +1,7 @@
 {
   "source": {
     "file": "Depromeet19 Design System",
-    "exportedAt": "2026-12-06T15:57:15.318Z"
+    "exportedAt": "2026-12-07T07:13:33.734Z"
   },
   "collections": [
     {
@@ -209,8 +209,7 @@
           },
           "scopes": [
             "ALL_SCOPES"
-          ],
-          "codeSyntax": {}
+          ]
         },
         {
           "name": "primary/100",
@@ -220,8 +219,7 @@
           },
           "scopes": [
             "ALL_SCOPES"
-          ],
-          "codeSyntax": {}
+          ]
         },
         {
           "name": "primary/200",
@@ -231,8 +229,7 @@
           },
           "scopes": [
             "ALL_SCOPES"
-          ],
-          "codeSyntax": {}
+          ]
         },
         {
           "name": "primary/300",
@@ -242,8 +239,7 @@
           },
           "scopes": [
             "ALL_SCOPES"
-          ],
-          "codeSyntax": {}
+          ]
         },
         {
           "name": "primary/400",
@@ -253,8 +249,7 @@
           },
           "scopes": [
             "ALL_SCOPES"
-          ],
-          "codeSyntax": {}
+          ]
         },
         {
           "name": "primary/500",
@@ -264,8 +259,7 @@
           },
           "scopes": [
             "ALL_SCOPES"
-          ],
-          "codeSyntax": {}
+          ]
         },
         {
           "name": "primary/600",
@@ -275,8 +269,7 @@
           },
           "scopes": [
             "ALL_SCOPES"
-          ],
-          "codeSyntax": {}
+          ]
         },
         {
           "name": "primary/700",
@@ -286,8 +279,7 @@
           },
           "scopes": [
             "ALL_SCOPES"
-          ],
-          "codeSyntax": {}
+          ]
         },
         {
           "name": "primary/800",
@@ -297,8 +289,7 @@
           },
           "scopes": [
             "ALL_SCOPES"
-          ],
-          "codeSyntax": {}
+          ]
         },
         {
           "name": "primary/900",
@@ -308,8 +299,7 @@
           },
           "scopes": [
             "ALL_SCOPES"
-          ],
-          "codeSyntax": {}
+          ]
         },
         {
           "name": "secondary/50",
@@ -319,8 +309,7 @@
           },
           "scopes": [
             "ALL_SCOPES"
-          ],
-          "codeSyntax": {}
+          ]
         },
         {
           "name": "secondary/100",
@@ -330,8 +319,7 @@
           },
           "scopes": [
             "ALL_SCOPES"
-          ],
-          "codeSyntax": {}
+          ]
         },
         {
           "name": "secondary/200",
@@ -341,8 +329,7 @@
           },
           "scopes": [
             "ALL_SCOPES"
-          ],
-          "codeSyntax": {}
+          ]
         },
         {
           "name": "secondary/300",
@@ -352,8 +339,7 @@
           },
           "scopes": [
             "ALL_SCOPES"
-          ],
-          "codeSyntax": {}
+          ]
         },
         {
           "name": "secondary/400",
@@ -363,8 +349,7 @@
           },
           "scopes": [
             "ALL_SCOPES"
-          ],
-          "codeSyntax": {}
+          ]
         },
         {
           "name": "secondary/500",
@@ -374,8 +359,7 @@
           },
           "scopes": [
             "ALL_SCOPES"
-          ],
-          "codeSyntax": {}
+          ]
         },
         {
           "name": "secondary/600",
@@ -385,8 +369,7 @@
           },
           "scopes": [
             "ALL_SCOPES"
-          ],
-          "codeSyntax": {}
+          ]
         },
         {
           "name": "secondary/700",
@@ -396,8 +379,7 @@
           },
           "scopes": [
             "ALL_SCOPES"
-          ],
-          "codeSyntax": {}
+          ]
         },
         {
           "name": "secondary/800",
@@ -407,8 +389,7 @@
           },
           "scopes": [
             "ALL_SCOPES"
-          ],
-          "codeSyntax": {}
+          ]
         },
         {
           "name": "secondary/900",
@@ -418,8 +399,7 @@
           },
           "scopes": [
             "ALL_SCOPES"
-          ],
-          "codeSyntax": {}
+          ]
         }
       ]
     },
@@ -918,10 +898,36 @@
           }
         },
         {
+          "name": "radius/6",
+          "type": "FLOAT",
+          "values": {
+            "Value": 6
+          },
+          "scopes": [
+            "CORNER_RADIUS"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--radius-4)"
+          }
+        },
+        {
           "name": "radius/8",
           "type": "FLOAT",
           "values": {
             "Value": 8
+          },
+          "scopes": [
+            "CORNER_RADIUS"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--radius-8)"
+          }
+        },
+        {
+          "name": "radius/10",
+          "type": "FLOAT",
+          "values": {
+            "Value": 10
           },
           "scopes": [
             "CORNER_RADIUS"
@@ -2371,11 +2377,41 @@
           ]
         },
         {
-          "name": "badge/radius",
+          "name": "badge/radius-small",
           "type": "FLOAT",
           "values": {
             "Default": {
               "alias": "Scale:radius/4"
+            },
+            "On Brand": {
+              "alias": "Scale:radius/full"
+            }
+          },
+          "scopes": [
+            "CORNER_RADIUS"
+          ]
+        },
+        {
+          "name": "badge/radius-medium",
+          "type": "FLOAT",
+          "values": {
+            "Default": {
+              "alias": "Scale:radius/6"
+            },
+            "On Brand": {
+              "alias": "Scale:radius/full"
+            }
+          },
+          "scopes": [
+            "CORNER_RADIUS"
+          ]
+        },
+        {
+          "name": "badge/radius-large",
+          "type": "FLOAT",
+          "values": {
+            "Default": {
+              "alias": "Scale:radius/8"
             },
             "On Brand": {
               "alias": "Scale:radius/full"
@@ -4114,23 +4150,23 @@
       "effects": [
         {
           "type": "DROP_SHADOW",
-          "color": "#EDE6E412",
+          "color": "#7979791A",
           "offset": {
             "x": 0,
             "y": 4
           },
-          "radius": 6,
+          "radius": 22.600000381469727,
           "spread": 0,
           "visible": true
         },
         {
           "type": "DROP_SHADOW",
-          "color": "#EDE6E4",
+          "color": "#EDEDED",
           "offset": {
             "x": 0,
-            "y": 10
+            "y": 3
           },
-          "radius": 15,
+          "radius": 20,
           "spread": -3,
           "visible": true
         },
@@ -4141,6 +4177,39 @@
         }
       ],
       "description": "반투명 흰 면 + 배경 흐림 + 그림자. Chat Input 등 콘텐츠 위에 떠 있는 요소용"
+    },
+    {
+      "name": "Glass/Clear",
+      "effects": [
+        {
+          "type": "DROP_SHADOW",
+          "color": "#17171712",
+          "offset": {
+            "x": 0,
+            "y": 4
+          },
+          "radius": 6,
+          "spread": -2,
+          "visible": true
+        },
+        {
+          "type": "DROP_SHADOW",
+          "color": "#17171712",
+          "offset": {
+            "x": 0,
+            "y": 10
+          },
+          "radius": 15,
+          "spread": -3,
+          "visible": true
+        },
+        {
+          "type": "BACKGROUND_BLUR",
+          "radius": 10,
+          "visible": true
+        }
+      ],
+      "description": "콘텐츠 위에 떠 있는 요소용 맑은 글래스 (흰 바탕 60% + 배경 블러 10). Chat Input Glass=True"
     }
   ],
   "gridStyles": [
