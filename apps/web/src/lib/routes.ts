@@ -4,9 +4,6 @@ export const ROUTES = {
   home: '/',
   chat: '/chat',
   collection: '/collection',
-  collectionAll: '/collection/all',
-  collectionUnconfirmed: '/collection/unconfirmed',
-  collectionBookmarked: '/collection/bookmarked',
   import: '/import',
   login: '/login',
   // 첫 로그인 뒤 가입 동의 — 스플래시 · 온보딩은 시안이 비어 경로를 두지 않는다
@@ -20,8 +17,3 @@ export const ROUTES = {
   privacyPolicy: '/privacy-policy',
   aiConsent: '/ai-consent',
 } as const;
-
-/** 저장물 상세 (INSIGHT-05) — 화면은 상세 PR 에서 만든다 */
-export function collectionItemRoute(itemId: number) {
-  return `${ROUTES.collection}/items/${itemId}`;
-}

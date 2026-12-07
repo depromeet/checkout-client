@@ -1,5 +1,4 @@
-// 잡으려는 실패: 저장물 0개인데 이동 버튼이 전체 목록으로 가거나, 대체 그래픽 칸이 상세로 가는 링크가 되거나,
-// 현황 카드가 다른 목록으로 가는 것
+// 잡으려는 실패: 저장물 개수와 진열 칸이 틀리거나, 목록과 상세를 열 수 없는 대시보드에 링크가 생기는 것
 import { QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
@@ -51,7 +50,7 @@ function renderContent(data: ReturnType<typeof summary>) {
 }
 
 describe('CollectionDashboardContent', () => {
-  it('현황 카드는 개수를 보여 주고 누르면 각 목록으로 간다', () => {
+  it('현황 카드의 개수를 표시하고 아직 없는 목록을 링크하지 않는다', () => {
     renderContent(
       summary({
         unconfirmed: { count: 12, lastSavedAt: null, thumbnailUrls: [] },
@@ -59,23 +58,15 @@ describe('CollectionDashboardContent', () => {
         bookmarked: { count: 8 },
       }),
     );
-    const cards = within(screen.getByRole('navigation', { name: '현황' }));
+    const cards = within(screen.getByRole('region', { name: '현황' }));
 
-    expect(cards.getByRole('link', { name: /미확인.*12/ })).toHaveAttribute(
-      'href',
-      ROUTES.collectionUnconfirmed,
-    );
-    expect(cards.getByRole('link', { name: /전체.*48/ })).toHaveAttribute(
-      'href',
-      ROUTES.collectionAll,
-    );
-    expect(cards.getByRole('link', { name: /북마크.*8/ })).toHaveAttribute(
-      'href',
-      ROUTES.collectionBookmarked,
-    );
+    expect(cards.getByText('12')).toBeInTheDocument();
+    expect(cards.getByText('48')).toBeInTheDocument();
+    expect(cards.getByText('8')).toBeInTheDocument();
+    expect(cards.queryAllByRole('link')).toHaveLength(0);
   });
 
-  it('저장물이 4개보다 적으면 저장물만 상세로 가는 링크이고, 이동 버튼은 전체 목록으로 간다', () => {
+  it('저장물 2개를 진열하고, 아직 없는 상세와 전체 목록을 링크하지 않는다', () => {
     renderContent(
       summary({
         total: { count: 2 },
@@ -86,14 +77,13 @@ describe('CollectionDashboardContent', () => {
       screen.getByRole('region', { name: '최근 담아둔 정보' }),
     );
 
-    expect(shelf.getAllByRole('link')).toHaveLength(2);
-    expect(shelf.getByRole('link', { name: /성수 카페 투어/ })).toHaveAttribute(
-      'href',
-      '/collection/items/7',
-    );
+    expect(shelf.getAllByRole('listitem')).toHaveLength(4);
+    expect(shelf.getByText('성수 카페 투어')).toBeInTheDocument();
+    expect(shelf.getByText('UX 트렌드 요약')).toBeInTheDocument();
+    expect(shelf.queryAllByRole('link')).toHaveLength(0);
     expect(
-      screen.getByRole('link', { name: '최근 저장물로 이동(전체보기)' }),
-    ).toHaveAttribute('href', ROUTES.collectionAll);
+      screen.queryByRole('link', { name: '최근 저장물로 이동(전체보기)' }),
+    ).not.toBeInTheDocument();
     expect(screen.queryByText('관심사로 채워볼까요?')).not.toBeInTheDocument();
   });
 
@@ -113,27 +103,6 @@ describe('CollectionDashboardContent', () => {
     expect(
       screen.queryByRole('link', { name: '최근 저장물로 이동(전체보기)' }),
     ).not.toBeInTheDocument();
-  });
-
-  it('플랫폼명과 메모가 없는 링크 저장물에도 접근성 이름을 붙인다', () => {
-    renderContent(
-      summary({
-        total: { count: 1 },
-        recent: [
-          {
-            ...card(7, ''),
-            cardType: 'C',
-            title: null,
-            platformName: null,
-          },
-        ],
-      }),
-    );
-
-    expect(screen.getByRole('link', { name: '저장물 상세' })).toHaveAttribute(
-      'href',
-      '/collection/items/7',
-    );
   });
 
   it('미확인 카드에 가장 최근 미확인 저장 시점을 보여 준다', () => {

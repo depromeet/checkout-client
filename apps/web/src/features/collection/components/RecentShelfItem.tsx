@@ -1,9 +1,5 @@
-import Link from 'next/link';
-
 import type { ItemCard } from '@/features/collection/api/collection-item.schema';
 import { ItemThumbnail } from '@/features/collection/components/ItemThumbnail';
-import { cn } from '@/lib/cn';
-import { collectionItemRoute } from '@/lib/routes';
 
 interface RecentShelfItemProps {
   item: ItemCard;
@@ -15,14 +11,7 @@ export function RecentShelfItem({ item, className }: RecentShelfItemProps) {
   const title = item.cardType === 'C' ? memo : item.title;
 
   return (
-    <Link
-      href={collectionItemRoute(item.itemId)}
-      aria-label={title || item.platformName ? undefined : '저장물 상세'}
-      className={cn(
-        className,
-        'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text-strong',
-      )}
-    >
+    <div className={className}>
       {item.platformName === null ? null : (
         <span className="flex h-dimension-18 w-fit items-center rounded-4 bg-fill-tonal px-6 typo-caption-2-medium text-text-neutral">
           {item.platformName}
@@ -50,6 +39,6 @@ export function RecentShelfItem({ item, className }: RecentShelfItemProps) {
           className="mx-auto mt-auto h-[96px] w-full rounded-t-8 bg-fill-tonal"
         />
       )}
-    </Link>
+    </div>
   );
 }
