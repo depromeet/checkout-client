@@ -1,11 +1,6 @@
 import { z } from 'zod';
 
-/** 서버 `TermsType` — 서비스 이용약관 · 개인정보 수집 · 이용 · 외부 AI 전송 동의 */
-export const TERMS_TYPES = ['SERVICE', 'PRIVACY', 'AI_TRANSFER'] as const;
-
-export const termsTypeSchema = z.enum(TERMS_TYPES);
-
-export type TermsType = z.infer<typeof termsTypeSchema>;
+import { termsTypeSchema } from '@/features/member/api/terms-type.schema';
 
 export const termsAgreementStatusSchema = z.object({
   type: termsTypeSchema,

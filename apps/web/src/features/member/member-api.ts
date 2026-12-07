@@ -6,8 +6,8 @@ import {
 import {
   type TermsAgreements,
   termsAgreementsSchema,
-  type TermsType,
 } from '@/features/member/api/get-terms-agreements.schema';
+import type { TermsType } from '@/features/member/api/terms-type.schema';
 import {
   type WithdrawalReason,
   withdrawMemberSchema,
