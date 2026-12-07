@@ -1,6 +1,7 @@
 /**
  * 디자인 시스템 시안(Depromeet19 Design System · 🧩 Components) `Badge Count` 세트를 따른다 — 알림 개수 · 새 소식 표시.
  * 변형: Type(Number · Dot) × Size(Small · Medium · Large). 시안 `Type` 은 HTML `type` 속성과 이름이 겹쳐 `variant` 로 받는다.
+ * 기본값은 시안 세트의 기본 변형(Type=Number, Size=Small) — 그 변형을 쓸 때는 props 를 적지 않는다(C-57).
  * 토큰: 바탕 `color/accent` · 글자 `color/on-accent` · 반경 `radius/full`.
  * - Number: 높이 `dimension/16 · 18 · 20` · 좌우 `spacing/4 · 4 · 6` · 글자 `Caption 2/Bold` · `Caption 1/Bold` · `Label 2/Bold`. 한 자리일 때 시안이 원(폭 = 높이)이라 최소 폭을 높이와 같게 둔다.
  * - Dot: 6 · 8 · 10 원.
@@ -14,14 +15,17 @@ import { cn } from '@/lib/cn';
 type BadgeCountSize = 'small' | 'medium' | 'large';
 
 interface BadgeCountNumberProps extends ComponentProps<'span'> {
-  variant: 'number';
-  size: BadgeCountSize;
+  /** 시안 기본 변형 Type=Number */
+  variant?: 'number';
+  /** 시안 기본 변형 Size=Small */
+  size?: BadgeCountSize;
   children: number;
 }
 
 interface BadgeCountDotProps extends ComponentProps<'span'> {
   variant: 'dot';
-  size: BadgeCountSize;
+  /** 시안 기본 변형 Size=Small */
+  size?: BadgeCountSize;
   children?: never;
 }
 
@@ -42,8 +46,8 @@ const DOT_SIZE_CLASS: Record<BadgeCountSize, string> = {
 };
 
 export function BadgeCount({
-  variant,
-  size,
+  variant = 'number',
+  size = 'small',
   className,
   ...props
 }: BadgeCountProps) {

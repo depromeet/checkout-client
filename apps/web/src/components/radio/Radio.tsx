@@ -1,6 +1,6 @@
 /**
  * 디자인 시스템 시안(Depromeet19 Design System · 🧩 Components) `Radio` 세트를 따른다.
- * 변형: Size(Medium · Small) → `size`. Checked(Off · On) · State(Default · Disabled)는 상태라 props 를 따로 만들지 않고(C-57)
+ * 변형: Size(Medium · Small) → `size`, 기본은 시안 기본 변형 Medium. Checked(Off · On) · State(Default · Disabled)는 상태라 props 를 따로 만들지 않고(C-57)
  * 네이티브 라디오의 `name` · `value` · `checked` · `defaultChecked` · `onChange` · `disabled` 를 그대로 받는다(C-58 · C-62).
  * 시안에 여러 칸 묶음 컴포넌트가 없어 칸 하나만 만든다 — 묶음은 쓰는 쪽이 `<fieldset>` 과 같은 `name` 으로 묶는다.
  * 토큰: 원 `dimension/20 · 16` · 반경 `radius/full` · 원과 글자 사이 `spacing/8`.
@@ -15,7 +15,8 @@ import { cn } from '@/lib/cn';
 type RadioSize = 'medium' | 'small';
 
 interface RadioProps extends Omit<ComponentProps<'input'>, 'type' | 'size'> {
-  size: RadioSize;
+  /** 시안 기본 변형 Size=Medium */
+  size?: RadioSize;
 }
 
 const CIRCLE_SIZE_CLASS: Record<RadioSize, string> = {
@@ -34,7 +35,12 @@ const LABEL_CLASS: Record<RadioSize, string> = {
   small: 'typo-label-1-normal-regular',
 };
 
-export function Radio({ size, className, children, ...props }: RadioProps) {
+export function Radio({
+  size = 'medium',
+  className,
+  children,
+  ...props
+}: RadioProps) {
   return (
     <label
       className={cn(
