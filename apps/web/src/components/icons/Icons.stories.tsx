@@ -46,7 +46,7 @@ import { SlidersHorizontalIcon } from '@/components/icons/SlidersHorizontalIcon'
 import { SparkleIcon } from '@/components/icons/SparkleIcon';
 import { SquaresFourIcon } from '@/components/icons/SquaresFourIcon';
 import { StarIcon } from '@/components/icons/StarIcon';
-import type { IconWeight, WeightIconProps } from '@/components/icons/SvgIcon';
+import type { FillIconProps } from '@/components/icons/SvgIcon';
 import { TagIcon } from '@/components/icons/TagIcon';
 import { TrashIcon } from '@/components/icons/TrashIcon';
 import { UserIcon } from '@/components/icons/UserIcon';
@@ -54,8 +54,8 @@ import { WarningCircleIcon } from '@/components/icons/WarningCircleIcon';
 import { XCircleIcon } from '@/components/icons/XCircleIcon';
 import { XIcon } from '@/components/icons/XIcon';
 
-/** 시안 `Icon/<이름>` 세트(Phosphor) — 2026-12-07 동기화한 49세트 */
-const ICONS: Record<string, ComponentType<WeightIconProps>> = {
+/** 시안 `Icon/<이름>` 세트 — 2026-12-07 16:13 동기화한 49세트 */
+const ICONS: Record<string, ComponentType<FillIconProps>> = {
   ArchiveIcon,
   ArrowDownIcon,
   ArrowSquareOutIcon,
@@ -107,9 +107,15 @@ const ICONS: Record<string, ComponentType<WeightIconProps>> = {
   XIcon,
 };
 
-const WEIGHTS: IconWeight[] = ['regular', 'fill', 'bold'];
+/** 시안에 Fill=True 변형이 있는 세트 */
+const FILL_ICONS = new Set<ComponentType<FillIconProps>>([
+  BookmarkSimpleIcon,
+  CheckCircleIcon,
+  InfoIcon,
+  WarningCircleIcon,
+]);
 
-/** 아이콘마다 Weight 셋 — 글자색으로 칠해서 감싼 요소의 `text-*` 를 따른다 */
+/** 아이콘마다 Fill=False(있으면 Fill=True 도) — 글자색으로 칠해서 감싼 요소의 `text-*` 를 따른다 */
 function IconGallery() {
   return (
     <ul className="grid grid-cols-2 gap-16 md:grid-cols-4">
@@ -122,13 +128,10 @@ function IconGallery() {
       {Object.entries(ICONS).map(([name, Icon]) => (
         <li key={name} className="flex flex-col items-center gap-8">
           <span className="flex gap-8">
-            {WEIGHTS.map((weight) => (
-              <Icon
-                key={weight}
-                weight={weight}
-                className="size-dimension-24 text-gray-900"
-              />
-            ))}
+            <Icon className="size-dimension-24 text-gray-900" />
+            {FILL_ICONS.has(Icon) && (
+              <Icon fill className="size-dimension-24 text-gray-900" />
+            )}
           </span>
           <span className="typo-caption-1-regular text-gray-500">{name}</span>
         </li>
@@ -144,5 +147,5 @@ const meta = {
 
 export default meta;
 
-/** 왼쪽부터 Weight Regular · Fill · Bold */
+/** 왼쪽 Fill=False, 오른쪽 Fill=True(있는 세트만) */
 export const All: StoryObj<typeof meta> = {};
