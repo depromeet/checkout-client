@@ -1,4 +1,4 @@
-// 잡으려는 실패: 서버 동의 상태와 다른 상태 · 창을 그림, 창의 확인 · 취소가 엉뚱한 일을 함, 저장 실패가 창 안에 안 보임
+// 잡으려는 실패: 서버 동의 상태와 다른 상태 · 창을 그림, 창 본문이 창 설명으로 안 읽힘, 창의 확인 · 취소가 엉뚱한 일을 함, 저장 실패가 창 안에 안 보임
 // 불러오기 실패는 경계(QueryBoundary 시험)가 본다
 import { QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, within } from '@testing-library/react';
@@ -83,6 +83,22 @@ describe('ConsentSettings', () => {
     expect(
       screen.getByRole('dialog', { name: '외부 AI 전송 동의를 철회할까요?' }),
     ).toBeInTheDocument();
+  });
+
+  it('철회 창의 점 목록이 창 설명으로 읽힌다', async () => {
+    renderSettings();
+
+    await userEvent.click(
+      screen.getByRole('button', { name: /동의 철회하기/ }),
+    );
+
+    expect(
+      screen.getByRole('dialog', { name: '외부 AI 전송 동의를 철회할까요?' }),
+    ).toHaveAccessibleDescription(
+      expect.stringContaining(
+        '새 링크 저장과 챗봇 질문을 쓸 수 없어요. 정리 중인 정보는 정리가 멈춰요.',
+      ),
+    );
   });
 
   it('철회 창의 [철회하기]는 철회를 보내고, [취소]는 창을 닫는다', async () => {

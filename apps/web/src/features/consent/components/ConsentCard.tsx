@@ -9,7 +9,7 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 
-import { ContentBadge } from '@/components/content-badge/ContentBadge';
+import { Badge } from '@/components/badge/Badge';
 import { formatDate } from '@/features/member/utils';
 import { ROUTES } from '@/lib/routes';
 
