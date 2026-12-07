@@ -8,36 +8,56 @@ import { getItemSchema } from '@/features/collection/api/get-item.schema';
 import { getItemsSchema } from '@/features/collection/api/get-items.schema';
 import {
   type BookmarkAction,
-  type BookmarkEvent,
-  type BookmarkQueue,
+  type BookmarkRequest,
   type ItemListData,
   bookmarkCountDelta,
   findBookmarked,
-  nextBookmarkQueue,
+  isFirstBookmarkPress,
+  nextBookmarkAction,
   shiftListCount,
 } from '@/features/collection/utils';
 
-/** 사건을 차례로 넣고, 사건마다 할 일과 마지막 줄을 돌려준다 */
-function run(events: BookmarkEvent[]) {
-  let queue: BookmarkQueue | undefined;
+type Step =
+  | { type: 'press'; current: boolean | null }
+  | { type: 'result'; succeeded: boolean };
+
+/**
+ * 누름과 결과를 차례로 넣고, 결과마다 할 일을 돌려준다. 뮤테이션 캐시가 하는 대로 흉내 낸다 —
+ * 누르면 요청이 줄 끝에 pending 으로 들어가고, 결과는 맨 앞 pending 이 받는다(`scope`).
+ * 결과를 받은 요청은 할 일을 정한 뒤에 끝난 상태로 바뀐다(콜백을 다 돌린 뒤 상태를 바꾼다)
+ */
+function run(steps: Step[], start: BookmarkRequest[] = []) {
+  let requests = start;
   const actions: BookmarkAction[] = [];
-  for (const event of events) {
-    const result = nextBookmarkQueue(queue, event);
-    queue = result.queue;
-    actions.push(result.action);
+  for (const step of steps) {
+    if (step.type === 'press') {
+      const pending: BookmarkRequest = {
+        bookmarked: step.current !== true,
+        status: 'pending',
+        press: null,
+      };
+      const withPressed = [...requests, pending];
+      const press = {
+        first: isFirstBookmarkPress(withPressed),
+        before: step.current,
+      };
+      requests = [...requests, { ...pending, press }];
+      continue;
+    }
+    actions.push(nextBookmarkAction(requests, step.succeeded));
+    const index = requests.findIndex((request) => request.status === 'pending');
+    const status = step.succeeded ? 'success' : 'error';
+    requests = requests.map((request, at) =>
+      at === index ? { ...request, status } : request,
+    );
   }
-  return { actions, queue };
+  return { actions, requests };
 }
 
-const press = (current: boolean | null): BookmarkEvent => ({
-  type: 'press',
-  current,
-});
-const success = (bookmarked: boolean): BookmarkEvent => ({
-  type: 'success',
-  bookmarked,
-});
-const failure: BookmarkEvent = { type: 'failure' };
+/** 북마크 상태가 `current` 인 저장물을 누른다 — 켜져 있으면 끄고, 아니면 켠다 */
+const press = (current: boolean | null): Step => ({ type: 'press', current });
+const success: Step = { type: 'result', succeeded: true };
+const failure: Step = { type: 'result', succeeded: false };
 const none: BookmarkAction = { type: 'none' };
 /** 마지막 결과가 성공 — 그 값이 최종 상태 */
 const settled = (bookmarked: boolean): BookmarkAction => ({
@@ -52,81 +72,71 @@ const reverted = (bookmarked: boolean): BookmarkAction => ({
   revert: true,
 });
 
-describe('nextBookmarkQueue', () => {
-  it('한 번 눌러 성공하면 그 값으로 정리하고 줄이 비워진다', () => {
-    const { actions, queue } = run([press(false), success(true)]);
-    expect(actions).toEqual([none, settled(true)]);
-    expect(queue).toBeUndefined();
+describe('nextBookmarkAction', () => {
+  it('한 번 눌러 성공하면 그 값으로 정리한다', () => {
+    const { actions } = run([press(false), success]);
+    expect(actions).toEqual([settled(true)]);
   });
 
   it('한 번 눌러 실패하면 누르기 전 상태로 되돌린다', () => {
-    const { actions, queue } = run([press(false), failure]);
-    expect(actions.at(-1)).toEqual(reverted(false));
-    expect(queue).toBeUndefined();
+    const { actions } = run([press(false), failure]);
+    expect(actions).toEqual([reverted(false)]);
   });
 
   it('켜기 → 끄기 → 켜기에서 첫 켜기만 실패하면 되돌리지 않는다 — 마지막 켜기가 최종 상태다', () => {
     // 꺼진 저장물을 켜고(화면 켜짐) 끄고(꺼짐) 다시 켠다(켜짐). 결과는 누른 순서대로 온다
-    const { actions, queue } = run([
+    const { actions } = run([
       press(false),
       press(true),
       press(false),
       failure,
-      success(false),
-      success(true),
+      success,
+      success,
     ]);
-    expect(actions).toEqual([none, none, none, none, none, settled(true)]);
-    expect(queue).toBeUndefined();
+    expect(actions).toEqual([none, none, settled(true)]);
   });
 
   it('켜기 → 끄기가 모두 실패하면 처음 상태(꺼짐)로 되돌린다', () => {
     const { actions } = run([press(false), press(true), failure, failure]);
-    expect(actions.slice(2)).toEqual([none, reverted(false)]);
+    expect(actions).toEqual([none, reverted(false)]);
   });
 
   it('앞 요청이 성공한 뒤 마지막 요청이 실패하면, 누르기 전이 아니라 서버가 확인해 준 상태로 되돌린다', () => {
-    const { actions } = run([
-      press(false),
-      press(true),
-      success(true),
-      failure,
-    ]);
-    expect(actions.at(-1)).toEqual(reverted(true));
-  });
-
-  it('줄이 끝난 뒤 다시 누르면 그때의 캐시 값에서 새로 시작한다 — 사이에 다른 기기에서 바뀐 값', () => {
-    const first = run([press(false), success(true)]);
-    expect(first.queue).toBeUndefined();
-    // 다시 받은 캐시는 꺼짐(다른 기기에서 끔). 켜기가 실패하면 꺼짐으로
-    const { actions } = run([press(false), failure]);
-    expect(actions.at(-1)).toEqual(reverted(false));
+    const { actions } = run([press(false), press(true), success, failure]);
+    expect(actions).toEqual([none, reverted(true)]);
   });
 
   it('끄기 → 켜기에서 끄기만 성공하면, 켜기 실패 때 꺼짐으로 되돌리고 꺼짐으로 정리한다 — 북마크 목록에서 뺀다', () => {
     // 끄기 성공 때는 캐시가 이미 켜짐(뒤 켜기)이라 정리하지 않는다. 정리는 마지막 결과에서 한 번
-    const { actions, queue } = run([
-      press(true),
-      press(false),
-      success(false),
-      failure,
-    ]);
-    expect(actions).toEqual([none, none, none, reverted(false)]);
-    expect(queue).toBeUndefined();
+    const { actions } = run([press(true), press(false), success, failure]);
+    expect(actions).toEqual([none, reverted(false)]);
   });
 
   it('켜기 → 끄기에서 켜기가 먼저 성공해도 정리하지 않는다 — 뒤 끄기가 끝나기 전에 북마크 목록을 다시 받지 않게', () => {
-    const { actions } = run([
-      press(false),
-      press(true),
-      success(true),
-      success(false),
-    ]);
-    expect(actions).toEqual([none, none, none, settled(false)]);
+    const { actions } = run([press(false), press(true), success, success]);
+    expect(actions).toEqual([none, settled(false)]);
+  });
+
+  it('줄이 끝난 뒤 다시 누르면 그때의 캐시 값에서 새로 시작한다 — 앞 줄의 성공이 캐시에 남아 있어도', () => {
+    // 앞 줄은 켜기 성공. 그 뒤 다른 기기에서 꺼서 다시 받은 캐시는 꺼짐. 켜기가 실패하면 꺼짐으로
+    const { actions } = run([press(false), success, press(false), failure]);
+    expect(actions).toEqual([settled(true), reverted(false)]);
   });
 
   it('캐시 어디에도 없던 저장물이면 되돌릴 값을 몰라 다시 받는다', () => {
     const { actions } = run([press(null), failure]);
-    expect(actions.at(-1)).toEqual({ type: 'refetch' });
+    expect(actions).toEqual([{ type: 'refetch' }]);
+  });
+
+  it('줄의 첫 요청이 뮤테이션 캐시에서 지워졌으면 되돌릴 값을 몰라 다시 받는다', () => {
+    // 첫 요청(기록 first)이 지워지고 두 번째 요청만 남은 줄
+    const orphan: BookmarkRequest = {
+      bookmarked: false,
+      status: 'pending',
+      press: { first: false, before: true },
+    };
+    const { actions } = run([failure], [orphan]);
+    expect(actions).toEqual([{ type: 'refetch' }]);
   });
 });
 

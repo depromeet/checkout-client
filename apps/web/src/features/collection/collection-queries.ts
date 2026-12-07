@@ -23,13 +23,14 @@ import {
 } from '@/features/collection/collection-api';
 import {
   type BookmarkAction,
-  type BookmarkEvent,
-  type BookmarkQueue,
+  type BookmarkPress,
+  type BookmarkRequest,
   type ItemListData,
   type ItemPatch,
   bookmarkCountDelta,
   findBookmarked,
-  nextBookmarkQueue,
+  isFirstBookmarkPress,
+  nextBookmarkAction,
   patchDetail,
   patchListItem,
   patchSummaryItem,
@@ -51,6 +52,10 @@ export const collectionKeys = {
   detail: (itemId: number) => ['collection', 'item', itemId] as const,
   categories: () => ['collection', 'categories'] as const,
 };
+
+/** 뮤테이션 키 — 같은 저장물의 북마크 요청을 뮤테이션 캐시에서 찾는다 */
+const bookmarkMutationKey = (itemId: number) =>
+  ['collection', 'bookmark', itemId] as const;
 
 /** S-2 의 `cursor`. 첫 쪽은 null */
 type ItemPageParam = string | null;
@@ -150,22 +155,41 @@ function setBookmarked(
   );
 }
 
-/** 저장물마다 북마크 요청 줄 (`nextBookmarkQueue`). QueryClient 마다 따로 둔다 */
-const bookmarkQueues = new WeakMap<QueryClient, Map<number, BookmarkQueue>>();
+function isBookmarkPress(context: unknown): context is BookmarkPress {
+  return (
+    typeof context === 'object' &&
+    context !== null &&
+    'first' in context &&
+    typeof context.first === 'boolean' &&
+    'before' in context &&
+    (typeof context.before === 'boolean' || context.before === null)
+  );
+}
 
-function bookmarkQueuesOf(queryClient: QueryClient) {
-  const existing = bookmarkQueues.get(queryClient);
-  if (existing !== undefined) return existing;
-  const created = new Map<number, BookmarkQueue>();
-  bookmarkQueues.set(queryClient, created);
-  return created;
+/**
+ * 이 저장물의 북마크 요청 줄 — 뮤테이션 캐시에서 누른 순서대로 읽는다.
+ * 줄을 모듈 전역에 따로 들지 않는다 — 서버에서 요청 사이에 남고 캐시와 어긋난다 (C-27)
+ */
+function bookmarkRequests(
+  queryClient: QueryClient,
+  itemId: number,
+): BookmarkRequest[] {
+  return queryClient
+    .getMutationCache()
+    .findAll({ mutationKey: bookmarkMutationKey(itemId), exact: true })
+    .map(({ state }) => ({
+      bookmarked: state.variables === true,
+      // 캐시에 들어온 요청은 바로 실행되므로 idle 은 곧 pending 이다
+      status: state.status === 'idle' ? 'pending' : state.status,
+      press: isBookmarkPress(state.context) ? state.context : null,
+    }));
 }
 
 // ── 저장 ─────────────────────────────────────────────
 
 /**
  * S-5 북마크 켜기(`true`) · 끄기(`false`). 누르는 순간 화면이 바뀌고, 실패하면 되돌린다.
- * 연달아 눌렀을 때 언제 무엇으로 되돌릴지는 `nextBookmarkQueue` 가 정한다.
+ * 연달아 눌렀을 때 언제 무엇으로 되돌릴지는 `nextBookmarkAction` 이 정한다.
  * 실패 토스트("북마크하지 못했어요." / "북마크를 해제하지 못했어요.")는 화면이 `onError` 로 띄운다.
  *
  * 북마크 목록은 이 저장물의 마지막 결과를 받은 뒤 한 번 고친다 — 최종이 꺼짐이면 그 카드를 빼고
@@ -174,28 +198,29 @@ function bookmarkQueuesOf(queryClient: QueryClient) {
  */
 export function useToggleBookmark(itemId: number) {
   const queryClient = useQueryClient();
-  const queues = bookmarkQueuesOf(queryClient);
 
-  /** 줄에 사건을 넣고 캐시에 할 일을 돌려준다 */
-  const dispatch = (event: BookmarkEvent) => {
-    const { queue, action } = nextBookmarkQueue(queues.get(itemId), event);
-    if (queue === undefined) queues.delete(itemId);
-    else queues.set(itemId, queue);
-    return action;
+  /** 결과를 받은 요청에 대해 할 일을 정해 캐시에 반영한다 */
+  const settle = (succeeded: boolean) => {
+    applyBookmarkAction(
+      queryClient,
+      itemId,
+      nextBookmarkAction(bookmarkRequests(queryClient, itemId), succeeded),
+    );
   };
 
   return useMutation({
+    mutationKey: bookmarkMutationKey(itemId),
     // 같은 저장물의 요청은 앞 요청의 응답을 받은 뒤 보낸다(S-5).
-    // `nextBookmarkQueue` 는 결과가 누른 순서대로 온다는 이 전제에 기댄다 — 지우면 되돌리기가 틀린다 (C-44)
+    // `nextBookmarkAction` 은 결과가 누른 순서대로 온다는 이 전제에 기댄다 — 지우면 되돌리기가 틀린다 (C-44)
     scope: { id: `collection-bookmark-${itemId}` },
     mutationFn: (bookmarked: boolean) => setItemBookmark(itemId, bookmarked),
     // `onMutate` 는 줄과 상관없이 바로 돈다 — 연달아 눌러도 화면은 바로 바뀐다
-    onMutate: async (bookmarked) => {
-      // 줄에 넣는 것은 await 앞에서 — 뒤 요청보다 먼저
-      dispatch({
-        type: 'press',
-        current: cachedBookmarked(queryClient, itemId),
-      });
+    onMutate: async (bookmarked): Promise<BookmarkPress> => {
+      // 기록은 await 앞에서 — 기다리는 사이 바꾼 값이 아니라 누른 순간의 값
+      const press: BookmarkPress = {
+        first: isFirstBookmarkPress(bookmarkRequests(queryClient, itemId)),
+        before: cachedBookmarked(queryClient, itemId),
+      };
       // 받는 중인 조회가 끝나며 바꾼 값을 덮지 않게 먼저 멈춘다
       await Promise.all([
         queryClient.cancelQueries({ queryKey: collectionKeys.detail(itemId) }),
@@ -203,21 +228,14 @@ export function useToggleBookmark(itemId: number) {
         queryClient.cancelQueries({ queryKey: collectionKeys.lists() }),
       ]);
       setBookmarked(queryClient, itemId, bookmarked);
+      return press;
     },
-    onSuccess: (_data, bookmarked) => {
-      applyBookmarkAction(
-        queryClient,
-        itemId,
-        dispatch({ type: 'success', bookmarked }),
-      );
-    },
-    onError: () => {
-      applyBookmarkAction(queryClient, itemId, dispatch({ type: 'failure' }));
-    },
+    onSuccess: () => settle(true),
+    onError: () => settle(false),
   });
 }
 
-/** `nextBookmarkQueue` 가 돌려준 할 일을 캐시에 반영한다 */
+/** `nextBookmarkAction` 이 돌려준 할 일을 캐시에 반영한다 */
 function applyBookmarkAction(
   queryClient: QueryClient,
   itemId: number,

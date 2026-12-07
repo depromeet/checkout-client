@@ -117,26 +117,24 @@ export function shiftListCount(
 }
 
 // ── 북마크 연달아 누르기 ──────────────────────────────
+// 요청 줄은 따로 들지 않고 뮤테이션 캐시에서 읽는다 (C-27). 여기는 읽은 목록으로 할 일만 정한다
 
-/**
- * 저장물 하나에 걸린 북마크 요청 줄. 요청이 하나도 없으면 줄도 없다(undefined).
- * 같은 저장물의 요청은 앞 응답을 받은 뒤 보내므로(`scope`), 결과는 누른 순서대로 온다.
- * 누름은 앞 결과보다 먼저 올 수 있다 (C-44)
- */
-export interface BookmarkQueue {
-  /**
-   * 서버가 마지막으로 확인해 준 북마크 상태. 처음 누르기 직전 캐시 값으로 시작해 성공할 때마다 바꾼다.
-   * 캐시 어디에도 없던 저장물이면 null
-   */
-  confirmed: boolean | null;
-  /** 결과를 아직 받지 않은 요청 수 */
-  pending: number;
+/** 누를 때 남기는 기록 — 그 요청의 `onMutate` context */
+export interface BookmarkPress {
+  /** 결과를 기다리는 요청 없이 누른 요청 — 줄의 첫 요청 */
+  first: boolean;
+  /** 누르기 직전 캐시의 북마크 상태. 캐시 어디에도 없던 저장물이면 null */
+  before: boolean | null;
 }
 
-export type BookmarkEvent =
-  | { type: 'press'; current: boolean | null }
-  | { type: 'success'; bookmarked: boolean }
-  | { type: 'failure' };
+/** 같은 저장물의 북마크 요청 하나. 뮤테이션 캐시에서 누른 순서대로 읽는다 */
+export interface BookmarkRequest {
+  /** 보낸 값 — 켜기 true · 끄기 false */
+  bookmarked: boolean;
+  status: 'pending' | 'success' | 'error';
+  /** 누를 때 남긴 기록. `onMutate` 가 아직 끝나지 않았으면 null */
+  press: BookmarkPress | null;
+}
 
 /**
  * 캐시에 할 일. 줄이 비는 때(마지막 결과)만 `none` 이 아니다.
@@ -149,45 +147,52 @@ export type BookmarkAction =
   | { type: 'settle'; bookmarked: boolean; revert: boolean }
   | { type: 'refetch' };
 
+/** 지금 누른 요청이 줄의 첫 요청인가 — 누른 요청 자신은 이미 pending 으로 들어 있다 */
+export function isFirstBookmarkPress(requests: BookmarkRequest[]) {
+  return requests.filter((request) => request.status === 'pending').length <= 1;
+}
+
 /**
- * 북마크 요청 줄의 다음 상태와 캐시에 할 일.
+ * 결과를 받은 요청에 대해 캐시에 할 일을 정한다.
+ * 같은 저장물의 요청은 앞 응답을 받은 뒤 보내므로(`scope`), 결과를 받은 요청 앞은 모두 끝났다.
+ * 뮤테이션 캐시는 콜백을 다 돌린 뒤에 상태를 바꾸므로, 결과를 받은 요청 자신은 아직 pending 이다 —
+ * 그래서 목록에서 맨 앞 pending 이 결과를 받은 요청이다 (C-44)
+ *
  * 실패해도 뒤 요청이 남아 있으면 되돌리지 않는다 — 그 결과가 최종 상태다.
  * 마지막 요청이 실패하면 서버가 마지막으로 확인해 준 상태로 되돌린다. 다시 받기로 맞추지 않는 것은
  * 오프라인이면 그것도 실패해 화면이 틀린 채 남아서다. 되돌릴 값을 모를 때만 다시 받는다
  */
-export function nextBookmarkQueue(
-  queue: BookmarkQueue | undefined,
-  event: BookmarkEvent,
-): { queue: BookmarkQueue | undefined; action: BookmarkAction } {
-  if (event.type === 'press') {
-    return {
-      queue:
-        queue === undefined
-          ? { confirmed: event.current, pending: 1 }
-          : { ...queue, pending: queue.pending + 1 },
-      action: { type: 'none' },
-    };
+export function nextBookmarkAction(
+  requests: BookmarkRequest[],
+  succeeded: boolean,
+): BookmarkAction {
+  const index = requests.findIndex((request) => request.status === 'pending');
+  const current = requests.at(index);
+  if (index === -1 || current === undefined) return { type: 'refetch' };
+
+  const later = requests.slice(index + 1);
+  if (later.some((request) => request.status === 'pending')) {
+    return { type: 'none' };
+  }
+  if (succeeded) {
+    return { type: 'settle', bookmarked: current.bookmarked, revert: false };
   }
 
-  const pending = queue === undefined ? 0 : queue.pending - 1;
-  const confirmed =
-    event.type === 'success'
-      ? event.bookmarked
-      : queue === undefined
-        ? null
-        : queue.confirmed;
-  const next = pending > 0 ? { confirmed, pending } : undefined;
+  const confirmed = confirmedBefore(requests.slice(0, index + 1));
+  if (confirmed === null) return { type: 'refetch' };
+  return { type: 'settle', bookmarked: confirmed, revert: true };
+}
 
-  if (pending > 0) return { queue: next, action: { type: 'none' } };
-  if (event.type === 'success') {
-    return {
-      queue: next,
-      action: { type: 'settle', bookmarked: event.bookmarked, revert: false },
-    };
+/**
+ * 마지막 요청 앞에서 서버가 마지막으로 확인해 준 북마크 상태.
+ * 앞 요청의 성공 값을 거슬러 찾고, 없으면 줄의 첫 요청을 누르기 직전 값. 모르면 null
+ */
+function confirmedBefore(requests: BookmarkRequest[]) {
+  const latestFirst = [...requests].reverse();
+  for (const [offset, request] of latestFirst.entries()) {
+    if (offset > 0 && request.status === 'success') return request.bookmarked;
+    if (request.press === null) return null;
+    if (request.press.first) return request.press.before;
   }
-  if (confirmed === null) return { queue: next, action: { type: 'refetch' } };
-  return {
-    queue: next,
-    action: { type: 'settle', bookmarked: confirmed, revert: true },
-  };
+  return null;
 }
