@@ -1,0 +1,210 @@
+/*
+  로그인 진입 모션 — 디자인 파트가 준 최종안(총 2.3s, 화면을 열 때 한 번 재생)을 그대로 옮긴 것.
+  좌표는 시안 393×852 화면의 1x 값이다. 그래픽이 있는 띠(y 191.25 ~ 585.25, 높이 394)만 잘라
+  장면으로 두고, 좌표를 장면 크기의 비율로 바꿔 폭이 393 보다 좁은 화면에서도 같은 모양으로 줄어든다.
+  그림의 좌표 · 시간 · 이징은 디자인 토큰 종류(색 · 간격 · 반경 · 그림자 · 글자)가 아니라 시안 숫자를 그대로 쓴다.
+*/
+
+.scene {
+  /* 시안 화면 폭 393 · 그래픽 띠 높이 394 */
+  --scene-w: 393;
+  --scene-h: 394;
+  --scene-top: 191.25;
+  /* 시안 이징 */
+  --out-cubic: cubic-bezier(0.33, 1, 0.68, 1);
+  --out-quart: cubic-bezier(0.25, 1, 0.5, 1);
+  --in-out-cubic: cubic-bezier(0.65, 0, 0.35, 1);
+
+  position: relative;
+  width: 100%;
+  max-width: 393px;
+  aspect-ratio: 393 / 394;
+}
+
+/* 이미지를 다 받기 전에는 그리지 않는다 — 받는 대로 하나씩 보였다가 모션이 처음부터 다시 도는 것을 막는다.
+   visibility 가 아니라 opacity 로 숨겨 로고 제목(h1)은 그동안에도 화면 낭독기에 읽힌다 */
+.scene:not([data-ready]) .gfx {
+  opacity: 0;
+}
+
+/* 그래픽 영역 0.9배 (시안: 지붕 ~ 워드마크 중심 197, 388 기준) */
+.gfx {
+  position: absolute;
+  inset: 0;
+  transform: scale(0.9);
+  transform-origin: calc(197 / var(--scene-w) * 100%)
+    calc((388 - var(--scene-top)) / var(--scene-h) * 100%);
+}
+
+/* 부품 자리 — 각 부품 클래스가 시안 좌표(--x · --y · --w · --h)만 정한다 */
+.part {
+  position: absolute;
+  left: calc(var(--x) / var(--scene-w) * 100%);
+  top: calc((var(--y) - var(--scene-top)) / var(--scene-h) * 100%);
+  width: calc(var(--w) / var(--scene-w) * 100%);
+  height: calc(var(--h) / var(--scene-h) * 100%);
+  margin: 0;
+}
+
+.body {
+  --x: 55;
+  --y: 298.75;
+  --w: 282;
+  --h: 247;
+}
+.roof {
+  --x: 55;
+  --y: 191.25;
+  --w: 282;
+  --h: 107.75;
+}
+.f1 {
+  --x: 97;
+  --y: 329.75;
+  --w: 84.5;
+  --h: 80.75;
+}
+.f2 {
+  --x: 211;
+  --y: 319;
+  --w: 84.5;
+  --h: 87.25;
+}
+.f3 {
+  --x: 97;
+  --y: 420.75;
+  --w: 84.5;
+  --h: 87.25;
+}
+.f4 {
+  --x: 211;
+  --y: 420.75;
+  --w: 84.5;
+  --h: 87.25;
+}
+.s0 {
+  --x: 60.5;
+  --y: 393;
+  --w: 272.25;
+  --h: 7.25;
+}
+.s1 {
+  --x: 60.5;
+  --y: 491.75;
+  --w: 272.25;
+  --h: 7.25;
+}
+.logo {
+  --x: 39.5;
+  --y: 515.25;
+  --w: 315.25;
+  --h: 70;
+}
+
+/* 카드가 폴더 아래로 삐져나오지 않게 */
+.cardClip {
+  position: absolute;
+  inset: 0;
+  clip-path: inset(-30% -10% 18% -10%);
+}
+
+/* ---------- 모션 ---------- */
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes from-up {
+  from {
+    opacity: 0;
+    transform: translateY(var(--d));
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes wipe {
+  from {
+    clip-path: inset(0 100% 0 0 round 4px);
+  }
+  to {
+    clip-path: inset(0 0 0 0 round 4px);
+  }
+}
+@keyframes pop {
+  0% {
+    transform: translateY(30px);
+    animation-timing-function: cubic-bezier(0.3, 0, 0.4, 1);
+  }
+  55% {
+    transform: translateY(-7px);
+    animation-timing-function: cubic-bezier(0.4, 0, 0.6, 1);
+  }
+  78% {
+    transform: translateY(2px);
+    animation-timing-function: cubic-bezier(0.4, 0, 0.6, 1);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+/*                                   duration  easing           delay */
+.scene[data-ready] .roof {
+  --d: -20px;
+  animation: from-up 0.5s var(--out-cubic) 0s both;
+}
+.scene[data-ready] .body {
+  animation: fade 0.4s var(--out-cubic) 0.1s both;
+}
+.scene[data-ready] .s0 {
+  animation: wipe 0.45s var(--in-out-cubic) 0.3s both;
+}
+.scene[data-ready] .s1 {
+  animation: wipe 0.45s var(--in-out-cubic) 0.38s both;
+}
+.scene[data-ready] .fold {
+  --d: -14px;
+  animation: from-up 0.45s var(--out-quart) both;
+}
+.scene[data-ready] .f1 {
+  animation-delay: 0.6s;
+}
+.scene[data-ready] .f2 {
+  animation-delay: 0.72s;
+}
+.scene[data-ready] .f3 {
+  animation-delay: 0.84s;
+}
+.scene[data-ready] .f4 {
+  animation-delay: 0.96s;
+}
+.scene[data-ready] .card {
+  animation: pop 0.45s both;
+}
+.scene[data-ready] .f1 .card {
+  animation-delay: 0.95s;
+}
+.scene[data-ready] .f2 .card {
+  animation-delay: 1.07s;
+}
+.scene[data-ready] .f3 .card {
+  animation-delay: 1.19s;
+}
+.scene[data-ready] .f4 .card {
+  animation-delay: 1.31s;
+}
+.scene[data-ready] .logo {
+  --d: 10px;
+  animation: from-up 0.6s var(--out-quart) 1.7s both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scene[data-ready] * {
+    animation: none !important;
+  }
+}
