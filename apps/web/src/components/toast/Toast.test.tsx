@@ -7,11 +7,7 @@ import { Toast } from '@/components/toast/Toast';
 
 describe('Toast', () => {
   it('글자를 status 로 알린다', () => {
-    render(
-      <Toast variant="toast" status="positive">
-        로그아웃했어요.
-      </Toast>,
-    );
+    render(<Toast status="positive">로그아웃했어요.</Toast>);
 
     expect(screen.getByRole('status')).toHaveTextContent('로그아웃했어요.');
   });
@@ -19,12 +15,7 @@ describe('Toast', () => {
   it('스낵바는 오른쪽 액션 글자를 눌러 동작을 부른다', async () => {
     const onAction = vi.fn();
     render(
-      <Toast
-        variant="snackbar"
-        status="default"
-        actionLabel="실행취소"
-        onAction={onAction}
-      >
+      <Toast variant="snackbar" actionLabel="실행취소" onAction={onAction}>
         메시지
       </Toast>,
     );

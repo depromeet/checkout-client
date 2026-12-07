@@ -14,11 +14,15 @@ import { cn } from '@/lib/cn';
 type ToastStatus = 'default' | 'positive' | 'negative';
 
 type ToastProps = {
-  status: ToastStatus;
+  /** 시안 기본 변형 Status=Default */
+  status?: ToastStatus;
   children: ReactNode;
   className?: string;
 } & (
-  | { variant: 'toast' }
+  | {
+      /** 시안 기본 변형 Type=Toast */
+      variant?: 'toast';
+    }
   | {
       variant: 'snackbar';
       /** 오른쪽 액션 글자 — 시안 예 "실행취소" */
@@ -34,6 +38,8 @@ const STATUS_ICON_CLASS: Record<ToastStatus, string> = {
 };
 
 export function Toast(props: ToastProps) {
+  // 갈래(snackbar)를 좁히려고 props 를 풀지 않아, 기본값은 여기서 채운다
+  const status = props.status ?? 'default';
   return (
     <div
       role="status"
@@ -44,10 +50,7 @@ export function Toast(props: ToastProps) {
     >
       <InfoIcon
         fill
-        className={cn(
-          'size-dimension-20 shrink-0',
-          STATUS_ICON_CLASS[props.status],
-        )}
+        className={cn('size-dimension-20 shrink-0', STATUS_ICON_CLASS[status])}
       />
       <p className="min-w-0 flex-1 typo-body-2-normal-medium text-inverse-text">
         {props.children}

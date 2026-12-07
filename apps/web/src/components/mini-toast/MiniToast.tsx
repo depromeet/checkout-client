@@ -12,7 +12,8 @@ import { cn } from '@/lib/cn';
 type MiniToastVariant = 'dark' | 'light' | 'info';
 
 interface MiniToastProps {
-  variant: MiniToastVariant;
+  /** 시안 기본 변형 Style=Dark */
+  variant?: MiniToastVariant;
   /** 글자 앞 아이콘 — 시안 "아이콘 on-off" 자리 */
   leading?: ReactNode;
   children: ReactNode;
@@ -27,7 +28,7 @@ const VARIANT_CLASS: Record<MiniToastVariant, string> = {
 };
 
 export function MiniToast({
-  variant,
+  variant = 'dark',
   leading,
   children,
   className,
