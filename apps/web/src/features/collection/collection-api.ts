@@ -1,0 +1,128 @@
+import { bookmarkItemResponseSchema } from '@/features/collection/api/bookmark-item.schema';
+import {
+  chooseItemCategorySchema,
+  type ChooseItemCategoryResult,
+} from '@/features/collection/api/choose-item-category.schema';
+import type { CategoryCode } from '@/features/collection/api/collection-item.schema';
+import {
+  type CategoryList,
+  getCategoriesSchema,
+} from '@/features/collection/api/get-categories.schema';
+import {
+  getItemSummarySchema,
+  type ItemSummary,
+} from '@/features/collection/api/get-item-summary.schema';
+import {
+  getItemSchema,
+  type ItemDetail,
+} from '@/features/collection/api/get-item.schema';
+import {
+  getItemsSchema,
+  type ItemFilter,
+  type ItemPage,
+} from '@/features/collection/api/get-items.schema';
+import {
+  updateItemMemoSchema,
+  type UpdateItemMemoResult,
+} from '@/features/collection/api/update-item-memo.schema';
+import {
+  type ViewEntryPath,
+  viewItemResponseSchema,
+} from '@/features/collection/api/view-item.schema';
+import { api } from '@/lib/api/client';
+
+// 컬렉션이 부르는 서버 API — 주소를 정하고 부른 뒤 응답 스키마로 검사한 값을 돌려준다.
+// 캐시는 쿼리 훅(collection-queries.ts)이, 판단 · 계산은 utils.ts 가 한다.
+
+// 서버 `be/api-collection.md` S-1 ~ S-11 (S-9 재분류는 가져오기와 걸쳐 있어 뺀다)
+export const COLLECTION_API = {
+  summary: '/items/summary',
+  items: '/items',
+  item: (itemId: number) => `/items/${itemId}`,
+  open: (itemId: number) => `/items/${itemId}/open`,
+  bookmark: (itemId: number) => `/items/${itemId}/bookmark`,
+  memo: (itemId: number) => `/items/${itemId}/memo`,
+  category: (itemId: number) => `/items/${itemId}/category`,
+  view: (itemId: number) => `/items/${itemId}/view`,
+  categories: '/categories',
+} as const;
+
+/** 목록을 한 번에 받을 수 — 서버 기본값과 같다 (1~50) */
+export const COLLECTION_PAGE_SIZE = 20;
+
+/** S-1 현황 카드 */
+export function getItemSummary(signal: AbortSignal): Promise<ItemSummary> {
+  return api.get(COLLECTION_API.summary, getItemSummarySchema, { signal });
+}
+
+interface GetItemsParams {
+  filter: ItemFilter;
+  /** S-2 의 `cursor`. 첫 쪽은 null — 받은 `nextCursor` 를 해석하지 않고 그대로 돌려보낸다 */
+  cursor: string | null;
+  signal: AbortSignal;
+}
+
+/** S-2 목록 한 쪽 */
+export function getItems({
+  filter,
+  cursor,
+  signal,
+}: GetItemsParams): Promise<ItemPage> {
+  return api.get(COLLECTION_API.items, getItemsSchema, {
+    query: { filter, cursor, size: COLLECTION_PAGE_SIZE },
+    signal,
+  });
+}
+
+/** S-3 저장물 상세 */
+export function getItem(
+  itemId: number,
+  signal: AbortSignal,
+): Promise<ItemDetail> {
+  return api.get(COLLECTION_API.item(itemId), getItemSchema, { signal });
+}
+
+/** S-8 고를 수 있는 카테고리 */
+export function getCategories(signal: AbortSignal): Promise<CategoryList> {
+  return api.get(COLLECTION_API.categories, getCategoriesSchema, { signal });
+}
+
+/** S-5 북마크 켜기(POST) · 끄기(DELETE) (204) */
+export function setItemBookmark(
+  itemId: number,
+  bookmarked: boolean,
+): Promise<null> {
+  return bookmarked
+    ? api.post(COLLECTION_API.bookmark(itemId), bookmarkItemResponseSchema)
+    : api.delete(COLLECTION_API.bookmark(itemId), bookmarkItemResponseSchema);
+}
+
+/** S-6 메모 쓰기 · 고치기 · 지우기 */
+export function updateItemMemo(
+  itemId: number,
+  memo: string | null,
+): Promise<UpdateItemMemoResult> {
+  return api.post(COLLECTION_API.memo(itemId), updateItemMemoSchema, {
+    body: { memo },
+  });
+}
+
+/** S-7 카테고리 직접 고르기 */
+export function chooseItemCategory(
+  itemId: number,
+  category: CategoryCode,
+): Promise<ChooseItemCategoryResult> {
+  return api.post(COLLECTION_API.category(itemId), chooseItemCategorySchema, {
+    body: { category },
+  });
+}
+
+/** S-11 조회 기록 (204) */
+export function recordItemView(
+  itemId: number,
+  entryPath: ViewEntryPath,
+): Promise<null> {
+  return api.post(COLLECTION_API.view(itemId), viewItemResponseSchema, {
+    body: { entryPath },
+  });
+}

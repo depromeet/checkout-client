@@ -6,27 +6,21 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 
-import { bookmarkItemResponseSchema } from '@/features/collection/api/bookmark-item.schema';
-import { chooseItemCategorySchema } from '@/features/collection/api/choose-item-category.schema';
 import type { CategoryCode } from '@/features/collection/api/collection-item.schema';
-import { getCategoriesSchema } from '@/features/collection/api/get-categories.schema';
+import type { ItemSummary } from '@/features/collection/api/get-item-summary.schema';
+import type { ItemDetail } from '@/features/collection/api/get-item.schema';
+import type { ItemFilter } from '@/features/collection/api/get-items.schema';
+import type { ViewEntryPath } from '@/features/collection/api/view-item.schema';
 import {
-  getItemSummarySchema,
-  type ItemSummary,
-} from '@/features/collection/api/get-item-summary.schema';
-import {
-  getItemSchema,
-  type ItemDetail,
-} from '@/features/collection/api/get-item.schema';
-import {
-  getItemsSchema,
-  type ItemFilter,
-} from '@/features/collection/api/get-items.schema';
-import { updateItemMemoSchema } from '@/features/collection/api/update-item-memo.schema';
-import {
-  type ViewEntryPath,
-  viewItemResponseSchema,
-} from '@/features/collection/api/view-item.schema';
+  chooseItemCategory,
+  getCategories,
+  getItem,
+  getItems,
+  getItemSummary,
+  recordItemView,
+  setItemBookmark,
+  updateItemMemo,
+} from '@/features/collection/collection-api';
 import {
   type BookmarkEvent,
   type BookmarkQueue,
@@ -42,23 +36,9 @@ import {
   shiftListCount,
   shiftSummaryBookmarkCount,
 } from '@/features/collection/utils';
-import { api } from '@/lib/api/client';
 
-// 서버 `be/api-collection.md` S-1 ~ S-11 (S-9 재분류는 가져오기와 걸쳐 있어 뺀다)
-export const COLLECTION_API = {
-  summary: '/items/summary',
-  items: '/items',
-  item: (itemId: number) => `/items/${itemId}`,
-  open: (itemId: number) => `/items/${itemId}/open`,
-  bookmark: (itemId: number) => `/items/${itemId}/bookmark`,
-  memo: (itemId: number) => `/items/${itemId}/memo`,
-  category: (itemId: number) => `/items/${itemId}/category`,
-  view: (itemId: number) => `/items/${itemId}/view`,
-  categories: '/categories',
-} as const;
-
-/** 목록을 한 번에 받을 수 — 서버 기본값과 같다 (1~50) */
-export const COLLECTION_PAGE_SIZE = 20;
+// 컬렉션 쿼리 · 뮤테이션 훅 — 서버 호출은 collection-api.ts, 판단 · 캐시 계산은 utils.ts 에 있다.
+// 여기는 쿼리 키와 받은 값을 캐시에 넣는 일만 한다.
 
 // 목록(`items`)과 상세(`item`)는 앞부분을 다르게 둔다 — 목록만 무효화할 때 상세까지 지우지 않게
 export const collectionKeys = {
@@ -81,8 +61,7 @@ const FIRST_PAGE: ItemPageParam = null;
 export function useItemSummary() {
   return useQuery({
     queryKey: collectionKeys.summary(),
-    queryFn: ({ signal }) =>
-      api.get(COLLECTION_API.summary, getItemSummarySchema, { signal }),
+    queryFn: ({ signal }) => getItemSummary(signal),
   });
 }
 
@@ -94,10 +73,7 @@ export function useCollectionItems(filter: ItemFilter) {
   return useInfiniteQuery({
     queryKey: collectionKeys.list(filter),
     queryFn: ({ pageParam, signal }) =>
-      api.get(COLLECTION_API.items, getItemsSchema, {
-        query: { filter, cursor: pageParam, size: COLLECTION_PAGE_SIZE },
-        signal,
-      }),
+      getItems({ filter, cursor: pageParam, signal }),
     initialPageParam: FIRST_PAGE,
     getNextPageParam: (page) => page.nextCursor,
   });
@@ -110,8 +86,7 @@ export function useCollectionItems(filter: ItemFilter) {
 export function useItemDetail(itemId: number) {
   return useQuery({
     queryKey: collectionKeys.detail(itemId),
-    queryFn: ({ signal }) =>
-      api.get(COLLECTION_API.item(itemId), getItemSchema, { signal }),
+    queryFn: ({ signal }) => getItem(itemId, signal),
   });
 }
 
@@ -119,8 +94,7 @@ export function useItemDetail(itemId: number) {
 export function useCategories() {
   return useQuery({
     queryKey: collectionKeys.categories(),
-    queryFn: ({ signal }) =>
-      api.get(COLLECTION_API.categories, getCategoriesSchema, { signal }),
+    queryFn: ({ signal }) => getCategories(signal),
     staleTime: Infinity,
   });
 }
@@ -212,13 +186,7 @@ export function useToggleBookmark(itemId: number) {
     // 같은 저장물의 요청은 앞 요청의 응답을 받은 뒤 보낸다(S-5).
     // `nextBookmarkQueue` 는 결과가 누른 순서대로 온다는 이 전제에 기댄다 — 지우면 되돌리기가 틀린다 (C-44)
     scope: { id: `collection-bookmark-${itemId}` },
-    mutationFn: (bookmarked: boolean) =>
-      bookmarked
-        ? api.post(COLLECTION_API.bookmark(itemId), bookmarkItemResponseSchema)
-        : api.delete(
-            COLLECTION_API.bookmark(itemId),
-            bookmarkItemResponseSchema,
-          ),
+    mutationFn: (bookmarked: boolean) => setItemBookmark(itemId, bookmarked),
     // `onMutate` 는 줄과 상관없이 바로 돈다 — 연달아 눌러도 화면은 바로 바뀐다
     onMutate: async (bookmarked) => {
       // 줄에 넣는 것은 await 앞에서 — 뒤 요청보다 먼저
@@ -270,10 +238,7 @@ export function useToggleBookmark(itemId: number) {
 export function useUpdateItemMemo(itemId: number) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (memo: string | null) =>
-      api.post(COLLECTION_API.memo(itemId), updateItemMemoSchema, {
-        body: { memo },
-      }),
+    mutationFn: (memo: string | null) => updateItemMemo(itemId, memo),
     onSuccess: ({ memo }) => {
       patchItem(queryClient, itemId, { memo });
     },
@@ -289,9 +254,7 @@ export function useChooseItemCategory(itemId: number) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (category: CategoryCode) =>
-      api.post(COLLECTION_API.category(itemId), chooseItemCategorySchema, {
-        body: { category },
-      }),
+      chooseItemCategory(itemId, category),
     onSuccess: ({ category }) => {
       queryClient.setQueryData<ItemDetail>(
         collectionKeys.detail(itemId),
@@ -310,9 +273,6 @@ export function useChooseItemCategory(itemId: number) {
  */
 export function useRecordItemView(itemId: number) {
   return useMutation({
-    mutationFn: (entryPath: ViewEntryPath) =>
-      api.post(COLLECTION_API.view(itemId), viewItemResponseSchema, {
-        body: { entryPath },
-      }),
+    mutationFn: (entryPath: ViewEntryPath) => recordItemView(itemId, entryPath),
   });
 }
