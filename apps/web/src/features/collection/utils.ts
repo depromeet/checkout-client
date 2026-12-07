@@ -1,0 +1,201 @@
+import type { InfiniteData } from '@tanstack/react-query';
+
+import type { ItemCard } from '@/features/collection/api/collection-item.schema';
+import type { ItemSummary } from '@/features/collection/api/get-item-summary.schema';
+import type { ItemDetail } from '@/features/collection/api/get-item.schema';
+import type { ItemPage } from '@/features/collection/api/get-items.schema';
+
+/**
+ * S-2 목록 캐시 — 이어 불러오기 쪽들. 쪽 번호(`pageParams`)는 읽지 않아
+ * 조회 팩토리의 키가 다는 타입(`InfiniteData<ItemPage>`)과 그대로 맞춘다
+ */
+export type ItemListData = InfiniteData<ItemPage>;
+
+// ── 캐시 고치기 ───────────────────────────────────────
+
+/** 카드와 상세가 같이 가진 값 중 저장으로 바뀌는 것 */
+export type ItemPatch = Partial<Pick<ItemCard, 'bookmarked' | 'memo'>>;
+
+function patchCards<T extends ItemCard>(
+  cards: T[],
+  itemId: number,
+  patch: ItemPatch,
+) {
+  return cards.map((card) =>
+    card.itemId === itemId ? { ...card, ...patch } : card,
+  );
+}
+
+export function patchDetail(detail: ItemDetail, patch: ItemPatch): ItemDetail {
+  return { ...detail, ...patch };
+}
+
+/** 최근 저장한 정보 카드 중 이 저장물을 고친다 */
+export function patchSummaryItem(
+  summary: ItemSummary,
+  itemId: number,
+  patch: ItemPatch,
+): ItemSummary {
+  return { ...summary, recent: patchCards(summary.recent, itemId, patch) };
+}
+
+/** 목록의 모든 쪽에서 이 저장물을 고친다 */
+export function patchListItem(
+  data: ItemListData,
+  itemId: number,
+  patch: ItemPatch,
+): ItemListData {
+  return {
+    ...data,
+    pages: data.pages.map((page) => ({
+      ...page,
+      items: patchCards(page.items, itemId, patch),
+    })),
+  };
+}
+
+/** 목록의 모든 쪽에서 이 저장물을 뺀다 */
+export function removeListItem(
+  data: ItemListData,
+  itemId: number,
+): ItemListData {
+  return {
+    ...data,
+    pages: data.pages.map((page) => ({
+      ...page,
+      items: page.items.filter((card) => card.itemId !== itemId),
+    })),
+  };
+}
+
+/**
+ * 캐시에 보이는 이 저장물의 북마크 상태. 상세를 먼저 믿고, 없으면 최근 저장한 정보 · 목록 카드에서 찾는다.
+ * 어디에도 없으면 null
+ */
+export function findBookmarked(
+  itemId: number,
+  detail: ItemDetail | undefined,
+  summary: ItemSummary | undefined,
+  lists: ItemListData[],
+) {
+  if (detail !== undefined) return detail.bookmarked;
+  const cards = [
+    ...(summary === undefined ? [] : summary.recent),
+    ...lists.flatMap((data) => data.pages.flatMap((page) => page.items)),
+  ];
+  const card = cards.find((item) => item.itemId === itemId);
+  return card === undefined ? null : card.bookmarked;
+}
+
+/**
+ * 북마크를 `next` 로 바꿀 때 북마크 개수가 움직일 양. 캐시가 이미 그 상태면 0 —
+ * 되돌릴 때도 같은 값을 써서, 연달아 누른 뒤 되돌려도 개수가 두 번 움직이지 않는다
+ */
+export function bookmarkCountDelta(current: boolean | null, next: boolean) {
+  if (current === next) return 0;
+  return next ? 1 : -1;
+}
+
+export function shiftSummaryBookmarkCount(
+  summary: ItemSummary,
+  delta: number,
+): ItemSummary {
+  return {
+    ...summary,
+    bookmarked: { count: summary.bookmarked.count + delta },
+  };
+}
+
+/** 목록의 전체 개수를 움직인다. 개수는 첫 쪽에만 있다 (S-2) */
+export function shiftListCount(
+  data: ItemListData,
+  delta: number,
+): ItemListData {
+  const [first, ...rest] = data.pages;
+  if (first === undefined || first.count === null) return data;
+  return {
+    ...data,
+    pages: [{ ...first, count: first.count + delta }, ...rest],
+  };
+}
+
+// ── 북마크 연달아 누르기 ──────────────────────────────
+// 요청 줄은 따로 들지 않고 뮤테이션 캐시에서 읽는다 (C-27). 여기는 읽은 목록으로 할 일만 정한다
+
+/** 누를 때 남기는 기록 — 그 요청의 `onMutate` context */
+export interface BookmarkPress {
+  /** 결과를 기다리는 요청 없이 누른 요청 — 줄의 첫 요청 */
+  first: boolean;
+  /** 누르기 직전 캐시의 북마크 상태. 캐시 어디에도 없던 저장물이면 null */
+  before: boolean | null;
+}
+
+/** 같은 저장물의 북마크 요청 하나. 뮤테이션 캐시에서 누른 순서대로 읽는다 */
+export interface BookmarkRequest {
+  /** 보낸 값 — 켜기 true · 끄기 false */
+  bookmarked: boolean;
+  status: 'pending' | 'success' | 'error';
+  /** 누를 때 남긴 기록. `onMutate` 가 아직 끝나지 않았으면 null */
+  press: BookmarkPress | null;
+}
+
+/**
+ * 캐시에 할 일. 줄이 비는 때(마지막 결과)만 `none` 이 아니다.
+ * `settle` — 최종 상태가 정해졌다. 북마크 목록은 이때 한 번만 정리한다(꺼짐이면 빼고, 켜짐이면 다시 받는다).
+ * 앞 결과마다 정리하면 뒤 요청이 아직 안 끝나 캐시와 서버가 다른 때에 목록을 고치게 된다.
+ * `revert` 가 true 면 마지막 요청이 실패한 것이라, 정리 전에 카드 값 · 개수를 `bookmarked` 로 되돌린다
+ */
+export type BookmarkAction =
+  | { type: 'none' }
+  | { type: 'settle'; bookmarked: boolean; revert: boolean }
+  | { type: 'refetch' };
+
+/** 지금 누른 요청이 줄의 첫 요청인가 — 누른 요청 자신은 이미 pending 으로 들어 있다 */
+export function isFirstBookmarkPress(requests: BookmarkRequest[]) {
+  return requests.filter((request) => request.status === 'pending').length <= 1;
+}
+
+/**
+ * 결과를 받은 요청에 대해 캐시에 할 일을 정한다.
+ * 같은 저장물의 요청은 앞 응답을 받은 뒤 보내므로(`scope`), 결과를 받은 요청 앞은 모두 끝났다.
+ * 뮤테이션 캐시는 콜백을 다 돌린 뒤에 상태를 바꾸므로, 결과를 받은 요청 자신은 아직 pending 이다 —
+ * 그래서 목록에서 맨 앞 pending 이 결과를 받은 요청이다 (C-44)
+ *
+ * 실패해도 뒤 요청이 남아 있으면 되돌리지 않는다 — 그 결과가 최종 상태다.
+ * 마지막 요청이 실패하면 서버가 마지막으로 확인해 준 상태로 되돌린다. 다시 받기로 맞추지 않는 것은
+ * 오프라인이면 그것도 실패해 화면이 틀린 채 남아서다. 되돌릴 값을 모를 때만 다시 받는다
+ */
+export function nextBookmarkAction(
+  requests: BookmarkRequest[],
+  succeeded: boolean,
+): BookmarkAction {
+  const index = requests.findIndex((request) => request.status === 'pending');
+  const current = requests.at(index);
+  if (index === -1 || current === undefined) return { type: 'refetch' };
+
+  const later = requests.slice(index + 1);
+  if (later.some((request) => request.status === 'pending')) {
+    return { type: 'none' };
+  }
+  if (succeeded) {
+    return { type: 'settle', bookmarked: current.bookmarked, revert: false };
+  }
+
+  const confirmed = confirmedBefore(requests.slice(0, index + 1));
+  if (confirmed === null) return { type: 'refetch' };
+  return { type: 'settle', bookmarked: confirmed, revert: true };
+}
+
+/**
+ * 마지막 요청 앞에서 서버가 마지막으로 확인해 준 북마크 상태.
+ * 앞 요청의 성공 값을 거슬러 찾고, 없으면 줄의 첫 요청을 누르기 직전 값. 모르면 null
+ */
+function confirmedBefore(requests: BookmarkRequest[]) {
+  const latestFirst = [...requests].reverse();
+  for (const [offset, request] of latestFirst.entries()) {
+    if (offset > 0 && request.status === 'success') return request.bookmarked;
+    if (request.press === null) return null;
+    if (request.press.first) return request.press.before;
+  }
+  return null;
+}
