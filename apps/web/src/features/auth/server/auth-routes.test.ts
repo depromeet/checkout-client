@@ -99,6 +99,24 @@ describe('GET /auth/kakao/login', () => {
 });
 
 describe('GET /auth/kakao/callback', () => {
+  it('약관 동의가 남았으면 가입 동의로 보내고, 동의 뒤 돌아갈 곳을 넘긴다', async () => {
+    fetchMock.mockResolvedValueOnce(
+      respond(200, { data: { ...LOGIN, termsAgreementRequired: true } }),
+    );
+
+    const response = await kakaoCallback(
+      request('/auth/kakao/callback?code=c1&state=s1', {
+        cookie: stateCookie('s1', '/items'),
+      }),
+    );
+
+    expect(response.headers.get('location')).toBe(
+      `${ORIGIN}/signup/consent?next=%2Fitems`,
+    );
+    // 가입 동의 화면이 약관 동의(A-4)를 부르려면 로그인이 돼 있어야 한다
+    expect(refreshCookieOf(response).value).toBe('refresh-1');
+  });
+
   it('state 가 같으면 서버에 로그인하고, 리프레시 토큰을 httpOnly 쿠키로 심고 돌아갈 곳으로 보낸다', async () => {
     fetchMock.mockResolvedValueOnce(respond(200, { data: LOGIN }));
 

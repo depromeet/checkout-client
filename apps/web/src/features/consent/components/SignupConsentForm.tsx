@@ -3,27 +3,35 @@
 /**
  * 가입 동의 — 시안 `COMMON-03 / 가입 동의 (기본)` · `(모두 동의)`. 필수 넷을 다 켜야 [동의하고 시작하기]가 켜지고,
  * "모두 동의해요"는 넷을 한꺼번에 켜고 끈다(시안 노트). "보기"는 약관 셋을 연다.
- * [동의하고 시작하기]는 지금 아무 것도 하지 않는다 — 동의 저장(A-4 `POST /members/me/terms-agreements`)과 다음 화면은 API 작업에서 붙인다.
- * A-4 의 약관 종류에 외부 AI 전송 동의가 아직 없다(서버 명세 "가입할 때 받는 방식은 논의").
+ * [동의하고 시작하기]는 서버 약관 종류(서비스 이용약관 · 개인정보 · 외부 AI 전송 동의)를 약관 동의(A-4)로 저장하고,
+ * 저장되면 로그인 전에 가려던 곳(`?next=`, 없으면 첫 화면)으로 간다.
+ * "만 18세 이상"은 서버 약관 종류가 아니라 화면에서만 받는다.
+ * 실패하면 버튼 위에 실패 문구를 띄운다(시안에 실패 모양이 없다). 저장하는 동안과 저장된 뒤 옮겨 가는 사이에는 버튼을 잠가 두 번 보내지 않는다.
  * ⚠️ 임시 시안 값: 내용 칸 위 24 · 좌우 20 · 아래 16(버튼까지 이 칸 안), 머리와 체크 사이 32, "모두 동의해요" 줄 위 12 · 아래 16,
  * 구분선 아래 8, 항목 줄 위아래 10 · 설명은 줄 아래 2 · 왼쪽 32. 시안 체크(Tight)는 자체 위아래 여백이 없어 공용 `Checkbox` 의 위아래 14 를 0 으로 덮고,
  * 글자는 시안대로 항목 15px(`Body 2`) · "모두 동의해요" 16 Bold 로 감싼다. 머리 글 줄 높이 30 은 글자 토큰에 없어 `Heading 2`(28) 그대로.
  * "보기"는 밑줄 링크 부품이 없어 직접 그렸다.
  * "보기"는 이용약관 · 처리방침 · 외부 AI 전송 동의 전문으로 간다(PRD COMMON-03).
- * "만 14세 이상" 항목은 PRD 논의(시안 노트 "[결정 필요]") — 시안대로 두고, 빼기로 정해지면 `CONSENT_ITEMS` 에서 지운다.
+ * 첫 항목은 PRD COMMON-03(12/4 확정) "[필수] 만 18세 이상이에요" — 시안은 아직 만 14세라 PRD 를 따른다(시안 수정은 디자인에 요청).
  */
 import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 
 import { Button } from '@/components/button/Button';
 import { Checkbox } from '@/components/checkbox/Checkbox';
 import { Divider } from '@/components/divider/Divider';
+import type { TermsType } from '@/features/member/api/terms-type.schema';
+import { useAgreeTerms } from '@/features/member/member-queries';
+import { toSafeNextPath } from '@/lib/api/session-routes';
 import { ROUTES } from '@/lib/routes';
 
 type ConsentKey = 'age' | 'terms' | 'privacy' | 'aiTransfer';
 
 interface ConsentItem {
   key: ConsentKey;
+  /** 약관 동의(A-4)에 보내는 서버 약관 종류 — 화면에서만 받는 항목은 null */
+  termsType: TermsType | null;
   label: string;
   /** "보기"로 여는 문서 — 없으면 "보기"가 없다 */
   documentHref: string | null;
@@ -33,24 +41,28 @@ interface ConsentItem {
 const CONSENT_ITEMS: ConsentItem[] = [
   {
     key: 'age',
-    label: '[필수] 만 14세 이상이에요',
+    termsType: null,
+    label: '[필수] 만 18세 이상이에요',
     documentHref: null,
     description: null,
   },
   {
     key: 'terms',
+    termsType: 'SERVICE',
     label: '[필수] 서비스 이용약관',
     documentHref: ROUTES.terms,
     description: null,
   },
   {
     key: 'privacy',
+    termsType: 'PRIVACY',
     label: '[필수] 개인정보 수집 · 이용',
     documentHref: ROUTES.privacyPolicy,
     description: null,
   },
   {
     key: 'aiTransfer',
+    termsType: 'AI_TRANSFER',
     label: '[필수] 외부 AI 전송 동의 (처리위탁 · 국외 이전)',
     documentHref: ROUTES.aiConsent,
     description:
@@ -58,9 +70,18 @@ const CONSENT_ITEMS: ConsentItem[] = [
   },
 ];
 
+const AGREED_TERMS_TYPES = CONSENT_ITEMS.flatMap((item) =>
+  item.termsType === null ? [] : [item.termsType],
+);
+
 export function SignupConsentForm() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const agreeTerms = useAgreeTerms();
   const [agreed, setAgreed] = useState<ConsentKey[]>([]);
   const isAllAgreed = agreed.length === CONSENT_ITEMS.length;
+  // 저장된 뒤 옮겨 가는 사이에도 잠가 두 번 보내지 않는다
+  const isSaving = agreeTerms.isPending || agreeTerms.isSuccess;
 
   const handleToggleAll = (checked: boolean) => {
     setAgreed(checked ? CONSENT_ITEMS.map((item) => item.key) : []);
@@ -70,6 +91,13 @@ export function SignupConsentForm() {
     setAgreed((prev) =>
       checked ? [...prev, key] : prev.filter((item) => item !== key),
     );
+  };
+
+  // 동의가 저장되면 이 화면으로 돌아오지 않게 기록을 바꿔 간다
+  const handleStart = () => {
+    agreeTerms.mutate(AGREED_TERMS_TYPES, {
+      onSuccess: () => router.replace(toSafeNextPath(searchParams.get('next'))),
+    });
   };
 
   return (
@@ -86,7 +114,6 @@ export function SignupConsentForm() {
         <fieldset className="flex flex-col">
           <legend className="sr-only">약관 동의</legend>
           <Checkbox
-            size="medium"
             checked={isAllAgreed}
             onChange={(event) => handleToggleAll(event.target.checked)}
             className="pt-12 pb-16"
@@ -98,14 +125,15 @@ export function SignupConsentForm() {
             <div key={item.key} className="flex flex-col gap-2 py-10">
               <div className="flex items-center gap-8">
                 <Checkbox
-                  size="medium"
                   checked={agreed.includes(item.key)}
                   onChange={(event) =>
                     handleToggleItem(item.key, event.target.checked)
                   }
-                  className="min-w-0 flex-1"
+                  className="min-w-0 flex-1 py-0"
                 >
-                  {item.label}
+                  <span className="typo-body-2-normal-regular">
+                    {item.label}
+                  </span>
                 </Checkbox>
                 {item.documentHref !== null && (
                   <Link
@@ -126,11 +154,20 @@ export function SignupConsentForm() {
           ))}
         </fieldset>
       </div>
-      <div className="pt-12">
+      <div className="flex flex-col gap-12 pt-12">
+        {agreeTerms.error !== null && (
+          <p
+            role="alert"
+            className="text-center typo-body-2-normal-medium text-foreground-negative-primary"
+          >
+            {agreeTerms.error.message}
+          </p>
+        )}
         <Button
           variant="primary"
           size="large"
-          disabled={!isAllAgreed}
+          disabled={!isAllAgreed || isSaving}
+          onClick={handleStart}
           className="w-full"
         >
           동의하고 시작하기

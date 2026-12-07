@@ -13,6 +13,8 @@ interface WithdrawDoneProps {
 
 interface WithdrawFailedProps {
   variant: 'failed';
+  /** 다시 요청하는 중 — 두 버튼을 끈다 */
+  isRetrying: boolean;
   onCancel: () => void;
   onRetry: () => void;
 }
@@ -62,10 +64,20 @@ export function WithdrawResult(props: WithdrawResultProps) {
         </div>
       ) : (
         <ActionArea variant="neutral">
-          <Button variant="outlined" size="large" onClick={props.onCancel}>
+          <Button
+            variant="outlined"
+            size="large"
+            disabled={props.isRetrying}
+            onClick={props.onCancel}
+          >
             취소
           </Button>
-          <Button variant="primary" size="large" onClick={props.onRetry}>
+          <Button
+            variant="primary"
+            size="large"
+            disabled={props.isRetrying}
+            onClick={props.onRetry}
+          >
             다시 시도하기
           </Button>
         </ActionArea>

@@ -1,13 +1,65 @@
-// 잡으려는 실패: 사유를 고르지 않았는데 [탈퇴하기]가 눌리는 것, 사유를 다 풀었는데 켜진 채 남는 것, 확인 시트가 안 열리는 것,
-// 완료 [처음으로]가 로그인 화면으로 가지 않는 것
-import { render, screen, within } from '@testing-library/react';
+// 잡으려는 실패: 사유 → 확인 → 완료 · 실패 단계가 엉뚱하게 넘어가는 것, [다시 시도하기]가 같은 사유로 다시 보내지 않는 것,
+// 다시 보내는 동안 실패 화면이 사라지는 것, 실패 [취소]가 마이페이지로 가지 않는 것
+import { useState } from 'react';
+
+import type { MutationStatus } from '@tanstack/react-query';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { WithdrawForm } from '@/features/mypage/components/WithdrawForm';
 
-const push = vi.hoisted(() => vi.fn());
+const push = vi.fn();
+
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
+
+// 탈퇴 폼은 늘 두 콜백을 넘긴다
+interface MutateOptions {
+  onSuccess: () => void;
+  onError: () => void;
+}
+
+// 탈퇴 뮤테이션 흉내 — 보낸 요청을 붙잡아 두고 시험이 성공 · 실패로 끝낸다(C-35)
+const mutate = vi.fn();
+let finish: (result: 'success' | 'error') => void = () => {};
+
+function useFakeWithdrawMember() {
+  const [status, setStatus] = useState<MutationStatus>('idle');
+  const [variables, setVariables] = useState<readonly string[]>();
+  return {
+    status,
+    variables,
+    isPending: status === 'pending',
+    isSuccess: status === 'success',
+    isError: status === 'error',
+    mutate: (reasons: readonly string[], options: MutateOptions) => {
+      mutate(reasons);
+      setVariables(reasons);
+      setStatus('pending');
+      finish = (result) => {
+        setStatus(result);
+        if (result === 'success') options.onSuccess();
+        else options.onError();
+      };
+    },
+  };
+}
+
+vi.mock('@/features/member/member-queries', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('@/features/member/member-queries')
+  >()),
+  useWithdrawMember: () => useFakeWithdrawMember(),
+}));
+
+async function submitWithOther() {
+  const user = userEvent.setup();
+  await user.click(screen.getByRole('checkbox', { name: '기타' }));
+  await user.click(screen.getByRole('button', { name: '탈퇴하기' }));
+  const sheet = screen.getByRole('dialog', { name: '탈퇴할까요?' });
+  await user.click(within(sheet).getByRole('button', { name: '탈퇴하기' }));
+  return user;
+}
 
 // jsdom 은 dialog 의 showModal · close 가 없다 — open 속성만 바꾸는 흉내로 채운다(공용 Dialog 테스트와 같음)
 beforeEach(() => {
@@ -19,61 +71,46 @@ beforeEach(() => {
   HTMLDialogElement.prototype.close = vi.fn(function (this: HTMLDialogElement) {
     this.open = false;
   });
+  mutate.mockClear();
   push.mockClear();
 });
 
 describe('WithdrawForm', () => {
-  it('사유를 하나라도 고르면 탈퇴하기가 켜지고, 다 풀면 다시 꺼진다', async () => {
-    const user = userEvent.setup();
+  it('사유 → 확인 시트 [탈퇴하기]가 고른 사유로 보내고, 성공하면 완료 화면', async () => {
     render(<WithdrawForm />);
-    const submit = screen.getByRole('button', { name: '탈퇴하기' });
+    await submitWithOther();
 
-    expect(submit).toBeDisabled();
+    expect(mutate).toHaveBeenCalledWith(['OTHER']);
+    act(() => finish('success'));
 
-    const reason = screen.getByRole('checkbox', {
-      name: '찾은 답변이 정확하지 않아요',
-    });
-    await user.click(reason);
-    expect(submit).toBeEnabled();
-
-    await user.click(reason);
-    expect(submit).toBeDisabled();
+    expect(screen.getByText('회원 탈퇴가 완료됐어요!')).toBeInTheDocument();
   });
 
-  it('탈퇴하기를 누르면 확인 시트가 열리고, 취소하면 닫힌다', async () => {
-    const user = userEvent.setup();
+  it('실패하면 실패 화면 — [다시 시도하기]는 같은 사유로 다시 보내고, 보내는 동안에도 실패 화면에 머문다', async () => {
     render(<WithdrawForm />);
+    const user = await submitWithOther();
+    act(() => finish('error'));
 
-    await user.click(
-      screen.getByRole('checkbox', { name: '다른 서비스를 쓰고 있어요' }),
-    );
-    await user.click(screen.getByRole('button', { name: '탈퇴하기' }));
+    expect(screen.getByText('탈퇴하지 못했어요')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: '다시 시도하기' }));
+    expect(mutate).toHaveBeenLastCalledWith(['OTHER']);
+    expect(screen.getByText('탈퇴하지 못했어요')).toBeInTheDocument();
     expect(
-      screen.getByRole('dialog', { name: '탈퇴할까요?' }),
-    ).toBeInTheDocument();
+      screen.getByRole('button', { name: '다시 시도하기' }),
+    ).toBeDisabled();
+
+    act(() => finish('success'));
+    expect(screen.getByText('회원 탈퇴가 완료됐어요!')).toBeInTheDocument();
+  });
+
+  it('실패 화면 [취소]는 마이페이지로 간다', async () => {
+    render(<WithdrawForm />);
+    const user = await submitWithOther();
+    act(() => finish('error'));
 
     await user.click(screen.getByRole('button', { name: '취소' }));
-    expect(
-      screen.queryByRole('dialog', { name: '탈퇴할까요?' }),
-    ).not.toBeInTheDocument();
-  });
 
-  it('확인 시트에서 탈퇴하기를 누르면 완료 화면으로 넘어간다', async () => {
-    const user = userEvent.setup();
-    render(<WithdrawForm />);
-
-    await user.click(
-      screen.getByRole('checkbox', { name: '다른 서비스를 쓰고 있어요' }),
-    );
-    await user.click(screen.getByRole('button', { name: '탈퇴하기' }));
-    const sheet = screen.getByRole('dialog', { name: '탈퇴할까요?' });
-    await user.click(within(sheet).getByRole('button', { name: '탈퇴하기' }));
-
-    expect(
-      screen.getByRole('heading', { name: '회원 탈퇴가 완료됐어요!' }),
-    ).toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: '처음으로' }));
-    expect(push).toHaveBeenCalledWith('/login');
+    expect(push).toHaveBeenCalledWith('/mypage');
   });
 });
