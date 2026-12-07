@@ -50,7 +50,7 @@ paths:
 - 쿼리 키와 조회는 `<기능>Queries` 의 `queryOptions` 팩토리 하나로, 무효화도 그 키로. 키에 `null` 대신 `skipToken`, `queryFn` 은 값만 돌려준다. 이어 불러오는 목록은 `infiniteQueryOptions` + `useSuspenseInfiniteQuery` (C-23).
 - 서버를 바꾸는 요청은 `useMutation`, 진행 · 실패는 `isPending` · `isError` 로(`useState` 복사 금지). 무효화는 뮤테이션 훅의 `onSuccess`, 창 닫기 · 토스트 · 이동은 부르는 쪽 `mutate(vars, { onSuccess })`. 연속 요청만 `mutateAsync` + `try/catch` (C-24).
 - 저장 실패는 화면에 닿는다 — 토스트·배너·`isError` 중 하나 (C-25).
-- 전역 스토어를 들이지 않는다. 서버 값은 React Query, 화면 값은 `useState` · URL · Context. 모듈 전역 변수에 상태를 두지 않는다 — 진행 중 뮤테이션은 `useMutationState`(콜백 안에서는 `getMutationCache().findAll`), 순서는 `scope` (C-27).
+- 전역 스토어를 들이지 않는다. 서버 값은 React Query, 화면 값은 `useState` · URL · Context. 모듈 전역 변수에 상태를 두지 않는다 — 진행 중 뮤테이션은 `useMutationState`(콜백 안에서는 `getMutationCache().findAll`), 보내는 순서는 `scope`, 남은 요청을 보고 정할 일은 뮤테이션 캐시에서 센다 (C-27).
 - 응답 타입은 Zod 스키마에서 `z.infer` 로, 스키마는 `features/<도메인>/api/` 에 엔드포인트당 파일 하나 (C-51).
 - 서버 API 는 `@/lib/api` 의 `api.get(path, schema, { signal })` 로만 — `fetch` 직접 금지 (C-52).
 - 서버 호출은 `<기능>-api.ts`, 조회 팩토리 · 뮤테이션 훅은 `<기능>-queries.ts`, 스키마는 `api/*.schema.ts`. 조회만 감싸는 훅은 만들지 않는다 (C-26). 서버에서 미리 받지 않고 경계 안은 브라우저에서만 그린다 (C-63).
