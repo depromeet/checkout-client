@@ -1,59 +1,66 @@
 /**
- * ⚠️ 임시 시안 값 — 시안 `Toast/Toast` 가 디자인 시스템에 등록되면 맞춘다(결정 기록 0008).
- * 안쪽 16 · 모서리 12 · 아이콘과 글자 사이 8 · 글자 `Body 2/Normal - Bold` `Static/White` 88%.
- * 바탕은 `Surface/Neutral/Inverse`(= gray-850) 52% — 시안은 여기에 흐림(`iOS/Materials/Chrome`)과 파랑 5% 를 겹치는데, 흐림 값 · 파랑 토큰이 없어 옮기지 않았다.
- * - Positive: `circleCheckFill` · `Foreground/Positive/Primary`
- * - Cautionary: `triangleExclamationFill` · `Foreground/Cautionary/Primary`
- * 아이콘 색은 시안 사진(2243:5182 · 2242:38782)에서 확인했다. 띄우고 닫는 시간은 시안에 없어 이 컴포넌트는 모양만 그린다.
+ * 시안 `Toast` (Depromeet19 Design System · 🧩 Components) 를 따른다 — 짧게 띄우는 알림.
+ * 시안 속성은 같은 이름의 props 로(C-57): Status → `status`(Default · Positive · Negative — 아이콘 색만 바뀐다),
+ * Type → `variant` — HTML `type` 과 겹쳐 이름을 바꿨다. Snackbar 는 오른쪽에 액션 글자(`actionLabel` · `onAction`)가 붙는다.
+ * 아이콘은 세 Status 모두 시안 그대로 `Icon/info` Fill=True 다. 띄우고 닫는 시간은 시안에 없어 이 컴포넌트는 모양만 그린다.
+ * 쓰는 토큰: `toast/radius` · `spacing/16` · `spacing/12` · `spacing/8` · `Shadow/Normal/Medium` · 아이콘 `dimension/20`,
+ * 색 `color/inverse-bg` · `color/inverse-text` · `color/inverse-action` · `color/positive` · `color/negative`.
  */
-import type { ComponentProps, ComponentType } from 'react';
+import type { ReactNode } from 'react';
 
-import { CircleCheckFillIcon } from '@/components/icons/CircleCheckFillIcon';
-import type { IconProps } from '@/components/icons/SvgIcon';
-import { TriangleExclamationFillIcon } from '@/components/icons/TriangleExclamationFillIcon';
+import { InfoIcon } from '@/components/icons/InfoIcon';
 import { cn } from '@/lib/cn';
 
-type ToastVariant = 'positive' | 'cautionary';
+type ToastStatus = 'default' | 'positive' | 'negative';
 
-interface ToastProps extends ComponentProps<'div'> {
-  variant: ToastVariant;
-}
+type ToastProps = {
+  status: ToastStatus;
+  children: ReactNode;
+  className?: string;
+} & (
+  | { variant: 'toast' }
+  | {
+      variant: 'snackbar';
+      /** 오른쪽 액션 글자 — 시안 예 "실행취소" */
+      actionLabel: string;
+      onAction: () => void;
+    }
+);
 
-const VARIANT_ICON: Record<
-  ToastVariant,
-  { icon: ComponentType<IconProps>; className: string }
-> = {
-  positive: {
-    icon: CircleCheckFillIcon,
-    className: 'text-foreground-positive-primary',
-  },
-  cautionary: {
-    icon: TriangleExclamationFillIcon,
-    className: 'text-foreground-cautionary-primary',
-  },
+const STATUS_ICON_CLASS: Record<ToastStatus, string> = {
+  default: 'text-inverse-text',
+  positive: 'text-positive',
+  negative: 'text-negative',
 };
 
-export function Toast({ variant, className, children, ...props }: ToastProps) {
-  const { icon: Icon, className: iconClassName } = VARIANT_ICON[variant];
-
+export function Toast(props: ToastProps) {
   return (
     <div
       role="status"
       className={cn(
-        'flex items-center gap-8 rounded-12 bg-gray-850/52 p-16',
-        className,
+        'flex items-center gap-8 rounded-toast-radius bg-inverse-bg px-16 py-12 shadow-normal-medium',
+        props.className,
       )}
-      {...props}
     >
-      {/* 시안은 아이콘 뒤에 흰 칸을 깔아 느낌표 · 체크 자리를 희게 채운다 */}
-      <span className="relative flex shrink-0 items-center justify-center">
-        <span className="absolute size-dimension-12 bg-white" />
-        {/* ⚠️ C-56 예외: 아이콘 22 는 크기 토큰에 없어 시안 값 그대로 쓴다 */}
-        <Icon className={cn('relative size-[22px]', iconClassName)} />
-      </span>
-      <p className="min-w-0 flex-1 typo-body-2-normal-bold text-white/88">
-        {children}
+      <InfoIcon
+        fill
+        className={cn(
+          'size-dimension-20 shrink-0',
+          STATUS_ICON_CLASS[props.status],
+        )}
+      />
+      <p className="min-w-0 flex-1 typo-body-2-normal-medium text-inverse-text">
+        {props.children}
       </p>
+      {props.variant === 'snackbar' && (
+        <button
+          type="button"
+          onClick={props.onAction}
+          className="shrink-0 typo-label-1-normal-bold text-inverse-action focus-visible:outline-2 focus-visible:outline-inverse-text"
+        >
+          {props.actionLabel}
+        </button>
+      )}
     </div>
   );
 }

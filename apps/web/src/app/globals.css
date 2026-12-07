@@ -6,3 +6,26 @@
   --font-sans: 'Pretendard Variable', Pretendard, sans-serif;
   --font-mono: var(--font-geist-mono);
 }
+
+/*
+ * 시안 `Scrollbar`(🧩 Components) — 두께 4 · 썸 `color/scrollbar` · 끝 `radius/full`. 스크롤되는 요소에 `scrollbar` 클래스로 건다.
+ * 썸 길이 64 는 브라우저가 내용 길이로 정해 고정할 수 없다. 휴대폰 웹뷰는 시스템 스크롤바(겹쳐 보였다 사라짐)를 그대로 쓴다.
+ * Chrome · Safari 는 `::-webkit-scrollbar`, 그것이 없는 브라우저(Firefox)는 표준 속성으로 — Chrome 은 표준 속성이 있으면 앞의 것을 무시해 나눠 쓴다.
+ */
+@utility scrollbar {
+  &::-webkit-scrollbar {
+    width: 4px;
+    height: 4px;
+  }
+  &::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  &::-webkit-scrollbar-thumb {
+    border-radius: var(--radius-full);
+    background: var(--color-scrollbar);
+  }
+  @supports not selector(::-webkit-scrollbar) {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-scrollbar) transparent;
+  }
+}
