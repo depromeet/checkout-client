@@ -3,6 +3,8 @@
  * State 는 Text Field 와 같게 브라우저 · ARIA 상태로(C-58): Focused → `focus-within:`, Error → `aria-invalid`, Disabled → `disabled`.
  * 레이블 · 도움말은 `label` · `helper`, 레이블이 없으면 `aria-label` 필수(C-43).
  * 글자 수 카운터(시안 "on-off")는 `showCounter` + `maxLength` 로 켜고, 칸 아래 줄 왼쪽에 "입력한 수/최대" 로 보인다.
+ * 카운터는 보이기만 하고 입력을 막지 않는다 — `maxLength` 를 `<textarea>` 에 넘기지 않는다(PRD IMPORT-01 메모: 200자를 넘어도 자르지 않고 알린다).
+ * 넘었을 때의 오류는 시안 Error 처럼 쓰는 쪽이 `aria-invalid` · `helper` 로 보인다 — 시안 Error 의 카운터는 회색 그대로다.
  * 전송 버튼(시안 "on-off", AI 채팅 입력창용)은 그려진 변형이 없어 아래 줄 오른쪽 자리 이름 슬롯 `send`(시안 레이어 `Bottom > Send`)로 받는다(C-59) —
  * "내용이 있을 때만 활성"은 버튼을 넣는 쪽이 `disabled` 로 정한다. 채팅 입력은 `ChatInput` 이 따로 있다.
  * 쓰는 토큰: 칸 `field/padding-x` · `spacing/12` · `field/radius` · `field/border(-focus)` · `spacing/8`, 색은 Text Field 와 같다.
@@ -23,7 +25,7 @@ type TextAreaProps = Omit<
   send?: ReactNode;
 } & (
     | { showCounter: true; maxLength: number }
-    | { showCounter?: false; maxLength?: number }
+    | { showCounter?: false; maxLength?: never }
   ) &
   (
     | { label: ReactNode; 'aria-label'?: never }
@@ -91,7 +93,6 @@ export function TextArea({
           id={inputId}
           value={value}
           defaultValue={defaultValue}
-          maxLength={maxLength}
           disabled={disabled}
           onChange={handleChange}
           aria-describedby={helper === undefined ? undefined : helperId}
