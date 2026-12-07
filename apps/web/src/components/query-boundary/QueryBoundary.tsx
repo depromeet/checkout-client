@@ -9,12 +9,7 @@
 import type { ReactNode } from 'react';
 import { Suspense, useSyncExternalStore } from 'react';
 
-import { QueryErrorResetBoundary } from '@tanstack/react-query';
-
-import {
-  QueryErrorBoundary,
-  type QueryErrorRenderer,
-} from '@/components/query-boundary/QueryErrorBoundary';
+import { QueryErrorBoundary } from '@/components/query-boundary/QueryErrorBoundary';
 
 // 구독할 바깥 값이 없다 — 서버 · 브라우저 스냅숏 차이만 쓴다
 const subscribe = () => () => {};
@@ -39,14 +34,8 @@ export function QueryBoundary({
   );
 
   return (
-    <QueryErrorResetBoundary>
-      {({ reset }) => (
-        <QueryErrorBoundary onReset={reset} renderError={renderError}>
-          <Suspense fallback={fallback}>
-            {isBrowser ? children : fallback}
-          </Suspense>
-        </QueryErrorBoundary>
-      )}
-    </QueryErrorResetBoundary>
+    <QueryErrorBoundary>
+      <Suspense fallback={fallback}>{isBrowser ? children : fallback}</Suspense>
+    </QueryErrorBoundary>
   );
 }
