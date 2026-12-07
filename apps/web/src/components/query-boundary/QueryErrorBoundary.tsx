@@ -12,10 +12,12 @@ import type { ReactNode } from 'react';
 import { Button } from '@/components/button/Button';
 import { ApiError } from '@/lib/api/api-error';
 
-export type QueryErrorRenderer = (context: {
+export interface QueryErrorContext {
   error: ApiError;
   retry: () => void;
-}) => ReactNode;
+}
+
+export type QueryErrorRenderer = (context: QueryErrorContext) => ReactNode;
 
 interface QueryErrorFallbackProps {
   /** 실패한 쿼리를 다시 받게 표시한다 — `QueryErrorResetBoundary` 의 `reset` */
