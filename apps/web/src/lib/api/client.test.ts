@@ -137,80 +137,13 @@ describe('api', () => {
     expect(await pending).toMatchObject({ kind: 'timeout' });
   });
 
-  it('동시에 보낸 똑같은 변경 요청은 한 번만 보내고 결과를 나눠 쓴다', async () => {
-    fetchMock.mockResolvedValue(
-      respond(200, { data: { id: 1, title: '새 글' } }),
-    );
-    const body = { title: '새 글' };
-
-    const [first, second] = await Promise.all([
-      api.post('/items', itemSchema, { body }),
-      api.post('/items', itemSchema, { body }),
-    ]);
-
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(first).toEqual(second);
-  });
-
-  it('앞 요청이 끝난 뒤의 같은 변경 요청은 다시 보낸다', async () => {
-    fetchMock.mockImplementation(async () =>
-      respond(200, { data: { id: 1, title: '새 글' } }),
-    );
-    const body = { title: '새 글' };
-
-    await api.post('/items', itemSchema, { body });
-    await api.post('/items', itemSchema, { body });
-
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-  });
-
-  it('본문 생략과 null 본문, 시간 제한이 다른 변경 요청은 합치지 않는다', async () => {
-    fetchMock.mockImplementation(async () => respond(200, { data: null }));
-
-    await Promise.all([
-      api.post('/items/1/like', z.null()),
-      api.post('/items/1/like', z.null(), { body: null }),
-      api.post('/items/1/like', z.null(), { timeoutMs: 1_000 }),
-    ]);
-
-    expect(fetchMock).toHaveBeenCalledTimes(3);
-  });
-
-  it('취소 신호를 넘긴 변경 요청은 합치지 않아, 한쪽을 취소해도 다른 쪽은 끝난다', async () => {
-    fetchMock.mockImplementation(
-      (_url, init) =>
-        new Promise((resolve, reject) => {
-          rejectOnAbort(init, reject);
-          setTimeout(() => resolve(respond(200, { data: null })), 0);
-        }),
-    );
-    const controller = new AbortController();
-    const body = { title: '새 글' };
-
-    const cancelled = captureError(
-      api.post('/items', z.null(), { body, signal: controller.signal }),
-    );
-    const other = api.post('/items', z.null(), { body });
-    controller.abort();
-
-    expect(await cancelled).toMatchObject({ kind: 'aborted' });
-    await expect(other).resolves.toBeNull();
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-  });
-
-  it('서버에서는 같은 변경 요청도 합치지 않는다 — 다른 사용자의 요청일 수 있다', async () => {
+  it('Next 서버에서는 서버 API 주소로 바로 부른다', async () => {
     vi.stubGlobal('window', undefined);
-    fetchMock.mockImplementation(async () => respond(200, { data: null }));
-    const body = { title: '새 글' };
+    fetchMock.mockResolvedValueOnce(respond(200, { data: null }));
 
-    await Promise.all([
-      api.post('/items', z.null(), { body }),
-      api.post('/items', z.null(), { body }),
-    ]);
+    await api.post('/items', z.null(), { body: { title: '새 글' } });
 
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(fetchMock).toHaveBeenNthCalledWith(
-      1,
+    expect(fetchMock).toHaveBeenCalledWith(
       'https://api.test/api/v1/items',
       expect.anything(),
     );

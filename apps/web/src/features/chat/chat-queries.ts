@@ -9,7 +9,6 @@ import {
   type QueryKey,
   queryOptions,
   skipToken,
-  useMutation,
   useQueryClient,
 } from '@tanstack/react-query';
 
@@ -33,6 +32,7 @@ import {
   settledAnswerPollAction,
   shouldPollAnswer,
 } from '@/features/chat/utils';
+import { useSingleFlightMutation } from '@/lib/query/useSingleFlightMutation';
 
 // 채팅 조회 팩토리 · 뮤테이션 훅 — 서버 호출은 chat-api.ts, 판단 · 캐시 바꾸기 규칙은 utils.ts 에 있다.
 // 여기는 쿼리 키, 다시 부르는 간격, 받은 값을 대화 캐시에 넣는 일만 한다.
@@ -48,6 +48,14 @@ export const ANSWER_POLL_INTERVAL_MS = 2_000;
  */
 export const ANSWER_POLL_LIMIT_MS = 40_000;
 const ANSWER_POLL_MAX_ATTEMPTS = ANSWER_POLL_LIMIT_MS / ANSWER_POLL_INTERVAL_MS;
+
+/** 뮤테이션 키 — 진행 중인 같은 요청을 찾아 연타를 거른다(useSingleFlightMutation) */
+const chatMutationKeys = {
+  sendQuestion: ['chat', 'send-question'] as const,
+  retryAnswer: ['chat', 'retry-answer'] as const,
+  startNewChat: ['chat', 'start-new-chat'] as const,
+  openOriginal: ['chat', 'open-original'] as const,
+};
 
 /** C-1 의 `before`. 첫 쪽(가장 최근)은 null */
 type ChatPageParam = number | null;
@@ -220,7 +228,8 @@ async function sendQuestionWithRecovery(
  */
 export function useSendQuestion() {
   const queryClient = useQueryClient();
-  return useMutation({
+  const mutation = useSingleFlightMutation({
+    mutationKey: chatMutationKeys.sendQuestion,
     mutationFn: (content: string, { client }) =>
       sendQuestionWithRecovery(client, content),
     onSuccess: (outcome) => {
@@ -233,12 +242,17 @@ export function useSendQuestion() {
         void refetchChat(queryClient);
     },
   });
+  // 연타 거르기는 보낼 본문(앞뒤 공백을 지운 값)으로 비교한다 — '안녕' 과 '안녕 ' 은 같은 질문이다
+  const mutate: typeof mutation.mutate = (content, options) =>
+    mutation.mutate(content.trim(), options);
+  return { ...mutation, mutate };
 }
 
 /** C-4 다시 묻기. 실패한 답변 id 로 부르고, 그 답변이 같은 자리에서 GENERATING 으로 돌아간다 */
 export function useRetryAnswer() {
   const queryClient = useQueryClient();
-  return useMutation({
+  return useSingleFlightMutation({
+    mutationKey: chatMutationKeys.retryAnswer,
     mutationFn: retryMessage,
     onSuccess: (result) => replaceMessage(queryClient, result),
     // 404(지금 대화의 메시지가 아님) · 409(다시 물을 수 없음)는 화면이 옛 대화를 보고 있다는 뜻이다
@@ -249,7 +263,8 @@ export function useRetryAnswer() {
 /** C-5 새 대화 시작하기. 지금 대화를 비운다 — 비운 대화는 다시 볼 수 없다 */
 export function useStartNewChat() {
   const queryClient = useQueryClient();
-  return useMutation({
+  return useSingleFlightMutation({
+    mutationKey: chatMutationKeys.startNewChat,
     mutationFn: startNewChat,
     onSuccess: async () => {
       queryClient.removeQueries({
@@ -268,5 +283,8 @@ export function useStartNewChat() {
  * 실패해도 원문은 이미 열려 있어 화면에 알리지 않는다 — 드물게 확인으로 바뀌지 않을 수 있다 (스펙 S-4 · PRD 4-3 제약)
  */
 export function useOpenOriginal() {
-  return useMutation({ mutationFn: openItem });
+  return useSingleFlightMutation({
+    mutationKey: chatMutationKeys.openOriginal,
+    mutationFn: openItem,
+  });
 }

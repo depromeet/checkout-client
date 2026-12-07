@@ -8,7 +8,6 @@ import {
   type QueryKey,
   queryOptions,
   skipToken,
-  useMutation,
   useQueryClient,
 } from '@tanstack/react-query';
 
@@ -36,6 +35,7 @@ import {
   statusChanges,
   toSaveErrorKind,
 } from '@/features/import/utils';
+import { useSingleFlightMutation } from '@/lib/query/useSingleFlightMutation';
 
 // 가져오기 조회 팩토리 · 뮤테이션 훅 — 서버 호출은 import-api.ts, 판단 · 캐시 바꾸기 계산은 utils.ts 에 있다.
 // 여기는 쿼리 키, 다시 부르는 간격, 받은 값을 목록 · 한도 캐시에 넣는 일만 한다.
@@ -226,6 +226,12 @@ export function useApplyImportStatus(onCompleted: (itemIds: number[]) => void) {
 
 // ── 변경 ─────────────────────────────────────────────
 
+/** 뮤테이션 키 — 진행 중인 같은 요청을 찾아 연타를 거른다 (useSingleFlightMutation) */
+const importMutationKeys = {
+  save: ['import', 'save'] as const,
+  retry: ['import', 'retry'] as const,
+};
+
 /**
  * I-1 링크 저장. 새로 저장하면 전체 목록 맨 위에 붙이고 '오늘 N개 남음'을 고친다.
  * 이미 저장한 링크(`alreadySaved`)는 목록을 건드리지 않는다 — 화면이 결과의 `item` 으로 팝업을 띄운다.
@@ -233,7 +239,8 @@ export function useApplyImportStatus(onCompleted: (itemIds: number[]) => void) {
  */
 export function useSaveItem() {
   const queryClient = useQueryClient();
-  return useMutation({
+  return useSingleFlightMutation({
+    mutationKey: importMutationKeys.save,
     mutationFn: saveItem,
     onSuccess: (result) => {
       if (!result.alreadySaved) prependCard(queryClient, result.item);
@@ -250,7 +257,8 @@ export function useSaveItem() {
 /** I-3 다시 정리하기. 받아들이면 카드가 정리 전으로 돌아간다. 서버는 아직 501 이다 */
 export function useRetryItem() {
   const queryClient = useQueryClient();
-  return useMutation({
+  return useSingleFlightMutation({
+    mutationKey: importMutationKeys.retry,
     mutationFn: retryItem,
     onSuccess: (result) => {
       replaceCards(queryClient, [result.item]);

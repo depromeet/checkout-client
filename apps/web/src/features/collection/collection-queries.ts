@@ -36,6 +36,7 @@ import {
   shiftListCount,
   shiftSummaryBookmarkCount,
 } from '@/features/collection/utils';
+import { useSingleFlightMutation } from '@/lib/query/useSingleFlightMutation';
 
 // 컬렉션 조회 팩토리와 뮤테이션 훅 — 서버 호출은 collection-api.ts, 판단 · 캐시 계산은 utils.ts 에 있다.
 // 여기는 쿼리 키 · 조회와 받은 값을 캐시에 넣는 일만 한다.
@@ -108,6 +109,16 @@ export const COLLECTION_BOOKMARK_MUTATION_KEY = [
 ] as const;
 const bookmarkMutationKey = (itemId: number) =>
   [...COLLECTION_BOOKMARK_MUTATION_KEY, itemId] as const;
+
+/** 저장물마다 진행 중인 같은 변경을 찾아 연타를 거른다(useSingleFlightMutation) — 변수에 저장물 id 가 없어 키에 넣는다 */
+const itemMutationKeys = {
+  updateMemo: (itemId: number) =>
+    [...collectionQueries.all, 'update-memo', itemId] as const,
+  chooseCategory: (itemId: number) =>
+    [...collectionQueries.all, 'choose-category', itemId] as const,
+  recordView: (itemId: number) =>
+    [...collectionQueries.all, 'record-view', itemId] as const,
+};
 
 // ── 캐시 고치기 ───────────────────────────────────────
 // 무엇으로 바꿀지는 `utils.ts` 의 순수 함수가 정하고, 여기서는 캐시에 잇기만 한다 (C-44)
@@ -275,7 +286,8 @@ function applyBookmarkAction(
  */
 export function useUpdateItemMemo(itemId: number) {
   const queryClient = useQueryClient();
-  return useMutation({
+  return useSingleFlightMutation({
+    mutationKey: itemMutationKeys.updateMemo(itemId),
     mutationFn: (memo: string | null) => updateItemMemo(itemId, memo),
     onSuccess: ({ memo }) => {
       patchItem(queryClient, itemId, { memo });
@@ -290,7 +302,8 @@ export function useUpdateItemMemo(itemId: number) {
  */
 export function useChooseItemCategory(itemId: number) {
   const queryClient = useQueryClient();
-  return useMutation({
+  return useSingleFlightMutation({
+    mutationKey: itemMutationKeys.chooseCategory(itemId),
     mutationFn: (category: CategoryCode) =>
       chooseItemCategory(itemId, category),
     onSuccess: ({ category }) => {
@@ -310,7 +323,8 @@ export function useChooseItemCategory(itemId: number) {
  * 사용자가 한 일이 아니라 기록이라 실패해도 화면에 알리지 않는다 (C-25)
  */
 export function useRecordItemView(itemId: number) {
-  return useMutation({
+  return useSingleFlightMutation({
+    mutationKey: itemMutationKeys.recordView(itemId),
     mutationFn: (entryPath: ViewEntryPath) => recordItemView(itemId, entryPath),
   });
 }

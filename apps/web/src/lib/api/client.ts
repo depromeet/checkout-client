@@ -73,28 +73,9 @@ function withTimeout(signal: AbortSignal | undefined, timeoutMs: number) {
   return { signal: controller.signal, cleanup };
 }
 
-// 진행 중인 똑같은 변경 요청(연타·중복 제출)은 네트워크로 한 번만 보내고 결과를 나눠 쓴다.
-// 끝나면 바로 지워서, 시간상 겹친 것만 합친다. 조회(GET)는 React Query 가 이미 합친다.
-const inFlight = new Map<string, Promise<RawResponse>>();
-
 interface RawResponse {
   status: number;
   body: unknown;
-}
-
-// 실제로 같은 HTTP 요청만 같은 키가 된다: 본문 생략과 `null` 본문, 시간 제한이 다른 호출은 갈린다
-function dedupeKey(method: Method, url: string, options: RequestOptions) {
-  const body = options.body === undefined ? '-' : JSON.stringify(options.body);
-  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
-  return `${method} ${url} ${timeoutMs} ${body}`;
-}
-
-function dedupe(key: string, send: () => Promise<RawResponse>) {
-  const existing = inFlight.get(key);
-  if (existing) return existing;
-  const promise = send().finally(() => inFlight.delete(key));
-  inFlight.set(key, promise);
-  return promise;
 }
 
 /** 빈 본문은 null, JSON 이 아니면 글자 그대로(그러면 스키마 검사에서 계약 불일치로 잡힌다) */
@@ -172,15 +153,8 @@ async function request<T extends z.ZodType>(
   options: RequestOptions = {},
 ): Promise<z.infer<T>> {
   const url = buildUrl(path, options.query);
-  // 합치지 않는 경우:
-  // - 서버: 한 프로세스를 모든 사용자가 같이 써서, 다른 사용자의 같은 요청끼리 합쳐진다
-  // - 취소 신호를 따로 넘긴 호출: 수명이 달라 한쪽 취소가 다른 쪽까지 끊는다
-  const raw =
-    method === 'GET' || typeof window === 'undefined' || options.signal
-      ? await sendWithAuth(method, url, options)
-      : await dedupe(dedupeKey(method, url, options), () =>
-          sendWithAuth(method, url, options),
-        );
+  // 연타 · 중복 제출은 여기서 합치지 않는다 — 뮤테이션 훅(useSingleFlightMutation)이 진행 중인 같은 요청을 거른다
+  const raw = await sendWithAuth(method, url, options);
 
   // 본문 없는 성공(204 등)은 { data: null } 로 보고 스키마(z.null())로 확인한다
   const envelope = envelopeSchema.safeParse(raw.body ?? { data: null });
