@@ -412,7 +412,7 @@
 ### C-27 전역 상태 스토어 없이 시작한다 · `글`
 
 - 기준: 서버 값은 React Query, 화면 값은 `useState` · URL 파라미터 · Context. 여러 화면이 깊게 공유하는 값이 생기면 그때 논의한다.
-  모듈 전역 변수(`let` · `Map` · `WeakMap`)에 화면 · 서버 상태를 두지 않는다. 진행 중인 뮤테이션은 `useMutationState` 로(훅을 부를 수 없는 뮤테이션 콜백 안에서는 `queryClient.getMutationCache().findAll({ mutationKey, status: 'pending' })` 로), 낙관적 갱신의 되돌릴 값은 `onMutate` 의 context 로 다룬다. 같은 대상의 요청을 보내는 순서는 뮤테이션 `scope` 에 맡기고(C-44), "이 결과가 마지막인가 · 실패하면 무엇으로 되돌리나" 처럼 남은 요청을 보고 정할 일은 뮤테이션 캐시에서 센다 — 모듈 전역 변수에 세지 않는다.
+  모듈 전역 변수(`let` · `Map` · `WeakMap`)에 화면 · 서버 상태를 두지 않는다. 진행 중인 뮤테이션은 `useMutationState` 로(훅을 부를 수 없는 뮤테이션 콜백 안에서는 `queryClient.getMutationCache().findAll({ mutationKey, status: 'pending' })` 로), 낙관적 갱신의 되돌릴 값은 `onMutate` 의 context 로 다룬다. 같은 대상의 요청을 보내는 순서는 뮤테이션 `scope` 에 맡기고(C-44), "이 결과가 마지막인가 · 실패하면 무엇으로 되돌리나" 처럼 남은 요청을 보고 정할 일은 뮤테이션 캐시에서 센다 — 모듈 전역 변수에 세지 않는다. 뮤테이션 훅의 `onSuccess` · `onError` 안에서는 자기 자신도 아직 `pending` 으로 세어진다(콜백이 끝난 뒤에 상태가 바뀐다). 그래서 대상마다 키를 나눴으면(`['bookmark', id]`) 1 이하일 때 마지막으로 본다.
 - 왜: 서버 값을 스토어에 복사하면 캐시가 두 벌이 되고 서로 어긋난다. 모듈 전역은 서버에서 요청 사이에 남아 사용자끼리 섞이고, React 가 바뀐 줄 몰라 다시 그리지 않는다.
 
 ### C-28 권한은 서버 값을 믿고, 분기는 순수 함수로 뺀다 · `글`
