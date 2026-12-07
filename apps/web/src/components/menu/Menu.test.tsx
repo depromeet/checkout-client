@@ -1,4 +1,4 @@
-// 잡으려는 실패: 메뉴 칸이 폼 안에서 제출 버튼으로 동작하거나, 꺼진 칸이 눌리거나, 고른 칸이 화면 낭독기에 골라진 것으로 안 읽히거나, 화살표로 칸을 옮기지 못하는 것
+// 잡으려는 실패: 메뉴 칸이 폼 안에서 제출 버튼으로 동작하거나, 꺼진 칸이 눌리거나, 고른 칸이 화면 낭독기에 골라진 것으로 안 읽히거나, 화살표로 칸을 옮기지 못하는 것(판에 포커스가 있을 때 포함)
 import type { FormEvent } from 'react';
 
 import { render, screen } from '@testing-library/react';
@@ -67,5 +67,24 @@ describe('Menu · MenuItem', () => {
     expect(screen.getByRole('menuitem', { name: '삭제' })).toHaveFocus();
     await userEvent.keyboard('{Home}');
     expect(latest).toHaveFocus();
+  });
+
+  it('포커스가 판에 있을 때 위 화살표는 마지막 칸, 아래 화살표는 첫 칸으로 간다', async () => {
+    render(
+      <Menu aria-label="정렬">
+        <MenuItem>최신순</MenuItem>
+        <MenuItem>이름순</MenuItem>
+        <MenuItem variant="destructive">삭제</MenuItem>
+      </Menu>,
+    );
+
+    const menu = screen.getByRole('menu');
+    menu.focus();
+    await userEvent.keyboard('{ArrowUp}');
+    expect(screen.getByRole('menuitem', { name: '삭제' })).toHaveFocus();
+
+    menu.focus();
+    await userEvent.keyboard('{ArrowDown}');
+    expect(screen.getByRole('menuitem', { name: '최신순' })).toHaveFocus();
   });
 });

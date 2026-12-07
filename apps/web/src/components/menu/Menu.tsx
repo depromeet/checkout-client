@@ -34,9 +34,10 @@ function handleArrowKey(event: KeyboardEvent<HTMLDivElement>) {
     ),
   ];
   if (items.length === 0) return;
+  // 포커스가 칸 위에 없으면(판 빈 곳을 누른 뒤) -1 — 위로는 마지막 칸, 아래로는 첫 칸으로 간다
   const current = items.findIndex((item) => item === document.activeElement);
   const index: Record<FocusTarget, number> = {
-    previous: (current - 1 + items.length) % items.length,
+    previous: current <= 0 ? items.length - 1 : current - 1,
     next: (current + 1) % items.length,
     first: 0,
     last: items.length - 1,
