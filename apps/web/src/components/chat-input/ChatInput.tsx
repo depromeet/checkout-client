@@ -85,7 +85,7 @@ export function ChatInput({
           'group flex items-center gap-8 rounded-chat-input-radius py-10 pr-10 pl-16',
           'data-[multiline=true]:flex-col data-[multiline=true]:items-stretch data-[multiline=true]:rounded-chat-input-radius-multiline data-[multiline=true]:pt-14',
           glass
-            ? 'shadow-glass-clear backdrop-blur-glass-clear border border-white/80'
+            ? 'border border-white/80 shadow-glass-clear backdrop-blur-glass-clear'
             : !disabled && 'border border-white/60 shadow-normal-medium',
           glass && (disabled ? 'bg-disabled-bg/80' : 'bg-white/60'),
           !glass && (disabled ? 'bg-disabled-bg' : 'bg-bg'),
