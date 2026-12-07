@@ -22,6 +22,9 @@ export const COMPONENT_COLLECTION = 'Component';
 /** Component 토큰의 브랜드색(오렌지) 바탕 위 값 — `data-tone='on-brand'` 를 건 요소 안에서만 쓴다 */
 export const ON_BRAND_MODE = 'On Brand';
 
+/** Component 색 토큰이 있어야 하는 묶음 — `color/action` → `--color-action` 이라야 `bg-action` 같은 클래스가 생긴다 */
+const COMPONENT_COLOR_GROUP = 'color';
+
 /** Component 숫자 토큰의 쓰임 범위 → Tailwind 이름공간. `button/radius` → `--radius-button-radius` → `rounded-button-radius` */
 const COMPONENT_SCOPE_NAMESPACES: Record<string, string> = {
   CORNER_RADIUS: 'radius',
@@ -98,7 +101,15 @@ function fallbackName(variable: FigmaVariable, collection: string) {
 /** Component — 색은 이름 그대로(`color/action` → `--color-action`), 숫자는 쓰임 범위의 이름공간 아래 */
 function componentName(variable: FigmaVariable) {
   const name = slug(variable.name);
-  if (variable.type === 'COLOR') return `--${name}`;
+  if (variable.type === 'COLOR') {
+    // `color/` 밖의 색(`button/bg` → `--button-bg`)은 Tailwind 색 이름공간이 아니라 클래스가 조용히 안 생긴다
+    if (groupOf(variable.name) !== COMPONENT_COLOR_GROUP) {
+      throw new Error(
+        `${variable.name} 은 색인데 ${COMPONENT_COLOR_GROUP}/ 로 시작하지 않아 색 클래스를 만들지 못한다`,
+      );
+    }
+    return `--${name}`;
+  }
   const scope = (variable.scopes ?? []).find(
     (candidate) => COMPONENT_SCOPE_NAMESPACES[candidate] !== undefined,
   );

@@ -369,6 +369,18 @@ describe('buildTokensCss — Brand · Component', () => {
     ).toThrow('button/opacity');
   });
 
+  it('Component 색이 color/ 로 시작하지 않으면 색 클래스가 안 생기므로 멈춘다', () => {
+    expect(() =>
+      withComponent([
+        {
+          name: 'button/bg',
+          type: 'COLOR',
+          values: { Default: '#FF4524', 'On Brand': '#FFFFFF' },
+        },
+      ]),
+    ).toThrow('button/bg');
+  });
+
   it('Glass 효과는 그림자와 배경 흐림(Figma 값의 반) 토큰이 된다', () => {
     const css = buildTokensCss(
       tokens({
