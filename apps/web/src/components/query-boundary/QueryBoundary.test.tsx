@@ -1,5 +1,5 @@
 // 잡으려는 실패: 불러오는 동안 영역 자리가 비거나, 실패가 안 보이거나, [다시 시도하기]가 다시 받지 않고 같은 실패를 그대로 보이는 것,
-// 로그인이 끝나 로그인 화면으로 옮기는 중(401)에 실패 문구가 비치는 것
+// 로그인이 끝나 로그인 화면으로 옮기는 중(401)에 실패 문구 · 화면별 오류 UI 가 비치는 것
 import { QueryClientProvider, useSuspenseQuery } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -16,6 +16,14 @@ const FAILURE = new ApiError({
   url: '/members/me',
   status: 400,
   code: 'BAD_REQUEST',
+});
+
+const UNAUTHORIZED_FAILURE = new ApiError({
+  kind: 'http',
+  message: '로그인이 필요해요.',
+  url: '/members/me',
+  status: 401,
+  code: 'UNAUTHORIZED',
 });
 
 interface NicknameProps {
@@ -71,15 +79,31 @@ describe('QueryBoundary', () => {
     expect(queryFn).toHaveBeenCalledTimes(2);
   });
 
-  it('401 이면 실패 문구 없이 비워 둔다 — API 클라이언트가 로그인 화면으로 옮기는 중이다', async () => {
-    const unauthorized = new ApiError({
-      kind: 'http',
-      message: '로그인이 필요해요.',
-      url: '/members/me',
-      status: 401,
-      code: 'UNAUTHORIZED',
+  it('화면별 오류 UI에 원래 오류와 다시 받는 함수를 넘긴다', async () => {
+    const queryFn = vi
+      .fn<() => Promise<string>>()
+      .mockRejectedValueOnce(FAILURE)
+      .mockResolvedValueOnce('체크아웃');
+    const renderError = vi.fn<QueryErrorRenderer>(({ retry }) => (
+      <button type="button" onClick={retry}>
+        다시 불러오기
+      </button>
+    ));
+    renderBoundary(queryFn, renderError);
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: '다시 불러오기' }),
+    );
+    expect(renderError).toHaveBeenLastCalledWith({
+      error: FAILURE,
+      retry: expect.any(Function),
     });
-    renderBoundary(() => Promise.reject(unauthorized));
+    expect(await screen.findByText('체크아웃')).toBeInTheDocument();
+    expect(queryFn).toHaveBeenCalledTimes(2);
+  });
+
+  it('401 이면 실패 문구 없이 비워 둔다 — API 클라이언트가 로그인 화면으로 옮기는 중이다', async () => {
+    renderBoundary(() => Promise.reject(UNAUTHORIZED_FAILURE));
 
     await waitFor(() =>
       expect(screen.queryByText('불러오는 중')).not.toBeInTheDocument(),
@@ -88,5 +112,15 @@ describe('QueryBoundary', () => {
     expect(
       screen.queryByRole('button', { name: '다시 시도하기' }),
     ).not.toBeInTheDocument();
+  });
+
+  it('401 이면 화면별 오류 UI 도 그리지 않는다', async () => {
+    const renderError = vi.fn<QueryErrorRenderer>(() => <p>못 불러왔어요</p>);
+    renderBoundary(() => Promise.reject(UNAUTHORIZED_FAILURE), renderError);
+
+    await waitFor(() =>
+      expect(screen.queryByText('불러오는 중')).not.toBeInTheDocument(),
+    );
+    expect(renderError).not.toHaveBeenCalled();
   });
 });
