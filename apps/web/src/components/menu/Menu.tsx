@@ -1,22 +1,66 @@
+'use client';
+
 /**
- * ⚠️ 임시 시안 값 — 시안 `Menu/Menu`(채팅 ⋯ 메뉴, 화면 2225:7713)가 디자인 시스템에 등록되면 맞춘다(결정 기록 0008).
- * 모서리 16 · 바탕 `Surface/Elevated/Primary`(= white) · 테두리 `Line/Neutral/Secondary Opaque`(= gray-100) · 안쪽 위아래 8 · 좌우 20 · 사이 8.
- * 시안 그림자는 효과 스타일 이름이 없어 옮기지 않았다. 폭 · 위치 · 열고 닫기는 쓰는 쪽이 정한다 — 이 컴포넌트는 판만 그린다.
- * 안에는 화면 내용(채팅 한도 등)과 `MenuItem` 을 children 으로 넣는다.
+ * 시안 `Menu` (Depromeet19 Design System · 🧩 Components) 를 따른다 — 정렬 · 더보기 같은 드롭다운 판.
+ * 시안에 변형 속성이 없어 props 를 따로 두지 않는다(C-57). 칸은 `MenuItem` 을 children 으로 넣는다.
+ * 폭 · 위치 · 열고 닫기는 쓰는 쪽이 정한다 — 이 컴포넌트는 판과 키보드 이동만 맡는다(시안 폭 200 은 쓰는 쪽 몫).
+ * `role="menu"` · 위아래 화살표 · Home · End 로 칸 사이 포커스를 옮긴다(WAI-ARIA Menu). 이름은 `aria-label` 로 준다.
+ * 쓰는 토큰: 반경 `menu/radius` · 위아래 `spacing/8` · 바탕 `color/bg` · 그림자 `Shadow/Normal/Medium`.
  */
-import type { ComponentProps } from 'react';
+import type { ComponentProps, KeyboardEvent } from 'react';
 
 import { cn } from '@/lib/cn';
 
-type MenuProps = ComponentProps<'div'>;
+export interface MenuProps extends Omit<ComponentProps<'div'>, 'aria-label'> {
+  /** 화면 낭독기가 읽을 메뉴 이름 */
+  'aria-label': string;
+}
 
-export function Menu({ className, ...props }: MenuProps) {
+type FocusTarget = 'previous' | 'next' | 'first' | 'last';
+
+const TARGET_BY_KEY: Partial<Record<string, FocusTarget>> = {
+  ArrowUp: 'previous',
+  ArrowDown: 'next',
+  Home: 'first',
+  End: 'last',
+};
+
+function handleArrowKey(event: KeyboardEvent<HTMLDivElement>) {
+  const target = TARGET_BY_KEY[event.key];
+  if (target === undefined) return;
+  const items = [
+    ...event.currentTarget.querySelectorAll<HTMLButtonElement>(
+      '[role^="menuitem"]:not(:disabled)',
+    ),
+  ];
+  if (items.length === 0) return;
+  const current = items.findIndex((item) => item === document.activeElement);
+  const index: Record<FocusTarget, number> = {
+    previous: (current - 1 + items.length) % items.length,
+    next: (current + 1) % items.length,
+    first: 0,
+    last: items.length - 1,
+  };
+  const next = items.at(index[target]);
+  if (next === undefined) return;
+  event.preventDefault();
+  next.focus();
+}
+
+export function Menu({ className, onKeyDown, ...props }: MenuProps) {
   return (
     <div
+      role="menu"
+      // 판 자체는 Tab 으로 들르지 않고, 칸이 포커스를 받는다
+      tabIndex={-1}
       className={cn(
-        'flex flex-col gap-8 rounded-16 border border-gray-100 bg-white px-20 py-8',
+        'flex flex-col rounded-menu-radius bg-bg py-8 shadow-normal-medium',
         className,
       )}
+      onKeyDown={(event) => {
+        if (onKeyDown !== undefined) onKeyDown(event);
+        handleArrowKey(event);
+      }}
       {...props}
     />
   );

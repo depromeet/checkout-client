@@ -1,10 +1,10 @@
 /**
  * 회원 탈퇴 결과 — 시안 `COMMON-04 / 회원 탈퇴 완료` · `회원 탈퇴 실패`(PRD COMMON-04 12/3 확정).
  * ⚠️ 임시: 시안 결과 안내 블록(그림 64 · 모서리 16, 그 아래 제목 · 설명 묶음 사이 12 — 가운데 · 사이 24 · 안쪽 32/20)을 옮긴 것 — 공용 부품이 생기면 바꾼다.
- * 그림은 시안이 자리 그림(이미지 채움)이라 자리만 `gray-100` 으로 둔다. 버튼 칸은 시안 `Bottom Action`(위 12 · 좌우 20 · 아래 20).
+ * 그림은 시안이 자리 그림(이미지 채움)이라 자리만 `gray-100` 으로 둔다. 버튼 칸은 디자인 시스템 `CTA`(완료 Single · 실패 Double).
  */
-import { ActionArea } from '@/components/action-area/ActionArea';
 import { Button } from '@/components/button/Button';
+import { Cta } from '@/components/cta/Cta';
 
 interface WithdrawDoneProps {
   variant: 'done';
@@ -52,18 +52,13 @@ export function WithdrawResult(props: WithdrawResultProps) {
         </div>
       </div>
       {props.variant === 'done' ? (
-        <div className="px-20 pt-12 pb-20">
-          <Button
-            variant="primary"
-            size="large"
-            className="w-full"
-            onClick={props.onGoHome}
-          >
+        <Cta variant="single" safeArea={false}>
+          <Button variant="primary" size="large" onClick={props.onGoHome}>
             처음으로
           </Button>
-        </div>
+        </Cta>
       ) : (
-        <ActionArea variant="neutral">
+        <Cta variant="double" safeArea={false}>
           <Button
             variant="outlined"
             size="large"
@@ -80,7 +75,7 @@ export function WithdrawResult(props: WithdrawResultProps) {
           >
             다시 시도하기
           </Button>
-        </ActionArea>
+        </Cta>
       )}
     </div>
   );

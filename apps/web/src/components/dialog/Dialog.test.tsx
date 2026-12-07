@@ -23,10 +23,12 @@ describe('Dialog', () => {
       <Dialog
         open
         onOpenChange={vi.fn()}
+        variant="single"
+        align="left"
         title="새 대화를 시작할까요?"
         actions={
-          <Button variant="text" size="medium">
-            취소
+          <Button variant="primary" size="medium">
+            확인
           </Button>
         }
       >
@@ -43,12 +45,31 @@ describe('Dialog', () => {
     expect(HTMLDialogElement.prototype.showModal).toHaveBeenCalledOnce();
   });
 
+  it('제목이 없으면 aria-label 이 창 이름이 된다', () => {
+    render(
+      <Dialog
+        open
+        onOpenChange={vi.fn()}
+        variant="single"
+        align="center"
+        aria-label="알림"
+        actions={null}
+      >
+        설명
+      </Dialog>,
+    );
+
+    expect(screen.getByRole('dialog', { name: '알림' })).toBeInTheDocument();
+  });
+
   it('Esc(cancel)를 누르면 스스로 닫지 않고 onOpenChange(false) 를 부르며, open 이 내려가면 닫힌다', () => {
     const onOpenChange = vi.fn();
     const { rerender } = render(
       <Dialog
         open
         onOpenChange={onOpenChange}
+        variant="double"
+        align="left"
         title="로그아웃할까요?"
         actions={null}
       >
@@ -65,6 +86,8 @@ describe('Dialog', () => {
       <Dialog
         open={false}
         onOpenChange={onOpenChange}
+        variant="double"
+        align="left"
         title="로그아웃할까요?"
         actions={null}
       >
@@ -80,6 +103,8 @@ describe('Dialog', () => {
       <Dialog
         open
         onOpenChange={onOpenChange}
+        variant="vertical"
+        align="left"
         title="로그아웃할까요?"
         actions={null}
       >
