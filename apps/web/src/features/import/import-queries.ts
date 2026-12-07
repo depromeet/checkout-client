@@ -49,8 +49,8 @@ export const importKeys = {
   lists: () => ['import', 'items'] as const,
   list: (filter: ImportFilter) => ['import', 'items', filter] as const,
   limits: () => ['import', 'limits'] as const,
-  status: (itemIds: readonly number[]) =>
-    ['import', 'status', itemIds] as const,
+  // 확인할 ID 는 키에 넣지 않는다 — `useImportStatusPolling` 주석 참고
+  status: () => ['import', 'status'] as const,
 };
 
 /** I-2 의 `cursor`. 첫 쪽은 null */
@@ -158,8 +158,12 @@ async function pollStatus(
  * 확인할 카드가 없으면 빈 배열 — 그때 쿼리는 꺼져 있다.
  * 화면을 떠나면 이 훅이 꺼지면서 확인도 멈춘다. 돌아오면 다시 시작한다 (스펙 I-5, PRD 4-1 제약).
  *
+ * 쿼리 키에 확인할 ID 를 넣지 않는다. 넣으면 카드가 끝나 ID 가 바뀔 때마다 새 쿼리가 생겨
+ * 5초를 기다리지 않고 바로 다시 부른다 — 방금 받은 응답 바로 뒤라 새로 알 것이 없는 호출이다.
+ * 키가 고정이면 5초 간격이 끊기지 않고, 다시 부를 때 TanStack 이 마지막 렌더의 queryFn(= 최신 ID)을 쓴다.
+ *
  * 정리가 끝난 카드가 있으면 `onCompleted` 를 그 ID 로 부른다 — 화면이 정리 완료 토스트를 띄운다.
- * 결과(`data`)로 돌려주지 않는 까닭: 끝난 카드가 빠지면 확인할 ID 가 바뀌어 쿼리 키가 바뀌고, 그 순간 결과도 사라진다
+ * 결과(`data`)로 돌려주지 않는 까닭: 토스트는 응답마다 한 번만 띄워야 하는데, `data` 를 보고 띄우면 어느 응답을 이미 띄웠는지 따로 기억해야 한다
  */
 export function useImportStatusPolling(
   itemIds: readonly number[],
@@ -171,8 +175,9 @@ export function useImportStatusPolling(
     onCompletedRef.current = onCompleted;
   });
 
+  // eslint-disable-next-line @tanstack/query/exhaustive-deps -- ID 가 바뀌어도 5초 간격을 잇게 키를 고정한다. queryFn 은 렌더마다 최신 ID 로 바뀐다(위 주석)
   return useQuery({
-    queryKey: importKeys.status(itemIds),
+    queryKey: importKeys.status(),
     queryFn:
       itemIds.length === 0
         ? skipToken
