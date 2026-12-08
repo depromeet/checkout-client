@@ -19,10 +19,12 @@ export function SheetHandle({
   onCollapsedChange,
 }: SheetHandleProps) {
   const dragStartY = useRef<number | null>(null);
-  // 끌기가 끝나면 브라우저가 click 도 보낸다 — 끌어서 정한 것을 누르기가 되돌리지 않게 한 번 넘긴다
+  // 마우스로 끌면 끝에 click 도 온다 — 끌어서 정한 것을 누르기가 되돌리지 않게 한 번 넘긴다.
+  // 터치로 끌면 click 이 오지 않아 표시가 남으므로, 누르기를 시작할 때마다 끈다
   const skipClick = useRef(false);
 
   const handlePointerDown = (event: PointerEvent<HTMLButtonElement>) => {
+    skipClick.current = false;
     dragStartY.current = event.clientY;
     event.currentTarget.setPointerCapture(event.pointerId);
   };
@@ -53,6 +55,10 @@ export function SheetHandle({
       aria-controls={controls}
       onPointerDown={handlePointerDown}
       onPointerUp={handlePointerUp}
+      // 끌기가 취소되면(브라우저가 제스처를 가져감 등) 시작점을 지워 다음 놓기를 끌기로 보지 않는다
+      onPointerCancel={() => {
+        dragStartY.current = null;
+      }}
       onClick={handleClick}
       className="flex w-full touch-none justify-center rounded-t-12 py-8 focus-visible:outline-2 focus-visible:outline-gray-900"
     >
