@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useCallback, useEffect } from 'react';
 
 import {
   hashKey,
@@ -243,8 +243,12 @@ export function useSendQuestion() {
     },
   });
   // 연타 거르기는 보낼 본문(앞뒤 공백을 지운 값)으로 비교한다 — '안녕' 과 '안녕 ' 은 같은 질문이다
-  const mutate: typeof mutation.mutate = (content, options) =>
-    mutation.mutate(content.trim(), options);
+  // C-20: 감싼 mutate 도 고정한다 — 효과 의존성에 넣어도 다시 그릴 때마다 또 보내지 않게
+  const { mutate: singleFlightMutate } = mutation;
+  const mutate = useCallback<typeof singleFlightMutate>(
+    (content, options) => singleFlightMutate(content.trim(), options),
+    [singleFlightMutate],
+  );
   return { ...mutation, mutate };
 }
 
