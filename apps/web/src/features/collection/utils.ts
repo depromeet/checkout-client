@@ -222,11 +222,35 @@ export function fillShelfSlots(recent: ItemCard[]): ShelfSlot[] {
   });
 }
 
+/** 진열 칸 저장물의 제목 줄. `isPlaceholder` 면 저장물 값이 아닌 기본 문구라 흐리게 보인다 */
+export interface ShelfItemTitle {
+  text: string;
+  isPlaceholder: boolean;
+}
+
 /**
- * 썸네일을 칸에 넣는 방법 (시안 "Collection Case별 Card" A / Blur · A / Crop).
- * `blur` — 가로로 넓은 이미지: 같은 이미지를 흐리게 깔고 원본은 잘리지 않게 가운데.
- * `crop` — 그 밖(세로로 긴 릴스 등): 칸에 맞게 잘라 채운다.
- * ⚠️ 가르는 기준(가로가 세로보다 길면 blur)은 디자인 확인 전이다
+ * 진열 칸 저장물의 제목 줄 (시안 "Collection Case별 Card").
+ * A · B 는 제목, C 는 메모를 따옴표로 감싼다. 메모 없는 C 는 "{플랫폼}에서 담은 링크" 기본 문구다(디자인 답변).
+ * 보여 줄 값이 없으면(제목 없는 A · B, 플랫폼 이름도 없는 C) null
+ */
+export function shelfItemTitle(item: ItemCard): ShelfItemTitle | null {
+  if (item.cardType !== 'C') {
+    return item.title === null
+      ? null
+      : { text: item.title, isPlaceholder: false };
+  }
+  if (item.memo !== null) {
+    return { text: `“${item.memo}”`, isPlaceholder: false };
+  }
+  return item.platformName === null
+    ? null
+    : { text: `${item.platformName}에서 담은 링크`, isPlaceholder: true };
+}
+
+/**
+ * 썸네일을 칸에 넣는 방법 (시안 "Collection Case별 Card" A / Blur · A / Crop, 디자인 답변).
+ * `blur` — 가로형: 같은 이미지를 흐리게 깔고 원본 비율 그대로 가운데.
+ * `crop` — 정사각형 · 세로형: 가운데를 기준으로 잘라 채운다.
  */
 export type ThumbnailFit = 'blur' | 'crop';
 

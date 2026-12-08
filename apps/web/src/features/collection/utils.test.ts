@@ -1,6 +1,6 @@
 // 잡으려는 실패: 북마크를 연달아 누르다 실패하면 화면이 서버와 다른 상태로 남거나, 북마크 개수가 틀어짐
 // 최근 담아둔 정보의 칸 수·순서와 자정 기준 저장 시점을 확인한다.
-// 썸네일 비율에 따라 흐린 배경(blur)과 자르기(crop)를 잘못 고르는 것
+// 썸네일 비율에 따라 흐린 배경(blur)과 자르기(crop)를 잘못 고르는 것, 메모 없는 C 카드의 제목 줄이 비는 것
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 
@@ -18,6 +18,7 @@ import {
   isFirstBookmarkPress,
   nextBookmarkAction,
   savedAgoLabel,
+  shelfItemTitle,
   shiftListCount,
   thumbnailFit,
 } from '@/features/collection/utils';
@@ -266,6 +267,44 @@ describe('fillShelfSlots', () => {
       'filler',
       'filler',
     ]);
+  });
+});
+
+describe('shelfItemTitle', () => {
+  const item = (input: Partial<z.input<typeof itemCardSchema>>) =>
+    itemCardSchema.parse({ ...cardInput, ...input });
+
+  it('A · B 는 제목을 그대로 보여 준다', () => {
+    expect(shelfItemTitle(item({ cardType: 'B', title: 'UX 요약' }))).toEqual({
+      text: 'UX 요약',
+      isPlaceholder: false,
+    });
+  });
+
+  it('C 는 메모를 따옴표로 감싸 보여 준다', () => {
+    expect(
+      shelfItemTitle(
+        item({ cardType: 'C', title: null, memo: '성수 베이커리' }),
+      ),
+    ).toEqual({ text: '“성수 베이커리”', isPlaceholder: false });
+  });
+
+  it('메모 없는 C 는 플랫폼 이름으로 기본 문구를 만들고, 플랫폼 이름도 없으면 비운다', () => {
+    expect(
+      shelfItemTitle(
+        item({
+          cardType: 'C',
+          title: null,
+          memo: null,
+          platformName: '인스타그램',
+        }),
+      ),
+    ).toEqual({ text: '인스타그램에서 담은 링크', isPlaceholder: true });
+    expect(
+      shelfItemTitle(
+        item({ cardType: 'C', title: null, memo: null, platformName: null }),
+      ),
+    ).toBeNull();
   });
 });
 

@@ -1,6 +1,8 @@
 import type { ItemCard } from '@/features/collection/api/collection-item.schema';
 import { ItemFallbackArt } from '@/features/collection/components/ItemFallbackArt';
 import { ShelfThumbnail } from '@/features/collection/components/ShelfThumbnail';
+import { shelfItemTitle } from '@/features/collection/utils';
+import { cn } from '@/lib/cn';
 
 interface RecentShelfItemProps {
   item: ItemCard;
@@ -10,11 +12,10 @@ interface RecentShelfItemProps {
 /**
  * 진열 칸의 저장물 (시안 "Collection Case별 Card").
  * A 제목 + 썸네일 스택 · B 제목 + 폴더 · C 메모 + 폴더. 긴 제목은 한 줄로 두고 오른쪽을 흐린다.
- * ⚠️ 메모 없는 C 의 제목 줄("{플랫폼}에서 담은 링크")은 시안에서 제안 · 미정이라 비워 둔다
+ * 메모 없는 C 의 기본 문구는 저장물 값이 아니라 흐린 글자색이다(시안 C / 메모가 없을 때).
  */
 export function RecentShelfItem({ item, className }: RecentShelfItemProps) {
-  const memo = item.memo === null ? null : `“${item.memo}”`;
-  const title = item.cardType === 'C' ? memo : item.title;
+  const title = shelfItemTitle(item);
 
   return (
     <div className={className}>
@@ -24,8 +25,13 @@ export function RecentShelfItem({ item, className }: RecentShelfItemProps) {
         </span>
       )}
       {title === null ? null : (
-        <span className="relative block overflow-hidden typo-label-2-bold whitespace-nowrap text-text-strong">
-          {title}
+        <span
+          className={cn(
+            'relative block overflow-hidden typo-label-2-bold whitespace-nowrap',
+            title.isPlaceholder ? 'text-text-alternative' : 'text-text-strong',
+          )}
+        >
+          {title.text}
           <span
             aria-hidden="true"
             className="absolute inset-y-0 right-0 w-dimension-28 bg-linear-to-r from-bg/0 to-bg"
