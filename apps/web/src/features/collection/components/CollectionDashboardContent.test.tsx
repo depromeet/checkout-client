@@ -1,4 +1,4 @@
-// 잡으려는 실패: 저장물 개수와 진열 칸이 틀리거나, 목록과 상세를 열 수 없는 대시보드에 링크가 생기는 것,
+// 잡으려는 실패: 저장물 개수와 진열 칸이 틀리거나, 현황 카드 · 이동 버튼이 다른 목록으로 가거나, 아직 없는 상세로 연결되는 것,
 // 썸네일을 불러오지 못한 칸이 빈 상자로 남는 것, 미확인 카드에 썸네일이 안 들어가거나 실패한 썸네일이 남는 것,
 // 진열대 + 칸이 가져오기 탭으로 가지 않는 것
 import { QueryClientProvider } from '@tanstack/react-query';
@@ -52,7 +52,7 @@ function renderContent(data: ReturnType<typeof summary>) {
 }
 
 describe('CollectionDashboardContent', () => {
-  it('현황 카드의 개수를 표시하고 아직 없는 목록을 링크하지 않는다', () => {
+  it('현황 카드는 개수를 보여 주고 누르면 각 목록으로 간다', () => {
     renderContent(
       summary({
         unconfirmed: { count: 12, lastSavedAt: null, thumbnailUrls: [] },
@@ -60,15 +60,23 @@ describe('CollectionDashboardContent', () => {
         bookmarked: { count: 8 },
       }),
     );
-    const cards = within(screen.getByRole('region', { name: '현황' }));
+    const cards = within(screen.getByRole('navigation', { name: '현황' }));
 
-    expect(cards.getByText('12')).toBeInTheDocument();
-    expect(cards.getByText('48')).toBeInTheDocument();
-    expect(cards.getByText('8')).toBeInTheDocument();
-    expect(cards.queryAllByRole('link')).toHaveLength(0);
+    expect(cards.getByRole('link', { name: /미확인.*12/ })).toHaveAttribute(
+      'href',
+      ROUTES.collectionUnconfirmed,
+    );
+    expect(cards.getByRole('link', { name: /전체.*48/ })).toHaveAttribute(
+      'href',
+      ROUTES.collectionAll,
+    );
+    expect(cards.getByRole('link', { name: /북마크.*8/ })).toHaveAttribute(
+      'href',
+      ROUTES.collectionBookmarked,
+    );
   });
 
-  it('저장물 2개를 진열하고, 아직 없는 상세와 전체 목록을 링크하지 않고, 다음 빈 칸 하나만 가져오기 탭으로 간다', () => {
+  it('저장물 2개를 진열하고, 다음 빈 칸 하나만 가져오기 탭으로 가고, 이동 버튼은 전체 목록으로 간다', () => {
     renderContent(
       summary({
         total: { count: 2 },
@@ -87,8 +95,8 @@ describe('CollectionDashboardContent', () => {
     expect(links[0]).toHaveAccessibleName('정보 가져오기');
     expect(links[0]).toHaveAttribute('href', ROUTES.import);
     expect(
-      screen.queryByRole('link', { name: '최근 저장물로 이동(전체보기)' }),
-    ).not.toBeInTheDocument();
+      screen.getByRole('link', { name: '최근 저장물로 이동(전체보기)' }),
+    ).toHaveAttribute('href', ROUTES.collectionAll);
     expect(screen.queryByText('관심사로 채워볼까요?')).not.toBeInTheDocument();
   });
 
@@ -166,7 +174,7 @@ describe('CollectionDashboardContent', () => {
         total: { count: 2 },
       }),
     );
-    const cards = screen.getByRole('region', { name: '현황' });
+    const cards = screen.getByRole('navigation', { name: '현황' });
     const thumbnail = cards.querySelector(
       'img[src="https://img.example.com/2.png"]',
     );
