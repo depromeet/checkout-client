@@ -1,0 +1,133 @@
+// 잡으려는 실패: 입력이 화면 값으로 올라가지 않는 것, 오류를 엉뚱한 칸에 보이거나 보이지 않는 것,
+// 메모 글자 수를 서버와 다르게 세는 것, 메모가 200자를 넘어도 알리지 않는 것, 하루 한도를 다 써도 입력이 켜져 있는 것
+import { useState } from 'react';
+
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+
+import { SaveInputGroup } from '@/features/import/components/SaveInputGroup';
+import type { SaveItemInput } from '@/features/import/import-api';
+import type { SaveErrorKind } from '@/features/import/utils';
+
+const RESET_AT = '2026-12-12T15:00:00Z';
+const save = (used: number) => ({ used, limit: 20, resetAt: RESET_AT });
+
+interface HarnessProps {
+  initial?: SaveItemInput;
+  error?: SaveErrorKind | null;
+  used?: number;
+}
+
+/** 화면처럼 값을 쥐고 내려 준다 */
+function Harness({
+  initial = { url: '', memo: '' },
+  error = null,
+  used = 0,
+}: HarnessProps) {
+  const [value, setValue] = useState(initial);
+  return (
+    <SaveInputGroup
+      value={value}
+      onValueChange={setValue}
+      error={error}
+      save={save(used)}
+    />
+  );
+}
+
+describe('SaveInputGroup', () => {
+  it('링크 · 메모를 입력하면 값이 바뀌고 메모 글자 수를 보인다', async () => {
+    render(<Harness />);
+
+    await userEvent.type(
+      screen.getByRole('textbox', { name: '링크' }),
+      'https://brunch.co.kr/@example/123',
+    );
+    await userEvent.type(
+      screen.getByRole('textbox', { name: '메모' }),
+      '주말에 볼 것',
+    );
+
+    expect(screen.getByRole('textbox', { name: '링크' })).toHaveValue(
+      'https://brunch.co.kr/@example/123',
+    );
+    expect(screen.getByText('7/200')).toBeInTheDocument();
+  });
+
+  it('메모 글자 수는 서버처럼 앞뒤 공백을 빼고 센다', () => {
+    render(<Harness initial={{ url: '', memo: '  주말에 볼 것  ' }} />);
+
+    expect(screen.getByText('7/200')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['invalidUrl', '링크 주소가 맞는지 확인해 주세요.'],
+    ['urlTooLong', '링크가 너무 길어요. 주소를 다시 확인해 주세요.'],
+  ] as const)(
+    '서버가 %s 로 거절하면 링크 칸 아래에 알린다',
+    (error, message) => {
+      render(<Harness error={error} />);
+
+      const url = screen.getByRole('textbox', { name: '링크' });
+      expect(url).toHaveAttribute('aria-invalid', 'true');
+      expect(url).toHaveAccessibleDescription(message);
+      expect(screen.getByRole('textbox', { name: '메모' })).toHaveAttribute(
+        'aria-invalid',
+        'false',
+      );
+    },
+  );
+
+  it('메모가 200자를 넘으면 자르지 않고 메모 칸 아래에 알린다', () => {
+    const memo = 'a'.repeat(201);
+    render(<Harness initial={{ url: '', memo }} />);
+
+    const memoField = screen.getByRole('textbox', { name: '메모' });
+    expect(memoField).toHaveValue(memo);
+    expect(memoField).toHaveAccessibleDescription(
+      '메모는 200자까지 입력할 수 있어요.',
+    );
+  });
+
+  it('서버가 메모 200자 초과로 거절해도 메모 칸 아래에 알린다', () => {
+    render(<Harness error="memoTooLong" />);
+
+    expect(
+      screen.getByRole('textbox', { name: '메모' }),
+    ).toHaveAccessibleDescription('메모는 200자까지 입력할 수 있어요.');
+  });
+
+  it('입력 칸 오류가 아닌 실패(한도 · 연결)는 칸 아래에 보이지 않는다', () => {
+    render(<Harness error="unknown" />);
+
+    expect(screen.getByRole('textbox', { name: '링크' })).toHaveAttribute(
+      'aria-invalid',
+      'false',
+    );
+    expect(screen.getByRole('textbox', { name: '메모' })).toHaveAttribute(
+      'aria-invalid',
+      'false',
+    );
+  });
+
+  it('하루 한도를 다 쓰면 안내를 보이고 두 칸을 끈다', () => {
+    render(<Harness used={20} />);
+
+    expect(
+      screen.getByText(
+        '하루에 20개까지 담아둘 수 있어요. 내일 다시 담아주세요.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: '링크' })).toBeDisabled();
+    expect(screen.getByRole('textbox', { name: '메모' })).toBeDisabled();
+  });
+
+  it('한도가 남았으면 안내 없이 두 칸이 켜져 있다', () => {
+    render(<Harness used={19} />);
+
+    expect(screen.queryByText(/하루에 20개까지/)).not.toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: '링크' })).toBeEnabled();
+    expect(screen.getByRole('textbox', { name: '메모' })).toBeEnabled();
+  });
+});
