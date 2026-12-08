@@ -29,7 +29,7 @@ describe('CollectionBookmarkToast', () => {
 
     render(
       <QueryClientProvider client={client}>
-        <CollectionBookmarkToast />
+        <CollectionBookmarkToast itemId={null} />
       </QueryClientProvider>,
     );
 

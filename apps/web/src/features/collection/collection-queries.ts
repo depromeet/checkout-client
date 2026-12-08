@@ -362,10 +362,15 @@ export async function syncOpenedCollectionItem(
   void queryClient.invalidateQueries({ queryKey: collectionQueries.lists });
 }
 
+const openOriginalMutationKey = (itemId: number) =>
+  [...collectionQueries.all, 'original', itemId] as const;
+
 export function useOpenCollectionOriginal(itemId: number) {
   const queryClient = useQueryClient();
   return useMutation({
-    scope: { id: `collection-original-${itemId}` },
+    mutationKey: openOriginalMutationKey(itemId),
+    // 같은 저장물의 원문 열기는 차례로 보낸다 — 값은 `collection-original-<id>`
+    scope: { id: openOriginalMutationKey(itemId).join('-') },
     mutationFn: () => openItem(itemId, 'DETAIL'),
     onSuccess: () => syncOpenedCollectionItem(queryClient, itemId),
   });

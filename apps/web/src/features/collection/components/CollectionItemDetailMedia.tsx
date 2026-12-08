@@ -9,6 +9,7 @@ export function CollectionItemDetailMedia({
   thumbnailUrl,
 }: CollectionItemDetailMediaProps) {
   return (
+    // ⚠️ C-56 예외: 콘텐츠 상세 이미지 높이(200px)
     <ItemThumbnail
       thumbnailUrl={thumbnailUrl}
       sizes="(max-width: 448px) calc(100vw - 40px), 408px"

@@ -31,7 +31,13 @@ function getReclassifyStatus(item: ItemDetail) {
   return null;
 }
 
-export function CollectionItemDetailStatus({ item }: { item: ItemDetail }) {
+interface CollectionItemDetailStatusProps {
+  item: ItemDetail;
+}
+
+export function CollectionItemDetailStatus({
+  item,
+}: CollectionItemDetailStatusProps) {
   const process = getProcessStatus(item);
   const reclassify = getReclassifyStatus(item);
   const failDescription =

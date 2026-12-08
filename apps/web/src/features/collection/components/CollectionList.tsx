@@ -109,7 +109,7 @@ export function CollectionList({ filter }: CollectionListProps) {
       {query.isFetchingNextPage ? (
         <div aria-busy="true" className="h-16" />
       ) : null}
-      <CollectionBookmarkToast />
+      <CollectionBookmarkToast itemId={null} />
     </div>
   );
 }

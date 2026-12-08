@@ -16,14 +16,21 @@ interface BookmarkFailure {
   message: string;
 }
 
-export function CollectionBookmarkToast({ itemId }: { itemId?: number }) {
+interface CollectionBookmarkToastProps {
+  /** 이 저장물의 실패만 알린다. `null` 이면 컬렉션의 모든 저장물 */
+  itemId: number | null;
+}
+
+export function CollectionBookmarkToast({
+  itemId,
+}: CollectionBookmarkToastProps) {
   const client = useQueryClient();
   const [failure, setFailure] = useState<BookmarkFailure | null>(null);
 
   useEffect(() => {
     const cache = client.getMutationCache();
     const watchedKey =
-      itemId === undefined
+      itemId === null
         ? COLLECTION_BOOKMARK_MUTATION_KEY
         : bookmarkMutationKey(itemId);
     return cache.subscribe((event) => {

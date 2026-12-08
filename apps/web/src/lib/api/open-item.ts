@@ -12,8 +12,13 @@ type OpenEntryPath = 'DETAIL' | 'CHAT';
 // 처음 열면 확인으로 바뀌고, 이미 확인이면 그대로 둔다. 원문을 새 탭으로 먼저 연 뒤 keepalive 로 보낸다
 const openItemResponseSchema = z.null();
 
+/** 서버 「API 스펙 — 컬렉션」 S-4. 채팅과 컬렉션이 같이 부른다 */
+const ITEM_API = {
+  open: (itemId: number) => `/items/${itemId}/open`,
+} as const;
+
 export function openItem(itemId: number, entryPath: OpenEntryPath) {
-  return api.post(`/items/${itemId}/open`, openItemResponseSchema, {
+  return api.post(ITEM_API.open(itemId), openItemResponseSchema, {
     body: { entryPath },
     keepalive: true,
   });
