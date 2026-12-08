@@ -3,7 +3,6 @@ import { z } from 'zod';
 import { clearAccessToken, setAccessToken } from '@/lib/api/access-token';
 import { ApiError } from '@/lib/api/api-error';
 import { AUTH_ROUTES, toLoginPath } from '@/lib/api/session-routes';
-import { ROUTES } from '@/lib/routes';
 
 /** `/auth/refresh` 성공 응답. 리프레시 토큰은 httpOnly 쿠키라 본문에 없다 */
 export const refreshResultSchema = z.object({
@@ -88,13 +87,4 @@ export async function clearSession() {
   } finally {
     clearAccessToken();
   }
-}
-
-/**
- * 로그아웃 — 이 기기의 로그인을 지우고 로그인 화면으로 간다. 토스트는 띄우지 않는다(PRD COMMON-04).
- * 실패하면 ApiError 를 던진다 — 부른 화면(마이페이지 로그아웃 확인 창)이 알린다.
- */
-export async function logout() {
-  await clearSession();
-  window.location.assign(ROUTES.login);
 }
