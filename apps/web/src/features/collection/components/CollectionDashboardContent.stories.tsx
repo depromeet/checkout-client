@@ -11,7 +11,13 @@ import { CollectionDashboardContent } from '@/features/collection/components/Col
 import { makeQueryClient } from '@/lib/query/get-query-client';
 
 // 시안 "01 · 컬렉션" 대시보드 프레임과 나란히 보려고 둔다 — 문구 · 개수는 시안 값
-const NOW = new Date('2026-12-07T09:00:00+09:00');
+const NOW = new Date();
+const YESTERDAY = new Date(
+  NOW.getFullYear(),
+  NOW.getMonth(),
+  NOW.getDate() - 1,
+  12,
+).toISOString();
 
 const card = (
   input: Pick<
@@ -21,7 +27,7 @@ const card = (
 ) => ({
   thumbnailUrl: null,
   platform: 'OTHER' as const,
-  savedAt: '2026-12-06T03:00:00Z',
+  savedAt: YESTERDAY,
   confirmed: false,
   bookmarked: false,
   ...input,
@@ -82,7 +88,7 @@ const meta = {
     summary: getItemSummarySchema.parse({
       unconfirmed: {
         count: 12,
-        lastSavedAt: '2026-12-06T03:00:00Z',
+        lastSavedAt: YESTERDAY,
         thumbnailUrls: [null, null],
       },
       total: { count: 48 },
@@ -104,7 +110,7 @@ export const TwoItems: Story = {
     summary: getItemSummarySchema.parse({
       unconfirmed: {
         count: 2,
-        lastSavedAt: '2026-12-06T03:00:00Z',
+        lastSavedAt: YESTERDAY,
         thumbnailUrls: [null, null],
       },
       total: { count: 2 },

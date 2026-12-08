@@ -293,6 +293,8 @@ export function thumbnailFit(width: number, height: number): ThumbnailFit {
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+const DAYS_PER_WEEK = 7;
+const MONTHS_PER_YEAR = 12;
 
 /** 이 기기 시간대의 달력 날짜로 센 날 수. 자정을 넘기면 하루다 */
 function calendarDaysBetween(from: Date, to: Date) {
@@ -301,14 +303,32 @@ function calendarDaysBetween(from: Date, to: Date) {
   return Math.round((toDay - fromDay) / DAY_MS);
 }
 
-/**
- * 저장 시점 — "오늘 저장" · "어제 저장" · "3일 전 저장" (시안 목록 카드 Status Badge).
- * 지금보다 뒤인 시각(기기 시계가 늦을 때)은 오늘로 본다.
- * ⚠️ 시안에 4일 전까지만 있어 일주일 · 한 달이 넘을 때도 "N일 전"으로 둔다 — 디자인에 묻는다
- */
+/** 저장일의 일자가 더 짧은 달에 없으면 그 달의 마지막 날에 한 달이 찬다. */
+function completedCalendarMonths(from: Date, to: Date) {
+  const months =
+    (to.getFullYear() - from.getFullYear()) * MONTHS_PER_YEAR +
+    to.getMonth() -
+    from.getMonth();
+  const lastDayOfMonth = new Date(
+    to.getFullYear(),
+    to.getMonth() + 1,
+    0,
+  ).getDate();
+  const anniversaryDay = Math.min(from.getDate(), lastDayOfMonth);
+  return months - (to.getDate() < anniversaryDay ? 1 : 0);
+}
+
+/** 기기의 자정을 기준으로, 지난 기간 중 가장 큰 단위를 표시한다. */
 export function savedAgoLabel(savedAt: string, now: Date) {
-  const days = Math.max(0, calendarDaysBetween(new Date(savedAt), now));
-  if (days === 0) return '오늘 저장';
-  if (days === 1) return '어제 저장';
-  return `${days}일 전 저장`;
+  const saved = new Date(savedAt);
+  const days = calendarDaysBetween(saved, now);
+  if (days <= 0) return '오늘 저장';
+  if (days < DAYS_PER_WEEK) return `${days}일 전 저장`;
+
+  const months = completedCalendarMonths(saved, now);
+  if (months >= MONTHS_PER_YEAR) {
+    return `${Math.floor(months / MONTHS_PER_YEAR)}년 전 저장`;
+  }
+  if (months >= 1) return `${months}개월 전 저장`;
+  return `${Math.floor(days / DAYS_PER_WEEK)}주 전 저장`;
 }

@@ -11,7 +11,17 @@ import { collectionQueries } from '@/features/collection/collection-queries';
 import { CollectionListScreen } from '@/features/collection/components/CollectionListScreen';
 import { makeQueryClient } from '@/lib/query/get-query-client';
 
-const NOW = new Date('2026-12-07T00:00:00Z');
+const NOW = new Date();
+
+function savedDaysAgo(days: number) {
+  return new Date(
+    NOW.getFullYear(),
+    NOW.getMonth(),
+    NOW.getDate() - days,
+    12,
+  ).toISOString();
+}
+
 const ITEMS = [
   itemCardSchema.parse({
     itemId: 3,
@@ -20,7 +30,7 @@ const ITEMS = [
     thumbnailUrl: '/collection-thumbnail.svg',
     platform: 'BLOG',
     platformName: '블로그',
-    savedAt: '2026-12-07T00:00:00Z',
+    savedAt: savedDaysAgo(0),
     memo: null,
     confirmed: false,
     bookmarked: true,
@@ -32,7 +42,7 @@ const ITEMS = [
     thumbnailUrl: null,
     platform: 'NOTION',
     platformName: '노션',
-    savedAt: '2026-12-06T00:00:00Z',
+    savedAt: savedDaysAgo(1),
     memo: null,
     confirmed: true,
     bookmarked: true,
@@ -44,7 +54,7 @@ const ITEMS = [
     thumbnailUrl: null,
     platform: 'OTHER',
     platformName: 'Instagram',
-    savedAt: '2026-12-03T00:00:00Z',
+    savedAt: savedDaysAgo(4),
     memo: '주말에 가볼 성수 베이커리',
     confirmed: false,
     bookmarked: false,

@@ -35,7 +35,7 @@ describe('CollectionItemCard', () => {
     expect(screen.getByText('Instagram')).toBeInTheDocument();
     expect(screen.getByText('주말에 방문할 곳')).toBeInTheDocument();
     expect(screen.getByText('미확인')).toBeInTheDocument();
-    expect(screen.getByText('어제 저장')).toBeInTheDocument();
+    expect(screen.getByText('1일 전 저장')).toBeInTheDocument();
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
 
     const button = screen.getByRole('button', {
@@ -100,7 +100,7 @@ describe('CollectionItemCard', () => {
         now={NOW}
       />,
     );
-    expect(screen.getByText('어제 저장')).toBeInTheDocument();
+    expect(screen.getByText('1일 전 저장')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '북마크' })).toBeInTheDocument();
   });
 });
