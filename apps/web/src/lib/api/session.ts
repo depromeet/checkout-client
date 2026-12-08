@@ -16,7 +16,8 @@ export type RefreshResult = z.infer<typeof refreshResultSchema>;
 const SESSION_REQUEST_TIMEOUT_MS = 10_000;
 
 // 동시에 여러 요청이 401 을 받아도 재발급은 한 번만 한다 — 리프레시 토큰은 쓸 때마다 바뀌어서,
-// 같은 토큰으로 두 번 부르면 늦은 쪽은 이미 폐기된 토큰을 보낸다
+// 같은 토큰으로 두 번 부르면 늦은 쪽은 이미 폐기된 토큰을 보낸다.
+// 모듈 전역이지만 C-27 예외다 — 화면 · 서버 상태가 아니라 브라우저 탭 하나의 재발급 요청이고, 뮤테이션이 아닌 API 클라이언트 안에서 부른다
 let refreshing: Promise<string | null> | null = null;
 
 /**
