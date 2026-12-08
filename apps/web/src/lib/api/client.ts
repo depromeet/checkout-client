@@ -2,7 +2,11 @@ import { z } from 'zod';
 
 import { getAccessToken } from '@/lib/api/access-token';
 import { ApiError, SessionExpiredError } from '@/lib/api/api-error';
-import { expireSession, refreshAccessToken } from '@/lib/api/session';
+import {
+  clearSession,
+  expireSession,
+  refreshAccessToken,
+} from '@/lib/api/session';
 import { getApiUrl } from '@/lib/env';
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
@@ -123,10 +127,25 @@ async function send(
 }
 
 /**
+ * 재발급은 됐는데 다시 보낸 요청도 401 이다 — 드물게, 그 사이 다른 기기에서 탈퇴가 확정됐거나 서명 키를 바꾸는 배포 중일 때.
+ * 쿠키까지 지워 다시 로그인하게 한다. `expireSession` 만 부르면 로그인 상태 표시 쿠키(#66)가 남아
+ * proxy 가 로그인 화면에서 원래 화면으로 되돌려 보내고, 또 401 이 나 둘 사이를 맴돈다.
+ * 쿠키를 지우지 못하면(연결 끊김 등) 화면을 옮기지 않고 그 401 을 그대로 던진다 — 화면이 실패로 알린다.
+ */
+async function endSessionAfterRetry(error: ApiError): Promise<never> {
+  try {
+    await clearSession();
+  } catch {
+    throw error;
+  }
+  expireSession();
+  throw new SessionExpiredError(error);
+}
+
+/**
  * 브라우저에서는 액세스 토큰을 싣고, 401 이면 재발급을 한 번 한 뒤(동시에 여러 401 이 와도 재발급은 하나) 다시 보낸다.
  * 재발급할 수 없으면(로그인이 끝남) 로그인 화면으로 보내고 `SessionExpiredError` 를 던진다.
- * 다시 보낸 요청의 401 은 그대로 던진다 — 로그인 화면으로 보내지 않는다. 재발급이 된 세션이라 보내면
- * 로그인 상태 표시 쿠키(#66) 때문에 로그인 화면과 원래 화면 사이를 맴돈다. 화면은 실패로 알린다(#67).
+ * 다시 보낸 요청도 401 이면 쿠키까지 지우고 로그인 화면으로 보낸다(`endSessionAfterRetry`, #67).
  * Next 서버에서는 토큰이 없다 — 인증 라우트가 서버의 로그인 · 재발급 API 를 부를 때만 쓴다.
  */
 async function sendWithAuth(
@@ -144,7 +163,13 @@ async function sendWithAuth(
       expireSession();
       throw new SessionExpiredError(error);
     }
-    return send(method, url, options, accessToken);
+    try {
+      return await send(method, url, options, accessToken);
+    } catch (retryError) {
+      if (!(retryError instanceof ApiError) || retryError.status !== 401)
+        throw retryError;
+      return endSessionAfterRetry(retryError);
+    }
   }
 }
 
