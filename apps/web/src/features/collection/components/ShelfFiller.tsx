@@ -45,10 +45,10 @@ const FILLERS = [
   {
     src: shelfFillerBag,
     width: 115,
-    height: 136,
-    plus: 'top-[76px] left-[39px]',
+    height: 139,
+    plus: 'top-[78px] left-[39px]',
   },
-  { src: shelfFillerTv, width: 112, height: 110, plus: 'top-[36px] left-48' },
+  { src: shelfFillerTv, width: 112, height: 113, plus: 'top-[39px] left-48' },
 ] as const;
 
 export function ShelfFiller({
