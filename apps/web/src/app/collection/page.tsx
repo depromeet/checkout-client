@@ -8,7 +8,7 @@ export default function CollectionPage() {
   return (
     <>
       <CollectionHeader />
-      <CollectionQueryBoundary>
+      <CollectionQueryBoundary errorLayout="centered">
         <CollectionDashboardContent />
       </CollectionQueryBoundary>
     </>
