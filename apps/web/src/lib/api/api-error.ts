@@ -114,3 +114,23 @@ export class ApiError extends Error {
     return this.status < 500 && !RETRYABLE_CLIENT_STATUSES.has(this.status);
   }
 }
+
+/**
+ * 로그인이 끝났다 — API 클라이언트가 토큰을 지우고 로그인 화면으로 보낸 뒤 던진다
+ * (재발급 실패, 또는 재발급 뒤에도 401 이라 쿠키까지 지운 때).
+ * 화면은 이 오류일 때만 "로그인 화면으로 옮기는 중"으로 보고 오류를 그리지 않는다.
+ * 상태 코드(401)로 짐작하지 않는 이유: 쿠키를 지우지 못해 화면을 옮기지 않은 401 도 있다. 그때 화면까지 비우면 안내 없이 멈춘다(#67).
+ */
+export class SessionExpiredError extends ApiError {
+  constructor(error: ApiError) {
+    super({
+      kind: error.kind,
+      message: error.message,
+      url: error.url,
+      status: error.status,
+      code: error.code,
+      cause: error,
+    });
+    this.name = 'SessionExpiredError';
+  }
+}
