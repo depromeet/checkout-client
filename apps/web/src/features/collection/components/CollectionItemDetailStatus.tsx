@@ -25,9 +25,9 @@ function getProcessStatus(item: ItemDetail) {
 
 function getReclassifyStatus(item: ItemDetail) {
   if (item.reclassify === 'IN_PROGRESS') return '분류 중';
-  if (item.reclassifyResult === 'NOT_FOUND')
+  // 오류(기타로 둠) · 못 찾음(재료 없이 미분류) 모두 같은 안내 (PRD 4-1 '자동 분류 오류' 12/8 확정, spec S-3)
+  if (item.reclassifyResult !== null)
     return '자동으로 분류하지 못했어요. 카테고리를 직접 선택해 주세요.';
-  if (item.reclassifyResult === 'ERROR') return '분류 중 문제가 발생했어요.';
   return null;
 }
 

@@ -38,7 +38,7 @@ export const reclassifyStateSchema = z.enum([
   'AVAILABLE',
 ]);
 
-/** 마지막 재분류 결과 — NOT_FOUND 못 찾음, ERROR 분류 중 오류 (PRD 4-1 화면 상태) */
+/** 마지막 자동 분류 결과 — NOT_FOUND 재료가 없어 미분류로 끝남, ERROR 오류로 끝나 기타로 둠 (spec S-3, PRD 4-1 화면 상태) */
 export const reclassifyResultSchema = z.enum(['NOT_FOUND', 'ERROR']);
 
 // S-3 `GET /api/v1/items/{itemId}` — 저장물 상세. 정리 상태와 관계없이 준다. 조회 기록은 남기지 않는다(S-11)
