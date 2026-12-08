@@ -1,9 +1,11 @@
 // 잡으려는 실패: 토큰이 요청에 안 실림, 401 뒤 재발급 없이 실패, 동시 401 마다 재발급해 리프레시 토큰 회전이 꼬임,
-// 로그인이 끝났는데 로그인 화면으로 안 감, 재발급 연결 실패를 로그아웃으로 오판
+// 로그인이 끝났는데 로그인 화면으로 안 감, 재발급 연결 실패를 로그아웃으로 오판,
+// 재발급 뒤 다시 401 을 로그인 화면으로 옮기는 중으로 표시해 화면이 안내 없이 멈춤(#67)
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
 import { getAccessToken, setAccessToken } from '@/lib/api/access-token';
+import { SessionExpiredError } from '@/lib/api/api-error';
 import { api } from '@/lib/api/client';
 import { AUTH_ROUTES } from '@/lib/api/session-routes';
 
@@ -115,9 +117,9 @@ describe('api 인증', () => {
         respond(401, { code: 'AUTH_INVALID_REFRESH_TOKEN', message: '만료' }),
       );
 
-    await expect(api.get('/items/1', itemSchema)).rejects.toMatchObject({
-      status: 401,
-    });
+    await expect(api.get('/items/1', itemSchema)).rejects.toBeInstanceOf(
+      SessionExpiredError,
+    );
 
     expect(getAccessToken()).toBeNull();
     expect(assignMock).toHaveBeenCalledWith('/login?next=%2Fitems%3Ftab%3D1');
@@ -149,5 +151,21 @@ describe('api 인증', () => {
       status: 401,
     });
     expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('다시 보낸 요청의 401 은 로그인 화면으로 보내지 않고, 옮기는 중 표시도 붙이지 않는다', async () => {
+    setAccessToken('old-token');
+    fetchMock
+      .mockResolvedValueOnce(respond(401, UNAUTHORIZED))
+      .mockResolvedValueOnce(
+        respond(200, { data: { accessToken: 'new-token' } }),
+      )
+      .mockResolvedValueOnce(respond(401, UNAUTHORIZED));
+
+    const error = await api.get('/items/1', itemSchema).catch((e) => e);
+
+    expect(error).not.toBeInstanceOf(SessionExpiredError);
+    expect(assignMock).not.toHaveBeenCalled();
+    expect(getAccessToken()).toBe('new-token');
   });
 });

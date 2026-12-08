@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { getAccessToken } from '@/lib/api/access-token';
-import { ApiError } from '@/lib/api/api-error';
+import { ApiError, SessionExpiredError } from '@/lib/api/api-error';
 import { expireSession, refreshAccessToken } from '@/lib/api/session';
 import { getApiUrl } from '@/lib/env';
 
@@ -124,7 +124,9 @@ async function send(
 
 /**
  * 브라우저에서는 액세스 토큰을 싣고, 401 이면 재발급을 한 번 한 뒤(동시에 여러 401 이 와도 재발급은 하나) 다시 보낸다.
- * 재발급할 수 없으면(로그인이 끝남) 로그인 화면으로 보낸다. 다시 보낸 요청의 401 은 그대로 던진다.
+ * 재발급할 수 없으면(로그인이 끝남) 로그인 화면으로 보내고 `SessionExpiredError` 를 던진다.
+ * 다시 보낸 요청의 401 은 그대로 던진다 — 로그인 화면으로 보내지 않는다. 재발급이 된 세션이라 보내면
+ * 로그인 상태 표시 쿠키(#66) 때문에 로그인 화면과 원래 화면 사이를 맴돈다. 화면은 실패로 알린다(#67).
  * Next 서버에서는 토큰이 없다 — 인증 라우트가 서버의 로그인 · 재발급 API 를 부를 때만 쓴다.
  */
 async function sendWithAuth(
@@ -140,7 +142,7 @@ async function sendWithAuth(
     const accessToken = await refreshAccessToken();
     if (accessToken === null) {
       expireSession();
-      throw error;
+      throw new SessionExpiredError(error);
     }
     return send(method, url, options, accessToken);
   }

@@ -1,5 +1,6 @@
 // 잡으려는 실패: 불러오는 동안 영역 자리가 비거나, 실패가 안 보이거나, [다시 시도하기]가 다시 받지 않고 같은 실패를 그대로 보이는 것,
-// 로그인이 끝나 로그인 화면으로 옮기는 중(401)에 실패 문구 · 화면별 오류 UI 가 비치는 것
+// 로그인이 끝나 로그인 화면으로 옮기는 중에 실패 문구 · 화면별 오류 UI 가 비치는 것,
+// 옮겨 가지 않는 401(재발급 뒤 다시 401)에 아무것도 안 그려 화면이 안내 없이 멈추는 것(#67)
 import { QueryClientProvider, useSuspenseQuery } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -7,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { QueryBoundary } from '@/components/query-boundary/QueryBoundary';
 import type { QueryErrorRenderer } from '@/components/query-boundary/QueryErrorBoundary';
-import { ApiError } from '@/lib/api/api-error';
+import { ApiError, SessionExpiredError } from '@/lib/api/api-error';
 import { makeQueryClient } from '@/lib/query/get-query-client';
 
 const FAILURE = new ApiError({
@@ -25,6 +26,8 @@ const UNAUTHORIZED_FAILURE = new ApiError({
   status: 401,
   code: 'UNAUTHORIZED',
 });
+
+const SESSION_EXPIRED = new SessionExpiredError(UNAUTHORIZED_FAILURE);
 
 interface NicknameProps {
   queryFn: () => Promise<string>;
@@ -102,8 +105,8 @@ describe('QueryBoundary', () => {
     expect(queryFn).toHaveBeenCalledTimes(2);
   });
 
-  it('401 이면 실패 문구 없이 비워 둔다 — API 클라이언트가 로그인 화면으로 옮기는 중이다', async () => {
-    renderBoundary(() => Promise.reject(UNAUTHORIZED_FAILURE));
+  it('로그인이 끝나 옮기는 중이면 실패 문구 없이 비워 둔다', async () => {
+    renderBoundary(() => Promise.reject(SESSION_EXPIRED));
 
     await waitFor(() =>
       expect(screen.queryByText('불러오는 중')).not.toBeInTheDocument(),
@@ -114,13 +117,24 @@ describe('QueryBoundary', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('401 이면 화면별 오류 UI 도 그리지 않는다', async () => {
+  it('로그인이 끝나 옮기는 중이면 화면별 오류 UI 도 그리지 않는다', async () => {
     const renderError = vi.fn<QueryErrorRenderer>(() => <p>못 불러왔어요</p>);
-    renderBoundary(() => Promise.reject(UNAUTHORIZED_FAILURE), renderError);
+    renderBoundary(() => Promise.reject(SESSION_EXPIRED), renderError);
 
     await waitFor(() =>
       expect(screen.queryByText('불러오는 중')).not.toBeInTheDocument(),
     );
     expect(renderError).not.toHaveBeenCalled();
+  });
+
+  it('옮겨 가지 않는 401 은 다른 실패처럼 문구와 [다시 시도하기]를 그린다', async () => {
+    renderBoundary(() => Promise.reject(UNAUTHORIZED_FAILURE));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      '로그인이 필요해요.',
+    );
+    expect(
+      screen.getByRole('button', { name: '다시 시도하기' }),
+    ).toBeInTheDocument();
   });
 });
