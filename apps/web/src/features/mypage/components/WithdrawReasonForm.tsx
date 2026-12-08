@@ -5,7 +5,8 @@
  * 사유를 하나라도 고르면 [탈퇴하기]가 켜지고, 누르면 확인 바텀시트가 열린다(PRD COMMON-04). [취소]는 시트만 닫는다.
  * 시트의 [탈퇴하기]는 고른 사유를 넘긴다 — 요청과 결과는 `WithdrawForm` 이 맡는다.
  * 아래 버튼 칸 · 시트 버튼은 디자인 시스템 `CTA`(Single · Vertical), 시트는 `Bottom Sheet` 핸들 + 푸터.
- * ⚠️ 임시 시안 값: 머리 글 위아래 24 · 좌우 20, 시트 제목 묶음 위 24 · 사이 12. 머리 글 #000000 은 시안에 변수 없어 gray-900.
+ * 머리 글 위아래 `spacing/24` · 좌우 `spacing/20` · `Heading 2/Bold` `gray/900`, 사유 줄 위아래 `spacing/12`(2896:19725).
+ * ⚠️ 확인 단계는 PRD "확인 시트"대로 바텀시트다 — 지금 시안(2896:21183)은 가운데 `Dialog` 라 어느 쪽으로 할지 정해야 한다.
  * 웹에서는 Safe Area 를 비우지 않는다(옛 ActionArea 판단 그대로).
  */
 import { useState } from 'react';
@@ -62,7 +63,7 @@ export function WithdrawReasonForm({
         {WITHDRAWAL_REASONS.map((reason) => (
           <Checkbox
             key={reason}
-            className="py-14"
+            className="py-12"
             checked={reasons.includes(reason)}
             onChange={(event) =>
               handleToggleReason(reason, event.target.checked)
