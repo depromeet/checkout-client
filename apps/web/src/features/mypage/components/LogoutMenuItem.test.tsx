@@ -1,8 +1,9 @@
 // 잡으려는 실패: 로그아웃 확인 창의 안내 문구가 창 설명으로 읽히지 않는 것, [로그아웃]이 이 기기 로그인을 지우지 않거나
-// 끝나도 로그인 화면으로 가지 않는 것, 옮기는 사이 다시 눌리는 것, 실패했는데 창 안에 알리지 않거나 로그인 화면으로 가는 것, 취소가 로그아웃하는 것.
+// 끝나도 로그인 화면으로 가지 않는 것, 옮기는 사이 다시 눌리는 것, 실패했는데 창 안에 알리지 않거나 로그인 화면으로 가는 것, 취소가 로그아웃하는 것,
+// 보내는 중 Esc 로 닫은 뒤 도착한 실패가 다음에 연 창에 처음부터 떠 있는 것.
 // 우리 로그아웃 라우트(/auth/logout) 요청과 화면 이동만 바꿔치기한다 — 로그아웃을 어디서 부르든(세션 함수 · 뮤테이션 훅) 같은 동작을 본다
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -111,5 +112,34 @@ describe('LogoutMenuItem', () => {
       screen.queryByRole('dialog', { name: '로그아웃할까요?' }),
     ).not.toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('보내는 중 Esc 로 닫은 뒤 실패가 와도, 다시 연 창에는 지난 실패 문구가 없다', async () => {
+    let failLogout = (_response: Response) => {};
+    fetchMock.mockReturnValueOnce(
+      new Promise((resolve) => {
+        failLogout = resolve;
+      }),
+    );
+    const user = userEvent.setup();
+    renderItem();
+
+    const dialog = await openAndLogout(user);
+    // Esc 는 dialog 의 cancel 이벤트로 온다
+    fireEvent(dialog, new Event('cancel', { cancelable: true }));
+    failLogout(
+      new Response(JSON.stringify({ code: 'X', message: '실패했어요.' }), {
+        status: 502,
+      }),
+    );
+    await vi.waitFor(() => expect(getAccessToken()).toBeNull());
+
+    await user.click(screen.getByRole('button', { name: '로그아웃' }));
+
+    expect(
+      within(
+        screen.getByRole('dialog', { name: '로그아웃할까요?' }),
+      ).queryByRole('alert'),
+    ).not.toBeInTheDocument();
   });
 });

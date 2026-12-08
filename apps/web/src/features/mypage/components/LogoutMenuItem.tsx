@@ -22,8 +22,9 @@ export function LogoutMenuItem() {
 
   const handleOpenChange = (open: boolean) => {
     setIsOpen(open);
-    // 보내는 중에 Esc 로 닫혀도 reset 하지 않는다 — reset 하면 mutate 의 onSuccess 가 끊겨, 로그아웃은 됐는데 로그인 화면으로 가지 않는다
-    if (!open && !isPending) reset();
+    // 열 때도 되돌린다 — 보내는 중 닫은 뒤 도착한 실패가 다음에 연 창에 남지 않게.
+    // 보내는 중에는 reset 하지 않는다 — reset 하면 mutate 의 onSuccess 가 끊겨, 로그아웃은 됐는데 로그인 화면으로 가지 않는다
+    if (!isPending) reset();
   };
 
   const handleLogout = () => {
@@ -34,7 +35,7 @@ export function LogoutMenuItem() {
 
   return (
     <>
-      <ListCell trailing="chevron" onClick={() => setIsOpen(true)}>
+      <ListCell trailing="chevron" onClick={() => handleOpenChange(true)}>
         로그아웃
       </ListCell>
       <Dialog
