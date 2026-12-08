@@ -1,9 +1,9 @@
-// 잡으려는 실패: 로그아웃 뒤 토큰이 남음, 로그아웃이 실패했는데 로그인 화면으로 감,
+// 잡으려는 실패: 로그인 지우기 뒤 토큰이 남음, 로그인 지우기가 화면을 옮김(옮기기는 부르는 쪽이 한다),
 // 재발급이 응답 없이 멈춰 401 을 받은 요청이 끝없이 기다림
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { getAccessToken, setAccessToken } from '@/lib/api/access-token';
-import { logout, refreshAccessToken } from '@/lib/api/session';
+import { clearSession, refreshAccessToken } from '@/lib/api/session';
 
 const fetchMock = vi.fn<typeof fetch>();
 const assignMock = vi.fn();
@@ -21,11 +21,11 @@ afterEach(() => {
   window.localStorage.clear();
 });
 
-describe('logout', () => {
-  it('성공하면 토큰을 지우고 안내 없이 로그인 화면으로 간다', async () => {
+describe('clearSession', () => {
+  it('성공하면 토큰을 지우고 화면은 옮기지 않는다', async () => {
     fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
 
-    await logout();
+    await clearSession();
 
     expect(fetchMock).toHaveBeenNthCalledWith(
       1,
@@ -33,17 +33,17 @@ describe('logout', () => {
       expect.anything(),
     );
     expect(getAccessToken()).toBeNull();
-    expect(assignMock).toHaveBeenCalledWith('/login');
+    expect(assignMock).not.toHaveBeenCalled();
   });
 
-  it('실패하면 토큰은 지우되 이동하지 않고 실패를 던진다', async () => {
+  it('실패하면 토큰은 지우고 실패를 던진다', async () => {
     fetchMock.mockResolvedValueOnce(
       new Response(JSON.stringify({ code: 'X', message: '실패' }), {
         status: 502,
       }),
     );
 
-    await expect(logout()).rejects.toMatchObject({ status: 502 });
+    await expect(clearSession()).rejects.toMatchObject({ status: 502 });
     expect(getAccessToken()).toBeNull();
     expect(assignMock).not.toHaveBeenCalled();
   });
@@ -54,7 +54,7 @@ describe('시간 제한', () => {
     fetchMock.mockResolvedValue(new Response(null, { status: 401 }));
 
     await refreshAccessToken();
-    await logout().catch(() => undefined);
+    await clearSession().catch(() => undefined);
 
     for (const [, init] of fetchMock.mock.calls) {
       expect(init).toMatchObject({ signal: expect.any(AbortSignal) });
