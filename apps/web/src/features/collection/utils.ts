@@ -318,12 +318,12 @@ function completedCalendarMonths(from: Date, to: Date) {
   return months - (to.getDate() < anniversaryDay ? 1 : 0);
 }
 
-/** 기기의 자정을 기준으로, 지난 기간 중 가장 큰 단위를 표시한다. */
+/** 12/6 컬렉션 회의 합의: 기기의 자정 기준으로 7일까지는 일, 그 뒤는 주·월·년 단위로 표시한다. */
 export function savedAgoLabel(savedAt: string, now: Date) {
   const saved = new Date(savedAt);
   const days = calendarDaysBetween(saved, now);
   if (days <= 0) return '오늘 저장';
-  if (days < DAYS_PER_WEEK) return `${days}일 전 저장`;
+  if (days <= DAYS_PER_WEEK) return `${days}일 전 저장`;
 
   const months = completedCalendarMonths(saved, now);
   if (months >= MONTHS_PER_YEAR) {

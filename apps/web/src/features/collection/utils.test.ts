@@ -383,9 +383,9 @@ describe('savedAgoLabel', () => {
     expect(savedAgoLabel(at(2026, 11, 6, 23, 50), now)).toBe('1일 전 저장');
   });
 
-  it('6일까지는 일, 7일부터는 완료한 주를 센다', () => {
-    expect(savedAgoLabel(at(2026, 11, 1, 12, 0), now)).toBe('6일 전 저장');
-    expect(savedAgoLabel(at(2026, 10, 30, 12, 0), now)).toBe('1주 전 저장');
+  it('7일까지는 일, 8일부터는 완료한 주를 센다', () => {
+    expect(savedAgoLabel(at(2026, 10, 30, 12, 0), now)).toBe('7일 전 저장');
+    expect(savedAgoLabel(at(2026, 10, 29, 12, 0), now)).toBe('1주 전 저장');
     expect(savedAgoLabel(at(2026, 10, 23, 12, 0), now)).toBe('2주 전 저장');
   });
 
