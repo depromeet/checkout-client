@@ -1,5 +1,5 @@
 /* 자동 생성 파일 — 손으로 고치지 않는다. figma-tokens.json 을 바꾼 뒤 `pnpm --filter @checkout/web tokens` */
-/* 원본: Depromeet19 Design System (2026-12-07T07:13:33.734Z) */
+/* 원본: Depromeet 19th Team1 (2026-12-08T11:48:29.227Z) */
 
 /* 시안에 있는 값만 클래스로 만든다 — 시안이 정하는 종류의 Tailwind 기본값은 끈다 */
 @theme {
@@ -18,20 +18,20 @@
 @theme static {
   --color-black: #000000;
   --color-white: #FFFFFF;
-  --color-gray-950: #0F0F10;
-  --color-gray-900: #171719;
-  --color-gray-850: #1B1C1E;
-  --color-gray-800: #2E2F33;
-  --color-gray-700: #37383C;
-  --color-gray-600: #5A5C63;
-  --color-gray-500: #70737C;
-  --color-gray-400: #989BA2;
-  --color-gray-300: #AEB0B6;
-  --color-gray-200: #C2C4C8;
-  --color-gray-150: #E1E2E4;
-  --color-gray-100: #EAEBEC;
-  --color-gray-50: #F4F4F5;
   --color-gray-0: #F7F7F8;
+  --color-gray-50: #F4F4F5;
+  --color-gray-100: #EAEBEC;
+  --color-gray-150: #E1E2E4;
+  --color-gray-200: #C2C4C8;
+  --color-gray-300: #AEB0B6;
+  --color-gray-400: #989BA2;
+  --color-gray-500: #70737C;
+  --color-gray-600: #5A5C63;
+  --color-gray-700: #37383C;
+  --color-gray-800: #2E2F33;
+  --color-gray-850: #1B1C1E;
+  --color-gray-900: #171719;
+  --color-gray-950: #0F0F10;
   --color-primary-50: #FFF4F0;
   --color-primary-100: #FFE5DC;
   --color-primary-200: #FFC9B8;
@@ -40,7 +40,7 @@
   --color-primary-500: #FF4524;
   --color-primary-600: #DC331A;
   --color-primary-700: #B52A15;
-  --color-primary-800: #912616;
+  --color-primary-800: #912617;
   --color-primary-900: #762217;
   --color-secondary-50: #F0FBFF;
   --color-secondary-100: #D8F4FF;
@@ -96,101 +96,8 @@
   --dimension-48: 48px;
   --dimension-56: 56px;
   --dimension-64: 64px;
-  --color-action: var(--color-gray-900);
-  --color-action-pressed: var(--color-gray-700);
-  --color-on-action: var(--color-white);
-  --color-text-strong: var(--color-gray-900);
-  --color-text-neutral: var(--color-gray-700);
-  --color-text-alternative: var(--color-gray-500);
-  --color-text-assistive: var(--color-gray-400);
-  --color-bg: var(--color-white);
-  --color-fill-tonal: var(--color-gray-100);
-  --color-fill-tonal-pressed: var(--color-gray-150);
-  --color-fill-pressed: var(--color-gray-50);
-  --color-border: var(--color-gray-150);
-  --color-border-strong: var(--color-gray-200);
-  --color-disabled-fg: var(--semantic-foreground-disable-primary);
-  --color-disabled-bg: var(--semantic-surface-disable-primary);
-  --color-negative: var(--semantic-foreground-negative-primary);
-  --color-border-negative: var(--semantic-line-negative-primary);
-  --color-inactive: var(--semantic-foreground-inactive-primary);
-  --color-primary-subtle: var(--brand-primary-subtle);
-  --color-positive: var(--semantic-foreground-positive-primary);
-  --color-negative-strong: var(--semantic-foreground-negative-strong);
-  --color-negative-surface: var(--semantic-surface-negative-primary);
-  --color-on-status: var(--color-white);
-  --color-inverse-bg: var(--color-gray-800);
-  --color-inverse-text: var(--color-white);
-  --color-inverse-action: var(--color-white);
-  --color-scrollbar: var(--color-gray-300);
-  --color-handle: var(--color-gray-200);
-  --radius-button-radius: var(--radius-12);
-  --radius-button-radius-small: var(--radius-8);
-  --dimension-button-height-large: var(--dimension-56);
-  --dimension-button-height-medium: var(--dimension-48);
-  --dimension-button-height-small: var(--dimension-36);
-  --spacing-button-padding-large: var(--spacing-20);
-  --spacing-button-padding-medium: var(--spacing-16);
-  --spacing-button-padding-small: var(--spacing-12);
-  --radius-icon-button-radius: var(--radius-12);
-  --radius-icon-button-radius-small: var(--radius-8);
-  --radius-field-radius: var(--radius-12);
-  --dimension-field-height: var(--dimension-48);
-  --spacing-field-padding-x: var(--spacing-16);
   --border-width-field-border: 1px;
   --border-width-field-border-focus: 1.5px;
-  --radius-search-radius: var(--radius-12);
-  --dimension-search-height: var(--dimension-40);
-  --radius-chip-radius: var(--radius-full);
-  --dimension-chip-height-medium: var(--dimension-32);
-  --dimension-chip-height-small: var(--dimension-28);
-  --spacing-chip-padding-medium: var(--spacing-12);
-  --spacing-chip-padding-small: var(--spacing-10);
-  --dimension-chip-height-large: var(--dimension-36);
-  --spacing-chip-padding-large: var(--spacing-14);
-  --radius-badge-radius-small: var(--radius-4);
-  --radius-badge-radius-medium: var(--radius-6);
-  --radius-badge-radius-large: var(--radius-8);
-  --radius-menu-radius: var(--radius-12);
-  --dimension-tab-height: var(--dimension-48);
-  --radius-bottom-sheet-radius: var(--radius-12);
-  --radius-image-radius: var(--radius-12);
-  --radius-toast-radius: var(--radius-12);
-  --spacing-cta-padding-x: var(--spacing-20);
-  --radius-checkbox-radius: var(--radius-4);
-  --dimension-app-bar-height: var(--dimension-56);
-  --dimension-bottom-nav-height: var(--dimension-56);
-  --radius-dialog-radius: var(--radius-12);
-  --spacing-list-cell-padding-x: var(--spacing-20);
-  --radius-chat-input-radius: var(--radius-full);
-  --radius-fab-radius: var(--radius-12);
-  --radius-mini-toast-radius: var(--radius-8);
-  --color-primary-text: var(--brand-primary-text);
-  --color-secondary: var(--brand-secondary-normal);
-  --color-secondary-strong: var(--brand-secondary-strong);
-  --color-secondary-subtle: var(--brand-secondary-subtle);
-  --color-secondary-text: var(--brand-secondary-text);
-  --color-on-secondary: var(--color-white);
-  --color-accent: var(--brand-primary-normal);
-  --color-on-accent: var(--color-white);
-  --color-bg-page: var(--color-gray-50);
-  --radius-card-radius: var(--radius-12);
-  --color-control-on: var(--brand-primary-normal);
-  --color-on-control: var(--color-white);
-  --color-primary: var(--brand-primary-normal);
-  --color-primary-pressed: var(--brand-primary-pressed);
-  --color-on-primary: var(--color-white);
-  --dimension-bottom-nav-item-size: var(--dimension-56);
-  --radius-bottom-nav-radius: var(--radius-20);
-  --color-bubble: var(--color-gray-50);
-  --color-bubble-pressed: var(--color-gray-100);
-  --radius-chat-bubble-radius: var(--radius-12);
-  --radius-source-card-radius: var(--radius-12);
-  --color-ai-badge: var(--color-secondary-300);
-  --color-on-ai-badge: var(--color-gray-900);
-  --radius-chat-input-radius-multiline: var(--radius-24);
-  --radius-chat-input-send-radius: var(--radius-full);
-  --color-divider: var(--color-gray-100);
   --shadow-normal-xsmall: 0px 1px 2px -1px #1717171A;
   --shadow-normal-small: 0px 2px 4px -2px #1717170F, 0px 4px 6px -1px #1717170F;
   --shadow-normal-medium: 0px 4px 6px -2px #17171712, 0px 10px 15px -3px #17171712;
@@ -203,9 +110,7 @@
   --drop-shadow-xlarge: 0px 10px 5px #1717170D, 0px 24px 14px #1717170F;
   --shadow-spread-small: 0px 0px 60px 0px #1717171A;
   --shadow-spread-medium: 0px 15px 75px 0px #17171729;
-  --shadow-glass-medium: 0px 4px 22.600000381469727px 0px #7979791A, 0px 3px 20px -3px #EDEDED;
-  --blur-glass-medium: 12px;
-  --shadow-glass-clear: 0px 4px 6px -2px #17171712, 0px 10px 15px -3px #17171712;
+  --shadow-glass-clear: 0px 4px 20px -2px #17171712, 0px 0px 50px -3px #17171712;
   --blur-glass-clear: 5px;
 }
 
@@ -229,6 +134,22 @@
 }
 
 :root {
+  --semantic-foreground-positive-primary: #00BF40;
+  --semantic-foreground-cautionary-primary: #FF9200;
+  --semantic-foreground-negative-primary: #FF4242;
+  --semantic-foreground-negative-strong: #E52222;
+  --semantic-foreground-disable-primary: #37383C29;
+  --semantic-foreground-inactive-primary: var(--color-gray-400);
+  --semantic-surface-positive-primary: #00BF4014;
+  --semantic-surface-cautionary-primary: #FF920014;
+  --semantic-surface-negative-primary: #FF424214;
+  --semantic-surface-negative-strong: #FF42421F;
+  --semantic-surface-disable-primary: var(--color-gray-50);
+  --semantic-line-positive-primary: #00BF406E;
+  --semantic-line-cautionary-primary: #FF92006E;
+  --semantic-line-negative-primary: #FF42426E;
+  --semantic-line-negative-strong: #FF424285;
+  --semantic-line-negative-focus: #FF42421F;
   --opacity-0: 0%;
   --opacity-5: 5%;
   --opacity-8: 8%;
@@ -247,101 +168,6 @@
   --grid-gutter: 12px;
   --grid-margin-mobile: 20px;
   --grid-columns-mobile: 4;
-  --semantic-foreground-positive-primary: #00BF40;
-  --semantic-foreground-cautionary-primary: #FF9200;
-  --semantic-foreground-negative-primary: #FF4242;
-  --semantic-foreground-negative-strong: #E52222;
-  --semantic-foreground-disable-primary: #37383C29;
-  --semantic-foreground-inactive-primary: var(--color-gray-400);
-  --semantic-surface-positive-primary: #00BF4014;
-  --semantic-surface-cautionary-primary: #FF920014;
-  --semantic-surface-negative-primary: #FF424214;
-  --semantic-surface-negative-strong: #FF42421F;
-  --semantic-surface-disable-primary: var(--color-gray-50);
-  --semantic-line-positive-primary: #00BF406E;
-  --semantic-line-cautionary-primary: #FF92006E;
-  --semantic-line-negative-primary: #FF42426E;
-  --semantic-line-negative-strong: #FF424285;
-  --semantic-line-negative-focus: #FF42421F;
-  --brand-primary-normal: var(--color-primary-500);
-  --brand-primary-pressed: var(--color-primary-600);
-  --brand-primary-subtle: var(--color-primary-50);
-  --brand-secondary-normal: var(--color-secondary-500);
-  --brand-point-normal: var(--color-gray-800);
-  --brand-primary-text: var(--color-primary-500);
-  --brand-secondary-strong: var(--color-secondary-500);
-  --brand-secondary-subtle: var(--color-secondary-50);
-  --brand-secondary-text: var(--color-secondary-500);
-}
-
-/* Dark 모드 값 — 켜는 방식(시스템 설정 · 앱이 알려 주기)은 아직 정하지 않았다. 이 속성을 건 요소 안에서만 Dark 값이 된다 */
-[data-theme='dark'] {
-  --semantic-foreground-positive-primary: #1ED45A;
-  --semantic-foreground-cautionary-primary: #FFA938;
-  --semantic-foreground-negative-primary: #FF6363;
-  --semantic-foreground-negative-strong: #FF6363;
-  --semantic-foreground-disable-primary: #989BA229;
-  --semantic-foreground-inactive-primary: var(--color-gray-600);
-  --semantic-surface-positive-primary: #1ED45A14;
-  --semantic-surface-cautionary-primary: #FFA93814;
-  --semantic-surface-negative-primary: #FF636314;
-  --semantic-surface-negative-strong: #FF636338;
-  --semantic-surface-disable-primary: var(--color-gray-800);
-  --semantic-line-positive-primary: #1ED45A6E;
-  --semantic-line-cautionary-primary: #FFA9386E;
-  --semantic-line-negative-primary: #FF63636E;
-  --semantic-line-negative-strong: #FF636385;
-  --semantic-line-negative-focus: #FF63631F;
-}
-
-/* On Brand 값 — 브랜드색 바탕 요소에 이 속성을 걸면 안의 컴포넌트 토큰이 바탕 위 값이 된다 */
-[data-tone='on-brand'] {
-  --color-action: #FFFFFF;
-  --color-action-pressed: #FFFFFFD9;
-  --color-on-action: var(--color-primary-500);
-  --color-text-strong: #FFFFFF;
-  --color-text-neutral: #FFFFFFD9;
-  --color-text-alternative: #FFFFFFB2;
-  --color-text-assistive: #FFFFFF80;
-  --color-bg: #FFFFFF29;
-  --color-fill-tonal: #FFFFFF29;
-  --color-fill-tonal-pressed: #FFFFFF3D;
-  --color-fill-pressed: #FFFFFF1F;
-  --color-border: #FFFFFF3D;
-  --color-border-strong: #FFFFFF66;
-  --color-disabled-fg: #FFFFFF66;
-  --color-disabled-bg: #FFFFFF1F;
-  --color-inactive: #FFFFFF80;
-  --radius-button-radius: var(--radius-full);
-  --radius-button-radius-small: var(--radius-full);
-  --radius-icon-button-radius: var(--radius-full);
-  --radius-icon-button-radius-small: var(--radius-full);
-  --radius-field-radius: var(--radius-16);
-  --radius-search-radius: var(--radius-full);
-  --radius-badge-radius-small: var(--radius-full);
-  --radius-badge-radius-medium: var(--radius-full);
-  --radius-badge-radius-large: var(--radius-full);
-  --radius-menu-radius: var(--radius-16);
-  --radius-bottom-sheet-radius: var(--radius-20);
-  --radius-image-radius: var(--radius-20);
-  --radius-toast-radius: var(--radius-16);
-  --radius-dialog-radius: var(--radius-20);
-  --radius-chat-input-radius: var(--radius-24);
-  --radius-fab-radius: var(--radius-full);
-  --radius-mini-toast-radius: var(--radius-full);
-  --color-accent: #FFFFFF;
-  --color-on-accent: var(--color-primary-500);
-  --radius-card-radius: var(--radius-20);
-  --color-control-on: #FFFFFF;
-  --color-on-control: var(--color-primary-500);
-  --color-primary: #FFFFFF;
-  --color-primary-pressed: #FFFFFFD9;
-  --color-on-primary: var(--color-primary-500);
-  --color-bubble: #FFFFFF;
-  --color-bubble-pressed: #FFFFFF;
-  --color-ai-badge: #FFFFFF;
-  --color-on-ai-badge: #FFFFFF;
-  --color-divider: #FFFFFF;
 }
 
 @utility size-dimension-* {
@@ -361,11 +187,11 @@
   border-width: --value(--border-width-*);
 }
 
-@utility typo-display-1-regular {
+@utility typo-display-1-bold {
   font-size: 56px;
   line-height: 72px;
   letter-spacing: -0.0319em;
-  font-weight: 400;
+  font-weight: 700;
 }
 
 @utility typo-display-1-medium {
@@ -375,25 +201,11 @@
   font-weight: 500;
 }
 
-@utility typo-display-1-bold {
+@utility typo-display-1-regular {
   font-size: 56px;
   line-height: 72px;
   letter-spacing: -0.0319em;
-  font-weight: 700;
-}
-
-@utility typo-display-2-regular {
-  font-size: 40px;
-  line-height: 52px;
-  letter-spacing: -0.0282em;
   font-weight: 400;
-}
-
-@utility typo-display-2-medium {
-  font-size: 40px;
-  line-height: 52px;
-  letter-spacing: -0.0282em;
-  font-weight: 500;
 }
 
 @utility typo-display-2-bold {
@@ -403,18 +215,18 @@
   font-weight: 700;
 }
 
-@utility typo-display-3-regular {
-  font-size: 36px;
-  line-height: 48px;
-  letter-spacing: -0.027em;
-  font-weight: 400;
+@utility typo-display-2-medium {
+  font-size: 40px;
+  line-height: 52px;
+  letter-spacing: -0.0282em;
+  font-weight: 500;
 }
 
-@utility typo-display-3-medium {
-  font-size: 36px;
-  line-height: 48px;
-  letter-spacing: -0.027em;
-  font-weight: 500;
+@utility typo-display-2-regular {
+  font-size: 40px;
+  line-height: 52px;
+  letter-spacing: -0.0282em;
+  font-weight: 400;
 }
 
 @utility typo-display-3-bold {
@@ -424,18 +236,18 @@
   font-weight: 700;
 }
 
-@utility typo-title-1-regular {
-  font-size: 32px;
-  line-height: 44px;
-  letter-spacing: -0.0253em;
-  font-weight: 400;
+@utility typo-display-3-medium {
+  font-size: 36px;
+  line-height: 48px;
+  letter-spacing: -0.027em;
+  font-weight: 500;
 }
 
-@utility typo-title-1-medium {
-  font-size: 32px;
-  line-height: 44px;
-  letter-spacing: -0.0253em;
-  font-weight: 500;
+@utility typo-display-3-regular {
+  font-size: 36px;
+  line-height: 48px;
+  letter-spacing: -0.027em;
+  font-weight: 400;
 }
 
 @utility typo-title-1-bold {
@@ -445,18 +257,18 @@
   font-weight: 700;
 }
 
-@utility typo-title-2-regular {
-  font-size: 28px;
-  line-height: 38px;
-  letter-spacing: -0.0236em;
-  font-weight: 400;
+@utility typo-title-1-medium {
+  font-size: 32px;
+  line-height: 44px;
+  letter-spacing: -0.0253em;
+  font-weight: 500;
 }
 
-@utility typo-title-2-medium {
-  font-size: 28px;
-  line-height: 38px;
-  letter-spacing: -0.0236em;
-  font-weight: 500;
+@utility typo-title-1-regular {
+  font-size: 32px;
+  line-height: 44px;
+  letter-spacing: -0.0253em;
+  font-weight: 400;
 }
 
 @utility typo-title-2-bold {
@@ -466,18 +278,18 @@
   font-weight: 700;
 }
 
-@utility typo-title-3-regular {
-  font-size: 24px;
-  line-height: 32px;
-  letter-spacing: -0.023em;
-  font-weight: 400;
+@utility typo-title-2-medium {
+  font-size: 28px;
+  line-height: 38px;
+  letter-spacing: -0.0236em;
+  font-weight: 500;
 }
 
-@utility typo-title-3-medium {
-  font-size: 24px;
-  line-height: 32px;
-  letter-spacing: -0.023em;
-  font-weight: 500;
+@utility typo-title-2-regular {
+  font-size: 28px;
+  line-height: 38px;
+  letter-spacing: -0.0236em;
+  font-weight: 400;
 }
 
 @utility typo-title-3-bold {
@@ -487,18 +299,18 @@
   font-weight: 700;
 }
 
-@utility typo-heading-1-regular {
-  font-size: 22px;
-  line-height: 30px;
-  letter-spacing: -0.0194em;
-  font-weight: 400;
+@utility typo-title-3-medium {
+  font-size: 24px;
+  line-height: 32px;
+  letter-spacing: -0.023em;
+  font-weight: 500;
 }
 
-@utility typo-heading-1-medium {
-  font-size: 22px;
-  line-height: 30px;
-  letter-spacing: -0.0194em;
-  font-weight: 500;
+@utility typo-title-3-regular {
+  font-size: 24px;
+  line-height: 32px;
+  letter-spacing: -0.023em;
+  font-weight: 400;
 }
 
 @utility typo-heading-1-bold {
@@ -508,18 +320,18 @@
   font-weight: 600;
 }
 
-@utility typo-heading-2-regular {
-  font-size: 20px;
-  line-height: 28px;
-  letter-spacing: -0.012em;
-  font-weight: 400;
+@utility typo-heading-1-medium {
+  font-size: 22px;
+  line-height: 30px;
+  letter-spacing: -0.0194em;
+  font-weight: 500;
 }
 
-@utility typo-heading-2-medium {
-  font-size: 20px;
-  line-height: 28px;
-  letter-spacing: -0.012em;
-  font-weight: 500;
+@utility typo-heading-1-regular {
+  font-size: 22px;
+  line-height: 30px;
+  letter-spacing: -0.0194em;
+  font-weight: 400;
 }
 
 @utility typo-heading-2-bold {
@@ -529,18 +341,18 @@
   font-weight: 600;
 }
 
-@utility typo-headline-1-regular {
-  font-size: 18px;
-  line-height: 26px;
-  letter-spacing: -0.002em;
-  font-weight: 400;
+@utility typo-heading-2-medium {
+  font-size: 20px;
+  line-height: 28px;
+  letter-spacing: -0.012em;
+  font-weight: 500;
 }
 
-@utility typo-headline-1-medium {
-  font-size: 18px;
-  line-height: 26px;
-  letter-spacing: -0.002em;
-  font-weight: 500;
+@utility typo-heading-2-regular {
+  font-size: 20px;
+  line-height: 28px;
+  letter-spacing: -0.012em;
+  font-weight: 400;
 }
 
 @utility typo-headline-1-bold {
@@ -550,18 +362,18 @@
   font-weight: 600;
 }
 
-@utility typo-headline-2-regular {
-  font-size: 17px;
-  line-height: 24px;
-  letter-spacing: 0em;
-  font-weight: 400;
+@utility typo-headline-1-medium {
+  font-size: 18px;
+  line-height: 26px;
+  letter-spacing: -0.002em;
+  font-weight: 500;
 }
 
-@utility typo-headline-2-medium {
-  font-size: 17px;
-  line-height: 24px;
-  letter-spacing: 0em;
-  font-weight: 500;
+@utility typo-headline-1-regular {
+  font-size: 18px;
+  line-height: 26px;
+  letter-spacing: -0.002em;
+  font-weight: 400;
 }
 
 @utility typo-headline-2-bold {
@@ -571,18 +383,18 @@
   font-weight: 600;
 }
 
-@utility typo-body-1-normal-regular {
-  font-size: 16px;
+@utility typo-headline-2-medium {
+  font-size: 17px;
   line-height: 24px;
-  letter-spacing: 0.0057em;
-  font-weight: 400;
+  letter-spacing: 0em;
+  font-weight: 500;
 }
 
-@utility typo-body-1-normal-medium {
-  font-size: 16px;
+@utility typo-headline-2-regular {
+  font-size: 17px;
   line-height: 24px;
-  letter-spacing: 0.0057em;
-  font-weight: 500;
+  letter-spacing: 0em;
+  font-weight: 400;
 }
 
 @utility typo-body-1-normal-bold {
@@ -592,18 +404,18 @@
   font-weight: 600;
 }
 
-@utility typo-body-1-reading-regular {
+@utility typo-body-1-normal-medium {
   font-size: 16px;
-  line-height: 26px;
-  letter-spacing: 0.0057em;
-  font-weight: 400;
-}
-
-@utility typo-body-1-reading-medium {
-  font-size: 16px;
-  line-height: 26px;
+  line-height: 24px;
   letter-spacing: 0.0057em;
   font-weight: 500;
+}
+
+@utility typo-body-1-normal-regular {
+  font-size: 16px;
+  line-height: 24px;
+  letter-spacing: 0.0057em;
+  font-weight: 400;
 }
 
 @utility typo-body-1-reading-bold {
@@ -613,18 +425,18 @@
   font-weight: 600;
 }
 
-@utility typo-body-2-normal-regular {
-  font-size: 15px;
-  line-height: 22px;
-  letter-spacing: 0.0096em;
-  font-weight: 400;
+@utility typo-body-1-reading-medium {
+  font-size: 16px;
+  line-height: 26px;
+  letter-spacing: 0.0057em;
+  font-weight: 500;
 }
 
-@utility typo-body-2-normal-medium {
-  font-size: 15px;
-  line-height: 22px;
-  letter-spacing: 0.0096em;
-  font-weight: 500;
+@utility typo-body-1-reading-regular {
+  font-size: 16px;
+  line-height: 26px;
+  letter-spacing: 0.0057em;
+  font-weight: 400;
 }
 
 @utility typo-body-2-normal-bold {
@@ -634,18 +446,18 @@
   font-weight: 600;
 }
 
-@utility typo-body-2-reading-regular {
+@utility typo-body-2-normal-medium {
   font-size: 15px;
-  line-height: 24px;
-  letter-spacing: 0.0096em;
-  font-weight: 400;
-}
-
-@utility typo-body-2-reading-medium {
-  font-size: 15px;
-  line-height: 24px;
+  line-height: 22px;
   letter-spacing: 0.0096em;
   font-weight: 500;
+}
+
+@utility typo-body-2-normal-regular {
+  font-size: 15px;
+  line-height: 22px;
+  letter-spacing: 0.0096em;
+  font-weight: 400;
 }
 
 @utility typo-body-2-reading-bold {
@@ -655,18 +467,18 @@
   font-weight: 600;
 }
 
-@utility typo-label-1-normal-regular {
-  font-size: 14px;
-  line-height: 20px;
-  letter-spacing: 0.0145em;
-  font-weight: 400;
+@utility typo-body-2-reading-medium {
+  font-size: 15px;
+  line-height: 24px;
+  letter-spacing: 0.0096em;
+  font-weight: 500;
 }
 
-@utility typo-label-1-normal-medium {
-  font-size: 14px;
-  line-height: 20px;
-  letter-spacing: 0.0145em;
-  font-weight: 500;
+@utility typo-body-2-reading-regular {
+  font-size: 15px;
+  line-height: 24px;
+  letter-spacing: 0.0096em;
+  font-weight: 400;
 }
 
 @utility typo-label-1-normal-bold {
@@ -676,18 +488,18 @@
   font-weight: 600;
 }
 
-@utility typo-label-1-reading-regular {
+@utility typo-label-1-normal-medium {
   font-size: 14px;
-  line-height: 22px;
-  letter-spacing: 0.0145em;
-  font-weight: 400;
-}
-
-@utility typo-label-1-reading-medium {
-  font-size: 14px;
-  line-height: 22px;
+  line-height: 20px;
   letter-spacing: 0.0145em;
   font-weight: 500;
+}
+
+@utility typo-label-1-normal-regular {
+  font-size: 14px;
+  line-height: 20px;
+  letter-spacing: 0.0145em;
+  font-weight: 400;
 }
 
 @utility typo-label-1-reading-bold {
@@ -697,18 +509,18 @@
   font-weight: 600;
 }
 
-@utility typo-label-2-regular {
-  font-size: 13px;
-  line-height: 18px;
-  letter-spacing: 0.0194em;
-  font-weight: 400;
+@utility typo-label-1-reading-medium {
+  font-size: 14px;
+  line-height: 22px;
+  letter-spacing: 0.0145em;
+  font-weight: 500;
 }
 
-@utility typo-label-2-medium {
-  font-size: 13px;
-  line-height: 18px;
-  letter-spacing: 0.0194em;
-  font-weight: 500;
+@utility typo-label-1-reading-regular {
+  font-size: 14px;
+  line-height: 22px;
+  letter-spacing: 0.0145em;
+  font-weight: 400;
 }
 
 @utility typo-label-2-bold {
@@ -718,18 +530,18 @@
   font-weight: 600;
 }
 
-@utility typo-caption-1-regular {
-  font-size: 12px;
-  line-height: 16px;
-  letter-spacing: 0.0252em;
-  font-weight: 400;
+@utility typo-label-2-medium {
+  font-size: 13px;
+  line-height: 18px;
+  letter-spacing: 0.0194em;
+  font-weight: 500;
 }
 
-@utility typo-caption-1-medium {
-  font-size: 12px;
-  line-height: 16px;
-  letter-spacing: 0.0252em;
-  font-weight: 500;
+@utility typo-label-2-regular {
+  font-size: 13px;
+  line-height: 18px;
+  letter-spacing: 0.0194em;
+  font-weight: 400;
 }
 
 @utility typo-caption-1-bold {
@@ -739,11 +551,25 @@
   font-weight: 600;
 }
 
-@utility typo-caption-2-regular {
+@utility typo-caption-1-medium {
+  font-size: 12px;
+  line-height: 16px;
+  letter-spacing: 0.0252em;
+  font-weight: 500;
+}
+
+@utility typo-caption-1-regular {
+  font-size: 12px;
+  line-height: 16px;
+  letter-spacing: 0.0252em;
+  font-weight: 400;
+}
+
+@utility typo-caption-2-bold {
   font-size: 11px;
   line-height: 14px;
   letter-spacing: 0.0311em;
-  font-weight: 400;
+  font-weight: 600;
 }
 
 @utility typo-caption-2-medium {
@@ -753,9 +579,9 @@
   font-weight: 500;
 }
 
-@utility typo-caption-2-bold {
+@utility typo-caption-2-regular {
   font-size: 11px;
   line-height: 14px;
   letter-spacing: 0.0311em;
-  font-weight: 600;
+  font-weight: 400;
 }

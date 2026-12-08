@@ -198,6 +198,51 @@ describe('buildTokensCss', () => {
     );
   });
 
+  it('1팀 파일 모양(모드 하나 · 웹 이름이 변수 이름 그대로)이면 Dark 블록 없이 의미 색 · 테두리 두께 이름을 만든다', () => {
+    const [color, , status] = tokens().collections;
+    const css = buildTokensCss(
+      tokens({
+        collections: [
+          color,
+          {
+            name: 'Scale',
+            modes: ['Value'],
+            defaultMode: 'Value',
+            variables: [
+              {
+                name: 'field/border',
+                type: 'FLOAT',
+                values: { Value: 1 },
+                scopes: ['STROKE_FLOAT'],
+              },
+            ],
+          },
+          {
+            ...status,
+            modes: ['Light'],
+            variables: [
+              {
+                name: 'foreground/inactive/primary',
+                type: 'COLOR',
+                values: { Light: { alias: 'Color:gray/400' } },
+                codeSyntax: { WEB: 'foreground/inactive/primary' },
+              },
+            ],
+          },
+        ],
+      }),
+    );
+
+    expect(css).not.toContain("[data-theme='dark']");
+    expect(css).not.toContain("[data-tone='on-brand']");
+    expect(css).toContain(
+      '--color-foreground-inactive-primary: var(--semantic-foreground-inactive-primary);',
+    );
+    expect(css).toMatch(
+      /@theme static \{[^}]*--border-width-field-border: 1px;/,
+    );
+  });
+
   it('글자 스타일은 실제 굵기(SemiBold → 600)와 em 자간으로 클래스 하나가 된다', () => {
     expect(buildTokensCss(tokens())).toContain(
       [

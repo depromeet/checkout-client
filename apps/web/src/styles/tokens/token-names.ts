@@ -71,12 +71,23 @@ export function groupOf(name: string) {
 /**
  * 웹 이름이 비어 있을 때 컬렉션별로 이름 앞에 붙이는 말.
  * 원색은 Tailwind 색 이름공간(`--color-*`)에 들어가야 `bg-primary-500` 같은 클래스가 생긴다 — 웹 이름이 있는 `gray/50` 도 `--color-gray-50` 이다
- * 브랜드 색 별칭은 `:root` 의 `--brand-*` 로만 둔다
+ * 브랜드 색 별칭은 `:root` 의 `--brand-*` 로만 둔다. 의미 색은 `--semantic-*`(1팀 파일은 웹 이름을 변수 이름 그대로 `foreground/…` 로 적는다)
  */
 const FALLBACK_PREFIXES: Record<string, string> = {
   [COLOR_COLLECTION]: '--color-',
   [BRAND_COLLECTION]: '--brand-',
+  [SEMANTIC_COLLECTION]: SEMANTIC_PREFIX,
 };
+
+/** 기본 변수 중 테두리 두께(쓰임 범위 STROKE_FLOAT) — `field/border` → `--border-width-field-border` 라야 `border-width-*` 클래스가 생긴다 */
+const STROKE_SCOPE = 'STROKE_FLOAT';
+
+/** 테두리 두께 숫자인가 — Component 컬렉션이 없어진 뒤 기본 변수(Scale)에 들어온 `field/border` 같은 값 */
+export function isStrokeWidth(variable: FigmaVariable) {
+  return (
+    variable.type === 'FLOAT' && (variable.scopes ?? []).includes(STROKE_SCOPE)
+  );
+}
 
 /** On Brand 값이 0 이면 디자이너가 아직 안 채운 것으로 본다 — 숫자 토큰이 0 이 되면 컴포넌트가 사라지므로 Default 값을 그대로 쓴다 */
 export function isUnfilledOnBrand(variable: FigmaVariable) {
@@ -105,6 +116,7 @@ export function cssName(variable: FigmaVariable, collection: string) {
 /** 웹 이름이 없을 때 — Color `primary/500` → `--color-primary-500` · Brand `primary/normal` → `--brand-primary-normal` */
 function fallbackName(variable: FigmaVariable, collection: string) {
   if (collection === COMPONENT_COLLECTION) return componentName(variable);
+  if (isStrokeWidth(variable)) return `--border-width-${slug(variable.name)}`;
   return `${FALLBACK_PREFIXES[collection] ?? '--'}${slug(variable.name)}`;
 }
 
