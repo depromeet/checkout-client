@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 
 import { matchMutation, useQueryClient } from '@tanstack/react-query';
 
+import { Toast } from '@/components/toast/Toast';
 import { COLLECTION_BOOKMARK_MUTATION_KEY } from '@/features/collection/collection-queries';
 
 const TOAST_DURATION_MS = 3000;
@@ -59,12 +60,7 @@ export function CollectionBookmarkToast() {
   return failure === null ? null : (
     // ⚠️ C-56 예외: 북마크 변경 실패 토스트의 하단 여백(51px).
     <div className="pointer-events-none fixed inset-x-0 bottom-[51px] z-10 mx-auto max-w-md px-20">
-      <p
-        role="status"
-        className="rounded-toast-radius bg-action px-16 py-12 typo-body-2-normal-medium text-on-action shadow-normal-medium"
-      >
-        {failure.message}
-      </p>
+      <Toast variant="text">{failure.message}</Toast>
     </div>
   );
 }
