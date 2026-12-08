@@ -4,6 +4,9 @@ export const ROUTES = {
   home: '/',
   chat: '/chat',
   collection: '/collection',
+  collectionAll: '/collection/all',
+  collectionUnconfirmed: '/collection/unconfirmed',
+  collectionBookmarked: '/collection/bookmarked',
   import: '/import',
   login: '/login',
   // 첫 로그인 뒤 가입 동의 — 스플래시 · 온보딩은 시안이 비어 경로를 두지 않는다

@@ -102,8 +102,12 @@ export const collectionQueries = {
 };
 
 /** 뮤테이션 키 — 같은 저장물의 북마크 요청을 뮤테이션 캐시에서 찾는다. 앞부분은 팩토리 키 (C-23) */
+export const COLLECTION_BOOKMARK_MUTATION_KEY = [
+  ...collectionQueries.all,
+  'bookmark',
+] as const;
 const bookmarkMutationKey = (itemId: number) =>
-  [...collectionQueries.all, 'bookmark', itemId] as const;
+  [...COLLECTION_BOOKMARK_MUTATION_KEY, itemId] as const;
 
 // ── 캐시 고치기 ───────────────────────────────────────
 // 무엇으로 바꿀지는 `utils.ts` 의 순수 함수가 정하고, 여기서는 캐시에 잇기만 한다 (C-44)
@@ -190,7 +194,7 @@ function bookmarkRequests(
 /**
  * S-5 북마크 켜기(`true`) · 끄기(`false`). 누르는 순간 화면이 바뀌고, 실패하면 되돌린다.
  * 연달아 눌렀을 때 언제 무엇으로 되돌릴지는 `nextBookmarkAction` 이 정한다.
- * 실패 토스트("북마크하지 못했어요." / "북마크를 해제하지 못했어요.")는 화면이 `onError` 로 띄운다.
+ * 화면은 뮤테이션 캐시에서 저장물별 마지막 실패를 확인해 토스트를 띄운다.
  *
  * 북마크 목록은 이 저장물의 마지막 결과를 받은 뒤 한 번 고친다 — 최종이 꺼짐이면 그 카드를 빼고
  * (디자인 · 서버 논의 12/7), 켜짐이면 어디에 끼울지 웹이 알 수 없어 다시 받는다.
