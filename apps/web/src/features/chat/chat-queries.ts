@@ -78,6 +78,9 @@ export const chatQueries = {
         const [oldest] = page.messages;
         return page.hasMore && oldest !== undefined ? oldest.id : null;
       },
+      // 저장물이 0개 → 있음으로 바뀌는 일은 다른 탭(가져오기)에서 일어난다 — 앱 기본 1분을 따르면 첫 링크를 담고 돌아와도
+      // 0개 화면과 꺼진 보내기가 남는다(CHAT-05). 탭에 들어올 때마다 서버 값으로 맞춘다. 받는 동안은 받아 둔 대화를 그대로 보인다
+      staleTime: 0,
     }),
   /**
    * C-3 답변 하나 다시 불러오기. 만드는 중인 답변의 id 를 넘기면 끝날 때까지 다시 부른다.

@@ -1,0 +1,472 @@
+// 잡으려는 실패: 채팅 화면이 상태(첫 진입 · 0개 · 만드는 중 · 답변 · 실패 두 가지 · 보내지 못한 질문 · 정리 중)마다
+// 시안과 다른 것을 그리거나, 버튼(보내기 · 다시 시도하기 · ⋯ 메뉴 · 새 대화)이 막혀야 할 때 열리고 열려야 할 때 막히는 것.
+// 대화는 캐시에 심고 뮤테이션 훅만 흉내 낸다 (C-44). 진짜 서버로 못 만드는 상태(실패 · 0개 등)를 여기서 본다
+import { QueryClientProvider } from '@tanstack/react-query';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type {
+  ChatMessage,
+  Reference,
+} from '@/features/chat/api/chat-message.schema';
+import {
+  type CurrentChatPage,
+  getCurrentChatSchema,
+} from '@/features/chat/api/get-current-chat.schema';
+import { CHAT_COPY } from '@/features/chat/chat-copy';
+import {
+  chatQueries,
+  QuestionNotSentError,
+} from '@/features/chat/chat-queries';
+import { ChatScreen } from '@/features/chat/components/ChatScreen';
+import { AI_REAGREE_COPY } from '@/features/consent/consent-copy';
+import { myInfoSchema } from '@/features/member/api/get-my-info.schema';
+import { memberQueries } from '@/features/member/member-queries';
+import { ApiError } from '@/lib/api/api-error';
+import { makeQueryClient } from '@/lib/query/get-query-client';
+
+// 뮤테이션은 "불렀나"와 상태에 따른 그리기만 본다 — 훅마다 이 테스트가 정한 상태를 돌려준다
+const { mutations, mutationDouble } = vi.hoisted(() => {
+  const noError: Error | null = null;
+  const double = (
+    overrides: Partial<{ isError: boolean; error: Error | null }> = {},
+  ) => ({
+    mutate: vi.fn(),
+    reset: vi.fn(),
+    isPending: false,
+    isError: false,
+    error: noError,
+    ...overrides,
+  });
+  return {
+    mutationDouble: double,
+    mutations: {
+      send: double(),
+      retry: double(),
+      newChat: double(),
+      openOriginal: double(),
+    },
+  };
+});
+
+vi.mock('@/features/chat/chat-queries', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useSendQuestion: () => mutations.send,
+  useRetryAnswer: () => mutations.retry,
+  useStartNewChat: () => mutations.newChat,
+  useOpenOriginal: () => mutations.openOriginal,
+}));
+
+// 만드는 중 답변은 떠 있는 동안 다시 부른다(C-3) — 다시 부르기 흐름은 진짜 서버로 보고, 여기서는 응답 없이 멈춰 둔다.
+// 대화는 들어올 때마다 다시 받는다(staleTime 0) — 심어 둔 대화를 그대로 보도록 응답 없이 멈춰 둔다
+vi.mock('@/features/chat/chat-api', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  getMessage: () => new Promise(() => {}),
+  getCurrentChat: () => new Promise(() => {}),
+}));
+
+type SavedReference = Extract<Reference, { deleted: false }>;
+
+function buildMessage(overrides: Partial<ChatMessage> = {}): ChatMessage {
+  return {
+    id: 2,
+    role: 'ASSISTANT',
+    status: 'DONE',
+    content: '**찾았어요.**',
+    failCode: null,
+    retryable: false,
+    createdAt: '2026-12-12T03:00:10Z',
+    references: [],
+    ...overrides,
+  };
+}
+
+function buildReference(
+  overrides: Partial<SavedReference> = {},
+): SavedReference {
+  return {
+    savedItemId: 55,
+    deleted: false,
+    title: '노션 회의록 템플릿',
+    savedAt: '2026-11-20T01:00:00Z',
+    originalUrl: 'https://example.com/notion',
+    cited: true,
+    memoOnly: false,
+    ...overrides,
+  };
+}
+
+const question = buildMessage({
+  id: 1,
+  role: 'USER',
+  content: '회의록 템플릿',
+});
+
+const LATEST: CurrentChatPage = {
+  chatId: 7,
+  hasSavedItems: true,
+  hasProcessingItems: false,
+  dailyLimit: { used: 5, limit: 30, resetAt: '2026-12-12T15:00:00Z' },
+  messages: [],
+  hasMore: false,
+};
+
+const ME = myInfoSchema.parse({
+  memberId: 1,
+  nickname: '현영',
+  loginProvider: 'KAKAO',
+  email: null,
+  joinedAt: '2026-11-20T01:00:00Z',
+  termsAgreementRequired: false,
+  aiTransferAgreed: true,
+});
+
+function renderScreen({
+  messages = [],
+  latest = {},
+  me = {},
+}: {
+  messages?: ChatMessage[];
+  latest?: Partial<CurrentChatPage>;
+  me?: Partial<typeof ME>;
+} = {}) {
+  const queryClient = makeQueryClient();
+  // 서버 응답과 같은 모양인지 스키마로 확인하고 심는다 (C-45)
+  queryClient.setQueryData(chatQueries.current().queryKey, {
+    pages: [getCurrentChatSchema.parse({ ...LATEST, ...latest, messages })],
+    pageParams: [null],
+  });
+  queryClient.setQueryData(memberQueries.me().queryKey, { ...ME, ...me });
+  render(
+    <QueryClientProvider client={queryClient}>
+      <ChatScreen />
+    </QueryClientProvider>,
+  );
+  return { user: userEvent.setup() };
+}
+
+const input = () =>
+  screen.getByRole('textbox', { name: CHAT_COPY.placeholder });
+const sendButton = () =>
+  screen.getByRole('button', { name: CHAT_COPY.sendLabel });
+
+beforeEach(() => {
+  mutations.send = mutationDouble();
+  mutations.retry = mutationDouble();
+  mutations.newChat = mutationDouble();
+  mutations.openOriginal = mutationDouble();
+  // jsdom 은 dialog 의 showModal · close 가 없다 — open 속성만 바꾸는 흉내로 채운다
+  HTMLDialogElement.prototype.showModal = vi.fn(function (
+    this: HTMLDialogElement,
+  ) {
+    this.open = true;
+  });
+  HTMLDialogElement.prototype.close = vi.fn(function (this: HTMLDialogElement) {
+    this.open = false;
+  });
+});
+
+describe('첫 진입 (CHAT-05)', () => {
+  it('대화가 비었고 저장물이 있으면 인사하고, 보내면 쓴 질문을 넘긴다(앞뒤 공백은 보내기 훅이 뺀다)', async () => {
+    const { user } = renderScreen();
+    expect(
+      screen.getByText(`현영님 ${CHAT_COPY.greetingWelcome}`),
+    ).toBeInTheDocument();
+    expect(screen.getByText(CHAT_COPY.greetingAsk)).toBeInTheDocument();
+
+    await user.type(input(), '  회의록 템플릿  ');
+    await user.click(sendButton());
+    expect(mutations.send.mutate).toHaveBeenCalledWith(
+      '  회의록 템플릿  ',
+      expect.anything(),
+    );
+  });
+
+  it('서버가 막아 보내지 못하면 쓴 글을 입력창에 되돌린다', async () => {
+    mutations.send.mutate.mockImplementation(
+      // 실패는 요청이 끝난 뒤에 온다
+      (_: string, options: { onError: (error: unknown) => void }) =>
+        queueMicrotask(() =>
+          options.onError(
+            new ApiError({
+              kind: 'http',
+              message: '지금은 보낼 수 없어요.',
+              url: '/chats/current/messages',
+              status: 409,
+              code: 'ANSWER_GENERATING',
+            }),
+          ),
+        ),
+    );
+    const { user } = renderScreen();
+    await user.type(input(), '회의록 템플릿');
+    await user.click(sendButton());
+
+    await waitFor(() => expect(input()).toHaveValue('회의록 템플릿'));
+  });
+
+  it('저장물이 0개면 담기 안내와 [첫 링크 담기](링크 입력창을 붙이기 전이라 꺼짐)를 보이고 입력 · 보내기를 막는다', () => {
+    renderScreen({ latest: { hasSavedItems: false } });
+    expect(
+      screen.getByText(CHAT_COPY.noSavedItemsTitle[0]),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: CHAT_COPY.addFirstLink }),
+    ).toBeDisabled();
+    expect(input()).toBeDisabled();
+    expect(sendButton()).toBeDisabled();
+  });
+});
+
+describe('답변 (CHAT-02 · CHAT-06)', () => {
+  it('만드는 중이면 로딩 안내를 보이고 입력을 막는다', () => {
+    renderScreen({
+      messages: [question, buildMessage({ status: 'GENERATING', content: '' })],
+    });
+    expect(screen.getByText(CHAT_COPY.answerLoading)).toBeInTheDocument();
+    expect(input()).toBeDisabled();
+  });
+
+  it('답변에 쓴 것 먼저, 그 밖은 "관련자료" 아래 · 메모 뱃지 · 삭제 · 열 수 없는 주소는 링크가 아니다', () => {
+    renderScreen({
+      messages: [
+        question,
+        buildMessage({
+          references: [
+            buildReference({ savedItemId: 1, title: '쓴 것' }),
+            buildReference({ savedItemId: 2, title: '메모만', memoOnly: true }),
+            {
+              savedItemId: 3,
+              deleted: true,
+              title: null,
+              savedAt: '2026-11-20T01:00:00Z',
+              originalUrl: null,
+              cited: true,
+              memoOnly: false,
+            },
+            buildReference({
+              savedItemId: 4,
+              title: '위험한 주소',
+              originalUrl: 'javascript:alert(1)',
+            }),
+            buildReference({ savedItemId: 5, title: '관련만', cited: false }),
+          ],
+        }),
+      ],
+    });
+
+    const heading = screen.getByRole('heading', {
+      name: CHAT_COPY.relatedLabel,
+    });
+    const links = screen.getAllByRole('link');
+    expect(links.map((link) => link.textContent)).toEqual([
+      expect.stringContaining('쓴 것'),
+      expect.stringContaining('메모만'),
+      expect.stringContaining('관련만'),
+    ]);
+    // "관련자료" 글자는 답변에 쓴 것 뒤, 그 밖의 것 앞에 있다
+    const [, memoLink, relatedLink] = links;
+    if (memoLink === undefined || relatedLink === undefined)
+      throw new Error('관련 저장물 링크가 모자라다');
+    expect(
+      heading.compareDocumentPosition(relatedLink) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      heading.compareDocumentPosition(memoLink) &
+        Node.DOCUMENT_POSITION_PRECEDING,
+    ).toBeTruthy();
+    expect(memoLink).toHaveTextContent(CHAT_COPY.memoBadge);
+    expect(links[0]).toHaveAttribute('target', '_blank');
+    expect(links[0]).toHaveAttribute('rel', 'noopener noreferrer');
+    // 열 수 없는 주소 · 삭제된 저장물은 제목만 보이고, 주소 없는 <a> 로도 그리지 않는다
+    expect(screen.getByText('위험한 주소').closest('a')).toBeNull();
+    expect(screen.getByText(CHAT_COPY.deletedItem).closest('a')).toBeNull();
+  });
+
+  it('관련 저장물을 누르면 그 저장물의 원문 열기(S-4)를 부른다', async () => {
+    const { user } = renderScreen({
+      messages: [
+        question,
+        buildMessage({
+          references: [buildReference({ savedItemId: 9, title: '쓴 것' })],
+        }),
+      ],
+    });
+    const link = screen.getByRole('link', { name: /쓴 것/ });
+    // jsdom 은 새 탭 이동을 하지 못한다 — 이동만 막고 누른 일은 그대로 둔다
+    link.addEventListener('click', (event) => event.preventDefault());
+    await user.click(link);
+
+    expect(mutations.openOriginal.mutate).toHaveBeenCalledWith(9);
+  });
+
+  it('정리 중인 저장물이 있으면 마지막 답변 아래에 안내를 붙인다', () => {
+    renderScreen({
+      messages: [question, buildMessage()],
+      latest: { hasProcessingItems: true },
+    });
+    expect(screen.getByText(CHAT_COPY.processingNotice)).toBeInTheDocument();
+  });
+});
+
+describe('실패 (CHAT-06)', () => {
+  it('그 밖의 오류는 [다시 시도하기]로 그 답변을 다시 묻는다', async () => {
+    const { user } = renderScreen({
+      messages: [
+        question,
+        buildMessage({
+          status: 'FAILED',
+          failCode: 'ERROR',
+          retryable: true,
+          content: '',
+        }),
+      ],
+    });
+    expect(screen.getByText(CHAT_COPY.answerFailed)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: CHAT_COPY.retry }));
+    expect(mutations.retry.mutate).toHaveBeenCalledWith(2, expect.anything());
+  });
+
+  it('하루 사용량 초과는 안내만 보이고 [다시 시도하기]가 없다', () => {
+    renderScreen({
+      messages: [
+        question,
+        buildMessage({
+          status: 'FAILED',
+          failCode: 'LIMIT_EXCEEDED',
+          content: '',
+        }),
+      ],
+    });
+    expect(screen.getByText(CHAT_COPY.limitExceeded)).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: CHAT_COPY.retry }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('보내지 못한 질문은 실패 안내와 [다시 시도하기]로 같은 질문을 다시 보낸다', async () => {
+    mutations.send = mutationDouble({
+      isError: true,
+      error: new QuestionNotSentError('회의록 템플릿', new Error('끊김')),
+    });
+    const { user } = renderScreen();
+    expect(screen.getByText('회의록 템플릿')).toBeInTheDocument();
+    expect(screen.getByText(CHAT_COPY.answerFailed)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: CHAT_COPY.retry }));
+    expect(mutations.send.mutate).toHaveBeenCalledWith(
+      '회의록 템플릿',
+      expect.anything(),
+    );
+  });
+
+  it('결과를 대화에 그릴 수 없는 실패는 입력창 위 토스트로 알린다', () => {
+    mutations.retry = mutationDouble({ isError: true });
+    renderScreen();
+    expect(screen.getByText(CHAT_COPY.tryAgainLater)).toBeInTheDocument();
+  });
+});
+
+describe('⋯ 메뉴 (CHAT-07)', () => {
+  it('하루 질문 한도를 보이고, 확인 창을 거쳐 새 대화를 시작한다', async () => {
+    const { user } = renderScreen({ messages: [question, buildMessage()] });
+    await user.click(screen.getByRole('button', { name: CHAT_COPY.moreLabel }));
+    expect(screen.getByText('5/30')).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('menuitem', { name: CHAT_COPY.startNewChat }),
+    );
+    const dialog = screen.getByRole('dialog', {
+      name: CHAT_COPY.newChatConfirmTitle,
+    });
+    expect(mutations.newChat.mutate).not.toHaveBeenCalled();
+    await user.click(
+      within(dialog).getByRole('button', { name: CHAT_COPY.startNewChat }),
+    );
+    expect(mutations.newChat.mutate).toHaveBeenCalledOnce();
+  });
+
+  it('답변을 만드는 동안은 [새 대화 시작하기]가 꺼져 있다', async () => {
+    const { user } = renderScreen({
+      messages: [question, buildMessage({ status: 'GENERATING', content: '' })],
+    });
+    await user.click(screen.getByRole('button', { name: CHAT_COPY.moreLabel }));
+    expect(
+      screen.getByRole('menuitem', { name: CHAT_COPY.startNewChat }),
+    ).toBeDisabled();
+  });
+});
+
+describe('외부 AI 전송 동의 철회 (COMMON-03)', () => {
+  const failed = buildMessage({
+    status: 'FAILED',
+    failCode: 'ERROR',
+    retryable: true,
+    content: '',
+  });
+  const withdrawn = { aiTransferAgreed: false };
+
+  it('이전 대화는 보이고, 입력창은 꺼지며 위에 안내와 [다시 동의하기]가 있다', () => {
+    renderScreen({ messages: [question, buildMessage()], me: withdrawn });
+    expect(screen.getByText('찾았어요.')).toBeInTheDocument();
+    expect(
+      screen.getByText(CHAT_COPY.consentWithdrawnNotice),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('textbox', {
+        name: CHAT_COPY.consentWithdrawnPlaceholder,
+      }),
+    ).toBeDisabled();
+    expect(sendButton()).toBeDisabled();
+  });
+
+  it('[다시 동의하기]는 이 화면에서 다시 동의 창을 띄운다', async () => {
+    const { user } = renderScreen({ me: withdrawn });
+    await user.click(screen.getByRole('button', { name: CHAT_COPY.reagree }));
+    expect(
+      screen.getByRole('dialog', { name: AI_REAGREE_COPY.title }),
+    ).toBeInTheDocument();
+  });
+
+  it('[다시 시도하기]는 숨기지 않고, 누르면 다시 묻지 않고 안내 창 → [다시 동의하기]로 다시 동의 창', async () => {
+    const { user } = renderScreen({
+      messages: [question, failed],
+      me: withdrawn,
+    });
+    await user.click(screen.getByRole('button', { name: CHAT_COPY.retry }));
+    expect(mutations.retry.mutate).not.toHaveBeenCalled();
+
+    const dialog = screen.getByRole('dialog', {
+      name: CHAT_COPY.consentRequiredTitle,
+    });
+    await user.click(
+      within(dialog).getByRole('button', { name: CHAT_COPY.reagree }),
+    );
+    expect(
+      screen.getByRole('dialog', { name: AI_REAGREE_COPY.title }),
+    ).toBeInTheDocument();
+  });
+
+  const blocked = new ApiError({
+    kind: 'http',
+    url: '/api/v1/chats/current/messages/2/retry',
+    status: 403,
+    code: 'AUTH_TERMS_AGREEMENT_REQUIRED',
+    message: '동의가 필요해요.',
+  });
+
+  it('철회로 막힌 실패(403)는 토스트 대신 철회 안내가 알린다', () => {
+    mutations.retry = mutationDouble({ isError: true, error: blocked });
+    renderScreen({ me: withdrawn });
+    expect(screen.queryByText(CHAT_COPY.tryAgainLater)).not.toBeInTheDocument();
+  });
+
+  it('철회가 아닌데 같은 403(필수 약관 동의가 남음)이면 토스트를 띄운다', () => {
+    mutations.retry = mutationDouble({ isError: true, error: blocked });
+    renderScreen();
+    expect(screen.getByText(CHAT_COPY.tryAgainLater)).toBeInTheDocument();
+  });
+});

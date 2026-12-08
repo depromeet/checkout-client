@@ -1,0 +1,208 @@
+'use client';
+
+/**
+ * 챗봇 탭 채팅 방 — 대화를 불러와(C-1) 보내기 · 다시 묻기 · 새 대화를 잇는다 (서버 스펙 6절 "웹이 따르는 흐름").
+ * 불러오는 중 · 실패는 부르는 쪽의 QueryBoundary 가 맡는다 (C-17 · C-63).
+ * 결과를 아는 실패는 대화 안에 그리고(실패 답변 · 보내지 못한 질문), 그 밖의 실패는 입력창 위 토스트로 알린다 (C-25).
+ * 외부 AI 전송 동의를 철회했으면(내 정보 A-5) 이전 대화만 보이고 입력창은 꺼지며, 입력창 위 안내의 [다시 동의하기]는 이 화면에서 다시 동의 창을 띄운다.
+ * 막은 버튼([다시 시도하기])은 숨기지 않고 누르면 안내 창을 띄운다 (PRD COMMON-03, 서버 채팅 스펙 6절 "동의를 철회한 동안").
+ */
+import { useState } from 'react';
+
+import {
+  useQuery,
+  useQueryClient,
+  useSuspenseInfiniteQuery,
+  useSuspenseQuery,
+} from '@tanstack/react-query';
+
+import { Toast } from '@/components/toast/Toast';
+import { CHAT_COPY } from '@/features/chat/chat-copy';
+import {
+  chatQueries,
+  QuestionNotSentError,
+  useApplyPolledAnswer,
+  useRetryAnswer,
+  useSendQuestion,
+  useStartNewChat,
+} from '@/features/chat/chat-queries';
+import { ChatComposer } from '@/features/chat/components/ChatComposer';
+import { ChatMenu } from '@/features/chat/components/ChatMenu';
+import { ChatMessageList } from '@/features/chat/components/ChatMessageList';
+import { ChatWelcome } from '@/features/chat/components/ChatWelcome';
+import { ConsentRequiredDialog } from '@/features/chat/components/ConsentRequiredDialog';
+import { ConsentWithdrawnNotice } from '@/features/chat/components/ConsentWithdrawnNotice';
+import {
+  canSendQuestion,
+  canStartNewChat,
+  findGeneratingMessage,
+  isAiConsentWithdrawn,
+  isConsentRequiredError,
+  isUnknownOutcome,
+  shouldShowProcessingNotice,
+  toChatView,
+} from '@/features/chat/utils';
+import { AiReagreeDialog } from '@/features/consent/components/AiReagreeDialog';
+import { memberQueries } from '@/features/member/member-queries';
+
+type ConsentDialog = 'required' | 'reagree' | null;
+
+export function ChatScreen() {
+  const chat = useSuspenseInfiniteQuery({
+    ...chatQueries.current(),
+    select: toChatView,
+  });
+  const { latest, messages } = chat.data;
+  // 만드는 중인 답변이 있으면 끝날 때까지 다시 부르고 받은 답을 대화에 넣는다 — 둘은 같은 id 로 짝지어 부른다 (C-3)
+  const generating = findGeneratingMessage(messages);
+  const pollingId = generating === null ? null : generating.id;
+  useQuery(chatQueries.message(pollingId));
+  useApplyPolledAnswer(pollingId);
+  const sendQuestion = useSendQuestion();
+  const retryAnswer = useRetryAnswer();
+  const startNewChat = useStartNewChat();
+  const queryClient = useQueryClient();
+  const { data: me } = useSuspenseQuery(memberQueries.me());
+  const isConsentWithdrawn = isAiConsentWithdrawn(me);
+  const [consentDialog, setConsentDialog] = useState<ConsentDialog>(null);
+
+  const unsentQuestion =
+    sendQuestion.error instanceof QuestionNotSentError
+      ? sendQuestion.error.content
+      : null;
+  const isBusy =
+    sendQuestion.isPending || retryAnswer.isPending || startNewChat.isPending;
+  // 동의가 없어 막힌 실패(403)가 철회 때문이면(내 정보를 다시 받아 확인) 토스트 대신 철회 안내가 알린다. 필수 약관 동의가 남은 경우면 토스트를 그대로 띄운다
+  const isBlockedByWithdrawal =
+    isConsentWithdrawn &&
+    (isConsentRequiredError(sendQuestion.error) ||
+      isConsentRequiredError(retryAnswer.error));
+  const hasActionError =
+    !isBlockedByWithdrawal &&
+    ((sendQuestion.isError && unsentQuestion === null) ||
+      retryAnswer.isError ||
+      startNewChat.isError ||
+      chat.isFetchNextPageError);
+
+  // 새 동작을 시작하면 앞 동작의 실패 토스트는 내린다
+  const clearActionErrors = () => {
+    sendQuestion.reset();
+    retryAnswer.reset();
+    startNewChat.reset();
+  };
+
+  // 다른 기기에서 철회해 이 화면이 아직 모르면 서버가 403 으로 막는다 — 내 정보를 다시 받아 철회 화면으로 바꾼다
+  const refetchMeOnConsentBlock = (error: Error) => {
+    if (isConsentRequiredError(error))
+      void queryClient.invalidateQueries({
+        queryKey: memberQueries.me().queryKey,
+      });
+  };
+
+  // 철회 중이면 막은 버튼은 부르지 않고 안내 창을 띄운다
+  const blockIfWithdrawn = () => {
+    if (isConsentWithdrawn) setConsentDialog('required');
+    return isConsentWithdrawn;
+  };
+
+  // 서버가 막아 결과를 아는 실패면 쓴 글을 입력창에 되돌린다. 결과를 모르는 실패는 다시 보내면 질문이 두 번 생길 수 있어 되돌리지 않고,
+  // 저장 안 된 게 확인된 질문은 "보내지 못한 질문"으로 대화에 남는다
+  const handleSend = (question: string, restoreQuestion: () => void) => {
+    clearActionErrors();
+    sendQuestion.mutate(question, {
+      onError: (error) => {
+        refetchMeOnConsentBlock(error);
+        if (
+          !(error instanceof QuestionNotSentError) &&
+          !isUnknownOutcome(error)
+        )
+          restoreQuestion();
+      },
+    });
+  };
+
+  const handleResend = (question: string) => {
+    if (blockIfWithdrawn()) return;
+    clearActionErrors();
+    sendQuestion.mutate(question, { onError: refetchMeOnConsentBlock });
+  };
+
+  const handleRetry = (messageId: number) => {
+    if (blockIfWithdrawn()) return;
+    clearActionErrors();
+    retryAnswer.mutate(messageId, { onError: refetchMeOnConsentBlock });
+  };
+
+  // 다시 동의 창이 닫히면(동의했든 취소했든) 철회로 막혔던 실패는 지운다 — 동의한 뒤 남은 403 이 토스트로 뜨지 않게
+  const handleConsentDialogChange = (open: boolean) => {
+    if (open) return;
+    setConsentDialog(null);
+    if (isBlockedByWithdrawal) clearActionErrors();
+  };
+
+  const handleStartNewChat = () => {
+    clearActionErrors();
+    startNewChat.mutate();
+  };
+
+  return (
+    <div className="relative flex min-h-0 flex-[1_1_0px] flex-col bg-white">
+      {/* 시안 72 띠(3015:29594): 흰 80% → 투명 그라데이션 위에 ⋯ 버튼이 떠 있다(위아래 12 · 좌우 20). 대화가 그 밑으로 지나가 띠는 누르기를 막지 않는다 */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex justify-end bg-linear-to-b from-white/80 to-transparent px-20 py-12">
+        <ChatMenu
+          dailyLimit={latest.dailyLimit}
+          canStartNewChat={!isBusy && canStartNewChat(messages)}
+          onStartNewChat={handleStartNewChat}
+          className="pointer-events-auto relative"
+        />
+      </div>
+      <ChatMessageList
+        messages={messages}
+        showProcessingNotice={shouldShowProcessingNotice(latest, messages)}
+        unsentQuestion={unsentQuestion}
+        older={{
+          // 앞 메시지를 못 받았으면 맨 위가 보여도 다시 부르지 않는다 — 멈추지 않으면 실패와 재요청이 끝없이 이어진다. 실패는 토스트로 알린다
+          hasMore: chat.hasNextPage && !chat.isFetchNextPageError,
+          isFetching: chat.isFetchingNextPage,
+          onLoad: chat.fetchNextPage,
+        }}
+        onRetry={handleRetry}
+        // 보내지 못한 질문의 [다시 시도하기]는 같은 질문을 다시 보낸다
+        onResend={handleResend}
+        empty={<ChatWelcome hasSavedItems={latest.hasSavedItems} />}
+      />
+      {hasActionError && (
+        <Toast status="negative" className="mx-20">
+          {CHAT_COPY.tryAgainLater}
+        </Toast>
+      )}
+      <ChatComposer
+        disabled={
+          isBusy || isConsentWithdrawn || !canSendQuestion(latest, messages)
+        }
+        placeholder={
+          isConsentWithdrawn
+            ? CHAT_COPY.consentWithdrawnPlaceholder
+            : CHAT_COPY.placeholder
+        }
+        notice={
+          isConsentWithdrawn && (
+            <ConsentWithdrawnNotice
+              onReagree={() => setConsentDialog('reagree')}
+            />
+          )
+        }
+        onSend={handleSend}
+      />
+      <ConsentRequiredDialog
+        open={consentDialog === 'required'}
+        onOpenChange={handleConsentDialogChange}
+        onReagree={() => setConsentDialog('reagree')}
+      />
+      <AiReagreeDialog
+        open={consentDialog === 'reagree'}
+        onOpenChange={handleConsentDialogChange}
+      />
+    </div>
+  );
+}
