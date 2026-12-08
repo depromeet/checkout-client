@@ -2,13 +2,13 @@
 
 /**
  * 로그인 화면 — 시안 Wireframe 78번(COMMON-01), 임시 시안을 따른다(12/1 결정).
- * 메인카피 · 로고 자리는 시안 글자 · 빈칸 그대로 둔다(최종 카피 · 로고는 디자인이 전달하면 바꾼다).
- * 색 · 크기 중 시안 변수 값을 아직 받지 못한 것은 가까운 토큰으로 임시로 둔다 — 아래 `시안 값 받기 전` 주석.
+ * 위쪽 그래픽은 디자인 파트가 준 진입 모션 최종안(`LoginIntro`), 아래쪽 실패 문구 · 카카오 버튼은 임시 시안 그대로다.
  * 로그인된 채로 오면 이 화면까지 오지 않는다 — proxy 가 그리기 전에 돌아갈 곳으로 보낸다(`toProxyRedirect`).
  */
 import { useSearchParams } from 'next/navigation';
 
 import { KakaoLoginButton } from '@/features/auth/components/KakaoLoginButton';
+import { LoginIntro } from '@/features/auth/components/LoginIntro';
 import {
   LOGIN_ERROR_MESSAGES,
   toLoginErrorCode,
@@ -25,10 +25,8 @@ export function LoginPanel() {
 
   return (
     <main className="flex min-h-dvh flex-col bg-white">
-      <section className="flex flex-1 flex-col items-center justify-center gap-32">
-        {/* 로고 자리. 시안은 120px — 맞는 크기 토큰이 없어 시안 값 받기 전 가장 큰 간격 토큰(80)으로 둔다 */}
-        <div aria-hidden className="size-80 rounded-24 bg-gray-0" />
-        <h1 className="typo-title-3-bold text-gray-900">서비스 메인카피</h1>
+      <section className="flex flex-1 flex-col items-center justify-center">
+        <LoginIntro />
       </section>
 
       <div className="flex flex-col gap-14 px-20 pt-12 pb-48">

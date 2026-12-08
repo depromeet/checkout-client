@@ -29,3 +29,80 @@
     scrollbar-color: var(--color-scrollbar) transparent;
   }
 }
+
+/*
+  로그인 진입 모션 — 디자인 파트가 준 최종안의 키프레임 · 길이 · 이징을 그대로 옮긴 것(`LoginIntro`).
+  요소마다 다른 시작 시간과 좌표는 `features/auth/login-intro.ts` 표에 있다.
+*/
+@theme {
+  --animate-login-roof: login-drop-20 0.5s cubic-bezier(0.33, 1, 0.68, 1) both;
+  --animate-login-body: login-fade 0.4s cubic-bezier(0.33, 1, 0.68, 1) both;
+  --animate-login-shelf: login-wipe 0.45s cubic-bezier(0.65, 0, 0.35, 1) both;
+  --animate-login-fold: login-drop-14 0.45s cubic-bezier(0.25, 1, 0.5, 1) both;
+  --animate-login-card: login-pop 0.45s both;
+  --animate-login-logo: login-rise-10 0.6s cubic-bezier(0.25, 1, 0.5, 1) both;
+
+  @keyframes login-fade {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  @keyframes login-drop-20 {
+    from {
+      opacity: 0;
+      transform: translateY(-20px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes login-drop-14 {
+    from {
+      opacity: 0;
+      transform: translateY(-14px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes login-rise-10 {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes login-wipe {
+    from {
+      clip-path: inset(0 100% 0 0 round 4px);
+    }
+    to {
+      clip-path: inset(0 0 0 0 round 4px);
+    }
+  }
+  @keyframes login-pop {
+    0% {
+      transform: translateY(30px);
+      animation-timing-function: cubic-bezier(0.3, 0, 0.4, 1);
+    }
+    55% {
+      transform: translateY(-7px);
+      animation-timing-function: cubic-bezier(0.4, 0, 0.6, 1);
+    }
+    78% {
+      transform: translateY(2px);
+      animation-timing-function: cubic-bezier(0.4, 0, 0.6, 1);
+    }
+    100% {
+      transform: none;
+    }
+  }
+}
