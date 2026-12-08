@@ -1,7 +1,8 @@
 // 잡으려는 실패: 이미지를 다 받기 전에 모션이 시작돼 받는 대로 하나씩 보임,
-// 이미지 하나가 실패하면 모션이 끝내 시작되지 않음
+// 이미지 하나가 실패하면 모션이 끝내 시작되지 않음, 망이 느리면 그래픽 자리가 끝없이 빔,
+// 제한 시간을 넘긴 뒤 이미지가 다 오면 그제야 모션이 시작됨
 import { act, fireEvent, render } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { LoginIntro } from '@/features/auth/components/LoginIntro';
 
@@ -33,5 +34,39 @@ describe('LoginIntro', () => {
     loaded.forEach((image) => fireEvent.load(image));
 
     await expect.poll(() => scene.hasAttribute('data-ready')).toBe(true);
+  });
+
+  describe('3초 제한', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('3초 안에 이미지를 못 받으면 모션 없이 완성 화면을 보이고, 늦게 다 받아도 재생하지 않는다', async () => {
+      vi.useFakeTimers();
+      const { scene, images } = renderScene();
+
+      await act(() => vi.advanceTimersByTimeAsync(2_999));
+      expect(scene).not.toHaveAttribute('data-still');
+
+      await act(() => vi.advanceTimersByTimeAsync(1));
+      expect(scene).toHaveAttribute('data-still');
+
+      images.forEach((image) => fireEvent.load(image));
+      await act(() => vi.advanceTimersByTimeAsync(0));
+      expect(scene).not.toHaveAttribute('data-ready');
+    });
+
+    it('3초 안에 다 받으면 재생하고, 3초가 지나도 완성 화면으로 바꾸지 않는다', async () => {
+      vi.useFakeTimers();
+      const { scene, images } = renderScene();
+
+      images.forEach((image) => fireEvent.load(image));
+      await act(() => vi.advanceTimersByTimeAsync(0));
+      expect(scene).toHaveAttribute('data-ready');
+
+      await act(() => vi.advanceTimersByTimeAsync(3_000));
+      expect(scene).toHaveAttribute('data-ready');
+      expect(scene).not.toHaveAttribute('data-still');
+    });
   });
 });
