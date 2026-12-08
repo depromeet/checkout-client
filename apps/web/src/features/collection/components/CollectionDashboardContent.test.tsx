@@ -1,6 +1,6 @@
 // 잡으려는 실패: 저장물 개수와 진열 칸이 틀리거나, 현황 카드 · 이동 버튼이 다른 목록으로 가거나, 아직 없는 상세로 연결되는 것,
 // 썸네일을 불러오지 못한 칸이 빈 상자로 남는 것, 미확인 카드에 썸네일이 안 들어가거나 실패한 썸네일이 남는 것,
-// 진열대 + 칸이 가져오기 탭으로 가지 않는 것
+// 진열대 + 칸이 가져오기 탭으로 가지 않거나, 같은 이름 링크가 화면 낭독기에 여러 번 읽히는 것
 import { QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
@@ -100,17 +100,25 @@ describe('CollectionDashboardContent', () => {
     expect(screen.queryByText('관심사로 채워볼까요?')).not.toBeInTheDocument();
   });
 
-  it('저장물이 0개면 안내를 띄우고, 진열 4칸과 이동 버튼 모두 가져오기 탭으로 간다', () => {
+  it('저장물이 0개면 안내를 띄우고, 진열 4칸과 이동 버튼 모두 가져오기 탭으로 가되 화면 낭독기에는 첫 칸과 이동 버튼만 읽힌다', () => {
     renderContent(summary({}));
 
     expect(screen.getByText('관심사로 채워볼까요?')).toBeInTheDocument();
-    const shelfLinks = within(
-      screen.getByRole('region', { name: '최근 담아둔 정보' }),
-    ).getAllByRole('link', { name: '정보 가져오기' });
+    const shelf = screen.getByRole('region', { name: '최근 담아둔 정보' });
+    // 마우스 · 터치로는 + 칸 넷 모두 누를 수 있다 — 화면 낭독기에서 뺀 링크는 역할로 찾을 수 없어 요소로 센다
+    const shelfLinks = Array.from(shelf.querySelectorAll('a'));
     expect(shelfLinks).toHaveLength(4);
-    // 진열 4칸 + 아래 이동 버튼
+    for (const link of shelfLinks) {
+      expect(link).toHaveAttribute('href', ROUTES.import);
+    }
+    // 같은 이름 링크가 여러 번 들리지 않게 첫 칸 밖은 화면 낭독기 · Tab 순서에서 뺀다
+    for (const link of shelfLinks.slice(1)) {
+      expect(link).toHaveAttribute('aria-hidden', 'true');
+      expect(link).toHaveAttribute('tabindex', '-1');
+    }
+    // 첫 칸 + 아래 이동 버튼
     const links = screen.getAllByRole('link', { name: '정보 가져오기' });
-    expect(links).toHaveLength(5);
+    expect(links).toHaveLength(2);
     for (const link of links) {
       expect(link).toHaveAttribute('href', ROUTES.import);
     }

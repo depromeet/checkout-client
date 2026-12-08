@@ -272,33 +272,33 @@ describe('fillShelfSlots', () => {
       'filler',
     ]);
   });
-  it('저장물이 0개면 4칸 모두 + 를 붙인다', () => {
-    expect(fillShelfSlots([]).map(invitesAdd)).toEqual([
-      true,
-      true,
-      true,
-      true,
+  it('저장물이 0개면 4칸 모두 + 를 붙이고, 화면 낭독기로 닿는 링크는 첫 칸 하나다', () => {
+    expect(fillShelfSlots([]).map(addLink)).toEqual([
+      'link',
+      'pointerOnly',
+      'pointerOnly',
+      'pointerOnly',
     ]);
   });
 
   it('저장물이 있으면 다음에 채워질 빈 칸 하나에만 + 를 붙인다', () => {
-    expect(fillShelfSlots([card(7), card(6)]).map(invitesAdd)).toEqual([
-      false,
-      false,
-      true,
-      false,
+    expect(fillShelfSlots([card(7), card(6)]).map(addLink)).toEqual([
+      'none',
+      'none',
+      'link',
+      'none',
     ]);
   });
 
   it('저장물이 4개면 + 를 붙일 칸이 없다', () => {
     expect(
-      fillShelfSlots([card(4), card(3), card(2), card(1)]).map(invitesAdd),
-    ).toEqual([false, false, false, false]);
+      fillShelfSlots([card(4), card(3), card(2), card(1)]).map(addLink),
+    ).toEqual(['none', 'none', 'none', 'none']);
   });
 });
 
-const invitesAdd = (slot: ShelfSlot) =>
-  slot.kind === 'filler' && slot.invitesAdd;
+const addLink = (slot: ShelfSlot) =>
+  slot.kind === 'filler' ? slot.addLink : 'none';
 
 describe('unconfirmedThumbnail', () => {
   it('최근 것부터 보고 썸네일이 있는 첫 저장물을 고른다', () => {

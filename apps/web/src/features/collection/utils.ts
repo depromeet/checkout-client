@@ -207,17 +207,22 @@ function confirmedBefore(requests: BookmarkRequest[]) {
 export const SHELF_SLOT_COUNT = 4;
 
 /**
- * 진열 칸 하나 — 저장물이거나, 남는 칸의 대체 그래픽.
- * `invitesAdd` 인 대체 그래픽은 + 를 얹고 가져오기 탭으로 가는 링크다
+ * 대체 그래픽의 + 링크.
+ * `none` + 없음 · `link` + 를 얹고 가져오기 탭으로 가는 링크 ·
+ * `pointerOnly` 같은 링크지만 화면 낭독기와 Tab 순서에서는 뺀다 — 같은 이름 링크가 여러 번 들리지 않게
  */
+export type ShelfAddLink = 'none' | 'link' | 'pointerOnly';
+
+/** 진열 칸 하나 — 저장물이거나, 남는 칸의 대체 그래픽 */
 export type ShelfSlot =
   | { kind: 'item'; item: ItemCard }
-  | { kind: 'filler'; position: number; invitesAdd: boolean };
+  | { kind: 'filler'; position: number; addLink: ShelfAddLink };
 
 /**
  * 최근 저장순 저장물로 진열 칸 4개를 채운다. 모자라는 칸은 대체 그래픽이다.
  * 대체 그래픽은 개수에 세지 않고 상세로 가지 않는다 (PRD 4-3 최근 저장한 정보 진열).
- * + 는 저장물이 0개면 모든 칸에, 1개 이상이면 다음에 채워질 빈 칸 하나에만 붙는다 (디자인 답변 12/8)
+ * + 는 저장물이 0개면 모든 칸에, 1개 이상이면 다음에 채워질 빈 칸 하나에만 붙는다 (디자인 답변 12/8).
+ * 화면 낭독기 · Tab 으로 닿는 + 링크는 다음에 채워질 칸 하나뿐이다 — 0개일 때 나머지 + 칸은 `pointerOnly`
  */
 export function fillShelfSlots(recent: ItemCard[]): ShelfSlot[] {
   return Array.from({ length: SHELF_SLOT_COUNT }, (_, position) => {
@@ -226,10 +231,15 @@ export function fillShelfSlots(recent: ItemCard[]): ShelfSlot[] {
       ? {
           kind: 'filler',
           position,
-          invitesAdd: recent.length === 0 || position === recent.length,
+          addLink: shelfAddLink(position, recent.length),
         }
       : { kind: 'item', item };
   });
+}
+
+function shelfAddLink(position: number, itemCount: number): ShelfAddLink {
+  if (position === itemCount) return 'link';
+  return itemCount === 0 ? 'pointerOnly' : 'none';
 }
 
 /**

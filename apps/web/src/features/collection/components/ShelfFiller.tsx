@@ -2,7 +2,9 @@
  * 진열 칸 중 남는 칸의 대체 그래픽 — 실루엣 (시안 대시보드_정보 0 · 저장물 4개 미만, 디자인 답변 12/8).
  * 그래픽은 칸 자리마다 고정이다 — 왼쪽 위부터 1 책 · 2 선물 · 3 쇼핑백 · 4 TV.
  * 저장물이 채워지면 그 자리의 그래픽을 대신한다.
- * + 를 얹은 칸(`invitesAdd`)만 가져오기 탭으로 가는 링크다. 나머지는 누를 수 없는 꾸밈이라 화면 낭독기에서 숨긴다.
+ * + 를 얹은 칸만 가져오기 탭으로 가는 링크다. 나머지는 누를 수 없는 꾸밈이라 화면 낭독기에서 숨긴다.
+ * 저장물 0개일 때 첫 칸 밖의 + 칸(`pointerOnly`)은 마우스 · 터치로만 누르고, 화면 낭독기 · Tab 순서에서는 뺀다
+ * — 같은 이름 링크가 여러 번 들리지 않게 (리뷰 반영).
  */
 import Image from 'next/image';
 import Link from 'next/link';
@@ -12,14 +14,15 @@ import shelfFillerBook from '@/assets/collection/shelf-filler-book.svg';
 import shelfFillerGift from '@/assets/collection/shelf-filler-gift.svg';
 import shelfFillerPlus from '@/assets/collection/shelf-filler-plus.svg';
 import shelfFillerTv from '@/assets/collection/shelf-filler-tv.svg';
+import type { ShelfAddLink } from '@/features/collection/utils';
 import { cn } from '@/lib/cn';
 import { ROUTES } from '@/lib/routes';
 
 interface ShelfFillerProps {
   /** 진열 칸 자리 (0부터) */
   position: number;
-  /** + 를 얹고 가져오기 탭으로 가는 링크로 만든다 */
-  invitesAdd: boolean;
+  /** + 를 얹고 가져오기 탭으로 가는 링크로 만들지 */
+  addLink: ShelfAddLink;
   className: string;
 }
 
@@ -53,7 +56,7 @@ const FILLERS = [
 
 export function ShelfFiller({
   position,
-  invitesAdd,
+  addLink,
   className,
 }: ShelfFillerProps) {
   const filler = FILLERS[position % FILLERS.length];
@@ -66,7 +69,7 @@ export function ShelfFiller({
         height={filler.height}
         className="block max-w-none"
       />
-      {invitesAdd ? (
+      {addLink === 'none' ? null : (
         <Image
           src={shelfFillerPlus}
           alt=""
@@ -74,17 +77,23 @@ export function ShelfFiller({
           height={PLUS_SIZE}
           className={cn('absolute', filler.plus)}
         />
-      ) : null}
+      )}
     </>
   );
   const artClass = 'absolute bottom-0 left-1/2 -translate-x-1/2';
 
   return (
     <div className={cn('relative', className)}>
-      {invitesAdd ? (
+      {addLink === 'none' ? (
+        <div aria-hidden="true" className={artClass}>
+          {art}
+        </div>
+      ) : (
         <Link
           href={ROUTES.import}
           aria-label="정보 가져오기"
+          aria-hidden={addLink === 'pointerOnly' ? true : undefined}
+          tabIndex={addLink === 'pointerOnly' ? -1 : undefined}
           className={cn(
             artClass,
             'rounded-8 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text-strong',
@@ -92,10 +101,6 @@ export function ShelfFiller({
         >
           {art}
         </Link>
-      ) : (
-        <div aria-hidden="true" className={artClass}>
-          {art}
-        </div>
       )}
     </div>
   );

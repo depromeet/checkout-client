@@ -67,7 +67,7 @@ export function RecentShelf({ recent }: RecentShelfProps) {
                     ) : (
                       <ShelfFiller
                         position={slot.position}
-                        invitesAdd={slot.invitesAdd}
+                        addLink={slot.addLink}
                         className={SLOT_HEIGHT_CLASS}
                       />
                     )}
