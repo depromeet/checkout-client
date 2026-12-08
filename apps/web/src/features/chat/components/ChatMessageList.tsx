@@ -116,6 +116,12 @@ export function ChatMessageList({
     heightBeforeOlderRef.current = null;
   }, [firstId]);
 
+  // 앞 메시지 받기가 끝났는데 첫 메시지가 그대로면(실패 · 취소) 재 둔 높이를 버린다 — 남기면 나중에 첫 메시지가
+  // 바뀔 때(새 대화) 그 높이로 스크롤을 옮겨 버린다. 받아 와 첫 메시지가 바뀐 경우는 위 효과가 먼저 돌아 이미 비어 있다
+  useEffect(() => {
+    if (!isFetching) heightBeforeOlderRef.current = null;
+  }, [isFetching]);
+
   // 맨 위가 보이면 앞 메시지를 더 받는다 — 브라우저 관찰자라 효과에서 한다 (C-18)
   useEffect(() => {
     const scroll = scrollRef.current;

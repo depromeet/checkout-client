@@ -114,14 +114,18 @@ export const chatQueries = {
 
 // ── 대화 캐시 ─────────────────────────────────────────
 
-function replaceMessage(queryClient: QueryClient, result: MessageResult) {
-  queryClient.setQueryData(chatQueries.current().queryKey, (data) =>
-    replaceMessageIn(data, result),
-  );
+// 받은 결과를 대화에 넣기 전에 진행 중인 대화 받기를 취소한다 — 탭에 들어오며 시작한 받기(staleTime 0)가
+// 결과를 넣은 뒤에 도착하면 그 옛 응답이 방금 보낸 질문 · 만드는 중인 답변을 지워 기다리기가 멈춘다
+async function replaceMessage(queryClient: QueryClient, result: MessageResult) {
+  const { queryKey } = chatQueries.current();
+  await queryClient.cancelQueries({ queryKey });
+  queryClient.setQueryData(queryKey, (data) => replaceMessageIn(data, result));
 }
 
-function appendSent(queryClient: QueryClient, result: SendMessageResult) {
-  queryClient.setQueryData(chatQueries.current().queryKey, (data) =>
+async function appendSent(queryClient: QueryClient, result: SendMessageResult) {
+  const { queryKey } = chatQueries.current();
+  await queryClient.cancelQueries({ queryKey });
+  queryClient.setQueryData(queryKey, (data) =>
     appendSentMessages(data, result),
   );
 }
@@ -166,7 +170,8 @@ export function useApplyPolledAnswer(messageId: number | null) {
       const state = queryClient.getQueryState(queryKey);
       if (state === undefined) return;
       const action = settledAnswerPollAction(state, ANSWER_POLL_MAX_ATTEMPTS);
-      if (action.kind === 'replace') replaceMessage(queryClient, action.result);
+      if (action.kind === 'replace')
+        void replaceMessage(queryClient, action.result);
       else if (action.kind === 'refetchChat') void refetchChat(queryClient);
     });
   }, [queryClient, messageId]);
@@ -236,8 +241,9 @@ export function useSendQuestion() {
     mutationKey: chatMutationKeys.sendQuestion,
     mutationFn: (content: string, { client }) =>
       sendQuestionWithRecovery(client, content),
-    onSuccess: (outcome) => {
-      if (outcome.kind === 'sent') appendSent(queryClient, outcome.result);
+    onSuccess: async (outcome) => {
+      if (outcome.kind === 'sent')
+        await appendSent(queryClient, outcome.result);
     },
     // 서버가 막았으면(만드는 중 · 저장물 0개 · 동의 필요) 화면이 모르는 상태가 있다 — 다시 받아 맞춘다.
     // QuestionNotSentError 는 방금 확인해 대화가 이미 최신이다. 실패 안내는 화면이 mutation 의 error 로 그린다
