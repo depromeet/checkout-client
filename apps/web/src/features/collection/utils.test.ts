@@ -1,7 +1,8 @@
 // 잡으려는 실패: 북마크를 연달아 누르다 실패하면 화면이 서버와 다른 상태로 남거나, 북마크 개수가 틀어짐
 // 최근 담아둔 정보의 칸 수·순서와 자정 기준 저장 시점을 확인한다.
 // 썸네일 비율에 따라 흐린 배경(blur)과 자르기(crop)를 잘못 고르는 것, 메모 없는 C 카드의 제목 줄이 비는 것,
-// 미확인 카드 폴더에 썸네일 없는 자리나 쓸 수 없는 주소를 넣는 것
+// 미확인 카드 폴더에 썸네일 없는 자리나 쓸 수 없는 주소를 넣는 것,
+// 진열대 + 가 다음에 채워질 칸이 아닌 곳에 붙는 것
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 
@@ -13,6 +14,7 @@ import {
   type BookmarkAction,
   type BookmarkRequest,
   type ItemListData,
+  type ShelfSlot,
   bookmarkCountDelta,
   fillShelfSlots,
   findBookmarked,
@@ -270,7 +272,33 @@ describe('fillShelfSlots', () => {
       'filler',
     ]);
   });
+  it('저장물이 0개면 4칸 모두 + 를 붙인다', () => {
+    expect(fillShelfSlots([]).map(invitesAdd)).toEqual([
+      true,
+      true,
+      true,
+      true,
+    ]);
+  });
+
+  it('저장물이 있으면 다음에 채워질 빈 칸 하나에만 + 를 붙인다', () => {
+    expect(fillShelfSlots([card(7), card(6)]).map(invitesAdd)).toEqual([
+      false,
+      false,
+      true,
+      false,
+    ]);
+  });
+
+  it('저장물이 4개면 + 를 붙일 칸이 없다', () => {
+    expect(
+      fillShelfSlots([card(4), card(3), card(2), card(1)]).map(invitesAdd),
+    ).toEqual([false, false, false, false]);
+  });
 });
+
+const invitesAdd = (slot: ShelfSlot) =>
+  slot.kind === 'filler' && slot.invitesAdd;
 
 describe('unconfirmedThumbnail', () => {
   it('최근 것부터 보고 썸네일이 있는 첫 저장물을 고른다', () => {

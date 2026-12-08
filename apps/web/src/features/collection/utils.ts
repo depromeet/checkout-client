@@ -206,19 +206,28 @@ function confirmedBefore(requests: BookmarkRequest[]) {
 /** 최근 담아둔 정보 진열 칸 수. 모양과 자리는 고정이다 (INSIGHT-03) */
 export const SHELF_SLOT_COUNT = 4;
 
-/** 진열 칸 하나 — 저장물이거나, 남는 칸의 대체 그래픽 */
+/**
+ * 진열 칸 하나 — 저장물이거나, 남는 칸의 대체 그래픽.
+ * `invitesAdd` 인 대체 그래픽은 + 를 얹고 가져오기 탭으로 가는 링크다
+ */
 export type ShelfSlot =
-  { kind: 'item'; item: ItemCard } | { kind: 'filler'; position: number };
+  | { kind: 'item'; item: ItemCard }
+  | { kind: 'filler'; position: number; invitesAdd: boolean };
 
 /**
  * 최근 저장순 저장물로 진열 칸 4개를 채운다. 모자라는 칸은 대체 그래픽이다.
- * 대체 그래픽은 개수에 세지 않고 상세로 가지 않는다 (PRD 4-3 최근 저장한 정보 진열)
+ * 대체 그래픽은 개수에 세지 않고 상세로 가지 않는다 (PRD 4-3 최근 저장한 정보 진열).
+ * + 는 저장물이 0개면 모든 칸에, 1개 이상이면 다음에 채워질 빈 칸 하나에만 붙는다 (디자인 답변 12/8)
  */
 export function fillShelfSlots(recent: ItemCard[]): ShelfSlot[] {
   return Array.from({ length: SHELF_SLOT_COUNT }, (_, position) => {
     const item = recent.at(position);
     return item === undefined
-      ? { kind: 'filler', position }
+      ? {
+          kind: 'filler',
+          position,
+          invitesAdd: recent.length === 0 || position === recent.length,
+        }
       : { kind: 'item', item };
   });
 }

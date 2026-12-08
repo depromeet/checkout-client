@@ -1,5 +1,6 @@
 // 잡으려는 실패: 저장물 개수와 진열 칸이 틀리거나, 목록과 상세를 열 수 없는 대시보드에 링크가 생기는 것,
-// 썸네일을 불러오지 못한 칸이 빈 상자로 남는 것, 미확인 카드에 썸네일이 안 들어가거나 실패한 썸네일이 남는 것
+// 썸네일을 불러오지 못한 칸이 빈 상자로 남는 것, 미확인 카드에 썸네일이 안 들어가거나 실패한 썸네일이 남는 것,
+// 진열대 + 칸이 가져오기 탭으로 가지 않는 것
 import { QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
@@ -67,7 +68,7 @@ describe('CollectionDashboardContent', () => {
     expect(cards.queryAllByRole('link')).toHaveLength(0);
   });
 
-  it('저장물 2개를 진열하고, 아직 없는 상세와 전체 목록을 링크하지 않는다', () => {
+  it('저장물 2개를 진열하고, 아직 없는 상세와 전체 목록을 링크하지 않고, 다음 빈 칸 하나만 가져오기 탭으로 간다', () => {
     renderContent(
       summary({
         total: { count: 2 },
@@ -81,26 +82,30 @@ describe('CollectionDashboardContent', () => {
     expect(shelf.getAllByRole('listitem')).toHaveLength(4);
     expect(shelf.getByText('성수 카페 투어')).toBeInTheDocument();
     expect(shelf.getByText('UX 트렌드 요약')).toBeInTheDocument();
-    expect(shelf.queryAllByRole('link')).toHaveLength(0);
+    const links = shelf.getAllByRole('link');
+    expect(links).toHaveLength(1);
+    expect(links[0]).toHaveAccessibleName('정보 가져오기');
+    expect(links[0]).toHaveAttribute('href', ROUTES.import);
     expect(
       screen.queryByRole('link', { name: '최근 저장물로 이동(전체보기)' }),
     ).not.toBeInTheDocument();
     expect(screen.queryByText('관심사로 채워볼까요?')).not.toBeInTheDocument();
   });
 
-  it('저장물이 0개면 안내를 띄우고 이동 버튼은 정보 가져오기로 바뀌어 가져오기 탭으로 간다', () => {
+  it('저장물이 0개면 안내를 띄우고, 진열 4칸과 이동 버튼 모두 가져오기 탭으로 간다', () => {
     renderContent(summary({}));
 
     expect(screen.getByText('관심사로 채워볼까요?')).toBeInTheDocument();
-    expect(
-      within(
-        screen.getByRole('region', { name: '최근 담아둔 정보' }),
-      ).queryAllByRole('link'),
-    ).toHaveLength(0);
-    expect(screen.getByRole('link', { name: '정보 가져오기' })).toHaveAttribute(
-      'href',
-      ROUTES.import,
-    );
+    const shelfLinks = within(
+      screen.getByRole('region', { name: '최근 담아둔 정보' }),
+    ).getAllByRole('link', { name: '정보 가져오기' });
+    expect(shelfLinks).toHaveLength(4);
+    // 진열 4칸 + 아래 이동 버튼
+    const links = screen.getAllByRole('link', { name: '정보 가져오기' });
+    expect(links).toHaveLength(5);
+    for (const link of links) {
+      expect(link).toHaveAttribute('href', ROUTES.import);
+    }
     expect(
       screen.queryByRole('link', { name: '최근 저장물로 이동(전체보기)' }),
     ).not.toBeInTheDocument();

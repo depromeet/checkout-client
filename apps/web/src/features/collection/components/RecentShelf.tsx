@@ -1,7 +1,8 @@
 /**
  * 최근 담아둔 정보 — 간판 아래 진열 칸 4개, 두 칸씩 선반 둘 (INSIGHT-03 · PRD 4-3 최근 저장한 정보 진열, 시안 "진열대 / G안 한 줄 · 흘려쓰기").
  * 저장물 유형과 관계없이 최근 저장순 최대 4개.
- * 남는 칸은 대체 그래픽 — 개수에 세지 않고 누를 수 없다. 저장물이 0개면 4칸 모두 대체 그래픽이다.
+ * 남는 칸은 대체 그래픽 — 개수에 세지 않는다. 저장물이 0개면 4칸 모두 대체 그래픽이다.
+ * + 가 붙은 대체 그래픽만 가져오기 탭으로 간다(`ShelfFiller`).
  * 간판은 저장물이 0개면 OPEN, 1개 이상이면 DATA COLLECTION 이다 (시안 대시보드_정보 0 · 대시보드, 디자인 답변).
  */
 import Image from 'next/image';
@@ -66,6 +67,7 @@ export function RecentShelf({ recent }: RecentShelfProps) {
                     ) : (
                       <ShelfFiller
                         position={slot.position}
+                        invitesAdd={slot.invitesAdd}
                         className={SLOT_HEIGHT_CLASS}
                       />
                     )}
