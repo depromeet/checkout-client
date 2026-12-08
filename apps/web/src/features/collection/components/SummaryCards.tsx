@@ -78,7 +78,7 @@ export function SummaryCards({ summary, now }: SummaryCardsProps) {
           </span>
         )}
         {/*
-          ⚠️ 시안은 미확인 저장물이 있으면 그 썸네일 하나를 폴더 모양으로 넣는다. 그 그래픽이 나오기 전까지
+          ⚠️ 미확인 저장물 중 썸네일이 있는 최근 1개를 폴더 모양으로 넣는다(디자인 답변). 마스크 · 앞판 에셋이 들어오기 전까지
           미확인 개수와 관계없이 빈 폴더를 그린다 — 썸네일(`thumbnailUrls`)은 아직 그리지 않는다
         */}
         <Image
