@@ -1,7 +1,7 @@
 import { Badge } from '@/components/badge/Badge';
 import type { ItemCard } from '@/features/collection/api/collection-item.schema';
 import { CollectionBookmarkButton } from '@/features/collection/components/CollectionBookmarkButton';
-import { ItemThumbnail } from '@/features/collection/components/ItemThumbnail';
+import { CollectionListThumbnail } from '@/features/collection/components/CollectionListThumbnail';
 import { savedAgoLabel } from '@/features/collection/utils';
 
 interface CollectionItemCardProps {
@@ -11,36 +11,32 @@ interface CollectionItemCardProps {
 
 export function CollectionItemCard({ item, now }: CollectionItemCardProps) {
   const linkOnly = item.cardType === 'C';
-  const title = linkOnly ? item.platformName : item.title;
+  const memo = linkOnly && item.memo !== null ? item.memo.trim() : null;
+  // 메모 없는 C는 기존 플랫폼 이름을 본문에 남긴다. 대체 문구는 디자인 확인 전이다.
+  const title = linkOnly ? memo || item.platformName : item.title;
+  const platformBadge = linkOnly && !memo ? null : item.platformName;
   const thumbnailUrl = item.cardType === 'A' ? item.thumbnailUrl : null;
 
   return (
-    <div className="flex items-center gap-4 border-b border-border">
+    <div className="flex items-center gap-4">
       <div className="flex min-w-0 flex-1 items-center gap-12 py-14">
-        <ItemThumbnail
-          thumbnailUrl={thumbnailUrl}
-          sizes="64px"
-          className="size-dimension-64 shrink-0 rounded-image-radius"
-        />
+        <CollectionListThumbnail thumbnailUrl={thumbnailUrl} />
         <span className="flex min-w-0 flex-1 flex-col gap-4">
           {title ? (
             <span className="line-clamp-2 typo-body-2-normal-bold wrap-anywhere text-text-strong">
               {title}
             </span>
           ) : null}
-          {linkOnly && item.memo ? (
-            <span className="truncate typo-label-1-normal-regular text-text-neutral">
-              {item.memo}
-            </span>
-          ) : null}
-          <span className="flex flex-wrap items-center gap-6 typo-label-2-regular text-text-neutral">
+          <span className="flex flex-wrap items-center gap-4 typo-caption-2-medium text-text-neutral">
             {item.confirmed ? null : (
               <Badge variant="tonal" color="primary">
                 미확인
               </Badge>
             )}
-            {!linkOnly && item.platformName ? (
-              <span className="truncate">{item.platformName}</span>
+            {platformBadge ? (
+              <Badge variant="tonal" className="max-w-full">
+                <span className="truncate">{platformBadge}</span>
+              </Badge>
             ) : null}
             <time dateTime={item.savedAt}>
               {savedAgoLabel(item.savedAt, now)}

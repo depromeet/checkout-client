@@ -1,9 +1,11 @@
 'use client';
 
+import Image from 'next/image';
 import { useId } from 'react';
 
 import { useSuspenseInfiniteQuery } from '@tanstack/react-query';
 
+import folderArt from '@/assets/collection/card-total.svg';
 import type { ItemFilter } from '@/features/collection/api/get-items.schema';
 import { collectionQueries } from '@/features/collection/collection-queries';
 import { CollectionBookmarkToast } from '@/features/collection/components/CollectionBookmarkToast';
@@ -12,6 +14,7 @@ import { CollectionListEmpty } from '@/features/collection/components/Collection
 import { COLLECTION_LIST_COPY } from '@/features/collection/components/CollectionListHeader';
 import { CollectionListPagination } from '@/features/collection/components/CollectionListPagination';
 import { CollectionLoadError } from '@/features/collection/components/CollectionLoadError';
+import { cn } from '@/lib/cn';
 
 interface CollectionListProps {
   filter: ItemFilter;
@@ -32,17 +35,32 @@ export function CollectionList({ filter }: CollectionListProps) {
 
   return (
     <div className="px-20 pt-16 pb-24">
-      <div className="rounded-12 bg-fill-pressed p-20">
+      {/* ⚠️ C-56 예외: 목록 요약 카드 높이(104px, 3300:47311 · 47335 · 47359). */}
+      <div className="relative mb-8 min-h-[104px] overflow-hidden rounded-12 bg-fill-pressed p-20">
         <p className="typo-label-2-regular text-text-neutral">{summary}</p>
         {count === null ? null : (
           <p className="pt-2 typo-title-1-bold text-text-strong">{count}개</p>
+        )}
+        {/* ⚠️ C-56 예외: 목록 요약 일러스트(109×102px). ALL 위 28px, UNCONFIRMED 위 20px (3300:47339 · 47315).
+            BOOKMARKED의 파란 리본 일러스트(3300:47363)는 SVG를 받으면 추가한다. */}
+        {filter === 'BOOKMARKED' ? null : (
+          <Image
+            src={folderArt}
+            alt=""
+            width={109}
+            height={102}
+            className={cn(
+              'absolute right-16',
+              filter === 'ALL' ? 'top-[28px]' : 'top-20',
+            )}
+          />
         )}
       </div>
       {isEmpty ? (
         <CollectionListEmpty filter={filter} />
       ) : (
-        <section aria-labelledby={titleId} className="pt-32">
-          <div className="flex items-center justify-between gap-12">
+        <section aria-labelledby={titleId} className="pt-16">
+          <div className="mb-4 flex items-center justify-between gap-12">
             <h2
               id={titleId}
               className="typo-label-1-normal-bold text-text-strong"
@@ -53,7 +71,7 @@ export function CollectionList({ filter }: CollectionListProps) {
               최근 담은 순
             </span>
           </div>
-          <ul>
+          <ul className="divide-y divide-border">
             {items.map((item) => (
               <li key={item.itemId}>
                 <CollectionItemCard item={item} now={now} />
