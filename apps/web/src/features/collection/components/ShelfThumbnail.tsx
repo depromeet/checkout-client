@@ -46,11 +46,13 @@ export function ShelfThumbnail({ thumbnailUrl }: ShelfThumbnailProps) {
     loaded !== null && loaded.src === thumbnailUrl ? loaded.fit : 'crop';
 
   return (
-    // ⚠️ C-56 예외: Collection Case별 Card 스택(132×116px) · 뒤 카드(72×96px) · 썸네일(92×116px) 자리
+    // ⚠️ C-56 예외: Collection Case별 Card 스택 · 뒤 카드(72×96px) · 썸네일(92×116px) 자리
     // 뒤 카드 기울기는 시안 Rotation 뒤 카드 1 10° · 뒤 카드 2 -10° — Figma 는 반시계가 + 라 CSS 에서 부호가 반대다
+    // 스택 폭 150px 은 기울어진 뒤 카드 두 장이 차지하는 폭이다. 칸 폭이 시안(168px)보다 좁아
+    // 칸 가운데에 두어 좌우 여백을 맞춘다 — 칸 안쪽 여백보다 넓으면 양쪽 여백으로 고르게 넘친다
     <div
       aria-hidden="true"
-      className="relative mt-auto h-[116px] w-[132px] shrink-0"
+      className="relative mt-auto h-[116px] w-[150px] shrink-0 self-center"
     >
       <span
         className={cn(
