@@ -1,11 +1,17 @@
 import type { ItemCard } from '@/features/collection/api/collection-item.schema';
-import { ItemThumbnail } from '@/features/collection/components/ItemThumbnail';
+import { ItemFallbackArt } from '@/features/collection/components/ItemFallbackArt';
+import { ShelfThumbnail } from '@/features/collection/components/ShelfThumbnail';
 
 interface RecentShelfItemProps {
   item: ItemCard;
   className: string;
 }
 
+/**
+ * 진열 칸의 저장물 (시안 "Collection Case별 Card").
+ * A 제목 + 썸네일 스택 · B 제목 + 폴더 · C 메모 + 폴더. 긴 제목은 한 줄로 두고 오른쪽을 흐린다.
+ * ⚠️ 메모 없는 C 의 제목 줄("{플랫폼}에서 담은 링크")은 시안에서 제안 · 미정이라 비워 둔다
+ */
 export function RecentShelfItem({ item, className }: RecentShelfItemProps) {
   const memo = item.memo === null ? null : `“${item.memo}”`;
   const title = item.cardType === 'C' ? memo : item.title;
@@ -26,19 +32,10 @@ export function RecentShelfItem({ item, className }: RecentShelfItemProps) {
           />
         </span>
       )}
-      {/* ⚠️ C-56 예외: 진열대 / G안 한 줄 · 흘려쓰기 썸네일(92×116px) */}
-      {/* ⚠️ C-56 예외: 진열대 / G안 한 줄 · 흘려쓰기 대체 그래픽 높이(96px) */}
       {item.cardType === 'A' ? (
-        <ItemThumbnail
-          thumbnailUrl={item.thumbnailUrl}
-          sizes="92px"
-          className="mx-auto mt-auto h-[116px] w-[92px] rounded-t-8 border-2 border-border"
-        />
+        <ShelfThumbnail thumbnailUrl={item.thumbnailUrl} />
       ) : (
-        <span
-          aria-hidden="true"
-          className="mx-auto mt-auto h-[96px] w-full rounded-t-8 bg-fill-tonal"
-        />
+        <ItemFallbackArt />
       )}
     </div>
   );

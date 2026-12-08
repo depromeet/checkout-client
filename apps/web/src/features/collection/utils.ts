@@ -222,6 +222,18 @@ export function fillShelfSlots(recent: ItemCard[]): ShelfSlot[] {
   });
 }
 
+/**
+ * 썸네일을 칸에 넣는 방법 (시안 "Collection Case별 Card" A / Blur · A / Crop).
+ * `blur` — 가로로 넓은 이미지: 같은 이미지를 흐리게 깔고 원본은 잘리지 않게 가운데.
+ * `crop` — 그 밖(세로로 긴 릴스 등): 칸에 맞게 잘라 채운다.
+ * ⚠️ 가르는 기준(가로가 세로보다 길면 blur)은 디자인 확인 전이다
+ */
+export type ThumbnailFit = 'blur' | 'crop';
+
+export function thumbnailFit(width: number, height: number): ThumbnailFit {
+  return width > height ? 'blur' : 'crop';
+}
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** 이 기기 시간대의 달력 날짜로 센 날 수. 자정을 넘기면 하루다 */

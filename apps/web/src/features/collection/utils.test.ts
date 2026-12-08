@@ -1,5 +1,6 @@
 // 잡으려는 실패: 북마크를 연달아 누르다 실패하면 화면이 서버와 다른 상태로 남거나, 북마크 개수가 틀어짐
 // 최근 담아둔 정보의 칸 수·순서와 자정 기준 저장 시점을 확인한다.
+// 썸네일 비율에 따라 흐린 배경(blur)과 자르기(crop)를 잘못 고르는 것
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 
@@ -18,6 +19,7 @@ import {
   nextBookmarkAction,
   savedAgoLabel,
   shiftListCount,
+  thumbnailFit,
 } from '@/features/collection/utils';
 
 type Step =
@@ -264,6 +266,17 @@ describe('fillShelfSlots', () => {
       'filler',
       'filler',
     ]);
+  });
+});
+
+describe('thumbnailFit', () => {
+  it('가로로 넓은 썸네일은 흐린 배경 위에 잘리지 않게 놓는다', () => {
+    expect(thumbnailFit(400, 300)).toBe('blur');
+  });
+
+  it('세로로 긴 썸네일과 정사각형은 칸에 맞게 자른다', () => {
+    expect(thumbnailFit(1080, 1920)).toBe('crop');
+    expect(thumbnailFit(500, 500)).toBe('crop');
   });
 });
 

@@ -114,6 +114,50 @@ export const TwoItems: Story = {
   },
 };
 
+/**
+ * 시안 "Collection Case별 Card" — 썸네일이 없는 A · 긴 제목 B · 메모 C · 메모 없는 C.
+ * 썸네일 없는 A 는 불러오지 못한 A 와 같이 폴더 대체 그래픽이다
+ */
+export const CardCases: Story = {
+  args: {
+    summary: getItemSummarySchema.parse({
+      unconfirmed: { count: 4, lastSavedAt: null, thumbnailUrls: [] },
+      total: { count: 4 },
+      bookmarked: { count: 0 },
+      recent: [
+        card({
+          itemId: 4,
+          cardType: 'A',
+          title: '여름 원피스 코디 10가지',
+          platformName: '유튜브',
+          memo: null,
+        }),
+        card({
+          itemId: 3,
+          cardType: 'B',
+          title: '2026 UX 트렌드 리포트 핵심 요약 — 올해 꼭 알아야 할 7가지',
+          platformName: '브런치',
+          memo: null,
+        }),
+        card({
+          itemId: 2,
+          cardType: 'C',
+          title: null,
+          platformName: '인스타그램',
+          memo: '주말에 가볼 성수 베이커리 리스트랑 웨이팅 팁 정리',
+        }),
+        card({
+          itemId: 1,
+          cardType: 'C',
+          title: null,
+          platformName: '인스타그램',
+          memo: null,
+        }),
+      ],
+    }),
+  },
+};
+
 /** 시안 "대시보드 — 저장물 0개" — 4칸 모두 대체 그래픽, 이동 버튼은 '정보 가져오기' */
 export const Empty: Story = {
   args: {
