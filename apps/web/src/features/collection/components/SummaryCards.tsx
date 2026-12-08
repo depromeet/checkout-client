@@ -3,9 +3,9 @@ import Link from 'next/link';
 
 import cardBookmark from '@/assets/collection/card-bookmark.svg';
 import cardTotal from '@/assets/collection/card-total.svg';
-import cardUnconfirmed from '@/assets/collection/card-unconfirmed.svg';
 import { ArrowUpRightIcon } from '@/components/icons/ArrowUpRightIcon';
 import type { ItemSummary } from '@/features/collection/api/get-item-summary.schema';
+import { UnconfirmedFolder } from '@/features/collection/components/UnconfirmedFolder';
 import { savedAgoLabel } from '@/features/collection/utils';
 import { cn } from '@/lib/cn';
 import { ROUTES } from '@/lib/routes';
@@ -77,15 +77,8 @@ export function SummaryCards({ summary, now }: SummaryCardsProps) {
             {savedAgoLabel(unconfirmed.lastSavedAt, now)}
           </span>
         )}
-        {/*
-          ⚠️ 미확인 저장물 중 썸네일이 있는 최근 1개를 폴더 모양으로 넣는다(디자인 답변). 마스크 · 앞판 에셋이 들어오기 전까지
-          미확인 개수와 관계없이 빈 폴더를 그린다 — 썸네일(`thumbnailUrls`)은 아직 그리지 않는다
-        */}
-        <Image
-          src={cardUnconfirmed}
-          alt=""
-          width={134}
-          height={106}
+        <UnconfirmedFolder
+          thumbnailUrls={unconfirmed.thumbnailUrls}
           className="absolute bottom-20 left-1/2 -translate-x-1/2"
         />
       </Link>

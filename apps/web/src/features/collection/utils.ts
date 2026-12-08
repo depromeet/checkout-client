@@ -4,6 +4,7 @@ import type { ItemCard } from '@/features/collection/api/collection-item.schema'
 import type { ItemSummary } from '@/features/collection/api/get-item-summary.schema';
 import type { ItemDetail } from '@/features/collection/api/get-item.schema';
 import type { ItemPage } from '@/features/collection/api/get-items.schema';
+import { isSafeUrl } from '@/lib/safe-url';
 
 /**
  * S-2 목록 캐시 — 이어 불러오기 쪽들. 쪽 번호(`pageParams`)는 읽지 않아
@@ -220,6 +221,20 @@ export function fillShelfSlots(recent: ItemCard[]): ShelfSlot[] {
       ? { kind: 'filler', position }
       : { kind: 'item', item };
   });
+}
+
+/**
+ * 미확인 카드 폴더에 넣을 썸네일 — 미확인 저장물 중 썸네일이 있는 최근 1개 (디자인 답변, PRD 2개 → 1개).
+ * 서버는 최근 미확인 2개의 썸네일을 최근 것부터 주고 이미지가 없는 자리는 null 이라, 앞에서부터 쓸 수 있는 첫 주소를 고른다.
+ * 없으면 null — 빈 폴더(NOT CHECKOUT)를 그린다.
+ * 최근 2개 모두 썸네일이 없으면 그보다 앞서 저장한 미확인 저장물에 썸네일이 있어도 null 이다(서버가 2개만 준다)
+ */
+export function unconfirmedThumbnail(thumbnailUrls: (string | null)[]) {
+  const url = thumbnailUrls.find(
+    (thumbnailUrl): thumbnailUrl is string =>
+      thumbnailUrl !== null && isSafeUrl(thumbnailUrl),
+  );
+  return url === undefined ? null : url;
 }
 
 /** 진열 칸 저장물의 제목 줄. `isPlaceholder` 면 저장물 값이 아닌 기본 문구라 흐리게 보인다 */

@@ -1,5 +1,5 @@
 // 잡으려는 실패: 저장물 개수와 진열 칸이 틀리거나, 목록과 상세를 열 수 없는 대시보드에 링크가 생기는 것,
-// 썸네일을 불러오지 못한 칸이 빈 상자로 남는 것
+// 썸네일을 불러오지 못한 칸이 빈 상자로 남는 것, 미확인 카드에 썸네일이 안 들어가거나 실패한 썸네일이 남는 것
 import { QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
@@ -148,5 +148,33 @@ describe('CollectionDashboardContent', () => {
     );
 
     expect(screen.getByText('어제 저장')).toBeInTheDocument();
+  });
+
+  it('미확인 카드 폴더에 썸네일이 있는 최근 미확인 저장물 1개를 넣고, 불러오지 못하면 빈 폴더로 돌아간다', () => {
+    renderContent(
+      summary({
+        unconfirmed: {
+          count: 2,
+          lastSavedAt: null,
+          thumbnailUrls: [null, 'https://img.example.com/2.png'],
+        },
+        total: { count: 2 },
+      }),
+    );
+    const cards = screen.getByRole('region', { name: '현황' });
+    const thumbnail = cards.querySelector(
+      'img[src="https://img.example.com/2.png"]',
+    );
+    expect(thumbnail).not.toBeNull();
+
+    if (thumbnail !== null) fireEvent.error(thumbnail);
+
+    expect(
+      cards.querySelector('img[src="https://img.example.com/2.png"]'),
+    ).toBeNull();
+    // 빈 폴더는 꾸밈이라 역할 · 이름이 없고 테스트에서 data URI 로 들어온다 — 빈 폴더 에셋의 고정 크기(134×106)로 찾는다
+    expect(
+      cards.querySelector('img[width="134"][height="106"]'),
+    ).not.toBeNull();
   });
 });
