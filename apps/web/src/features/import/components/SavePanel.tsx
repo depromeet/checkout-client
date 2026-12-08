@@ -10,15 +10,18 @@
  * 이미 저장한 링크면 팝업, 입력 오류는 칸 아래, 그 밖의 실패는 `onSaveFailed` 로 알리고 입력을 그대로 둔다.
  * 링크 형식은 칸에서 벗어나거나 붙여넣었을 때부터 보고, 그 뒤로는 고칠 때마다 다시 본다 — 치는 중에 빨갛게 하지 않으려고.
  */
-import { type PointerEvent, useId, useRef, useState } from 'react';
+import { useId, useState } from 'react';
+
+import { useQuery } from '@tanstack/react-query';
 
 import { Button } from '@/components/button/Button';
 import type { ImportCard } from '@/features/import/api/import-card.schema';
 import { DuplicateDialog } from '@/features/import/components/DuplicateDialog';
 import { LoadingIndicator } from '@/features/import/components/LoadingIndicator';
 import { SaveInputGroup } from '@/features/import/components/SaveInputGroup';
+import { SheetHandle } from '@/features/import/components/SheetHandle';
 import type { SaveItemInput } from '@/features/import/import-api';
-import { useImportLimits, useSaveItem } from '@/features/import/import-queries';
+import { importQueries, useSaveItem } from '@/features/import/import-queries';
 import {
   isSaveDisabled,
   type SaveErrorKind,
@@ -37,9 +40,6 @@ const INLINE_ERRORS: ReadonlySet<SaveErrorKind> = new Set([
   'memoTooLong',
 ]);
 
-/** 손잡이를 이만큼 넘게 끌어야 접거나 편다 — 이보다 짧으면 누른 것으로 본다 */
-const DRAG_THRESHOLD_PX = 24;
-
 interface SavePanelProps {
   /** 새로 저장했을 때 — 목록 맨 위 카드는 쿼리 훅이 붙인다 */
   onSaved: () => void;
@@ -48,7 +48,8 @@ interface SavePanelProps {
 }
 
 export function SavePanel({ onSaved, onSaveFailed }: SavePanelProps) {
-  const limits = useImportLimits();
+  // 한도는 받지 못해도 입력은 켜 둔다 — 넘겼는지는 저장할 때 서버가 다시 판정한다(429). 그래서 경계로 감싸지 않는다(C-17 예외)
+  const limits = useQuery(importQueries.limits());
   const saveItem = useSaveItem();
   const [input, setInput] = useState(EMPTY_INPUT);
   const [serverError, setServerError] = useState<SaveErrorKind | null>(null);
@@ -132,15 +133,7 @@ export function SavePanel({ onSaved, onSaveFailed }: SavePanelProps) {
           />
         </div>
         <div className="px-20 py-12">
-          {/* ⚠️ 임시 C-60 예외: 시안 버튼은 `color/primary`(#ff4524 = primary-500)인데 공용 Button 의 solid 는 아직 파랑이다.
-              공용 Button 에 primary 변형이 들어오면(#57) `variant="primary"` 로 바꾸고 이 색을 지운다 */}
-          <Button
-            variant="solid"
-            size="large"
-            className="w-full bg-primary-500"
-            disabled={disabled}
-            onClick={handleSave}
-          >
+          <Button className="w-full" disabled={disabled} onClick={handleSave}>
             {saveItem.isPending ? (
               <span className="flex items-center gap-6">
                 <LoadingIndicator />
@@ -152,63 +145,9 @@ export function SavePanel({ onSaved, onSaveFailed }: SavePanelProps) {
           </Button>
         </div>
       </div>
-      <DuplicateDialog item={duplicate} onClose={() => setDuplicate(null)} />
+      {duplicate !== null && (
+        <DuplicateDialog item={duplicate} onClose={() => setDuplicate(null)} />
+      )}
     </section>
-  );
-}
-
-interface SheetHandleProps {
-  collapsed: boolean;
-  /** 접고 펴는 영역의 id */
-  controls: string;
-  onCollapsedChange: (collapsed: boolean) => void;
-}
-
-/** 손잡이 — 누르면 접고 펴고, 아래로 끌면 접고 위로 끌면 편다 */
-function SheetHandle({
-  collapsed,
-  controls,
-  onCollapsedChange,
-}: SheetHandleProps) {
-  const dragStartY = useRef<number | null>(null);
-  // 끌기가 끝나면 브라우저가 click 도 보낸다 — 끌어서 정한 것을 누르기가 되돌리지 않게 한 번 넘긴다
-  const skipClick = useRef(false);
-
-  const handlePointerDown = (event: PointerEvent<HTMLButtonElement>) => {
-    dragStartY.current = event.clientY;
-    event.currentTarget.setPointerCapture(event.pointerId);
-  };
-
-  const handlePointerUp = (event: PointerEvent<HTMLButtonElement>) => {
-    const start = dragStartY.current;
-    dragStartY.current = null;
-    if (start === null) return;
-    const delta = event.clientY - start;
-    if (Math.abs(delta) < DRAG_THRESHOLD_PX) return;
-    skipClick.current = true;
-    onCollapsedChange(delta > 0);
-  };
-
-  const handleClick = () => {
-    if (skipClick.current) {
-      skipClick.current = false;
-      return;
-    }
-    onCollapsedChange(!collapsed);
-  };
-
-  return (
-    <button
-      type="button"
-      aria-label={collapsed ? '링크 담기 영역 펼치기' : '링크 담기 영역 접기'}
-      aria-expanded={!collapsed}
-      aria-controls={controls}
-      onPointerDown={handlePointerDown}
-      onPointerUp={handlePointerUp}
-      onClick={handleClick}
-      className="flex w-full touch-none justify-center rounded-t-12 py-8 focus-visible:outline-2 focus-visible:outline-gray-900"
-    >
-      <span className="h-4 w-dimension-36 rounded-full bg-gray-200" />
-    </button>
   );
 }
