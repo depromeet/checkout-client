@@ -13,8 +13,6 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-
 import { QueryBoundary } from '@/components/query-boundary/QueryBoundary';
 import { Tab } from '@/components/tab/Tab';
 import { TabItem } from '@/components/tab/TabItem';
@@ -26,12 +24,8 @@ import {
 import { ImportList } from '@/features/import/components/ImportList';
 import { ImportListLoading } from '@/features/import/components/ImportListLoading';
 import { ImportLoadError } from '@/features/import/components/ImportLoadError';
+import { ImportStatusWatcher } from '@/features/import/components/ImportStatusWatcher';
 import { SavePanel } from '@/features/import/components/SavePanel';
-import {
-  importQueries,
-  useApplyImportStatus,
-} from '@/features/import/import-queries';
-import { pollingItemIds } from '@/features/import/utils';
 import { ROUTES } from '@/lib/routes';
 
 /** ⚠️ 임시: 토스트가 떠 있는 시간 — 시안 · PRD 에 없다 */
@@ -48,16 +42,6 @@ export function ImportScreen() {
   const [filter, setFilter] = useState<ImportFilter>('ALL');
   const [toast, setToast] = useState<ImportToast | null>(null);
 
-  // 5초 확인은 전체 목록의 정리 전 · 정리 중 카드로 한다 — 미분류 탭을 보고 있어도 이어진다.
-  // 목록을 그리는 쪽(`ImportList`)과 같은 캐시를 읽기만 한다. 받기 전 · 실패면 확인할 카드가 없다(C-17 예외 — 폴링 입력)
-  const allItems = useInfiniteQuery(importQueries.items('ALL'));
-  const pollingIds =
-    allItems.data === undefined
-      ? []
-      : pollingItemIds(allItems.data.pages.flatMap((page) => page.items));
-  useQuery(importQueries.status(pollingIds));
-  useApplyImportStatus(() => setToast('completed'));
-
   // 토스트 닫기는 타이머라 효과에서 한다(C-18)
   useEffect(() => {
     if (toast === null) return;
@@ -71,6 +55,10 @@ export function ImportScreen() {
 
   return (
     <div className="flex flex-1 flex-col">
+      {/* 5초 상태 확인 — 그리는 것이 없어 로딩 자리도 비운다. 경계 안이라 브라우저에서만 돈다 */}
+      <QueryBoundary fallback={null}>
+        <ImportStatusWatcher onCompleted={() => setToast('completed')} />
+      </QueryBoundary>
       {/* 제목과 탭은 목록을 내려도 위에 남긴다. 목록 카드(`relative`)가 뒤에 그려져 덮지 않게 위로 올린다 */}
       <div className="sticky top-0 z-10 bg-white">
         <h1 className="px-20 py-16 typo-title-3-bold text-gray-900">
