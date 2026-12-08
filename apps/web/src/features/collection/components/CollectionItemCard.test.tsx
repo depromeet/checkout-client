@@ -56,27 +56,20 @@ describe('CollectionItemCard', () => {
     expect(screen.queryByText('미확인')).not.toBeInTheDocument();
   });
 
-  it('썸네일 실패는 폴더로 바꾸고 새 이미지 주소는 다시 불러온다', () => {
+  it('썸네일 실패는 이미지 자리 표시로 바꾸고 새 이미지 주소는 다시 불러온다', () => {
     const item = itemCardSchema.parse({
       ...ITEM,
       cardType: 'A',
       title: '저장한 정보',
     });
     const { rerender } = render(<CollectionItemCard item={item} now={NOW} />);
-    const fallbackSrc = screen
-      .getByRole('presentation', { hidden: true })
-      .getAttribute('src');
-
     const withImage = itemCardSchema.parse({
       ...item,
       thumbnailUrl: 'https://example.com/first.jpg',
     });
     rerender(<CollectionItemCard item={withImage} now={NOW} />);
     fireEvent.error(screen.getByRole('presentation', { hidden: true }));
-    expect(screen.getByRole('presentation', { hidden: true })).toHaveAttribute(
-      'src',
-      fallbackSrc,
-    );
+    expect(screen.queryByRole('presentation', { hidden: true })).toBeNull();
 
     rerender(
       <CollectionItemCard
