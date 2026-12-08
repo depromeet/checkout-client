@@ -86,6 +86,20 @@ describe('CollectionItemCard', () => {
     );
   });
 
+  it.each([null, '  '])(
+    '메모가 %j인 C는 플랫폼으로 본문 문구를 표시한다',
+    (memo) => {
+      render(
+        <CollectionItemCard
+          item={itemCardSchema.parse({ ...ITEM, memo })}
+          now={NOW}
+        />,
+      );
+      expect(screen.getByText('Instagram에서 담은 링크')).toBeInTheDocument();
+      expect(screen.queryByText('Instagram')).not.toBeInTheDocument();
+    },
+  );
+
   it('메모와 플랫폼명이 없는 C도 저장 시점과 북마크를 제공한다', () => {
     render(
       <CollectionItemCard
@@ -93,6 +107,7 @@ describe('CollectionItemCard', () => {
         now={NOW}
       />,
     );
+    expect(screen.queryByText(/에서 담은 링크/)).not.toBeInTheDocument();
     expect(screen.getByText('1일 전 저장')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '북마크' })).toBeInTheDocument();
   });

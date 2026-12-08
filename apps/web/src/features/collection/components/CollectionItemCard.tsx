@@ -12,8 +12,9 @@ interface CollectionItemCardProps {
 export function CollectionItemCard({ item, now }: CollectionItemCardProps) {
   const linkOnly = item.cardType === 'C';
   const memo = linkOnly && item.memo !== null ? item.memo.trim() : null;
-  // 메모 없는 C는 기존 플랫폼 이름을 본문에 남긴다. 대체 문구는 디자인 확인 전이다.
-  const title = linkOnly ? memo || item.platformName : item.title;
+  const platformName = (item.platformName ?? '').trim();
+  const fallbackTitle = platformName ? `${platformName}에서 담은 링크` : null;
+  const title = linkOnly ? memo || fallbackTitle : item.title;
   const platformBadge = linkOnly && !memo ? null : item.platformName;
   return (
     <div className="flex items-center gap-4">
