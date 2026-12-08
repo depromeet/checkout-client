@@ -20,7 +20,7 @@ export function RecentShelfItem({ item, className }: RecentShelfItemProps) {
   return (
     <div className={className}>
       {item.platformName === null ? null : (
-        <span className="flex h-dimension-18 w-fit items-center rounded-4 bg-fill-tonal px-6 typo-caption-2-medium text-text-neutral">
+        <span className="flex h-dimension-18 w-fit items-center rounded-4 bg-fill-tonal px-6 typo-caption-2-medium text-text-alternative">
           {item.platformName}
         </span>
       )}
@@ -28,7 +28,7 @@ export function RecentShelfItem({ item, className }: RecentShelfItemProps) {
         <span
           className={cn(
             'relative block overflow-hidden typo-label-2-bold whitespace-nowrap',
-            title.isPlaceholder ? 'text-text-alternative' : 'text-text-strong',
+            titleColor(item, title.isPlaceholder),
           )}
         >
           {title.text}
@@ -45,4 +45,13 @@ export function RecentShelfItem({ item, className }: RecentShelfItemProps) {
       )}
     </div>
   );
+}
+
+/**
+ * 제목 줄 글자색 (시안 Collection Case별 Card) — A · B 제목은 진하게, C 메모는 한 단계 연하게,
+ * 메모 없는 C 의 기본 문구는 흐리게
+ */
+function titleColor(item: ItemCard, isPlaceholder: boolean) {
+  if (isPlaceholder) return 'text-text-alternative';
+  return item.cardType === 'C' ? 'text-text-neutral' : 'text-text-strong';
 }

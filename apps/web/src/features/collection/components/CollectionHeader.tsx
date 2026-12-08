@@ -1,5 +1,5 @@
 /**
- * 컬렉션 탭 머리말 — 이름 · 설정 입구 · 안내 한 줄 (시안 Collection (1) Header · Subtitle).
+ * 컬렉션 탭 머리말 — 이름 · 마이페이지 입구(사람 아이콘) · 안내 한 줄 (시안 Collection (1) Header · Subtitle).
  * 설정 · 마이페이지는 컬렉션에서 들어간다 (INSIGHT-01 · COMMON-04).
  * 로고는 시안 글꼴(Dazzle Unicase)이 프로젝트에 없어 글자를 윤곽선으로 바꾼 SVG 에셋으로 그린다.
  */
@@ -7,7 +7,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 
 import wordmark from '@/assets/collection/wordmark-collection.svg';
-import { GearSixIcon } from '@/components/icons/GearSixIcon';
+import { UserIcon } from '@/components/icons/UserIcon';
 import { ROUTES } from '@/lib/routes';
 
 export function CollectionHeader() {
@@ -20,10 +20,10 @@ export function CollectionHeader() {
         </h1>
         <Link
           href={ROUTES.mypage}
-          aria-label="설정"
-          className="text-text-neutral focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text-strong"
+          aria-label="마이페이지"
+          className="text-text-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text-strong"
         >
-          <GearSixIcon className="size-dimension-24" />
+          <UserIcon className="size-dimension-24" />
         </Link>
       </div>
       <p className="px-20 typo-label-1-normal-regular text-text-alternative">

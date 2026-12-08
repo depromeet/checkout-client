@@ -26,7 +26,7 @@ const SECONDARY_CARDS = [
     title: '전체',
     description: '모아둔 모든 정보',
     colors: 'bg-fill-pressed text-text-strong',
-    descriptionColor: 'text-text-neutral',
+    descriptionColor: 'text-text-alternative',
     art: {
       src: cardTotal,
       width: 53,
@@ -41,7 +41,8 @@ const SECONDARY_CARDS = [
     title: '북마크',
     description: '다시 보고 싶은 정보',
     colors: 'bg-inverse-bg text-inverse-text',
-    descriptionColor: 'text-inverse-text',
+    // 시안 북마크 카드 설명은 어두운 바탕 위 gray/500
+    descriptionColor: 'text-gray-500',
     art: {
       src: cardBookmark,
       width: 34,
@@ -63,13 +64,13 @@ export function SummaryCards({ summary, now }: SummaryCardsProps) {
     >
       <Link
         href={ROUTES.collectionUnconfirmed}
-        className={cn(CARD_CLASS, 'flex flex-col bg-primary text-text-strong')}
+        className={cn(CARD_CLASS, 'flex flex-col bg-primary text-on-primary')}
       >
         <span className="typo-headline-2-bold">미확인</span>
         <span className="mt-4 typo-label-2-regular">
           아직 열어보지 않은 정보
         </span>
-        <span className="block pt-14 typo-title-1-bold text-on-primary">
+        <span className="block pt-14 typo-title-1-bold">
           {unconfirmed.count}
         </span>
         {unconfirmed.lastSavedAt === null ? null : (
