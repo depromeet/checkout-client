@@ -82,12 +82,36 @@ export function removeFromPages(
   }));
 }
 
+export interface StatusChanges {
+  /** 목록에 남아 있다가 이번에 정리가 끝난 카드 — 정리 완료를 알린다 */
+  completedItemIds: number[];
+  /**
+   * 목록에서 칩이 있던 카드가 칩 없이(정리가 끝난 미분류) 왔는지 — 있으면 미분류 목록에도 들어가야 해서 그 목록을 다시 받는다.
+   * 카드가 목록에서 빠지는 시점은 PRD OQ-48 — 정해지면 여기를 다시 본다
+   */
+  refetchUnclassified: boolean;
+}
+
 /**
- * 정리 상태 확인 결과에 칩이 없어진 카드(정리가 끝난 미분류)가 있는지 — 있으면 미분류 목록에도 들어가야 해서 그 목록을 다시 받는다.
- * 카드가 목록에서 빠지는 시점은 PRD OQ-48 — 정해지면 여기를 다시 본다
+ * 정리 상태 확인(I-5) 응답을 지금 목록 캐시와 비교해, 이번 응답으로 새로 바뀐 것만 고른다 (C-18).
+ * 같은 응답을 두 번 반영해도 두 번째는 고를 것이 없다 — 끝난 카드는 첫 번째에 목록에서 빠지고, 미분류 카드는 이미 칩이 없다
  */
-export function hasNewUnclassified(status: ImportStatus): boolean {
-  return status.items.some((card) => card.chip === null);
+export function statusChanges(
+  listCards: readonly ImportCard[],
+  status: ImportStatus,
+): StatusChanges {
+  const chipById = new Map(listCards.map((card) => [card.itemId, card.chip]));
+  return {
+    completedItemIds: status.completedItemIds.filter((itemId) =>
+      chipById.has(itemId),
+    ),
+    refetchUnclassified: status.items.some(
+      (card) =>
+        card.chip === null &&
+        chipById.has(card.itemId) &&
+        chipById.get(card.itemId) !== null,
+    ),
+  };
 }
 
 // ── 한도 ─────────────────────────────────────────────
