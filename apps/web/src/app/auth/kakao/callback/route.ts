@@ -4,7 +4,7 @@ import { kakaoLogin } from '@/features/auth/auth-api';
 import {
   clearOAuthStateCookie,
   readOAuthStateCookie,
-  setRefreshCookie,
+  setSessionCookies,
 } from '@/features/auth/server/cookies';
 import {
   loginErrorCodeOf,
@@ -60,7 +60,7 @@ export async function GET(request: NextRequest) {
         ? withNextPath(ROUTES.signupConsent, next)
         : next,
     );
-    setRefreshCookie(
+    setSessionCookies(
       request,
       response,
       login.refreshToken,

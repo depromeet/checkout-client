@@ -11,6 +11,14 @@ import { AUTH_BASE_PATH, AUTH_ROUTES } from '@/lib/api/session-routes';
 const REFRESH_COOKIE = 'checkout_refresh';
 const REFRESH_COOKIE_PATH = AUTH_BASE_PATH;
 
+/**
+ * 로그인됨 표시 — 토큰이 아니라 "리프레시 쿠키가 있다"는 표시만 담는다. 모든 경로에 실려
+ * Next 서버(proxy)가 화면을 그리기 전에 로그인 여부로 가른다(낙관적 확인). 리프레시 쿠키와 같이 심고 같이 지운다.
+ * 실제로 쓸 수 있는 세션인지는 API 요청의 401 → 재발급이 마지막에 가린다.
+ */
+const SESSION_COOKIE = 'checkout_session';
+const SESSION_COOKIE_VALUE = '1';
+
 /** 카카오 인가 요청의 state 와 로그인 뒤 갈 곳. 콜백에서만 읽고 바로 지운다 */
 const OAUTH_STATE_COOKIE = 'checkout_oauth_state';
 /** 카카오 화면에서 로그인을 마칠 때까지 기다리는 시간(초) */
@@ -25,23 +33,40 @@ export function readRefreshCookie(request: NextRequest): string | null {
   return cookie === undefined ? null : cookie.value;
 }
 
-/** 서버가 준 만료 시각에 맞춰 쿠키도 끝난다 — 서버 값이 바뀌어도 웹은 고칠 것이 없다 */
-export function setRefreshCookie(
+/** proxy 가 읽는다 — 로그인됨 표시가 있나 */
+export function hasSessionCookie(request: NextRequest): boolean {
+  return request.cookies.get(SESSION_COOKIE) !== undefined;
+}
+
+/**
+ * 리프레시 쿠키와 로그인됨 표시를 같이 심는다.
+ * 서버가 준 만료 시각에 맞춰 둘 다 끝난다 — 서버 값이 바뀌어도 웹은 고칠 것이 없다
+ */
+export function setSessionCookies(
   request: NextRequest,
   response: NextResponse,
   refreshToken: string,
   expiresAt: string,
 ) {
+  const expires = new Date(expiresAt);
   response.cookies.set(REFRESH_COOKIE, refreshToken, {
     httpOnly: true,
     secure: isSecure(request),
     sameSite: 'lax',
     path: REFRESH_COOKIE_PATH,
-    expires: new Date(expiresAt),
+    expires,
+  });
+  response.cookies.set(SESSION_COOKIE, SESSION_COOKIE_VALUE, {
+    httpOnly: true,
+    secure: isSecure(request),
+    sameSite: 'lax',
+    path: '/',
+    expires,
   });
 }
 
-export function clearRefreshCookie(
+/** 로그아웃 · 재발급 실패(쓸 수 없는 리프레시) 때 둘 다 지운다 */
+export function clearSessionCookies(
   request: NextRequest,
   response: NextResponse,
 ) {
@@ -50,6 +75,13 @@ export function clearRefreshCookie(
     secure: isSecure(request),
     sameSite: 'lax',
     path: REFRESH_COOKIE_PATH,
+    maxAge: 0,
+  });
+  response.cookies.set(SESSION_COOKIE, '', {
+    httpOnly: true,
+    secure: isSecure(request),
+    sameSite: 'lax',
+    path: '/',
     maxAge: 0,
   });
 }

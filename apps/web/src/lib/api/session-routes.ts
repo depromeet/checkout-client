@@ -27,7 +27,8 @@ const SAME_ORIGIN_PROBE = 'http://same-origin.invalid';
 
 /**
  * 로그인 뒤 돌아갈 곳(`?next=`)을 우리 사이트 안의 경로로만 받는다.
- * 밖으로 보내는 주소(`https://…` · `//evil.com` · `/\evil.com`)와, 로그인 · 인증 경로(다시 돌아오면 맴돈다)는 첫 화면으로 바꾼다.
+ * 밖으로 보내는 주소(`https://…` · `//evil.com` · `/\evil.com`)와, 로그인 · 인증 · 가입 동의 경로(다시 돌아오면 맴돈다)는 첫 화면으로 바꾼다.
+ * 가입 동의는 동의를 마치면 `?next=` 로 가는 화면이라, 그곳이 다시 가입 동의면 양식이 한 번 더 뜬다.
  * 문자열 모양만 보면 `/<탭>/evil.com` 처럼 URL 파서가 지우는 글자로 빠져나가므로, 실제로 풀어 본 주소로 판정한다.
  * 풀어 본 경로가 `//` 로 시작하면(`/.//evil.com` → `//evil.com`) 다시 쓸 때 다른 사이트가 되므로 막는다.
  */
@@ -38,7 +39,11 @@ export function toSafeNextPath(value: string | null | undefined): string {
   if (resolved.origin !== SAME_ORIGIN_PROBE) return ROUTES.home;
   const path = `${resolved.pathname}${resolved.search}${resolved.hash}`;
   if (path.startsWith('//')) return ROUTES.home;
-  if (isUnder(path, ROUTES.login) || isUnder(path, AUTH_BASE_PATH))
+  if (
+    isUnder(path, ROUTES.login) ||
+    isUnder(path, AUTH_BASE_PATH) ||
+    isUnder(path, ROUTES.signupConsent)
+  )
     return ROUTES.home;
   return path;
 }
@@ -60,4 +65,42 @@ export function withNextPath(path: string, next: string) {
 /** 로그인 화면 주소 — 로그인 뒤 `next` 로 돌아온다 */
 export function toLoginPath(next: string): string {
   return withNextPath(ROUTES.login, next);
+}
+
+/** 로그인한 회원만 보는 화면 — proxy 가 로그인됨 표시가 없으면 로그인 화면으로 보낸다 */
+export const MEMBER_ROUTES = [
+  ROUTES.chat,
+  ROUTES.collection,
+  ROUTES.import,
+  ROUTES.mypage,
+  ROUTES.signupConsent,
+] as const;
+
+interface ProxyRequest {
+  pathname: string;
+  /** `?` 를 포함한 쿼리 — 없으면 빈 문자열 */
+  search: string;
+  /** 로그인됨 표시 쿠키가 있나 */
+  hasSession: boolean;
+}
+
+/**
+ * 화면을 그리기 전에 로그인 여부로 보낼 곳 — 그대로 두면 null.
+ * - 로그인 안 된 사람이 회원 화면에 오면 로그인 화면으로(로그인 뒤 지금 주소로 돌아온다)
+ * - 로그인된 사람이 로그인 화면에 오면 돌아갈 곳(`?next=`, 없으면 첫 화면)으로 — PRD 1절 "로그인 했나 → 예 → 챗봇"
+ * 낙관적 확인이다 — 표시는 있는데 세션이 끝났으면 화면의 API 요청이 401 → 재발급 실패로 로그인 화면에 보낸다.
+ * 가입 동의가 남았는지는 회원 상태라 여기서 모른다 — 화면 입구(`MemberGate` · `SignupConsentGate`)가 가른다.
+ */
+export function toProxyRedirect({
+  pathname,
+  search,
+  hasSession,
+}: ProxyRequest): string | null {
+  if (isUnder(pathname, ROUTES.login))
+    return hasSession
+      ? toSafeNextPath(new URLSearchParams(search).get('next'))
+      : null;
+  if (!hasSession && MEMBER_ROUTES.some((route) => isUnder(pathname, route)))
+    return toLoginPath(`${pathname}${search}`);
+  return null;
 }

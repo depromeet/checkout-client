@@ -9,8 +9,6 @@
 import type { ReactNode } from 'react';
 import { Suspense, useSyncExternalStore } from 'react';
 
-import { QueryErrorResetBoundary } from '@tanstack/react-query';
-
 import {
   QueryErrorBoundary,
   type QueryErrorRenderer,
@@ -39,14 +37,8 @@ export function QueryBoundary({
   );
 
   return (
-    <QueryErrorResetBoundary>
-      {({ reset }) => (
-        <QueryErrorBoundary onReset={reset} renderError={renderError}>
-          <Suspense fallback={fallback}>
-            {isBrowser ? children : fallback}
-          </Suspense>
-        </QueryErrorBoundary>
-      )}
-    </QueryErrorResetBoundary>
+    <QueryErrorBoundary renderError={renderError}>
+      <Suspense fallback={fallback}>{isBrowser ? children : fallback}</Suspense>
+    </QueryErrorBoundary>
   );
 }
