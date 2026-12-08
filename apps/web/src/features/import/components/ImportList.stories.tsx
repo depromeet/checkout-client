@@ -1,9 +1,19 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { fn } from 'storybook/test';
 
-import { importCardSchema } from '@/features/import/api/import-card.schema';
-import { ImportListContent } from '@/features/import/components/ImportListContent';
+import {
+  getImportItemsSchema,
+  type ImportFilter,
+} from '@/features/import/api/get-import-items.schema';
+import {
+  type ImportCard,
+  importCardSchema,
+} from '@/features/import/api/import-card.schema';
+import { ImportList } from '@/features/import/components/ImportList';
 import { ImportLoadError } from '@/features/import/components/ImportLoadError';
+import { importQueries } from '@/features/import/import-queries';
+import { makeQueryClient } from '@/lib/query/get-query-client';
 
 const NOW = Date.parse('2026-12-07T03:00:00Z');
 const minutesAgo = (minutes: number) =>
@@ -83,25 +93,37 @@ const CARDS = [
   },
 ].map((card) => importCardSchema.parse(card));
 
+interface ImportListStoryArgs {
+  filter: ImportFilter;
+  cards: ImportCard[];
+}
+
+// 조회는 캐시에 심어 그린다 — 서버를 부르지 않는다
 const meta = {
   title: '가져오기/정리 상태 목록',
-  component: ImportListContent,
   parameters: { layout: 'fullscreen' },
-  decorators: [
-    (Story) => (
-      <div className="mx-auto min-h-dvh max-w-md bg-gray-50 px-20 py-16">
-        <Story />
-      </div>
-    ),
-  ],
-  args: {
-    filter: 'ALL',
-    cards: CARDS,
-    now: NOW,
-    hasMore: false,
-    onRetry: fn(),
+  render: ({ filter, cards }: ImportListStoryArgs) => {
+    const { queryKey } = importQueries.items(filter);
+    const client = makeQueryClient();
+    client.setQueryDefaults(queryKey, { staleTime: Infinity });
+    client.setQueryData(
+      queryKey,
+      {
+        pages: [getImportItemsSchema.parse({ items: cards, nextCursor: null })],
+        pageParams: [null],
+      },
+      { updatedAt: NOW },
+    );
+    return (
+      <QueryClientProvider client={client}>
+        <div className="mx-auto min-h-dvh max-w-md bg-gray-0 px-20 py-16">
+          <ImportList filter={filter} />
+        </div>
+      </QueryClientProvider>
+    );
   },
-} satisfies Meta<typeof ImportListContent>;
+  args: { filter: 'ALL', cards: CARDS },
+} satisfies Meta<ImportListStoryArgs>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -123,7 +145,7 @@ export const EmptyUnclassified: Story = {
   args: { filter: 'UNCLASSIFIED', cards: [] },
 };
 
-/** 목록을 받지 못했을 때 — `ImportList` 가 목록 대신 그린다 */
+/** 목록을 받지 못했을 때 — 화면의 `QueryBoundary` 가 목록 대신 그린다 */
 export const LoadError: Story = {
   render: () => <ImportLoadError onRetry={fn()} />,
 };
