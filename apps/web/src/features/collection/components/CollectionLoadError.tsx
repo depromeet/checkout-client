@@ -15,21 +15,21 @@ export function CollectionLoadError({ onRetry }: CollectionLoadErrorProps) {
       role="alert"
       className="flex flex-col items-center gap-8 px-32 py-48 text-center"
     >
-      <span className="flex size-dimension-64 items-center justify-center rounded-full bg-fill-pressed text-text-strong">
+      <span className="flex size-dimension-64 items-center justify-center rounded-full bg-gray-50 text-gray-900">
         <WarningCircleIcon className="size-dimension-28" />
       </span>
       <div className="flex flex-col gap-4 pt-8">
-        <p className="typo-headline-2-bold text-text-strong">
+        <p className="typo-headline-2-bold text-gray-900">
           정보를 불러오지 못했어요.
         </p>
-        <p className="typo-label-1-reading-regular text-text-alternative">
+        <p className="typo-label-1-reading-regular text-gray-500">
           잠시 후 다시 시도해 주세요.
         </p>
       </div>
       <button
         type="button"
         onClick={onRetry}
-        className="mt-8 flex h-dimension-button-height-medium items-center gap-6 rounded-button-radius bg-inverse-bg px-20 typo-label-1-normal-bold text-inverse-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text-strong"
+        className="mt-8 flex h-dimension-48 items-center gap-6 rounded-12 bg-gray-800 px-20 typo-label-1-normal-bold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900"
       >
         <RefreshIcon className="size-dimension-18" />
         다시 불러오기

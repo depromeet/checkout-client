@@ -16,7 +16,7 @@ interface SummaryCardsProps {
 }
 
 const CARD_CLASS =
-  'relative overflow-hidden rounded-12 p-16 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text-strong';
+  'relative overflow-hidden rounded-12 p-16 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900';
 
 // 일러스트 자리는 시안 Collection (1) 현황 카드에서 잰 값이다
 const SECONDARY_CARDS = [
@@ -25,8 +25,8 @@ const SECONDARY_CARDS = [
     href: ROUTES.collectionAll,
     title: '전체',
     description: '모아둔 모든 정보',
-    colors: 'bg-fill-pressed text-text-strong',
-    descriptionColor: 'text-text-alternative',
+    colors: 'bg-gray-50 text-gray-900',
+    descriptionColor: 'text-gray-500',
     art: {
       src: cardTotal,
       width: 53,
@@ -40,7 +40,7 @@ const SECONDARY_CARDS = [
     href: ROUTES.collectionBookmarked,
     title: '북마크',
     description: '다시 보고 싶은 정보',
-    colors: 'bg-inverse-bg text-inverse-text',
+    colors: 'bg-gray-800 text-white',
     // 시안 북마크 카드 설명은 어두운 바탕 위 gray/500
     descriptionColor: 'text-gray-500',
     art: {
@@ -64,7 +64,7 @@ export function SummaryCards({ summary, now }: SummaryCardsProps) {
     >
       <Link
         href={ROUTES.collectionUnconfirmed}
-        className={cn(CARD_CLASS, 'flex flex-col bg-primary text-on-primary')}
+        className={cn(CARD_CLASS, 'flex flex-col bg-primary-500 text-white')}
       >
         <span className="typo-headline-2-bold">미확인</span>
         <span className="mt-4 typo-label-2-regular">

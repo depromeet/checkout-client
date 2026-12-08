@@ -7,11 +7,11 @@ import { BottomSheet } from '@/components/bottom-sheet/BottomSheet';
 import { Button } from '@/components/button/Button';
 import { Cta } from '@/components/cta/Cta';
 
-/** 시안 콘텐츠 자리표시(`Slot/Placeholder`) — 높이 160 · 점선 `color/border-strong` · 바탕 `color/fill-pressed` */
+/** 시안 콘텐츠 자리표시(`Slot/Placeholder`) — 높이 160 · 점선 `gray/200` · 바탕 `gray/50` */
 function ContentPlaceholder() {
   return (
     // ⚠️ C-56 예외: 자리표시 높이 160 — 시안에 토큰이 없다(스토리 전용)
-    <div className="flex h-[160px] items-center justify-center rounded-12 border border-dashed border-border-strong bg-fill-pressed typo-caption-1-regular text-text-alternative">
+    <div className="flex h-[160px] items-center justify-center rounded-12 border border-dashed border-gray-200 bg-gray-50 typo-caption-1-regular text-gray-500">
       콘텐츠 영역 · Content Swap으로 교체
     </div>
   );

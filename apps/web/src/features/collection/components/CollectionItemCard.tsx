@@ -25,11 +25,11 @@ export function CollectionItemCard({ item, now }: CollectionItemCardProps) {
         />
         <span className="flex min-w-0 flex-1 flex-col gap-6">
           {title ? (
-            <span className="line-clamp-2 min-h-40 typo-label-1-normal-bold wrap-anywhere whitespace-pre-line text-text-strong">
+            <span className="line-clamp-2 min-h-40 typo-label-1-normal-bold wrap-anywhere whitespace-pre-line text-gray-900">
               {title}
             </span>
           ) : null}
-          <span className="flex flex-wrap items-center gap-4 typo-caption-2-medium text-text-alternative">
+          <span className="flex flex-wrap items-center gap-4 typo-caption-2-medium text-gray-500">
             {item.confirmed ? null : (
               <Badge variant="tonal" color="primary">
                 미확인

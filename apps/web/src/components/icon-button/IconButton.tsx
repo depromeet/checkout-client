@@ -1,12 +1,12 @@
 /**
- * 시안 `Icon Button` (Depromeet19 Design System · 🧩 Components) 을 따른다.
+ * 시안 `Icon Button` (1팀 파일 Design System 페이지) 을 따른다.
  * 시안 속성은 같은 이름의 props 로(C-57): Size → `size`(Large 48 · Medium 40 · Small 32, 아이콘 24 · 20 · 16),
  * Type → `variant` — HTML `type` 속성과 겹쳐 이름을 바꿨다. Solid(검정) · Tonal · Outlined · White(회색 바탕 위) · Ghost.
  * 기본값은 시안 세트의 기본 변형(Size=Large, Type=Solid) — 그 변형을 쓸 때는 props 를 적지 않는다.
  * State 는 props 가 아니라 브라우저 상태로: Pressed → `active:`, Disabled → `disabled`.
  * 아이콘은 컴포넌트로 받고 크기는 여기서 정한다(C-59). 글자가 없어 `aria-label` 이 필수다(C-42 · C-58).
- * 쓰는 토큰: 크기 `dimension/48 · 40 · 32` · `icon-button/radius(-small)`, 색 `color/action` · `color/on-action` · `color/fill-tonal` · `color/border`
- * · `color/bg` · `color/text-strong` · `color/text-neutral`, 눌림 `*-pressed` · `color/fill-pressed`, 꺼짐 `color/disabled-bg` · `color/disabled-fg`.
+ * 쓰는 토큰: 크기 `dimension/48 · 40 · 32` · 반경 `radius/12`(Large) · `radius/10`(Medium) · `radius/8`(Small), 색 `gray/900` · `white` · `gray/50` · `gray/100`
+ * · `white` · `gray/900` · `gray/700`, 눌림 `*-pressed` · `gray/50`, 꺼짐 `gray/50` · `gray/200`.
  */
 import type { ComponentProps, ComponentType } from 'react';
 
@@ -31,26 +31,25 @@ export interface IconButtonProps extends Omit<
 }
 
 const BASE_CLASS =
-  'inline-flex shrink-0 items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text-strong';
+  'inline-flex shrink-0 items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900';
 
 // 꺼진 버튼에는 눌림 색이 들지 않게 `enabled:active:` 로 건다
 const VARIANT_CLASS: Record<IconButtonVariant, string> = {
   solid:
-    'bg-action text-on-action enabled:active:bg-action-pressed disabled:bg-disabled-bg disabled:text-disabled-fg',
+    'bg-gray-900 text-white enabled:active:bg-gray-800 disabled:bg-gray-50 disabled:text-gray-200',
   tonal:
-    'bg-fill-tonal text-text-strong enabled:active:bg-fill-tonal-pressed disabled:bg-disabled-bg disabled:text-disabled-fg',
+    'bg-gray-50 text-gray-900 enabled:active:bg-gray-100 disabled:bg-gray-50 disabled:text-gray-200',
   outlined:
-    'border border-border text-text-strong enabled:active:bg-fill-pressed disabled:text-disabled-fg',
+    'border border-gray-100 text-gray-900 enabled:active:bg-gray-50 disabled:text-gray-200',
   white:
-    'bg-bg text-text-strong enabled:active:bg-fill-pressed disabled:bg-disabled-bg disabled:text-disabled-fg',
-  ghost:
-    'text-text-neutral enabled:active:bg-fill-pressed disabled:text-disabled-fg',
+    'bg-white text-gray-900 enabled:active:bg-gray-50 disabled:bg-gray-50 disabled:text-gray-200',
+  ghost: 'text-gray-700 enabled:active:bg-gray-50 disabled:text-gray-200',
 };
 
 const SIZE_CLASS: Record<IconButtonSize, string> = {
-  large: 'size-dimension-48 rounded-icon-button-radius',
-  medium: 'size-dimension-40 rounded-icon-button-radius',
-  small: 'size-dimension-32 rounded-icon-button-radius-small',
+  large: 'size-dimension-48 rounded-12',
+  medium: 'size-dimension-40 rounded-10',
+  small: 'size-dimension-32 rounded-8',
 };
 
 const ICON_SIZE_CLASS: Record<IconButtonSize, string> = {

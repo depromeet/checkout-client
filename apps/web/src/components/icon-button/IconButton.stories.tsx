@@ -13,9 +13,9 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** 시안 설명 "White는 회색 바탕 위에서 사용" — 바탕 `color/bg-page` */
+/** 시안 설명 "White는 회색 바탕 위에서 사용" — 바탕 `gray/50` */
 const onPageBackground: Decorator = (Story) => (
-  <div className="bg-bg-page p-16">
+  <div className="bg-gray-50 p-16">
     <Story />
   </div>
 );
@@ -98,7 +98,7 @@ export const SmallGhost: Story = {
   args: { size: 'small', variant: 'ghost' },
 };
 
-/** 시안 State=Disabled — Solid · Tonal · White 는 바탕이 `color/disabled-bg` 로 바뀐다 */
+/** 시안 State=Disabled — Solid · Tonal · White 는 바탕이 `surface/disable/primary` 로 바뀐다 */
 export const SolidDisabled: Story = {
   args: { size: 'large', variant: 'solid', disabled: true },
 };
@@ -107,7 +107,7 @@ export const TonalDisabled: Story = {
   args: { size: 'large', variant: 'tonal', disabled: true },
 };
 
-/** 시안 State=Disabled — Outlined 는 테두리를 남기고 아이콘만 `color/disabled-fg` */
+/** 시안 State=Disabled — Outlined 는 테두리를 남기고 아이콘만 `foreground/disable/primary` */
 export const OutlinedDisabled: Story = {
   args: { size: 'large', variant: 'outlined', disabled: true },
 };
@@ -119,19 +119,4 @@ export const WhiteDisabled: Story = {
 
 export const GhostDisabled: Story = {
   args: { size: 'large', variant: 'ghost', disabled: true },
-};
-
-/**
- * On Brand — 브랜드색 바탕 위에서는 Solid 가 흰 바탕 · 오렌지 아이콘, 원형이 된다.
- * 바탕은 `bg-primary-500` — `data-tone` 을 건 요소 안에서는 `color/primary` 가 흰색으로 바뀐다
- */
-export const SolidOnBrand: Story = {
-  args: { size: 'large', variant: 'solid' },
-  decorators: [
-    (Story) => (
-      <div data-tone="on-brand" className="bg-primary-500 p-16">
-        <Story />
-      </div>
-    ),
-  ],
 };

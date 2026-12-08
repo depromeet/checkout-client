@@ -1,11 +1,11 @@
 /**
- * 디자인 시스템 시안(Depromeet19 Design System · 🧩 Components) `Checkbox` 세트를 따른다.
+ * 디자인 시스템 시안(1팀 파일 Design System 페이지) `Checkbox` 세트를 따른다.
  * 변형: Size(Medium · Small) → `size`, 기본은 시안 기본 변형 Medium. Checked(Off · On · Indeterminate) · State(Default · Disabled)는 상태라 props 를 따로 만들지 않고(C-57)
  * 네이티브 체크박스의 `checked` · `defaultChecked` · `onChange` · `disabled` 를 그대로 받는다(C-58 · C-62). Indeterminate 만 HTML 속성이 없어 `indeterminate` 로 받는다.
- * 토큰: 상자 `dimension/20 · 16` · 반경 `checkbox/radius` · 상자와 글자 사이 `spacing/8`.
- * - Off: 바탕 `color/bg` · 테두리 `color/border-strong` / Disabled: 바탕 `color/disabled-bg` · 테두리 `color/border`
- * - On · Indeterminate: 바탕 `color/control-on` · 표시 `color/on-control` / Disabled: 바탕 `color/disabled-fg`
- * - 글자 Medium `Body 2 Normal/Regular` · Small `Label 1 Normal/Regular`, `color/text-strong` / Disabled `color/disabled-fg`
+ * 토큰: 상자 `dimension/20 · 16` · 반경 `radius/4` · 상자와 글자 사이 `spacing/8`.
+ * - Off: 바탕 `white` · 테두리 `gray/150` / Disabled: 바탕 `gray/50` · 테두리 `gray/100`
+ * - On · Indeterminate: 바탕 `primary/500` · 표시 `white` / Disabled: 바탕 `gray/200`
+ * - 글자 Medium `Body 2 Normal/Regular` · Small `Label 1 Normal/Regular`, `gray/900` / Disabled `gray/200`
  * 표시(Mark) 모양은 시안 벡터 경로를 받지 못해 크기 · 선 굵기만 시안대로 두고 꺾은선 · 가로줄로 그렸다.
  */
 import type { ComponentProps } from 'react';
@@ -44,7 +44,7 @@ const MARK: Record<CheckboxSize, MarkSize> = {
 };
 
 const MARK_CLASS =
-  'pointer-events-none absolute inset-0 m-auto hidden overflow-visible text-on-control';
+  'pointer-events-none absolute inset-0 m-auto hidden overflow-visible text-white';
 
 export function Checkbox({
   size = 'medium',
@@ -66,7 +66,7 @@ export function Checkbox({
   return (
     <label
       className={cn(
-        'flex items-center gap-8 text-text-strong has-disabled:text-disabled-fg',
+        'flex items-center gap-8 text-gray-900 has-disabled:text-gray-200',
         className,
       )}
     >
@@ -76,7 +76,7 @@ export function Checkbox({
           ref={handleRef}
           type="checkbox"
           className={cn(
-            'peer appearance-none rounded-checkbox-radius border-[1.5px] border-border-strong bg-bg checked:border-0 checked:bg-control-on indeterminate:border-0 indeterminate:bg-control-on focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text-strong disabled:border-border disabled:bg-disabled-bg disabled:checked:bg-disabled-fg disabled:indeterminate:bg-disabled-fg',
+            'peer appearance-none rounded-4 border-[1.5px] border-gray-150 bg-white checked:border-0 checked:bg-primary-500 indeterminate:border-0 indeterminate:bg-primary-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900 disabled:border-gray-100 disabled:bg-gray-50 disabled:checked:bg-gray-200 disabled:indeterminate:bg-gray-200',
             BOX_SIZE_CLASS[size],
           )}
           {...props}

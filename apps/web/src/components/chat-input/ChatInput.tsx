@@ -1,17 +1,17 @@
 /**
- * 시안 `Chat Input` (Depromeet19 Design System · 🧩 Components, 2026-12-07 16:13) 을 따른다 — 전송 버튼이 붙은 채팅 입력창.
+ * 시안 `Chat Input` (1팀 파일 Design System 페이지) 을 따른다 — 전송 버튼이 붙은 채팅 입력창.
  * 시안 속성 Glass → `glass`(C-57). State 는 props 가 아니라 상태로(C-58):
  * - Default — 한 줄 배치(알약 모양), 전송 버튼은 꺼짐
- * - Filled — 내용(공백 아닌 글자)이 있으면 전송 버튼이 켜진다(`color/action`)
- * - Multiline — 한 줄을 넘기면 세로 배치(전송 버튼 오른쪽 아래)로 바뀌고 모서리가 `chat-input/radius-multiline`.
+ * - Filled — 내용(공백 아닌 글자)이 있으면 전송 버튼이 켜진다(`gray/900`)
+ * - Multiline — 한 줄을 넘기면 세로 배치(전송 버튼 오른쪽 아래)로 바뀌고 모서리가 `radius/24`.
  *   4줄까지 보이고 그 이상은 입력창 안에서 스크롤한다
  * - Limit — 500자에 닿으면 입력창 위에 `MiniToast` Info "500자까지 입력할 수 있어요" 가 뜬다
- * - Disabled — `disabled`. 바탕 `color/disabled-bg`(Glass 면 80%)
+ * - Disabled — `disabled`. 바탕 `gray/50`(Glass 면 80%)
  * Glass=False 는 흰 바탕 · 흰 60% 테두리 · `Shadow/Normal/Medium`(꺼지면 테두리 · 그림자 없음),
  * Glass=True 는 흰 60% 바탕 · 흰 80% 테두리 · `Glass/Clear`(그림자 + 배경 흐림) — 콘텐츠 위에 떠 있을 때.
  * 값은 쓰는 쪽이 들고(`value` · `onChange`) 보내기는 `onSend` 로 받는다. 시안에 글자 레이블이 없어 `aria-label` · `sendLabel` 이 필수다(C-42 · C-43).
- * 쓰는 토큰: `chat-input/radius(-multiline)` · `chat-input/send-radius` · `spacing/16 · 14 · 10 · 8` · `Shadow/Normal/Medium` · `Glass/Clear`,
- * 색 `color/bg` · `color/text-strong` · `color/text-assistive` · 꺼짐 `color/disabled-bg` · `color/disabled-fg`, 전송은 `IconButton` Small Solid.
+ * 쓰는 토큰: 반경 `radius/full · 24` · `radius/full` · `spacing/16 · 14 · 10 · 8` · `Shadow/Normal/Medium` · `Glass/Clear`,
+ * 색 `white` · `gray/900` · `gray/300` · 꺼짐 `gray/50` · `gray/200`, 전송은 `IconButton` Small Solid.
  */
 import { useLayoutEffect, useRef } from 'react';
 import type { ComponentProps } from 'react';
@@ -82,13 +82,13 @@ export function ChatInput({
       <div
         ref={fieldRef}
         className={cn(
-          'group flex items-center gap-8 rounded-chat-input-radius py-10 pr-10 pl-16',
-          'data-[multiline=true]:flex-col data-[multiline=true]:items-stretch data-[multiline=true]:rounded-chat-input-radius-multiline data-[multiline=true]:pt-14',
+          'group flex items-center gap-8 rounded-full py-10 pr-10 pl-16',
+          'data-[multiline=true]:flex-col data-[multiline=true]:items-stretch data-[multiline=true]:rounded-24 data-[multiline=true]:pt-14',
           glass
             ? 'border border-white/80 shadow-glass-clear backdrop-blur-glass-clear'
             : !disabled && 'border border-white/60 shadow-normal-medium',
-          glass && (disabled ? 'bg-disabled-bg/80' : 'bg-white/60'),
-          !glass && (disabled ? 'bg-disabled-bg' : 'bg-bg'),
+          glass && (disabled ? 'bg-gray-50/80' : 'bg-white/60'),
+          !glass && (disabled ? 'bg-gray-50' : 'bg-white'),
         )}
       >
         <textarea
@@ -98,7 +98,7 @@ export function ChatInput({
           maxLength={MAX_LENGTH}
           disabled={disabled}
           // 세로 배치에서 flex-1 이면 높이가 0 에서 시작해 JS 로 준 높이를 잃는다 — 여러 줄일 땐 늘이지 않는다
-          className="scrollbar min-w-0 flex-1 resize-none bg-transparent typo-body-1-normal-regular text-text-strong outline-none group-data-[multiline=true]:flex-none placeholder:text-text-assistive disabled:text-disabled-fg disabled:placeholder:text-disabled-fg"
+          className="scrollbar min-w-0 flex-1 resize-none bg-transparent typo-body-1-normal-regular text-gray-900 outline-none group-data-[multiline=true]:flex-none placeholder:text-gray-300 disabled:text-gray-200 disabled:placeholder:text-gray-200"
           {...props}
         />
         <IconButton
@@ -108,7 +108,7 @@ export function ChatInput({
           aria-label={sendLabel}
           disabled={!canSend}
           onClick={onSend}
-          className="self-end rounded-chat-input-send-radius"
+          className="self-end rounded-full"
         />
       </div>
     </div>

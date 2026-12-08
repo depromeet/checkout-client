@@ -29,15 +29,15 @@ export function CollectionListEmpty({ filter }: { filter: ItemFilter }) {
   const { icon: Icon, title, description } = EMPTY_COPY[filter];
   return (
     <div className="flex flex-col items-center px-32 py-48 text-center">
-      <span className="flex size-dimension-64 items-center justify-center rounded-full bg-fill-pressed text-text-neutral">
+      <span className="flex size-dimension-64 items-center justify-center rounded-full bg-gray-50 text-gray-700">
         <Icon className="size-dimension-28" />
       </span>
-      <p className="pt-20 typo-headline-2-bold text-text-strong">{title}</p>
+      <p className="pt-20 typo-headline-2-bold text-gray-900">{title}</p>
       {description === null ? null : (
         // ⚠️ C-56 예외: 북마크 0개 안내 본문 폭(147px, 3300:47652).
         <p
           className={cn(
-            'max-w-full pt-4 typo-label-1-reading-regular text-balance break-keep text-text-alternative',
+            'max-w-full pt-4 typo-label-1-reading-regular text-balance break-keep text-gray-500',
             filter === 'BOOKMARKED' && 'w-[147px]',
           )}
         >
@@ -46,7 +46,7 @@ export function CollectionListEmpty({ filter }: { filter: ItemFilter }) {
       )}
       {filter === 'ALL' ? (
         <Link
-          className="rounded-8 px-12 py-8 typo-label-1-normal-bold text-text-strong focus-visible:outline-2 focus-visible:outline-text-strong"
+          className="rounded-8 px-12 py-8 typo-label-1-normal-bold text-gray-900 focus-visible:outline-2 focus-visible:outline-gray-900"
           href={ROUTES.import}
         >
           정보 가져오기

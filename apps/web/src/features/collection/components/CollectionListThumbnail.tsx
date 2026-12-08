@@ -31,7 +31,7 @@ export function CollectionListThumbnail({
     <span
       aria-hidden="true"
       data-image-placeholder={hasThumbnail && !showsImage ? '' : undefined}
-      className="relative flex size-[66px] shrink-0 items-center justify-center overflow-hidden rounded-image-radius bg-fill-pressed"
+      className="relative flex size-[66px] shrink-0 items-center justify-center overflow-hidden rounded-12 bg-gray-50"
     >
       {showsImage ? (
         <Image
@@ -45,7 +45,7 @@ export function CollectionListThumbnail({
           className="object-cover"
         />
       ) : hasThumbnail ? (
-        <ImageIcon className="size-dimension-24 text-text-assistive" />
+        <ImageIcon className="size-dimension-24 text-gray-400" />
       ) : (
         <Image
           src={folderArt}

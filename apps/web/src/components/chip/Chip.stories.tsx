@@ -11,9 +11,9 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** 시안 설명 — White 는 회색 바탕 위에서 쓴다. 바탕 `color/bg-page` */
+/** 시안 설명 — White 는 회색 바탕 위에서 쓴다. 바탕 `gray/50` */
 const onPageBackground: Decorator = (Story) => (
-  <div className="bg-bg-page p-16">
+  <div className="bg-gray-50 p-16">
     <Story />
   </div>
 );
@@ -66,7 +66,7 @@ export const SmallWhite: Story = {
   decorators: [onPageBackground],
 };
 
-/** 시안 State=Selected — 모든 Type 이 검정(`color/action`)으로 바뀐다 */
+/** 시안 State=Selected — 모든 Type 이 검정(`gray/900`)으로 바뀐다 */
 export const OutlinedSelected: Story = {
   args: { size: 'large', variant: 'outlined', 'aria-pressed': true },
 };

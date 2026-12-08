@@ -1,5 +1,5 @@
 /**
- * 시안 `Text Area` (Depromeet19 Design System · 🧩 Components) 를 따른다 — 여러 줄 입력 칸.
+ * 시안 `Text Area` (1팀 파일 Design System 페이지) 를 따른다 — 여러 줄 입력 칸.
  * State 는 Text Field 와 같게 브라우저 · ARIA 상태로(C-58): Focused → `focus-within:`, Error → `aria-invalid`, Disabled → `disabled`.
  * 레이블 · 도움말은 `label` · `helper`, 레이블이 없으면 `aria-label` 필수(C-43).
  * 글자 수 카운터(시안 "on-off")는 `showCounter` + `maxLength` 로 켜고, 칸 아래 줄 왼쪽에 "입력한 수/최대" 로 보인다.
@@ -8,7 +8,7 @@
  * 넘었을 때의 오류는 시안 Error 처럼 쓰는 쪽이 `aria-invalid` · `helper` 로 보인다 — 시안 Error 의 카운터는 회색 그대로다.
  * 전송 버튼(시안 "on-off", AI 채팅 입력창용)은 그려진 변형이 없어 아래 줄 오른쪽 자리 이름 슬롯 `send`(시안 레이어 `Bottom > Send`)로 받는다(C-59) —
  * "내용이 있을 때만 활성"은 버튼을 넣는 쪽이 `disabled` 로 정한다. 채팅 입력은 `ChatInput` 이 따로 있다.
- * 쓰는 토큰: 칸 `field/padding-x` · `spacing/12` · `field/radius` · `field/border(-focus)` · `spacing/8`, 색은 Text Field 와 같다.
+ * 쓰는 토큰: 칸 `spacing/16` · `spacing/12` · `radius/12` · `field/border(-focus)` · `spacing/8`, 색은 Text Field 와 같다.
  */
 import { useId, useState } from 'react';
 import type { ChangeEvent, ComponentProps, ReactNode } from 'react';
@@ -81,7 +81,7 @@ export function TextArea({
           htmlFor={inputId}
           className={cn(
             'typo-label-1-normal-medium',
-            disabled ? 'text-disabled-fg' : 'text-text-neutral',
+            disabled ? 'text-gray-200' : 'text-gray-700',
           )}
         >
           {label}
@@ -90,11 +90,12 @@ export function TextArea({
       {/* ⚠️ C-56 예외: 칸 높이 120 은 크기 토큰에 없어 시안 값 그대로 쓴다 */}
       <div
         className={cn(
-          'flex h-[120px] flex-col gap-8 rounded-field-radius px-field-padding-x py-12',
-          disabled ? 'bg-disabled-bg' : 'bg-bg',
+          'flex h-[120px] flex-col gap-8 rounded-12 px-16 py-12',
+          disabled ? 'bg-gray-0' : 'bg-white',
           hasError
-            ? 'border-width-field-border-focus border-border-negative'
-            : 'border-width-field-border border-border focus-within:border-width-field-border-focus focus-within:border-action',
+            ? 'border-width-field-border-focus border-primary-400'
+            : 'border-width-field-border border-gray-150 focus-within:border-width-field-border-focus focus-within:border-gray-900',
+          disabled && 'border-gray-100',
         )}
       >
         <textarea
@@ -104,7 +105,7 @@ export function TextArea({
           disabled={disabled}
           onChange={handleChange}
           aria-describedby={helper === undefined ? undefined : helperId}
-          className="min-h-0 flex-1 resize-none bg-transparent typo-body-1-normal-regular text-text-strong outline-none placeholder:text-text-assistive disabled:text-disabled-fg disabled:placeholder:text-disabled-fg"
+          className="min-h-0 flex-1 resize-none bg-transparent typo-body-1-normal-regular text-gray-900 outline-none placeholder:text-gray-300 disabled:text-gray-300 disabled:placeholder:text-gray-300"
           {...props}
         />
         {hasBottom && (
@@ -113,7 +114,7 @@ export function TextArea({
               <p
                 className={cn(
                   'min-w-0 flex-1 text-right typo-caption-1-regular',
-                  disabled ? 'text-disabled-fg' : 'text-text-assistive',
+                  disabled ? 'text-gray-200' : 'text-gray-300',
                 )}
               >
                 {length}/{maxLength}
@@ -130,8 +131,8 @@ export function TextArea({
           id={helperId}
           className={cn(
             'typo-caption-1-regular',
-            disabled && 'text-disabled-fg',
-            !disabled && (hasError ? 'text-negative' : 'text-text-alternative'),
+            disabled && 'text-gray-200',
+            !disabled && (hasError ? 'text-primary-500' : 'text-gray-500'),
           )}
         >
           {helper}

@@ -45,7 +45,7 @@ const meta = {
   // 시안 세트 바탕은 흰색 — 글래스(반투명 · 배경 흐림)가 보이게 회색 페이지 바탕 위에 둔다
   decorators: [
     (Story) => (
-      <div className="w-[375px] bg-bg-page p-20">
+      <div className="w-[375px] bg-gray-50 p-20">
         <Story />
       </div>
     ),

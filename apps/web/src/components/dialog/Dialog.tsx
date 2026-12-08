@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * 시안 `Dialog` (Depromeet19 Design System · 🧩 Components) 를 따른다 — 화면 가운데 확인 창.
+ * 시안 `Dialog` (1팀 파일 Design System 페이지) 를 따른다 — 화면 가운데 확인 창.
  * 시안 속성은 같은 이름의 props 로(C-57):
  * - Type → `variant` — HTML `type` 속성과 겹쳐 이름을 바꿨다. Single · Double(버튼을 한 줄에 같은 폭) · Vertical(위아래로 쌓기)
  * - Align → `align` — Left · Center(제목 · 설명 가운데)
@@ -12,8 +12,8 @@
  * 글 칸과 버튼 칸 사이에 놓는다(C-59 — 본문은 `children`, 자리가 정해진 것만 슬롯).
  * 휴대폰은 화면 좌우 32(시안 375 화면에 폭 311), 넓은 화면(sm 이상)은 폭 311 을 넘지 않고 가운데. 뒤 딤은 `gray-900` 52% 에 투명도 43.
  * 열림은 부모가 `open` · `onOpenChange` 로 쥔다(C-22). 모달 · Esc · 포커스 가두기는 `useModalDialog`(네이티브 `<dialog>`).
- * 쓰는 토큰: 반경 `dialog/radius` · 바탕 `color/bg` · 그림자 `Shadow/Spread/Medium` · 안쪽 `spacing/24 · 20` · 칸 사이 `spacing/24`,
- * 글 사이 `spacing/8` · 제목 `Headline 1/Bold` `color/text-strong` · 설명 `Body 2 Normal/Regular` `color/text-neutral` · 버튼 사이 `spacing/8`.
+ * 쓰는 토큰: 반경 `radius/12` · 바탕 `white` · 그림자 `Shadow/Spread/Medium` · 안쪽 `spacing/24 · 20` · 칸 사이 `spacing/24`,
+ * 글 사이 `spacing/8` · 제목 `Headline 1/Bold` `gray/900` · 설명 `Body 2 Normal/Regular` `gray/500` · 버튼 사이 `spacing/8`.
  */
 import { type ReactNode, useId } from 'react';
 
@@ -95,7 +95,7 @@ export function Dialog({
       className={cn(
         // 휴대폰(sm 아래)은 폭에 맞춰 늘고, 그보다 넓은 화면에서만 시안 폭으로 묶는다
         // ⚠️ C-56 예외: 최대 폭 311(시안 대화창 폭) 은 크기 토큰에 없어 시안 값 그대로 쓴다
-        'inset-x-32 mx-auto my-auto w-auto max-w-none rounded-dialog-radius bg-bg shadow-spread-medium backdrop:bg-gray-900/52 backdrop:opacity-43 sm:max-w-[311px]',
+        'inset-x-32 mx-auto my-auto w-auto max-w-none rounded-12 bg-white shadow-spread-medium backdrop:bg-gray-900/52 backdrop:opacity-43 sm:max-w-[311px]',
         className,
       )}
     >
@@ -104,10 +104,7 @@ export function Dialog({
         {(hasTitle || hasDescription) && (
           <div className={cn('flex flex-col gap-8', ALIGN_CLASS[align])}>
             {hasTitle && (
-              <h2
-                id={titleId}
-                className="typo-headline-1-bold text-text-strong"
-              >
+              <h2 id={titleId} className="typo-headline-1-bold text-gray-900">
                 {title}
               </h2>
             )}
@@ -115,7 +112,7 @@ export function Dialog({
               // 본문에 줄 나눔 · 목록이 올 수 있어 p 가 아니라 div 로 담는다
               <div
                 id={descriptionId}
-                className="typo-body-2-normal-regular text-text-neutral"
+                className="typo-body-2-normal-regular text-gray-500"
               >
                 {children}
               </div>

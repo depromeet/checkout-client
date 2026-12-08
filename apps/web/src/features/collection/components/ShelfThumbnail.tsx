@@ -66,7 +66,7 @@ export function ShelfThumbnail({ thumbnailUrl }: ShelfThumbnailProps) {
           'top-[24px] left-[70px] rotate-10 bg-gray-200',
         )}
       />
-      <div className="absolute top-12 left-20 h-[116px] w-[92px] overflow-hidden rounded-8 border-2 border-border bg-fill-tonal">
+      <div className="absolute top-12 left-20 h-[116px] w-[92px] overflow-hidden rounded-8 border-2 border-gray-150 bg-gray-100">
         {fit === 'blur' ? (
           <div className="absolute -inset-12">
             <Image

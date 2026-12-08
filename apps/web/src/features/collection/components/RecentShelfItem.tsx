@@ -20,7 +20,7 @@ export function RecentShelfItem({ item, className }: RecentShelfItemProps) {
   return (
     <div className={className}>
       {item.platformName === null ? null : (
-        <span className="flex h-dimension-18 w-fit items-center rounded-4 bg-fill-tonal px-6 typo-caption-2-medium text-text-alternative">
+        <span className="flex h-dimension-18 w-fit items-center rounded-4 bg-gray-100 px-6 typo-caption-2-medium text-gray-500">
           {item.platformName}
         </span>
       )}
@@ -34,7 +34,7 @@ export function RecentShelfItem({ item, className }: RecentShelfItemProps) {
           {title.text}
           <span
             aria-hidden="true"
-            className="absolute inset-y-0 right-0 w-dimension-28 bg-linear-to-r from-bg/0 to-bg"
+            className="absolute inset-y-0 right-0 w-dimension-28 bg-linear-to-r from-white/0 to-white"
           />
         </span>
       )}
@@ -52,6 +52,6 @@ export function RecentShelfItem({ item, className }: RecentShelfItemProps) {
  * 메모 없는 C 의 기본 문구는 흐리게
  */
 function titleColor(item: ItemCard, isPlaceholder: boolean) {
-  if (isPlaceholder) return 'text-text-alternative';
-  return item.cardType === 'C' ? 'text-text-neutral' : 'text-text-strong';
+  if (isPlaceholder) return 'text-gray-500';
+  return item.cardType === 'C' ? 'text-gray-700' : 'text-gray-900';
 }

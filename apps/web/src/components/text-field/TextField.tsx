@@ -1,12 +1,12 @@
 /**
- * 시안 `Text Field` (Depromeet19 Design System · 🧩 Components) 를 따른다 — 한 줄 입력 칸.
+ * 시안 `Text Field` (1팀 파일 Design System 페이지) 를 따른다 — 한 줄 입력 칸.
  * 시안 속성 State 는 props 가 아니라 브라우저 · ARIA 상태로(C-58): Focused → `focus-within:`, Filled → 입력한 값,
  * Error → `aria-invalid`(테두리 · 도움말이 빨강), Disabled → `disabled`.
  * 레이블 · 도움말(시안 "레이블/도움말 on-off")은 `label` · `helper` 로 받고, 없으면 그리지 않는다. 레이블이 없으면 `aria-label` 이 필수다(C-43).
  * 아이콘(시안 "아이콘 on-off")은 그려진 변형이 없어 칸 오른쪽 `trailing` 슬롯으로만 둔다(C-59).
- * 쓰는 토큰: 칸 `field/height` · `field/padding-x` · `field/radius` · `field/border(-focus)` · `spacing/8`,
- * 색 `color/bg` · `color/border` · 초점 `color/action` · 오류 `color/border-negative` · `color/negative`
- * · 글자 `color/text-strong` · `color/text-neutral` · `color/text-alternative` · `color/text-assistive` · 꺼짐 `color/disabled-bg` · `color/disabled-fg`.
+ * 쓰는 토큰: 칸 `dimension/48` · `spacing/16` · `radius/12` · `field/border(-focus)` · `spacing/8`,
+ * 색 `white` · `gray/150` · 초점 `gray/900` · 오류 `primary/400` · `primary/500`
+ * · 글자 `gray/900` · `gray/700` · `gray/500` · `gray/300` · 꺼짐 `gray/0` · `gray/200`.
  */
 import { useId } from 'react';
 import type { ComponentProps, ReactNode } from 'react';
@@ -50,7 +50,7 @@ export function TextField({
           htmlFor={inputId}
           className={cn(
             'typo-label-1-normal-medium',
-            disabled ? 'text-disabled-fg' : 'text-text-neutral',
+            disabled ? 'text-gray-200' : 'text-gray-700',
           )}
         >
           {label}
@@ -58,11 +58,12 @@ export function TextField({
       )}
       <div
         className={cn(
-          'flex h-dimension-field-height items-center gap-8 rounded-field-radius px-field-padding-x',
-          disabled ? 'bg-disabled-bg' : 'bg-bg',
+          'flex h-dimension-48 items-center gap-8 rounded-12 px-16',
+          disabled ? 'bg-gray-0' : 'bg-white',
           hasError
-            ? 'border-width-field-border-focus border-border-negative'
-            : 'border-width-field-border border-border focus-within:border-width-field-border-focus focus-within:border-action',
+            ? 'border-width-field-border-focus border-primary-400'
+            : 'border-width-field-border border-gray-150 focus-within:border-width-field-border-focus focus-within:border-gray-900',
+          disabled && 'border-gray-100',
         )}
       >
         <input
@@ -70,7 +71,7 @@ export function TextField({
           type={type}
           disabled={disabled}
           aria-describedby={helper === undefined ? undefined : helperId}
-          className="min-w-0 flex-1 bg-transparent typo-body-1-normal-regular text-text-strong outline-none placeholder:text-text-assistive disabled:text-disabled-fg disabled:placeholder:text-disabled-fg"
+          className="min-w-0 flex-1 bg-transparent typo-body-1-normal-regular text-gray-900 outline-none placeholder:text-gray-300 disabled:text-gray-300 disabled:placeholder:text-gray-300"
           {...props}
         />
         {trailing}
@@ -80,8 +81,8 @@ export function TextField({
           id={helperId}
           className={cn(
             'typo-caption-1-regular',
-            disabled && 'text-disabled-fg',
-            !disabled && (hasError ? 'text-negative' : 'text-text-alternative'),
+            disabled && 'text-gray-200',
+            !disabled && (hasError ? 'text-primary-500' : 'text-gray-500'),
           )}
         >
           {helper}

@@ -15,7 +15,7 @@ const ACCOUNT_MENU = [
   { href: ROUTES.privacyPolicy, label: '개인정보 처리방침' },
 ] as const;
 
-const CARD_CLASS = 'flex flex-col overflow-hidden rounded-12 bg-bg';
+const CARD_CLASS = 'flex flex-col overflow-hidden rounded-12 bg-white';
 
 export function MypageMenu() {
   return (

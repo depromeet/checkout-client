@@ -14,7 +14,7 @@ interface CollectionBookmarkButtonProps {
 const filledBookmark = (props: IconProps) => (
   <BookmarkSimpleIcon
     {...props}
-    className={cn(props.className, 'text-text-strong')}
+    className={cn(props.className, 'text-gray-900')}
     fill
   />
 );

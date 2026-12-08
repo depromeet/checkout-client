@@ -35,7 +35,7 @@ export const Active: Story = {
   args: { value: '/collection' },
 };
 
-/** 시안 State=Inactive — Regular 아이콘 · `color/inactive` */
+/** 시안 State=Inactive — Regular 아이콘 · `foreground/inactive/primary` */
 export const Inactive: Story = {
   args: { value: '' },
 };

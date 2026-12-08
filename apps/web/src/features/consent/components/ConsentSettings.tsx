@@ -104,7 +104,7 @@ export function ConsentSettings() {
             {action.description}
           </span>
         </span>
-        <CaretRightIcon className="size-dimension-20 shrink-0 text-text-assistive" />
+        <CaretRightIcon className="size-dimension-20 shrink-0 text-gray-400" />
       </button>
       <Dialog
         open={isDialogOpen}

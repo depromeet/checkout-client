@@ -5,10 +5,10 @@
 export function CollectionDashboardEmpty() {
   return (
     <div className="flex flex-col items-center gap-4 px-32 pt-32 pb-24 text-center">
-      <p className="typo-headline-2-bold text-text-strong">
+      <p className="typo-headline-2-bold text-gray-900">
         관심사로 채워볼까요?
       </p>
-      <p className="typo-label-1-reading-regular text-text-alternative">
+      <p className="typo-label-1-reading-regular text-gray-500">
         마음에 드는 정보를 담아두세요.
       </p>
     </div>
