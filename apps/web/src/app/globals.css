@@ -2,6 +2,34 @@
 /* 디자인 토큰(색 · 간격 · 반경 · 그림자 · 글자) — Figma 에서 만든 생성 파일 */
 @import '../styles/tokens/tokens.css';
 
+@layer base {
+  /* 모바일에서 웹 티가 나는 기본 동작을 끈다 (#56)
+     - 누를 때 브라우저가 칠하는 반투명 표시. 상속되므로 html 한 곳에
+     - 두 번 눌러 확대. touch-action 은 상속되지 않고 안쪽 스크롤 영역에서 끊기므로 모든 요소에.
+       manipulation 은 밀기 · 두 손가락 확대는 그대로 둔다 */
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+  /* - 스크롤 끝에서 더 끌어도 튕기거나(바운스 · Android 당겨서 새로고침) 바깥이 같이 끌려가지 않게.
+       페이지뿐 아니라 채팅 목록 · 창 같은 안쪽 스크롤 영역도 각자 튕기므로 모든 요소에 (스크롤 영역에만 효과가 있다) */
+  *,
+  ::before,
+  ::after {
+    touch-action: manipulation;
+    overscroll-behavior: none;
+  }
+  /* 버튼 · 하단 탭을 길게 눌러도 글자가 선택되거나 iOS 링크 미리보기가 뜨지 않게. 글과 입력칸은 그대로 */
+  button,
+  nav a {
+    -webkit-touch-callout: none;
+    user-select: none;
+  }
+  /* 창 · 시트가 열린 동안 뒤 화면이 스크롤되지 않게 (iOS 는 모달 뒤도 스크롤된다) */
+  html:has(dialog:modal) {
+    overflow: hidden;
+  }
+}
+
 @theme inline {
   --font-sans: 'Pretendard Variable', Pretendard, sans-serif;
   --font-mono: var(--font-geist-mono);
