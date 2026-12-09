@@ -14,7 +14,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 
-import { useInfiniteQuery, useSuspenseQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 
 import { QueryBoundary } from '@/components/query-boundary/QueryBoundary';
 import { Tab } from '@/components/tab/Tab';
@@ -70,9 +70,10 @@ export function ImportScreen() {
   const [consentDialog, setConsentDialog] = useState<ConsentDialog | null>(
     null,
   );
-  // 내 정보는 화면 입구(MemberGate)가 받아 둔다
-  const { data: me } = useSuspenseQuery(memberQueries.me());
-  const isConsentWithdrawn = isAiConsentWithdrawn(me);
+  // 내 정보는 화면 입구(MemberGate)가 받아 두고, 받기 전에는 안쪽을 가린다. 여기는 틀(경계 밖)이라 기다리지 않고 캐시를 읽기만 한다 —
+  // 서버에서 미리 그릴 때 기다리거나 조회하지 않게(C-17 예외 · C-63). 받기 전이면 철회가 아닌 것으로 그린다
+  const { data: me } = useQuery(memberQueries.me());
+  const isConsentWithdrawn = me !== undefined && isAiConsentWithdrawn(me);
   const [isToastHovered, setIsToastHovered] = useState(false);
   const [isToastFocused, setIsToastFocused] = useState(false);
   const isToastHeld = isToastHovered || isToastFocused;

@@ -14,7 +14,7 @@
  */
 import { useId, useState } from 'react';
 
-import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 
 import { Button } from '@/components/button/Button';
 import type { ImportCard } from '@/features/import/api/import-card.schema';
@@ -61,7 +61,8 @@ export function SavePanel({
   // 한도는 받지 못해도 입력은 켜 둔다 — 넘겼는지는 저장할 때 서버가 다시 판정한다(429). 그래서 경계로 감싸지 않는다(C-17 예외)
   const limits = useQuery(importQueries.limits());
   const saveItem = useSaveItem();
-  const { data: me } = useSuspenseQuery(memberQueries.me());
+  // 틀(경계 밖)이라 내 정보 캐시를 읽기만 한다(C-17 예외 · C-63). 받기 전이면 보내 보고, 막히면 서버의 403 으로 안내 창을 띄운다
+  const { data: me } = useQuery(memberQueries.me());
   const [input, setInput] = useState(EMPTY_INPUT);
   const [serverError, setServerError] = useState<SaveErrorKind | null>(null);
   const [urlChecked, setUrlChecked] = useState(false);
@@ -86,7 +87,7 @@ export function SavePanel({
   };
 
   const handleSave = () => {
-    if (isAiConsentWithdrawn(me)) {
+    if (me !== undefined && isAiConsentWithdrawn(me)) {
       onConsentRequired();
       return;
     }
