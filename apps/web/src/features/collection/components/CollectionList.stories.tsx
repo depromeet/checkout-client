@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { QueryClientProvider } from '@tanstack/react-query';
 
+import { itemCardSchema } from '@/features/collection/api/collection-item.schema';
 import type { ItemCard } from '@/features/collection/api/collection-item.schema';
 import {
   getItemsSchema,
@@ -10,44 +11,54 @@ import { collectionQueries } from '@/features/collection/collection-queries';
 import { CollectionListScreen } from '@/features/collection/components/CollectionListScreen';
 import { makeQueryClient } from '@/lib/query/get-query-client';
 
-const NOW = new Date('2026-12-07T00:00:00Z');
-const ITEMS: ItemCard[] = [
-  {
+const NOW = new Date();
+
+function savedDaysAgo(days: number) {
+  return new Date(
+    NOW.getFullYear(),
+    NOW.getMonth(),
+    NOW.getDate() - days,
+    12,
+  ).toISOString();
+}
+
+const ITEMS = [
+  itemCardSchema.parse({
     itemId: 3,
     cardType: 'A',
     title: '성수동 감성 카페 투어 코스',
-    thumbnailUrl: null,
+    thumbnailUrl: '/collection-thumbnail.svg',
     platform: 'BLOG',
     platformName: '블로그',
-    savedAt: '2026-12-07T00:00:00Z',
+    savedAt: savedDaysAgo(0),
     memo: null,
     confirmed: false,
     bookmarked: true,
-  },
-  {
+  }),
+  itemCardSchema.parse({
     itemId: 2,
     cardType: 'B',
     title: '2026 UX 트렌드 리포트 핵심 요약',
     thumbnailUrl: null,
     platform: 'NOTION',
     platformName: '노션',
-    savedAt: '2026-12-06T00:00:00Z',
+    savedAt: savedDaysAgo(1),
     memo: null,
     confirmed: true,
     bookmarked: true,
-  },
-  {
+  }),
+  itemCardSchema.parse({
     itemId: 1,
     cardType: 'C',
     title: null,
     thumbnailUrl: null,
     platform: 'OTHER',
     platformName: 'Instagram',
-    savedAt: '2026-12-03T00:00:00Z',
+    savedAt: savedDaysAgo(4),
     memo: '주말에 가볼 성수 베이커리',
     confirmed: false,
     bookmarked: false,
-  },
+  }),
 ];
 interface CollectionListStoryArgs {
   filter: ItemFilter;
@@ -97,7 +108,7 @@ export const Unconfirmed: Story = {
 export const Bookmarked: Story = {
   args: {
     filter: 'BOOKMARKED',
-    count: 8,
+    count: ITEMS.filter((item) => item.bookmarked).length,
     items: ITEMS.filter((item) => item.bookmarked),
   },
 };
@@ -112,4 +123,34 @@ export const EmptyBookmarked: Story = {
 
 export const EmptyAll: Story = {
   args: { count: 0, items: [] },
+};
+
+export const CardCases: Story = {
+  args: {
+    count: 6,
+    items: [
+      itemCardSchema.parse({
+        ...ITEMS[0],
+        title: '성수동 감성 카페 투어 코스 7곳 총정리 (주말 웨이팅 팁 포함)',
+      }),
+      ITEMS[1],
+      itemCardSchema.parse({
+        ...ITEMS[2],
+        memo: '주말에 가볼 성수 베이커리 리스트랑 웨이팅 팁 정리',
+      }),
+      itemCardSchema.parse({ ...ITEMS[2], itemId: 4, memo: null }),
+      itemCardSchema.parse({
+        ...ITEMS[2],
+        itemId: 5,
+        platformName: null,
+        memo: null,
+      }),
+      itemCardSchema.parse({
+        ...ITEMS[0],
+        itemId: 6,
+        platformName: 'very-long-platform-name.example',
+        thumbnailUrl: null,
+      }),
+    ],
+  },
 };

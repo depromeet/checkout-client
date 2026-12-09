@@ -58,8 +58,9 @@ export function CollectionBookmarkToast() {
   }, [failure]);
 
   return failure === null ? null : (
-    <div className="pointer-events-none fixed inset-x-0 bottom-24 z-10 mx-auto max-w-md px-20">
-      <Toast status="negative">{failure.message}</Toast>
+    // ⚠️ C-56 예외: 북마크 변경 실패 토스트의 하단 여백(51px).
+    <div className="pointer-events-none fixed inset-x-0 bottom-[51px] z-10 mx-auto max-w-md px-20">
+      <Toast variant="text">{failure.message}</Toast>
     </div>
   );
 }

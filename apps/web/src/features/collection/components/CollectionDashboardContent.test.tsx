@@ -1,9 +1,9 @@
 // 잡으려는 실패: 저장물 개수와 진열 칸이 틀리거나, 현황 카드 · 이동 버튼이 다른 목록으로 가거나, 아직 없는 상세로 연결되는 것,
 // 썸네일을 불러오지 못한 칸이 빈 상자로 남는 것, 미확인 카드에 썸네일이 안 들어가거나 실패한 썸네일이 남는 것,
-// 진열대 + 칸이 가져오기 탭으로 가지 않거나, 같은 이름 링크가 화면 낭독기에 여러 번 읽히는 것
+// 진열대 + 칸이 가져오기 탭으로 가지 않거나, 같은 이름 링크가 화면 낭독기에 여러 번 읽히거나, 자정 이후에도 저장 시점이 그대로인 것
 import { QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 import type { z } from 'zod';
 
 import { getItemSummarySchema } from '@/features/collection/api/get-item-summary.schema';
@@ -156,19 +156,27 @@ describe('CollectionDashboardContent', () => {
     ).not.toBeNull();
   });
 
-  it('미확인 카드에 가장 최근 미확인 저장 시점을 보여 준다', () => {
-    renderContent(
-      summary({
-        unconfirmed: {
-          count: 3,
-          lastSavedAt: new Date(2026, 11, 6, 22, 0).toISOString(),
-          thumbnailUrls: [],
-        },
-        total: { count: 3 },
-      }),
-    );
+  it('미확인 카드 저장 시점은 화면을 열어 둬도 자정에 바뀐다', () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date(2026, 11, 7, 23, 59, 59));
+      renderContent(
+        summary({
+          unconfirmed: {
+            count: 3,
+            lastSavedAt: new Date(2026, 11, 7, 15, 0).toISOString(),
+            thumbnailUrls: [],
+          },
+          total: { count: 3 },
+        }),
+      );
 
-    expect(screen.getByText('어제 저장')).toBeInTheDocument();
+      expect(screen.getByText('오늘 저장')).toBeInTheDocument();
+      act(() => vi.advanceTimersByTime(1000));
+      expect(screen.getByText('1일 전 저장')).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('미확인 카드 폴더에 썸네일이 있는 최근 미확인 저장물 1개를 넣고, 불러오지 못하면 빈 폴더로 돌아간다', () => {

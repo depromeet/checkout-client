@@ -4,6 +4,7 @@ import { BookmarkSimpleIcon } from '@/components/icons/BookmarkSimpleIcon';
 import { CheckIcon } from '@/components/icons/CheckIcon';
 import { PlusIcon } from '@/components/icons/PlusIcon';
 import type { ItemFilter } from '@/features/collection/api/get-items.schema';
+import { cn } from '@/lib/cn';
 import { ROUTES } from '@/lib/routes';
 
 const EMPTY_COPY = {
@@ -27,13 +28,19 @@ const EMPTY_COPY = {
 export function CollectionListEmpty({ filter }: { filter: ItemFilter }) {
   const { icon: Icon, title, description } = EMPTY_COPY[filter];
   return (
-    <div className="flex flex-col items-center gap-8 px-32 py-48 text-center">
+    <div className="flex flex-col items-center px-32 py-48 text-center">
       <span className="flex size-dimension-64 items-center justify-center rounded-full bg-fill-pressed text-text-neutral">
         <Icon className="size-dimension-28" />
       </span>
-      <p className="pt-8 typo-headline-2-bold text-text-strong">{title}</p>
+      <p className="pt-20 typo-headline-2-bold text-text-strong">{title}</p>
       {description === null ? null : (
-        <p className="typo-label-1-reading-regular text-balance break-keep text-text-neutral">
+        // ⚠️ C-56 예외: 북마크 0개 안내 본문 폭(147px, 3300:47652).
+        <p
+          className={cn(
+            'max-w-full pt-4 typo-label-1-reading-regular text-balance break-keep text-text-alternative',
+            filter === 'BOOKMARKED' && 'w-[147px]',
+          )}
+        >
           {description}
         </p>
       )}

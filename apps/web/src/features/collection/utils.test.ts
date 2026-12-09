@@ -379,13 +379,40 @@ describe('savedAgoLabel', () => {
     expect(savedAgoLabel(at(2026, 11, 7, 0, 5), now)).toBe('오늘 저장');
   });
 
-  it('24시간이 안 지났어도 자정을 넘겼으면 어제', () => {
-    expect(savedAgoLabel(at(2026, 11, 6, 23, 50), now)).toBe('어제 저장');
+  it('24시간이 안 지났어도 자정을 넘겼으면 1일 전', () => {
+    expect(savedAgoLabel(at(2026, 11, 6, 23, 50), now)).toBe('1일 전 저장');
   });
 
-  it('그보다 전이면 며칠 전인지 센다', () => {
-    expect(savedAgoLabel(at(2026, 11, 4, 12, 0), now)).toBe('3일 전 저장');
+  it('7일까지는 일, 8일부터는 완료한 주를 센다', () => {
     expect(savedAgoLabel(at(2026, 10, 30, 12, 0), now)).toBe('7일 전 저장');
+    expect(savedAgoLabel(at(2026, 10, 29, 12, 0), now)).toBe('1주 전 저장');
+    expect(savedAgoLabel(at(2026, 10, 23, 12, 0), now)).toBe('2주 전 저장');
+  });
+
+  it('저장일에 해당하는 날짜의 자정부터 달 수를 센다', () => {
+    const saved = at(2026, 0, 31, 15, 0);
+    expect(savedAgoLabel(saved, new Date(2026, 1, 27, 23, 59))).toBe(
+      '3주 전 저장',
+    );
+    expect(savedAgoLabel(saved, new Date(2026, 1, 28, 0, 0))).toBe(
+      '1개월 전 저장',
+    );
+    expect(savedAgoLabel(saved, new Date(2026, 2, 31, 0, 0))).toBe(
+      '2개월 전 저장',
+    );
+  });
+
+  it('12개월부터 년을 세며 윤일은 2월 말에 1년이 된다', () => {
+    const saved = at(2024, 1, 29, 15, 0);
+    expect(savedAgoLabel(saved, new Date(2025, 1, 27, 23, 59))).toBe(
+      '11개월 전 저장',
+    );
+    expect(savedAgoLabel(saved, new Date(2025, 1, 28, 0, 0))).toBe(
+      '1년 전 저장',
+    );
+    expect(savedAgoLabel(saved, new Date(2026, 1, 28, 0, 0))).toBe(
+      '2년 전 저장',
+    );
   });
 
   it('지금보다 뒤인 시각은 오늘로 본다', () => {

@@ -9,14 +9,12 @@ import { collectionQueries } from '@/features/collection/collection-queries';
 import { CollectionDashboardEmpty } from '@/features/collection/components/CollectionDashboardEmpty';
 import { RecentShelf } from '@/features/collection/components/RecentShelf';
 import { SummaryCards } from '@/features/collection/components/SummaryCards';
+import { useLocalCalendarDay } from '@/features/collection/useLocalCalendarDay';
 import { ROUTES } from '@/lib/routes';
 
 export function CollectionDashboardContent() {
-  const { data: summary, dataUpdatedAt } = useSuspenseQuery(
-    collectionQueries.summary(),
-  );
-  // 현황을 받은 시각을 기준으로 저장 시점을 표시한다.
-  const now = new Date(dataUpdatedAt);
+  const { data: summary } = useSuspenseQuery(collectionQueries.summary());
+  const now = useLocalCalendarDay();
   const isEmpty = summary.total.count === 0;
   const moveLink = isEmpty
     ? { href: ROUTES.import, label: '정보 가져오기' }

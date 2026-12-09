@@ -1,4 +1,5 @@
-import { render, screen } from '@testing-library/react';
+// 잡으려는 실패: 유형 C의 메모 · 플랫폼 누락, 북마크 버튼 동작, 썸네일 실패 뒤 대체 이미지 누락.
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -34,7 +35,7 @@ describe('CollectionItemCard', () => {
     expect(screen.getByText('Instagram')).toBeInTheDocument();
     expect(screen.getByText('주말에 방문할 곳')).toBeInTheDocument();
     expect(screen.getByText('미확인')).toBeInTheDocument();
-    expect(screen.getByText('어제 저장')).toBeInTheDocument();
+    expect(screen.getByText('1일 전 저장')).toBeInTheDocument();
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
 
     const button = screen.getByRole('button', {
@@ -53,5 +54,61 @@ describe('CollectionItemCard', () => {
       />,
     );
     expect(screen.queryByText('미확인')).not.toBeInTheDocument();
+  });
+
+  it('썸네일 실패는 이미지 자리 표시로 바꾸고 새 이미지 주소는 다시 불러온다', () => {
+    const item = itemCardSchema.parse({
+      ...ITEM,
+      cardType: 'A',
+      title: '저장한 정보',
+    });
+    const { rerender } = render(<CollectionItemCard item={item} now={NOW} />);
+    const withImage = itemCardSchema.parse({
+      ...item,
+      thumbnailUrl: 'https://example.com/first.jpg',
+    });
+    rerender(<CollectionItemCard item={withImage} now={NOW} />);
+    fireEvent.error(screen.getByRole('presentation', { hidden: true }));
+    expect(screen.queryByRole('presentation', { hidden: true })).toBeNull();
+
+    rerender(
+      <CollectionItemCard
+        item={itemCardSchema.parse({
+          ...withImage,
+          thumbnailUrl: 'https://example.com/second.jpg',
+        })}
+        now={NOW}
+      />,
+    );
+    expect(screen.getByRole('presentation', { hidden: true })).toHaveAttribute(
+      'src',
+      'https://example.com/second.jpg',
+    );
+  });
+
+  it.each([null, '  '])(
+    '메모가 %j인 C는 플랫폼으로 본문 문구를 표시한다',
+    (memo) => {
+      render(
+        <CollectionItemCard
+          item={itemCardSchema.parse({ ...ITEM, memo })}
+          now={NOW}
+        />,
+      );
+      expect(screen.getByText('Instagram에서 담은 링크')).toBeInTheDocument();
+      expect(screen.queryByText('Instagram')).not.toBeInTheDocument();
+    },
+  );
+
+  it('메모와 플랫폼명이 없는 C도 저장 시점과 북마크를 제공한다', () => {
+    render(
+      <CollectionItemCard
+        item={itemCardSchema.parse({ ...ITEM, memo: null, platformName: null })}
+        now={NOW}
+      />,
+    );
+    expect(screen.queryByText(/에서 담은 링크/)).not.toBeInTheDocument();
+    expect(screen.getByText('1일 전 저장')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '북마크' })).toBeInTheDocument();
   });
 });
