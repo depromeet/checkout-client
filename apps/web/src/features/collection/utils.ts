@@ -5,6 +5,7 @@ import type { ItemSummary } from '@/features/collection/api/get-item-summary.sch
 import type { ItemDetail } from '@/features/collection/api/get-item.schema';
 import type { ItemPage } from '@/features/collection/api/get-items.schema';
 import type { ViewEntryPath } from '@/features/collection/api/view-item.schema';
+import type { ItemDailyLimit } from '@/features/import/api/import-card.schema';
 import type { FailReason } from '@/lib/api/item.schema';
 import {
   type KoreaDay,
@@ -339,44 +340,96 @@ export function savedAgoLabel(savedAt: string, now: Date) {
 
 // ── 상세 정리 상태 안내 ───────────────────────────────────────
 
-const FAILURE_DESCRIPTION: Record<FailReason, string> = {
-  TEMPORARY:
-    '일시적인 오류로 정보를 가져오지 못했어요. 저장한 링크와 메모는 그대로 남아 있어요',
-  ACCESS_DENIED: '공개되지 않은 페이지의 정보는 가져올 수 없어요',
-  DAILY_LIMIT: '오늘의 정리 한도를 초과했어요',
+/** 상세 정리 상태 칸(시안 Inline Alert) — 굵은 제목과 설명. 설명이 없으면 null */
+export interface DetailNotice {
+  title: string;
+  description: string | null;
+}
+
+const KEPT_LINK_AND_MEMO = '저장한 링크와 메모는 그대로 남아 있어요.';
+
+/** 원문 접근 제한 안내 (시안 Inline Alert Cause=Restricted · 화면 "정리 실패 · 원문 접근 제한" 2947:23205) */
+export const ORIGINAL_UNAVAILABLE_NOTICE = {
+  title: '원문 정보를 가져올 수 없어요.',
+  description: KEPT_LINK_AND_MEMO,
+} as const satisfies DetailNotice;
+
+/**
+ * 정리 실패 원인별 안내 (시안 Inline Alert 세트 2981:21713 · PRD 4-1 정리 실패 표).
+ * 하루 한도 초과는 실패한 날(`WAIT_NEXT_DAY`)에만 "내일 다시 시도할 수 있어요." 를 붙인다 — `failedNotice`
+ */
+const FAILED_NOTICE: Record<FailReason, DetailNotice> = {
+  TEMPORARY: {
+    title: '일시적인 오류로 정리하지 못했어요.',
+    description: KEPT_LINK_AND_MEMO,
+  },
+  ACCESS_DENIED: ORIGINAL_UNAVAILABLE_NOTICE,
+  // 시안 제목은 마침표가 없다 — 문장형 안내는 마침표를 붙인다(디자인 답변 12/9)
+  DAILY_LIMIT: { title: '오늘의 정리 한도를 초과했어요.', description: null },
 };
 
-const PROCESS_LABEL: Record<ItemDetail['processStatus'], string | null> = {
-  PENDING: '정리 전',
-  PROCESSING: '정리 중',
-  FAILED: '정리 실패',
-  DONE: null,
+/** 정리 실패지만 카테고리가 있어 컬렉션에 들어간 저장물 (시안 "정리 실패 · 카테고리 있음" 4056:22948) */
+const FAILED_WITH_CATEGORY_NOTICE: DetailNotice = {
+  title: '원문 정보를 가져올 수 없어요.',
+  description: '링크와 추가된 정보는 그대로 볼 수 있어요.',
 };
 
-/** 상세 정리 상태 칸의 굵은 상태 이름과 실패 안내. 없으면 null */
-export interface ProcessNotice {
-  process: string | null;
-  failDescription: string | null;
+function failedNotice(item: ItemDetail): DetailNotice {
+  if (item.category !== null) return FAILED_WITH_CATEGORY_NOTICE;
+  // 서버는 정리 실패면 원인을 준다 — 없으면 다시 시도할 수 있는 일시적 오류로 본다
+  const notice = FAILED_NOTICE[item.failReason ?? 'TEMPORARY'];
+  if (item.failReason === 'DAILY_LIMIT' && item.retry === 'WAIT_NEXT_DAY')
+    return { ...notice, description: '내일 다시 시도할 수 있어요.' };
+  return notice;
 }
 
 /**
- * 상세의 정리 상태 안내 (PRD 4-1 화면 상태 · 정리 실패 표).
- * 정리 실패여도 카테고리가 있으면(메모로 분류됐거나 직접 골라 컬렉션에 들어감) 실패 안내 대신
- * "원문 정보를 가져오지 못했어요. …" 하나만 보인다 (PRD 4-1 '정리 실패 · 카테고리 있음' 12/8 확정, spec S-3)
+ * 상세의 정리 상태 칸 (PRD 4-1 화면 상태, spec S-3). 보여 줄 것이 없으면(정리 완료) null.
+ * - 정리 실패: 원인 문구, 카테고리가 있으면 원인 대신 원문 정보 안내 (`failedNotice`)
+ * - 정리 전 · 정리 중: 상태 이름만 — 두 상태의 상세를 어떻게 보일지는 OQ-47 · 진입 여부 논의 중이라 그대로 둔다
+ * - 링크만 저장된 자료: 시안(2942:21871) 문구, 메모가 없으면 챗봇 안내를 더한다
  */
-export function processNotice(item: ItemDetail): ProcessNotice {
-  if (item.processStatus === 'FAILED' && item.category !== null) {
-    return {
-      process: null,
-      failDescription:
-        '원문 정보를 가져오지 못했어요. 링크와 추가된 정보는 그대로 볼 수 있어요.',
-    };
-  }
+export function detailNotice(item: ItemDetail): DetailNotice | null {
+  if (item.processStatus === 'FAILED') return failedNotice(item);
+  if (item.processStatus === 'PENDING')
+    return { title: '정리 전', description: null };
+  if (item.processStatus === 'PROCESSING')
+    return { title: '정리 중', description: null };
+  if (!item.linkOnly) return null;
   return {
-    process: PROCESS_LABEL[item.processStatus],
-    failDescription:
-      item.failReason === null ? null : FAILURE_DESCRIPTION[item.failReason],
+    title: '링크만 담아둔 정보예요.',
+    description:
+      item.memo === null ? '메모를 입력해야 챗봇으로 찾을 수 있어요.' : null,
   };
+}
+
+/** 상세 [다시 정리하기] — `loading` 다시 정리 중(누를 수 없음), `disabled` 보이지만 누를 수 없음, `enabled` 누를 수 있음 */
+export type DetailRetryButton = 'loading' | 'disabled' | 'enabled';
+
+const DETAIL_RETRY_BUTTON: Record<
+  ItemDetail['retry'],
+  DetailRetryButton | null
+> = {
+  IN_PROGRESS: 'loading',
+  HIDDEN: null,
+  WAIT_NEXT_DAY: 'disabled',
+  LIMIT_REACHED: 'disabled',
+  AVAILABLE: 'enabled',
+};
+
+/** 상세 [다시 정리하기] 상태 (spec S-3 `retry` 표). 없으면 null */
+export function detailRetryButton(item: ItemDetail): DetailRetryButton | null {
+  return DETAIL_RETRY_BUTTON[item.retry];
+}
+
+/** [다시 정리하기] 오른쪽 남은 횟수 (시안 Retry Action Remaining, I-4 `retry`) */
+export function retryRemainingLabel(retry: ItemDailyLimit) {
+  return `오늘 ${Math.max(retry.limit - retry.used, 0)}회 남음`;
+}
+
+/** 재분류 중이거나 카테고리 있는 정리 실패를 다시 정리하는 중 — 끝날 때까지 상세를 다시 받는다 */
+export function isDetailInProgress(item: ItemDetail) {
+  return item.reclassify === 'IN_PROGRESS' || item.retry === 'IN_PROGRESS';
 }
 
 // ── 상세 재분류 안내 ───────────────────────────────────────
@@ -443,8 +496,8 @@ const RECLASSIFY_LINE: Record<
   Exclude<ReclassifyShownState, 'LIMIT_REACHED'>,
   string
 > = {
-  // PRD 4-1 문구 그대로 — 마침표 없음
-  NOT_READY: '정리가 완료된 후 다시 분류할 수 있어요',
+  // PRD 4-1 문구에 마침표를 붙인다 — 문장형 안내는 마침표(디자인 답변 12/9)
+  NOT_READY: '정리가 완료된 후 다시 분류할 수 있어요.',
   MEMO_NOT_CHANGED: '메모를 수정하면 다시 분류할 수 있어요.',
   AVAILABLE: RECLASSIFY_INTRO,
 };

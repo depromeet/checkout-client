@@ -21,13 +21,15 @@ import {
   type ShelfSlot,
   bookmarkCountDelta,
   collectionItemNavigation,
+  detailNotice,
+  detailRetryButton,
   fillShelfSlots,
   findBookmarked,
   isFirstBookmarkPress,
   nextBookmarkAction,
   parseItemId,
-  processNotice,
   reclassifyNotice,
+  retryRemainingLabel,
   savedAgoLabel,
   shelfItemTitle,
   shiftListCount,
@@ -521,7 +523,7 @@ describe('reclassifyNotice', () => {
         detail({ reclassify: 'NOT_READY', processStatus: 'PROCESSING' }),
       ),
     ).toEqual({
-      lines: ['정리가 완료된 후 다시 분류할 수 있어요'],
+      lines: ['정리가 완료된 후 다시 분류할 수 있어요.'],
       button: 'disabled',
     });
     expect(reclassifyNotice(detail({ reclassify: 'AVAILABLE' }))).toEqual({
@@ -535,7 +537,7 @@ describe('reclassifyNotice', () => {
   });
 });
 
-describe('processNotice', () => {
+describe('detailNotice', () => {
   const detail = (patch: Partial<z.input<typeof getItemSchema>>) =>
     getItemSchema.parse({
       itemId: 1,
@@ -558,29 +560,125 @@ describe('processNotice', () => {
       ...patch,
     } satisfies z.input<typeof getItemSchema>);
 
-  it('카테고리 없는 정리 실패는 상태 이름과 실패 원인 안내를 보인다', () => {
-    expect(processNotice(detail({}))).toEqual({
-      process: '정리 실패',
-      failDescription: '공개되지 않은 페이지의 정보는 가져올 수 없어요',
+  it.each([
+    {
+      failReason: 'TEMPORARY',
+      retry: 'AVAILABLE',
+      title: '일시적인 오류로 정리하지 못했어요.',
+      description: '저장한 링크와 메모는 그대로 남아 있어요.',
+    },
+    {
+      failReason: 'ACCESS_DENIED',
+      retry: 'HIDDEN',
+      title: '원문 정보를 가져올 수 없어요.',
+      description: '저장한 링크와 메모는 그대로 남아 있어요.',
+    },
+    {
+      failReason: 'DAILY_LIMIT',
+      retry: 'WAIT_NEXT_DAY',
+      title: '오늘의 정리 한도를 초과했어요.',
+      description: '내일 다시 시도할 수 있어요.',
+    },
+  ] as const)(
+    '카테고리 없는 정리 실패는 원인 안내를 보인다 ($failReason)',
+    ({ failReason, retry, title, description }) => {
+      expect(detailNotice(detail({ failReason, retry }))).toEqual({
+        title,
+        description,
+      });
+    },
+  );
+
+  it('하루 한도로 실패한 날이 지나면 "내일 다시" 안내를 뺀다', () => {
+    expect(
+      detailNotice(detail({ failReason: 'DAILY_LIMIT', retry: 'AVAILABLE' })),
+    ).toEqual({ title: '오늘의 정리 한도를 초과했어요.', description: null });
+  });
+
+  it('카테고리가 생긴 정리 실패는 원인 대신 원문 정보 안내를 보인다', () => {
+    expect(
+      detailNotice(
+        detail({
+          failReason: 'TEMPORARY',
+          category: { code: 'DESIGN', name: '디자인·아이디어' },
+        }),
+      ),
+    ).toEqual({
+      title: '원문 정보를 가져올 수 없어요.',
+      description: '링크와 추가된 정보는 그대로 볼 수 있어요.',
     });
   });
 
-  it('카테고리가 생긴 정리 실패는 실패 안내 대신 원문 정보 안내 하나만 보인다', () => {
-    expect(
-      processNotice(
-        detail({ category: { code: 'DESIGN', name: '디자인·아이디어' } }),
-      ),
-    ).toEqual({
-      process: null,
-      failDescription:
-        '원문 정보를 가져오지 못했어요. 링크와 추가된 정보는 그대로 볼 수 있어요.',
+  it('링크만 저장된 자료는 메모가 없을 때만 챗봇 안내를 더한다', () => {
+    const linkOnly = {
+      processStatus: 'DONE',
+      failReason: null,
+      linkOnly: true,
+    } as const;
+    expect(detailNotice(detail({ ...linkOnly, memo: null }))).toEqual({
+      title: '링크만 담아둔 정보예요.',
+      description: '메모를 입력해야 챗봇으로 찾을 수 있어요.',
+    });
+    expect(detailNotice(detail(linkOnly))).toEqual({
+      title: '링크만 담아둔 정보예요.',
+      description: null,
     });
   });
 
   it('정리가 끝났으면 안내가 없다', () => {
     expect(
-      processNotice(detail({ processStatus: 'DONE', failReason: null })),
-    ).toEqual({ process: null, failDescription: null });
+      detailNotice(detail({ processStatus: 'DONE', failReason: null })),
+    ).toBeNull();
+  });
+});
+
+describe('detailRetryButton', () => {
+  it.each([
+    { retry: 'IN_PROGRESS', button: 'loading' },
+    { retry: 'HIDDEN', button: null },
+    { retry: 'WAIT_NEXT_DAY', button: 'disabled' },
+    { retry: 'LIMIT_REACHED', button: 'disabled' },
+    { retry: 'AVAILABLE', button: 'enabled' },
+  ] as const)('$retry 이면 $button', ({ retry, button }) => {
+    expect(
+      detailRetryButton(
+        getItemSchema.parse({
+          itemId: 1,
+          title: null,
+          thumbnailUrl: null,
+          platform: 'BLOG',
+          platformName: '블로그',
+          savedAt: '2026-12-12T03:00:00Z',
+          originalUrl: 'https://example.com/post',
+          confirmed: true,
+          bookmarked: false,
+          memo: null,
+          category: null,
+          processStatus: 'FAILED',
+          failReason: 'TEMPORARY',
+          retry,
+          linkOnly: false,
+          reclassify: 'HIDDEN',
+          reclassifyResult: null,
+        }),
+      ),
+    ).toBe(button);
+  });
+});
+
+describe('retryRemainingLabel', () => {
+  const resetAt = '2026-12-12T15:00:00Z';
+
+  it('오늘 남은 다시 정리 횟수를 센다', () => {
+    expect(retryRemainingLabel({ used: 1, limit: 5, resetAt })).toBe(
+      '오늘 4회 남음',
+    );
+  });
+
+  it('쓴 횟수가 한도를 넘어도 0회로 보인다', () => {
+    expect(retryRemainingLabel({ used: 6, limit: 5, resetAt })).toBe(
+      '오늘 0회 남음',
+    );
   });
 });
 

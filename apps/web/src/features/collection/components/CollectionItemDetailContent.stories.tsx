@@ -7,6 +7,8 @@ import { CollectionBookmarkButton } from '@/features/collection/components/Colle
 import { CollectionItemDetailContent } from '@/features/collection/components/CollectionItemDetailContent';
 import { CollectionItemDetailHeader } from '@/features/collection/components/CollectionItemDetailHeader';
 import { CollectionItemDetailMedia } from '@/features/collection/components/CollectionItemDetailMedia';
+import { getImportLimitsSchema } from '@/features/import/api/get-import-limits.schema';
+import { importQueries } from '@/features/import/import-queries';
 import { makeQueryClient } from '@/lib/query/get-query-client';
 import { ROUTES } from '@/lib/routes';
 
@@ -47,6 +49,30 @@ const UNCLASSIFIED = {
   memo: '입력한 내용이 여러 줄로 들어가요.\n줄이 길어지면 영역 안에서 이어져요.',
 } as const;
 
+const RESET_AT = '2026-12-12T15:00:00Z';
+
+/** [다시 정리하기] 오른쪽 "오늘 N회 남음" 을 그리도록 오늘 한도(I-4)를 심은 캐시 */
+function storyQueryClient() {
+  const queryClient = makeQueryClient();
+  queryClient.setQueryData(
+    importQueries.limits().queryKey,
+    getImportLimitsSchema.parse({
+      save: { used: 0, limit: 20, resetAt: RESET_AT },
+      retry: { used: 1, limit: 5, resetAt: RESET_AT },
+      reclassify: { used: 0, limit: 5, resetAt: RESET_AT },
+    }),
+  );
+  return queryClient;
+}
+
+/** 시안 "정리 실패" 화면들의 저장물 — 카테고리 없음, 메모 없음 */
+const FAILED = {
+  ...ITEM,
+  memo: null,
+  category: null,
+  processStatus: 'FAILED',
+} as const;
+
 const meta = {
   title: '컬렉션/저장물 상세',
   component: CollectionItemDetailContent,
@@ -59,7 +85,7 @@ const meta = {
   },
   decorators: [
     (Story, { args }) => (
-      <QueryClientProvider client={makeQueryClient()}>
+      <QueryClientProvider client={storyQueryClient()}>
         <main className="relative mx-auto flex min-h-dvh max-w-md flex-col">
           <CollectionItemDetailHeader backHref={ROUTES.collectionAll} />
           <div className="absolute top-8 right-12">
@@ -133,24 +159,82 @@ export const Processing: Story = {
   },
 };
 
-export const ProcessingFailed: Story = {
+/** 시안 "정리 실패 · 일시적 오류 · 재시도 가능" (2942:22063) */
+export const FailedTemporary: Story = {
   args: {
     item: getItemSchema.parse({
-      ...ITEM,
-      processStatus: 'FAILED',
-      failReason: 'ACCESS_DENIED',
-      category: null,
+      ...FAILED,
+      failReason: 'TEMPORARY',
+      retry: 'AVAILABLE',
     }),
   },
 };
 
-export const ProcessingFailedWithCategory: Story = {
+/** 시안 "정리 실패 · 일시적 오류 · 다시 정리 5회 소진" (2982:43844) */
+export const FailedRetryLimitReached: Story = {
+  args: {
+    item: getItemSchema.parse({
+      ...FAILED,
+      failReason: 'TEMPORARY',
+      retry: 'LIMIT_REACHED',
+    }),
+  },
+};
+
+/** 시안 "정리 실패 · 원문 접근 제한" (2947:23205) */
+export const FailedAccessDenied: Story = {
+  args: {
+    item: getItemSchema.parse({
+      ...FAILED,
+      failReason: 'ACCESS_DENIED',
+      retry: 'HIDDEN',
+    }),
+  },
+};
+
+/** 시안 "정리 실패 · 정리 한도 초과 · 실패 당일" (2947:23273) */
+export const FailedDailyLimit: Story = {
+  args: {
+    item: getItemSchema.parse({
+      ...FAILED,
+      failReason: 'DAILY_LIMIT',
+      retry: 'WAIT_NEXT_DAY',
+    }),
+  },
+};
+
+/** 시안 "정리 실패 · 카테고리 있음" (4056:22948) */
+export const FailedWithCategory: Story = {
   args: {
     item: getItemSchema.parse({
       ...ITEM,
+      memo: null,
       processStatus: 'FAILED',
       failReason: 'TEMPORARY',
       retry: 'AVAILABLE',
+    }),
+  },
+};
+
+/** 카테고리 있는 정리 실패를 다시 정리하는 중 (spec S-3 `retry` IN_PROGRESS) */
+export const FailedWithCategoryRetrying: Story = {
+  args: {
+    item: getItemSchema.parse({
+      ...ITEM,
+      memo: null,
+      processStatus: 'FAILED',
+      failReason: 'TEMPORARY',
+      retry: 'IN_PROGRESS',
+    }),
+  },
+};
+
+/** 열 수 없는 원문 주소 — Inline Alert Restricted 와 누를 수 없는 [원문 보기] */
+export const UnsafeOriginalUrl: Story = {
+  args: {
+    item: getItemSchema.parse({
+      ...ITEM,
+      originalUrl: 'data:text/plain,example',
     }),
   },
 };
