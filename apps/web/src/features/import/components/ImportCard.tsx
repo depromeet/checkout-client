@@ -1,7 +1,7 @@
 /**
  * 정리 상태 카드 — 디자인 시스템 Patterns `Import Card` · 가져오기 화면 시안 `IMPORT-04 정리 현황`.
  * 위쪽은 플랫폼 이름 · 정리 시작 시점과 제목(없으면 링크), 오른쪽에 상태 칩(공용 `Badge` Small · Tonal).
- * 카드 바탕 흰색 · 모서리 12 · 안쪽 12 · 간격 8, 위쪽 줄 `Caption 1/Regular` gray-300, 제목 `Label 1 Normal/Bold` gray-900.
+ * 카드 바탕 흰색 · 모서리 12 · 안쪽 12 · 간격 8, 위쪽 줄 `Caption 1/Regular` gray-500(시안 gray-300 은 대비가 모자라 디자인 파트 답변으로 바꿈, C-43), 제목 `Label 1 Normal/Bold` gray-900.
  * 아래 줄(시안 `Status Row`)은 구분선 gray-50 · 위 6 · 간격 8, 문구 `Caption 1/Regular` gray-500 — 무엇을 보일지는 `cardStatusRow`.
  * [다시 정리하기]는 공용 `TextAction`(Size=S, 시안 문구 그대로)이다. 누를 수 없을 때는 버튼을 끈다(`disabled`).
  * 정리 실패 · 칩 없는 카드는 누르면 그 저장물 상세로 간다(`?from=import` — 뒤로 가면 가져오기 탭). 정리 전 · 정리 중은 가지 않는다(`opensDetail`).
@@ -56,7 +56,7 @@ export function ImportCard({ card, now, retrying, onRetry }: ImportCardProps) {
   const header = (
     <>
       <div className="flex min-w-0 flex-1 flex-col gap-4">
-        <p className="flex gap-4 typo-caption-1-regular text-gray-300">
+        <p className="flex gap-4 typo-caption-1-regular text-gray-500">
           {/* 도메인이 없는 주소(IP 등)는 플랫폼 이름이 없다 — 시간만 보인다. 시안 없음, 디자인 확인 필요 */}
           {card.platformName !== null && (
             <>
