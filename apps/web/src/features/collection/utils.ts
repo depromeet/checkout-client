@@ -7,6 +7,8 @@ import type {
   ItemDetail,
 } from '@/features/collection/api/get-item.schema';
 import type { ItemPage } from '@/features/collection/api/get-items.schema';
+import type { ViewEntryPath } from '@/features/collection/api/view-item.schema';
+import { type CollectionItemSource, ROUTES } from '@/lib/routes';
 import { isSafeUrl } from '@/lib/safe-url';
 
 /**
@@ -465,3 +467,37 @@ const RECLASSIFY_LINE: Record<
   MEMO_NOT_CHANGED: '메모를 수정하면 다시 분류할 수 있어요.',
   AVAILABLE: RECLASSIFY_INTRO,
 };
+
+// ── 상세 진입 ─────────────────────────────────────────
+
+/** 들어온 화면마다 돌아갈 곳과 S-11 조회 기록 값 */
+const COLLECTION_ITEM_NAVIGATION = {
+  dashboard: { backHref: ROUTES.collection, entryPath: 'DASHBOARD' },
+  all: { backHref: ROUTES.collectionAll, entryPath: 'COLLECTION' },
+  unconfirmed: {
+    backHref: ROUTES.collectionUnconfirmed,
+    entryPath: 'COLLECTION',
+  },
+  bookmarked: {
+    backHref: ROUTES.collectionBookmarked,
+    entryPath: 'COLLECTION',
+  },
+  import: { backHref: ROUTES.import, entryPath: 'IMPORT_DETAIL' },
+} as const satisfies Record<
+  CollectionItemSource,
+  { backHref: string; entryPath: ViewEntryPath }
+>;
+
+/** 주소의 진입 값은 등록된 화면으로만 돌아갈 수 있게 확인한다 */
+export function collectionItemNavigation(
+  source: string | string[] | undefined,
+) {
+  const match = Object.entries(COLLECTION_ITEM_NAVIGATION).find(
+    ([key]) => key === source,
+  );
+  return match === undefined ? COLLECTION_ITEM_NAVIGATION.all : match[1];
+}
+
+export type CollectionItemNavigation = ReturnType<
+  typeof collectionItemNavigation
+>;

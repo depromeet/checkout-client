@@ -4,7 +4,8 @@
 // 미확인 카드 폴더에 썸네일 없는 자리나 쓸 수 없는 주소를 넣는 것,
 // 진열대 + 가 다음에 채워질 칸이 아닌 곳에 붙는 것,
 // 상세 재분류 칸이 서버 상태와 다른 안내 · 버튼을 보이는 것,
-// 컬렉션에 들어간 정리 실패 저장물에 정리 실패 안내가 남는 것
+// 컬렉션에 들어간 정리 실패 저장물에 정리 실패 안내가 남는 것,
+// 저장물 상세에서 진입한 화면으로 돌아가지 못하거나 외부 주소로 이동하는 것
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 
@@ -18,6 +19,7 @@ import {
   type ItemListData,
   type ShelfSlot,
   bookmarkCountDelta,
+  collectionItemNavigation,
   fillShelfSlots,
   findBookmarked,
   isFirstBookmarkPress,
@@ -30,6 +32,7 @@ import {
   thumbnailFit,
   unconfirmedThumbnail,
 } from '@/features/collection/utils';
+import { ROUTES } from '@/lib/routes';
 
 type Step =
   | { type: 'press'; current: boolean | null }
@@ -574,4 +577,31 @@ describe('processNotice', () => {
       processNotice(detail({ processStatus: 'DONE', failReason: null })),
     ).toEqual({ process: null, failDescription: null });
   });
+});
+
+describe('collectionItemNavigation', () => {
+  it('진입한 목록의 주소와 조회 기록 값을 반환한다', () => {
+    expect(collectionItemNavigation('unconfirmed')).toEqual({
+      backHref: ROUTES.collectionUnconfirmed,
+      entryPath: 'COLLECTION',
+    });
+    expect(collectionItemNavigation('dashboard')).toEqual({
+      backHref: ROUTES.collection,
+      entryPath: 'DASHBOARD',
+    });
+  });
+
+  it.each([
+    { from: 'https://example.com' },
+    { from: ['dashboard', 'all'] },
+    { from: undefined },
+  ])(
+    '알 수 없거나 모호한 진입 값 대신 전체 목록으로 돌아간다 ($from)',
+    ({ from }) => {
+      expect(collectionItemNavigation(from)).toEqual({
+        backHref: ROUTES.collectionAll,
+        entryPath: 'COLLECTION',
+      });
+    },
+  );
 });

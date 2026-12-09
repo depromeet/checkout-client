@@ -15,12 +15,12 @@ import { CollectionBookmarkToast } from '@/features/collection/components/Collec
 import { CollectionItemDetailContent } from '@/features/collection/components/CollectionItemDetailContent';
 import { CollectionItemDetailMedia } from '@/features/collection/components/CollectionItemDetailMedia';
 import { CollectionMissingItem } from '@/features/collection/components/CollectionMissingItem';
+import type { CollectionItemNavigation } from '@/features/collection/utils';
 import { ApiError } from '@/lib/api/api-error';
-import type { collectionItemNavigation } from '@/lib/routes';
 
 interface CollectionItemDetailProps {
   itemId: number;
-  navigation: ReturnType<typeof collectionItemNavigation>;
+  navigation: CollectionItemNavigation;
 }
 
 function isMissingItem(error: unknown) {

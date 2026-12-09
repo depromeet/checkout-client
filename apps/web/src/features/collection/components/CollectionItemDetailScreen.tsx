@@ -5,11 +5,11 @@ import { CollectionItemDetailHeader } from '@/features/collection/components/Col
 import { CollectionLoadError } from '@/features/collection/components/CollectionLoadError';
 import { CollectionMissingItem } from '@/features/collection/components/CollectionMissingItem';
 import { CollectionQueryBoundary } from '@/features/collection/components/CollectionQueryBoundary';
-import type { collectionItemNavigation } from '@/lib/routes';
+import type { CollectionItemNavigation } from '@/features/collection/utils';
 
 interface CollectionItemDetailScreenProps {
   itemId: number;
-  navigation: ReturnType<typeof collectionItemNavigation>;
+  navigation: CollectionItemNavigation;
 }
 
 export function CollectionItemDetailScreen({

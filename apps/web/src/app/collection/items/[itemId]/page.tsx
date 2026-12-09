@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 
 import { CollectionItemDetailScreen } from '@/features/collection/components/CollectionItemDetailScreen';
-import { collectionItemNavigation } from '@/lib/routes';
+import { collectionItemNavigation } from '@/features/collection/utils';
 
 type DetailPageProps = PageProps<'/collection/items/[itemId]'>;
 

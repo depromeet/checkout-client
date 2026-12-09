@@ -21,21 +21,9 @@ export const ROUTES = {
   aiConsent: '/ai-consent',
 } as const;
 
-const COLLECTION_ITEM_SOURCES = {
-  dashboard: { backHref: ROUTES.collection, entryPath: 'DASHBOARD' },
-  all: { backHref: ROUTES.collectionAll, entryPath: 'COLLECTION' },
-  unconfirmed: {
-    backHref: ROUTES.collectionUnconfirmed,
-    entryPath: 'COLLECTION',
-  },
-  bookmarked: {
-    backHref: ROUTES.collectionBookmarked,
-    entryPath: 'COLLECTION',
-  },
-  import: { backHref: ROUTES.import, entryPath: 'IMPORT_DETAIL' },
-} as const;
-
-export type CollectionItemSource = keyof typeof COLLECTION_ITEM_SOURCES;
+/** 저장물 상세에 들어온 화면 — 상세 주소의 `from` 값. 돌아갈 곳 · 조회 기록 값은 `features/collection/utils.ts` */
+export type CollectionItemSource =
+  'dashboard' | 'all' | 'unconfirmed' | 'bookmarked' | 'import';
 
 export function collectionItemRoute(
   itemId: number,
@@ -43,14 +31,4 @@ export function collectionItemRoute(
 ) {
   const path = `${ROUTES.collection}/items/${itemId}`;
   return source === undefined ? path : `${path}?from=${source}`;
-}
-
-/** 주소의 진입 값은 등록된 화면으로만 돌아갈 수 있게 확인한다 */
-export function collectionItemNavigation(
-  source: string | string[] | undefined,
-) {
-  const match = Object.entries(COLLECTION_ITEM_SOURCES).find(
-    ([key]) => key === source,
-  );
-  return match === undefined ? COLLECTION_ITEM_SOURCES.all : match[1];
 }
