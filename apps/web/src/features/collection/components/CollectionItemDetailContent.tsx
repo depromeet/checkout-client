@@ -35,11 +35,9 @@ export function CollectionItemDetailContent({
       <section className="px-20 pt-24 pb-16" aria-labelledby={titleId}>
         <div className="flex items-center justify-between gap-12 typo-caption-1-regular">
           <span className="text-gray-500">{item.platformName}</span>
-          <span
-            aria-live="polite"
-            className={confirmed ? 'text-gray-500' : 'text-primary-500'}
-          >
-            {confirmed ? '확인' : '미확인'}
+          {/* 미확인 저장물에만 표시한다 (INSIGHT-04) — 원문을 열면 바로 사라진다 */}
+          <span aria-live="polite" className="text-primary-500">
+            {confirmed ? null : '미확인'}
           </span>
         </div>
         <h1

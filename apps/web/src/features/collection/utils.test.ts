@@ -3,7 +3,8 @@
 // 썸네일 비율에 따라 흐린 배경(blur)과 자르기(crop)를 잘못 고르는 것, 메모 없는 C 카드의 제목 줄이 비는 것,
 // 미확인 카드 폴더에 썸네일 없는 자리나 쓸 수 없는 주소를 넣는 것,
 // 진열대 + 가 다음에 채워질 칸이 아닌 곳에 붙는 것,
-// 상세 재분류 칸이 서버 상태와 다른 안내 · 버튼을 보이는 것
+// 상세 재분류 칸이 서버 상태와 다른 안내 · 버튼을 보이는 것,
+// 컬렉션에 들어간 정리 실패 저장물에 정리 실패 안내가 남는 것
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 
@@ -21,6 +22,7 @@ import {
   findBookmarked,
   isFirstBookmarkPress,
   nextBookmarkAction,
+  processNotice,
   reclassifyNotice,
   savedAgoLabel,
   shelfItemTitle,
@@ -511,7 +513,7 @@ describe('reclassifyNotice', () => {
         detail({ reclassify: 'NOT_READY', processStatus: 'PROCESSING' }),
       ),
     ).toEqual({
-      lines: ['정리가 완료된 후 다시 분류할 수 있어요.'],
+      lines: ['정리가 완료된 후 다시 분류할 수 있어요'],
       button: 'disabled',
     });
     expect(reclassifyNotice(detail({ reclassify: 'AVAILABLE' }))).toEqual({
@@ -522,5 +524,54 @@ describe('reclassifyNotice', () => {
 
   it('재분류 버튼이 없고 분류 결과도 없으면 칸을 그리지 않는다', () => {
     expect(reclassifyNotice(detail({}))).toBeNull();
+  });
+});
+
+describe('processNotice', () => {
+  const detail = (patch: Partial<z.input<typeof getItemSchema>>) =>
+    getItemSchema.parse({
+      itemId: 1,
+      title: '주말 브런치 맛집 정리',
+      thumbnailUrl: null,
+      platform: 'BLOG',
+      platformName: '블로그',
+      savedAt: '2026-12-12T03:00:00Z',
+      originalUrl: 'https://example.com/post',
+      confirmed: false,
+      bookmarked: false,
+      memo: '주말에 갈 곳',
+      category: null,
+      processStatus: 'FAILED',
+      failReason: 'ACCESS_DENIED',
+      retry: 'HIDDEN',
+      linkOnly: false,
+      reclassify: 'HIDDEN',
+      reclassifyResult: null,
+      ...patch,
+    } satisfies z.input<typeof getItemSchema>);
+
+  it('카테고리 없는 정리 실패는 상태 이름과 실패 원인 안내를 보인다', () => {
+    expect(processNotice(detail({}))).toEqual({
+      process: '정리 실패',
+      failDescription: '공개되지 않은 페이지의 정보는 가져올 수 없어요',
+    });
+  });
+
+  it('카테고리가 생긴 정리 실패는 실패 안내 대신 원문 정보 안내 하나만 보인다', () => {
+    expect(
+      processNotice(
+        detail({ category: { code: 'DESIGN', name: '디자인·아이디어' } }),
+      ),
+    ).toEqual({
+      process: null,
+      failDescription:
+        '원문 정보를 가져오지 못했어요. 링크와 추가된 정보는 그대로 볼 수 있어요.',
+    });
+  });
+
+  it('정리가 끝났으면 안내가 없다', () => {
+    expect(
+      processNotice(detail({ processStatus: 'DONE', failReason: null })),
+    ).toEqual({ process: null, failDescription: null });
   });
 });

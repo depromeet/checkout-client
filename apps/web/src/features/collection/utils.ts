@@ -2,7 +2,10 @@ import type { InfiniteData } from '@tanstack/react-query';
 
 import type { ItemCard } from '@/features/collection/api/collection-item.schema';
 import type { ItemSummary } from '@/features/collection/api/get-item-summary.schema';
-import type { ItemDetail } from '@/features/collection/api/get-item.schema';
+import type {
+  FailReason,
+  ItemDetail,
+} from '@/features/collection/api/get-item.schema';
 import type { ItemPage } from '@/features/collection/api/get-items.schema';
 import { isSafeUrl } from '@/lib/safe-url';
 
@@ -351,6 +354,48 @@ export function savedAgoLabel(savedAt: string, now: Date) {
   return `${Math.floor(days / DAYS_PER_WEEK)}주 전 저장`;
 }
 
+// ── 상세 정리 상태 안내 ───────────────────────────────────────
+
+const FAILURE_DESCRIPTION: Record<FailReason, string> = {
+  TEMPORARY:
+    '일시적인 오류로 정보를 가져오지 못했어요. 저장한 링크와 메모는 그대로 남아 있어요',
+  ACCESS_DENIED: '공개되지 않은 페이지의 정보는 가져올 수 없어요',
+  DAILY_LIMIT: '오늘의 정리 한도를 초과했어요',
+};
+
+const PROCESS_LABEL: Record<ItemDetail['processStatus'], string | null> = {
+  PENDING: '정리 전',
+  PROCESSING: '정리 중',
+  FAILED: '정리 실패',
+  DONE: null,
+};
+
+/** 상세 정리 상태 칸의 굵은 상태 이름과 실패 안내. 없으면 null */
+export interface ProcessNotice {
+  process: string | null;
+  failDescription: string | null;
+}
+
+/**
+ * 상세의 정리 상태 안내 (PRD 4-1 화면 상태 · 정리 실패 표).
+ * 정리 실패여도 카테고리가 있으면(메모로 분류됐거나 직접 골라 컬렉션에 들어감) 실패 안내 대신
+ * "원문 정보를 가져오지 못했어요. …" 하나만 보인다 (PRD 4-1 '정리 실패 · 카테고리 있음' 12/8 확정, spec S-3)
+ */
+export function processNotice(item: ItemDetail): ProcessNotice {
+  if (item.processStatus === 'FAILED' && item.category !== null) {
+    return {
+      process: null,
+      failDescription:
+        '원문 정보를 가져오지 못했어요. 링크와 추가된 정보는 그대로 볼 수 있어요.',
+    };
+  }
+  return {
+    process: PROCESS_LABEL[item.processStatus],
+    failDescription:
+      item.failReason === null ? null : FAILURE_DESCRIPTION[item.failReason],
+  };
+}
+
 // ── 상세 재분류 안내 ───────────────────────────────────────
 
 /** 재분류 칸의 버튼 — `loading` 분류 중(비활성), `disabled` 누를 수 없는 [다시 분류하기] */
@@ -415,7 +460,8 @@ const RECLASSIFY_LINE: Record<
   Exclude<ReclassifyShownState, 'LIMIT_REACHED'>,
   string
 > = {
-  NOT_READY: '정리가 완료된 후 다시 분류할 수 있어요.',
+  // PRD 4-1 문구 그대로 — 마침표 없음
+  NOT_READY: '정리가 완료된 후 다시 분류할 수 있어요',
   MEMO_NOT_CHANGED: '메모를 수정하면 다시 분류할 수 있어요.',
   AVAILABLE: RECLASSIFY_INTRO,
 };

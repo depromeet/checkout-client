@@ -1,27 +1,5 @@
-import type {
-  FailReason,
-  ItemDetail,
-} from '@/features/collection/api/get-item.schema';
-
-const FAILURE_DESCRIPTION: Record<FailReason, string> = {
-  TEMPORARY:
-    '일시적인 오류로 정보를 가져오지 못했어요. 저장한 링크와 메모는 그대로 남아 있어요',
-  ACCESS_DENIED: '공개되지 않은 페이지의 정보는 가져올 수 없어요',
-  DAILY_LIMIT: '오늘의 정리 한도를 초과했어요',
-};
-
-function getProcessStatus(item: ItemDetail) {
-  switch (item.processStatus) {
-    case 'PENDING':
-      return '정리 전';
-    case 'PROCESSING':
-      return '정리 중';
-    case 'FAILED':
-      return '정리 실패';
-    case 'DONE':
-      return null;
-  }
-}
+import type { ItemDetail } from '@/features/collection/api/get-item.schema';
+import { processNotice } from '@/features/collection/utils';
 
 interface CollectionItemDetailStatusProps {
   item: ItemDetail;
@@ -30,11 +8,10 @@ interface CollectionItemDetailStatusProps {
 export function CollectionItemDetailStatus({
   item,
 }: CollectionItemDetailStatusProps) {
-  const process = getProcessStatus(item);
-  const failDescription =
-    item.failReason === null ? null : FAILURE_DESCRIPTION[item.failReason];
+  const { process, failDescription } = processNotice(item);
 
-  if (process === null && !item.linkOnly) return null;
+  if (process === null && failDescription === null && !item.linkOnly)
+    return null;
 
   return (
     <div

@@ -143,3 +143,18 @@ export const ProcessingFailed: Story = {
     }),
   },
 };
+
+export const ProcessingFailedWithCategory: Story = {
+  args: {
+    item: getItemSchema.parse({
+      ...ITEM,
+      processStatus: 'FAILED',
+      failReason: 'TEMPORARY',
+      retry: 'AVAILABLE',
+    }),
+  },
+};
+
+export const Confirmed: Story = {
+  args: { item: getItemSchema.parse({ ...ITEM, confirmed: true }) },
+};
