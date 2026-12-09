@@ -10,8 +10,8 @@
  * 창으로 돌아올 때 · 다시 연결될 때는 묻지 않는다 — 탈퇴 완료 화면에서 다시 물으면 401 이라 로그인 화면으로 끌려간다.
  * ⚠️ C-18 예외(초안): 보낼지는 조회 결과로 정해져 핸들러 · 서버에 둘 수 없다(proxy 는 토큰이 없어 A-5 를 모른다) — 그리는 도중 `redirect` 한다(Next 문서).
  */
-import { redirect, usePathname } from 'next/navigation';
-import { type ReactNode, useSyncExternalStore } from 'react';
+import { redirect } from 'next/navigation';
+import type { ReactNode } from 'react';
 
 import { useQuery } from '@tanstack/react-query';
 
@@ -20,19 +20,19 @@ import { toGateAction } from '@/features/member/utils';
 import { withNextPath } from '@/lib/api/session-routes';
 import { ROUTES } from '@/lib/routes';
 
-// 쿼리 문자열은 브라우저 값으로 읽는다(C-18) — useSearchParams 는 서버에서 그릴 때 위에 Suspense 를 요구해 레이아웃이 통째로 묶인다.
-// 바뀜을 따로 구독하지 않는다 — 주소가 바뀌면 usePathname 으로 다시 그려지며 다시 읽는다
-const subscribe = () => () => {};
-const readSearch = () => window.location.search;
-const readServerSearch = () => '';
+// 돌아올 곳(지금 주소)은 보낼 때 브라우저 주소에서 읽는다. 라우터 훅은 쓰지 않는다 —
+// useSearchParams 는 늘, usePathname 은 동적 주소(`[itemId]`) 아래에서 미리 그리기를 멈춰 레이아웃 위에 Suspense 를 요구하는데,
+// 그러면 서버가 안쪽 대신 대체 화면을 그려 "안쪽을 그려 두고 가린다"가 깨진다(#104).
+// 보내기는 내 정보를 받은 뒤에만 일어나 브라우저에서만 불린다 — `useQuery` 는 서버에서 조회하지 않는다
+function currentPath() {
+  return `${window.location.pathname}${window.location.search}`;
+}
 
 interface MemberGateProps {
   children: ReactNode;
 }
 
 export function MemberGate({ children }: MemberGateProps) {
-  const pathname = usePathname();
-  const search = useSyncExternalStore(subscribe, readSearch, readServerSearch);
   const { data, isFetching } = useQuery({
     ...memberQueries.me(),
     throwOnError: true,
@@ -45,7 +45,7 @@ export function MemberGate({ children }: MemberGateProps) {
       : toGateAction(data.termsAgreementRequired, isFetching);
 
   if (action === 'leave')
-    redirect(withNextPath(ROUTES.signupConsent, `${pathname}${search}`));
+    redirect(withNextPath(ROUTES.signupConsent, currentPath()));
 
   // Tailwind 기본 스타일의 `[hidden]` 은 !important 로 숨겨 `contents` 보다 앞선다
   return (
