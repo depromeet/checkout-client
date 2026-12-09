@@ -7,7 +7,8 @@
 // 상세 재분류 칸이 서버 상태와 다른 안내 · 버튼을 보이는 것,
 // 컬렉션에 들어간 정리 실패 저장물에 정리 실패 안내가 남는 것,
 // 저장물 상세에서 진입한 화면으로 돌아가지 못하거나 외부 주소로 이동하는 것,
-// 상세 주소의 잘못된 저장물 번호로 서버를 부르는 것
+// 상세 주소의 잘못된 저장물 번호로 서버를 부르는 것,
+// 인스타그램 · X 프로필 · 스토리 같은 게시물이 아닌 주소를 임베드하거나 게시물 주소를 놓치는 것
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 
@@ -24,6 +25,7 @@ import {
   collectionItemNavigation,
   detailNotice,
   detailRetryButton,
+  embedTarget,
   fillShelfSlots,
   findBookmarked,
   isFirstBookmarkPress,
@@ -647,6 +649,27 @@ describe('detailNotice', () => {
       detailNotice(detail({ processStatus: 'DONE', failReason: null })),
     ).toBeNull();
   });
+
+  it('게시물 임베드를 불러오지 못하면 링크만 저장됨 설명 자리에 메모 안내 대신 실패 줄을 보인다', () => {
+    const instagram = detail({
+      platform: 'OTHER',
+      platformName: '인스타그램',
+      originalUrl: 'https://www.instagram.com/p/C1a2B3c4D5e/',
+      processStatus: 'DONE',
+      failReason: null,
+      linkOnly: true,
+      memo: null,
+    });
+
+    expect(detailNotice(instagram, { embedFailed: true })).toEqual({
+      title: '링크만 담아둔 정보예요.',
+      description: '게시물 미리보기를 불러오지 못했어요.',
+    });
+    expect(detailNotice(instagram, { embedFailed: false })).toEqual({
+      title: '링크만 담아둔 정보예요.',
+      description: '메모를 입력해야 챗봇으로 찾을 수 있어요.',
+    });
+  });
 });
 
 describe('detailRetryButton', () => {
@@ -737,4 +760,44 @@ describe('parseItemId', () => {
       expect(parseItemId(segment)).toBeNull();
     },
   );
+});
+
+describe('embedTarget', () => {
+  it.each([
+    [
+      'https://x.com/checkout/status/1865432109876543210',
+      '1865432109876543210',
+    ],
+    ['https://twitter.com/checkout/status/123?s=20', '123'],
+    ['https://mobile.twitter.com/checkout/status/123/photo/1', '123'],
+    ['https://x.com/i/web/status/456', '456'],
+  ])('X 게시물 %s 는 게시물 번호로 임베드한다', (url, postId) => {
+    expect(embedTarget(url)).toEqual({ kind: 'X', source: postId });
+  });
+
+  it.each([
+    ['https://www.instagram.com/p/C1a2B3c4D5e/', 'p/C1a2B3c4D5e'],
+    ['https://instagram.com/reel/C9z8Y7x6W5v?igsh=abc', 'reel/C9z8Y7x6W5v'],
+    ['https://www.instagram.com/checkout.app/p/C1a2B3c4D5e/', 'p/C1a2B3c4D5e'],
+  ])('인스타그램 게시물 · 릴스 %s 는 게시물 주소로 임베드한다', (url, path) => {
+    expect(embedTarget(url)).toEqual({
+      kind: 'INSTAGRAM',
+      source: `https://www.instagram.com/${path}/`,
+    });
+  });
+
+  it.each([
+    'https://x.com/checkout',
+    'https://x.com/home',
+    'https://x.com/checkout/status/abc',
+    'https://www.instagram.com/checkout.app/',
+    'https://www.instagram.com/stories/checkout.app/3456789/',
+    'https://www.instagram.com/explore/tags/design/',
+    'https://example.com/p/C1a2B3c4D5e/',
+    'https://x.com.example.com/checkout/status/123',
+    'javascript:alert(1)//x.com/a/status/1',
+    '잘못된 주소',
+  ])('게시물이 아닌 주소 %s 는 임베드하지 않는다', (url) => {
+    expect(embedTarget(url)).toBeNull();
+  });
 });

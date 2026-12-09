@@ -357,6 +357,15 @@ export interface DetailNotice {
   description: string | null;
 }
 
+/** 상세 정리 상태 칸을 정할 때 화면에서 생긴 값 */
+export interface DetailNoticeOptions {
+  /** 인스타그램 · X 게시물 임베드를 불러오지 못했다 */
+  embedFailed: boolean;
+}
+
+/** 시안 "링크만 저장됨 (임베드 실패)" 2982:44870 · PRD 4-1 '임베드 불러오지 못함' */
+const EMBED_FAILED = '게시물 미리보기를 불러오지 못했어요.';
+
 const KEPT_LINK_AND_MEMO = '저장한 링크와 메모는 그대로 남아 있어요.';
 
 /** 원문 접근 제한 안내 (시안 Inline Alert Cause=Restricted · 화면 "정리 실패 · 원문 접근 제한" 2947:23205) */
@@ -398,15 +407,22 @@ function failedNotice(item: ItemDetail): DetailNotice {
  * 상세의 정리 상태 칸 (PRD 4-1 화면 상태, spec S-3). 보여 줄 것이 없으면(정리 완료) null.
  * - 정리 실패: 원인 문구, 카테고리가 있으면 원인 대신 원문 정보 안내 (`failedNotice`)
  * - 정리 전 · 정리 중: 상태 이름만 — 두 상태의 상세를 어떻게 보일지는 OQ-47 · 진입 여부 논의 중이라 그대로 둔다
- * - 링크만 저장된 자료: 시안(2942:21871) 문구, 메모가 없으면 챗봇 안내를 더한다
+ * - 링크만 저장된 자료: 시안(2942:21871) 문구, 메모가 없으면 챗봇 안내를 더한다.
+ *   게시물 임베드를 불러오지 못했으면 설명 자리에 메모 안내 대신 실패 줄(시안 2982:44870). 인스타그램 · X 는
+ *   서버가 원문을 받지 않아 정리가 끝나면 늘 링크만 저장된 자료다 — 다른 상태에서는 그 상태 안내를 따른다
  */
-export function detailNotice(item: ItemDetail): DetailNotice | null {
+export function detailNotice(
+  item: ItemDetail,
+  { embedFailed }: DetailNoticeOptions = { embedFailed: false },
+): DetailNotice | null {
   if (item.processStatus === 'FAILED') return failedNotice(item);
   if (item.processStatus === 'PENDING')
     return { title: '정리 전', description: null };
   if (item.processStatus === 'PROCESSING')
     return { title: '정리 중', description: null };
   if (!item.linkOnly) return null;
+  if (embedFailed)
+    return { title: '링크만 담아둔 정보예요.', description: EMBED_FAILED };
   return {
     title: '링크만 담아둔 정보예요.',
     description:
@@ -553,3 +569,55 @@ export function collectionItemNavigation(
 export type CollectionItemNavigation = ReturnType<
   typeof collectionItemNavigation
 >;
+
+// ── 상세 게시물 임베드 ───────────────────────────────────────
+
+export type EmbedKind = 'X' | 'INSTAGRAM';
+
+/** 임베드할 게시물 — 공식 스크립트에 넘길 값(`source`)은 X 는 게시물 번호, 인스타그램은 게시물 주소다 */
+export interface EmbedTarget {
+  kind: EmbedKind;
+  source: string;
+}
+
+const X_HOSTS = new Set([
+  'x.com',
+  'www.x.com',
+  'mobile.x.com',
+  'twitter.com',
+  'www.twitter.com',
+  'mobile.twitter.com',
+]);
+const INSTAGRAM_HOSTS = new Set(['instagram.com', 'www.instagram.com']);
+
+/** `/<아이디>/status/<번호>` · `/i/web/status/<번호>` */
+const X_POST_PATH = /^\/(?:[A-Za-z0-9_]+|i\/web)\/status\/(\d+)(?:\/|$)/;
+/** `/p/<코드>` · `/reel/<코드>`, 앞에 계정 이름이 붙은 주소도 */
+const INSTAGRAM_POST_PATH =
+  /^\/(?:[A-Za-z0-9_.]+\/)?(p|reel)\/([A-Za-z0-9_-]+)(?:\/|$)/;
+
+/**
+ * 상세 이미지 자리에 임베드할 게시물 (PRD IMPORT-05 12/5 확정). 서버가 따로 알려 주지 않아 원본 주소로 가린다.
+ * 인스타그램 공개 게시물 · 릴스와 X 공개 게시물만 — 프로필 · 타임라인 · 스토리 등 다른 주소는 null 이라 대체 이미지 그대로다
+ */
+export function embedTarget(url: string): EmbedTarget | null {
+  if (!URL.canParse(url)) return null;
+  const { protocol, hostname, pathname } = new URL(url);
+  if (protocol !== 'https:' && protocol !== 'http:') return null;
+  const host = hostname.toLowerCase();
+
+  if (X_HOSTS.has(host)) {
+    const match = X_POST_PATH.exec(pathname);
+    return match === null ? null : { kind: 'X', source: match[1] };
+  }
+  if (INSTAGRAM_HOSTS.has(host)) {
+    const match = INSTAGRAM_POST_PATH.exec(pathname);
+    return match === null
+      ? null
+      : {
+          kind: 'INSTAGRAM',
+          source: `https://www.instagram.com/${match[1]}/${match[2]}/`,
+        };
+  }
+  return null;
+}

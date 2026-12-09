@@ -81,6 +81,7 @@ const meta = {
   args: {
     item: ITEM,
     media: <CollectionItemDetailMedia thumbnailUrl={null} />,
+    embedFailed: false,
     openingOriginal: false,
     onOpenOriginal: fn(),
   },
@@ -134,6 +135,11 @@ export const DeleteDialog: Story = {
 
 export const LinkOnly: Story = {
   args: { item: getItemSchema.parse(LINK_ONLY) },
+};
+
+/** 시안 "정리 완료 · 링크만 저장됨 (임베드 실패)" 2982:44870 — 기본 이미지 자리와 안내 상자의 실패 줄 */
+export const EmbedFailed: Story = {
+  args: { item: getItemSchema.parse(LINK_ONLY), embedFailed: true },
 };
 
 export const Reclassifying: Story = {
