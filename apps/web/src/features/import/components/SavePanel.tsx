@@ -5,7 +5,7 @@
  * 탭 화면에 늘 붙어 있는 영역이라 닫지 않는다(PRD 4-1 "저장 시트를 열지 않는다"). 손잡이를 누르거나 끌면 손잡이만 남기고 접었다 편다.
  * 위 모서리 12 · 그림자 `Spread/Medium` · 손잡이(36 × 4) · 제목 `Heading 2/Bold` · '남은 횟수' · 입력 묶음 · [링크 담기].
  * 입력 · 저장 흐름은 챗봇 [첫 링크 담기] 시트와 같이 쓰는 `SaveLinkForm` 이 맡는다.
- * ⚠️ 임시: 접고 펴는 동작은 시안에 프레임이 없어 팀 결정(손잡이만 남김)대로 만들었다 — 디자인에 접힌 모양이 생기면 맞춘다.
+ * 접으면 시안 `IMPORT-04 · 정리 현황 · 바텀시트 접음`(2982:44966)대로 손잡이 아래 빈 칸 34 를 남긴다.
  */
 import { useId, useState } from 'react';
 
@@ -41,6 +41,9 @@ export function SavePanel({
         controls={bodyId}
         onCollapsedChange={setCollapsed}
       />
+      {/* ⚠️ C-56 예외: 접은 시트의 빈 칸 34 — 시안 칸 이름은 Safe Area 지만 기기 안전 영역은 아래 하단 탭이 비우므로
+          기기 값이 아니라 시안 높이 그대로 둔다. 34 는 크기 토큰에 없다 */}
+      {collapsed && <div aria-hidden="true" className="h-[34px]" />}
       {/* 접으면 손잡이만 남긴다 — 숨긴 칸은 키보드 · 화면 낭독기도 닿지 않는다 */}
       <div id={bodyId} hidden={collapsed}>
         <div className="flex h-56 items-center px-20">

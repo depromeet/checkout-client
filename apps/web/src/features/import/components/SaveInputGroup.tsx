@@ -75,7 +75,7 @@ export function SaveInputGroup({
       />
       <TextArea
         aria-label="메모"
-        placeholder="내용을 입력해주세요"
+        placeholder="내용을 입력해주세요."
         value={value.memo}
         onChange={(event) =>
           onValueChange({ ...value, memo: event.target.value })

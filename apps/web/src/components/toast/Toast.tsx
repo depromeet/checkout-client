@@ -2,14 +2,16 @@
  * 시안 `Toast` (1팀 파일 Design System 페이지) 를 따른다 — 짧게 띄우는 알림.
  * 시안 속성은 같은 이름의 props 로(C-57): Status → `status`(Default · Positive · Negative — 아이콘 색만 바뀐다),
  * Type → `variant` — HTML `type` 과 겹쳐 이름을 바꿨다. Snackbar 는 오른쪽에 액션 글자(`actionLabel` · `onAction`)가 붙는다.
- * 기본 토스트와 스낵바의 아이콘은 `Icon/info` Fill=True 다. `text`는 북마크 변경 실패 시안의 문구 전용 변형이다.
+ * 기본 토스트와 스낵바의 아이콘은 `Icon/info` Fill=True 다. 시안 `Icon Swap` 처럼 화면이 `icon` 으로 바꿔 끼울 수 있다(Fill=True 로 그린다).
+ * `text`는 북마크 변경 실패 시안의 문구 전용 변형이다.
  * 띄우고 닫는 시간은 시안에 없어 이 컴포넌트는 모양만 그린다.
  * 쓰는 토큰: `radius/12` · `spacing/16` · `spacing/12` · `spacing/8` · `Shadow/Normal/Medium` · 아이콘 `dimension/20`,
  * 색 `gray/900` · `white` · `gray/300` · `foreground/positive/primary` · `primary/500`.
  */
-import type { ReactNode } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 
 import { InfoIcon } from '@/components/icons/InfoIcon';
+import type { FillIconProps } from '@/components/icons/SvgIcon';
 import { cn } from '@/lib/cn';
 
 type ToastStatus = 'default' | 'positive' | 'negative';
@@ -26,9 +28,12 @@ type ToastProps = ToastContentProps &
     | {
         /** 시안 기본 변형 Type=Toast */
         variant?: 'toast';
+        /** 시안 `Icon Swap` — 기본은 `Icon/info` */
+        icon?: ComponentType<FillIconProps>;
       }
     | {
         variant: 'snackbar';
+        icon?: ComponentType<FillIconProps>;
         /** 오른쪽 액션 글자 — 시안 예 "실행취소" */
         actionLabel: string;
         onAction: () => void;
@@ -36,6 +41,7 @@ type ToastProps = ToastContentProps &
     | {
         variant: 'text';
         status?: never;
+        icon?: never;
       }
   );
 
@@ -48,6 +54,7 @@ const STATUS_ICON_CLASS: Record<ToastStatus, string> = {
 export function Toast(props: ToastProps) {
   const isText = props.variant === 'text';
   const status = props.status ?? 'default';
+  const Icon = props.icon ?? InfoIcon;
   return (
     <div
       role="status"
@@ -58,7 +65,7 @@ export function Toast(props: ToastProps) {
       )}
     >
       {!isText && (
-        <InfoIcon
+        <Icon
           fill
           className={cn(
             'size-dimension-20 shrink-0',

@@ -124,7 +124,7 @@ export function SaveLinkForm({
       <Button className="w-full" disabled={disabled} onClick={handleSave}>
         {saveItem.isPending ? (
           <span className="flex items-center gap-6">
-            <LoadingIndicator />
+            <LoadingIndicator size={20} />
             담는 중
           </span>
         ) : (
