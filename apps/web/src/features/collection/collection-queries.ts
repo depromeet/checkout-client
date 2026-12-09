@@ -14,6 +14,7 @@ import {
   getItem,
   getItems,
   getItemSummary,
+  reclassifyItem,
   recordItemView,
   setItemBookmark,
   updateItemMemo,
@@ -42,6 +43,7 @@ import {
 import { invalidateImportLists } from '@/lib/query/import-cache';
 import { syncDeletedItem } from '@/lib/query/item-cache';
 import { collectionKeys } from '@/lib/query/item-cache-keys';
+import { invalidateItemLimits, setItemLimit } from '@/lib/query/item-queries';
 import { useSingleFlightMutation } from '@/lib/query/useSingleFlightMutation';
 
 // 컬렉션 조회 팩토리와 뮤테이션 훅 — 서버 호출은 collection-api.ts, 판단 · 캐시 계산은 utils.ts 에 있다.
@@ -128,6 +130,8 @@ export const itemMutationKeys = {
     [...collectionQueries.all, 'choose-category', itemId] as const,
   recordView: (itemId: number) =>
     [...collectionQueries.all, 'record-view', itemId] as const,
+  reclassify: (itemId: number) =>
+    [...collectionQueries.all, 'reclassify', itemId] as const,
 };
 
 /** S-10 삭제 — 삭제 토스트가 뮤테이션 캐시에서 이 키의 성공을 찾는다 */
@@ -326,6 +330,43 @@ export function useChooseItemCategory(itemId: number) {
       );
       invalidateImportLists(queryClient);
       return queryClient.invalidateQueries({ queryKey: collectionQueries.all });
+    },
+  });
+}
+
+/**
+ * S-9 재분류 요청. 받아들이면 상세를 재분류 중으로 바꿔 끝날 때까지 5초마다 다시 받게 하고(`detail` 의 `refetchInterval`),
+ * 응답의 한도로 I-4 캐시의 남은 횟수를 고친다. 가져오기 카드도 "카테고리 분류 중"이 되므로 가져오기 조회를 다시 받는다.
+ * 409(재분류할 수 없음) · 429(한도 소진)는 화면이 옛 상태를 보고 있다는 뜻이다 — 상세 · 한도를 다시 받아 맞춘다(spec 6절 에러 3).
+ * 403 동의는 부르는 쪽이 내 정보를 다시 받고 안내 창을 띄운다.
+ * 메모와 같은 줄(`scope`)에 서서, 메모를 고치고 바로 누르면 메모 저장이 끝난 뒤에 보낸다 — 먼저 가면 고치기 전 메모로 분류된다
+ */
+export function useReclassifyItem(itemId: number) {
+  const queryClient = useQueryClient();
+  return useSingleFlightMutation({
+    mutationKey: itemMutationKeys.reclassify(itemId),
+    scope: { id: itemMutationKeys.updateMemo(itemId).join('-') },
+    mutationFn: () => reclassifyItem(itemId),
+    onSuccess: async ({ reclassify, reclassifyLimit }) => {
+      // 받기 전에 나간 상세 조회가 늦게 와 재분류 중을 옛 상태로 덮지 않게 먼저 거둔다
+      await queryClient.cancelQueries({
+        queryKey: collectionQueries.detail(itemId).queryKey,
+      });
+      queryClient.setQueryData(
+        collectionQueries.detail(itemId).queryKey,
+        (item) =>
+          item === undefined
+            ? item
+            : { ...item, reclassify, reclassifyResult: null },
+      );
+      setItemLimit(queryClient, 'reclassify', reclassifyLimit);
+      invalidateImportLists(queryClient);
+    },
+    onError: () => {
+      void queryClient.invalidateQueries({
+        queryKey: collectionQueries.detail(itemId).queryKey,
+      });
+      invalidateItemLimits(queryClient);
     },
   });
 }

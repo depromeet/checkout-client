@@ -476,7 +476,7 @@ describe('reclassifyNotice', () => {
       ...patch,
     } satisfies z.input<typeof getItemSchema>);
 
-  it('재분류 중이면 분류 중 버튼을, 정리 실패 저장물이면 버튼 없이 분류 중 안내를 보인다', () => {
+  it('재분류 중이면 분류 중 버튼을, 정리 실패 저장물이면 메모로 분류 중이라는 안내와 분류 중 버튼을 보인다', () => {
     expect(reclassifyNotice(detail({ reclassify: 'IN_PROGRESS' }))).toEqual({
       lines: ['메모를 바탕으로 카테고리를 분류할 수 있어요.'],
       button: 'loading',
@@ -492,11 +492,11 @@ describe('reclassifyNotice', () => {
       ),
     ).toEqual({
       lines: ['메모를 바탕으로 카테고리를 분류하고 있어요.'],
-      button: null,
+      button: 'loading',
     });
   });
 
-  it('자동 분류 결과가 못 찾음 · 오류면 직접 고르라고 안내하고 버튼은 서버 상태를 따른다', () => {
+  it('못 찾음이면 직접 고르라고, 오류면 문제가 생겼다고 안내하고 버튼은 서버 상태를 따른다', () => {
     const lines = [
       '자동으로 분류하지 못했어요.',
       '카테고리를 직접 선택해 주세요.',
@@ -513,7 +513,7 @@ describe('reclassifyNotice', () => {
       reclassifyNotice(
         detail({ reclassify: 'HIDDEN', reclassifyResult: 'ERROR' }),
       ),
-    ).toEqual({ lines, button: null });
+    ).toEqual({ lines: ['분류 중 문제가 발생했어요.'], button: null });
   });
 
   it('오늘 다섯 번을 다 쓰면 결과보다 한도 안내를 먼저 보이고 버튼은 비활성이다', () => {
@@ -530,7 +530,7 @@ describe('reclassifyNotice', () => {
     });
   });
 
-  it('메모를 고치지 않았거나 정리 전이면 이유와 비활성 버튼, 누를 수 있으면 안내만 보인다', () => {
+  it('메모를 고치지 않았거나 정리 전이면 이유와 비활성 버튼, 누를 수 있으면 켜진 버튼을 보인다', () => {
     expect(
       reclassifyNotice(detail({ reclassify: 'MEMO_NOT_CHANGED' })),
     ).toEqual({
@@ -547,7 +547,7 @@ describe('reclassifyNotice', () => {
     });
     expect(reclassifyNotice(detail({ reclassify: 'AVAILABLE' }))).toEqual({
       lines: ['메모를 바탕으로 카테고리를 분류할 수 있어요.'],
-      button: null,
+      button: 'enabled',
     });
   });
 

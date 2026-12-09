@@ -9,6 +9,10 @@ import {
   getCategoriesSchema,
 } from '@/features/collection/api/get-categories.schema';
 import {
+  reclassifyItemSchema,
+  type ReclassifyItemResult,
+} from '@/features/collection/api/reclassify-item.schema';
+import {
   updateItemMemoSchema,
   type UpdateItemMemoResult,
 } from '@/features/collection/api/update-item-memo.schema';
@@ -32,8 +36,7 @@ import {
 // 컬렉션이 부르는 서버 API — 주소를 정하고 부른 뒤 응답 스키마로 검사한 값을 돌려준다.
 // 캐시는 쿼리 훅(collection-queries.ts)이, 판단 · 계산은 utils.ts 가 한다.
 
-// 서버 `be/api-collection.md` S-1 ~ S-11. 둘은 뺀다 —
-// S-4 원문 열기는 채팅과 같이 쓰는 `@/lib/api/open-item` 에 있고, S-9 재분류는 가져오기와 걸쳐 있다
+// 서버 `be/api-collection.md` S-1 ~ S-11. S-4 원문 열기는 채팅과 같이 쓰는 `@/lib/api/open-item` 에 있다
 export const COLLECTION_API = {
   summary: '/items/summary',
   items: '/items',
@@ -41,6 +44,7 @@ export const COLLECTION_API = {
   bookmark: (itemId: number) => `/items/${itemId}/bookmark`,
   memo: (itemId: number) => `/items/${itemId}/memo`,
   category: (itemId: number) => `/items/${itemId}/category`,
+  reclassify: (itemId: number) => `/items/${itemId}/reclassify`,
   view: (itemId: number) => `/items/${itemId}/view`,
   categories: '/categories',
 } as const;
@@ -113,6 +117,11 @@ export function chooseItemCategory(
   return api.post(COLLECTION_API.category(itemId), chooseItemCategorySchema, {
     body: { category },
   });
+}
+
+/** S-9 재분류 요청 (202) — 요청 본문 없음 */
+export function reclassifyItem(itemId: number): Promise<ReclassifyItemResult> {
+  return api.post(COLLECTION_API.reclassify(itemId), reclassifyItemSchema);
 }
 
 /** S-10 저장물 삭제 (204) */
