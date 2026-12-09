@@ -211,16 +211,34 @@ describe('첫 진입 (CHAT-05)', () => {
     await waitFor(() => expect(input()).toHaveValue('회의록 템플릿'));
   });
 
-  it('저장물이 0개면 담기 안내와 [첫 링크 담기](링크 입력창을 붙이기 전이라 꺼짐)를 보이고 입력 · 보내기를 막는다', () => {
-    renderScreen({ latest: { hasSavedItems: false } });
+  it('저장물이 0개면 담기 안내와 [첫 링크 담기]를 보이고, 입력창은 두고 보내기만 막는다', async () => {
+    const { user } = renderScreen({ latest: { hasSavedItems: false } });
     expect(
       screen.getByText(CHAT_COPY.noSavedItemsTitle[0]),
     ).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: CHAT_COPY.addFirstLink }),
-    ).toBeDisabled();
-    expect(input()).toBeDisabled();
+
+    await user.type(input(), '회의록 템플릿');
+    expect(input()).toHaveValue('회의록 템플릿');
     expect(sendButton()).toBeDisabled();
+    await user.keyboard('{Enter}');
+    expect(mutations.send.mutate).not.toHaveBeenCalled();
+  });
+
+  it('[첫 링크 담기]를 누르면 탭을 옮기지 않고 채팅 위에 담기 시트가 뜬다 (CHAT-05)', async () => {
+    const { user } = renderScreen({ latest: { hasSavedItems: false } });
+
+    await user.click(
+      screen.getByRole('button', { name: CHAT_COPY.addFirstLink }),
+    );
+
+    expect(
+      screen.getByRole('dialog', {
+        name: new RegExp(CHAT_COPY.firstLinkSheetTitle),
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: '링크 담기' }),
+    ).toBeInTheDocument();
   });
 });
 

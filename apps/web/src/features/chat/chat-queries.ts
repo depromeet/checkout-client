@@ -28,6 +28,7 @@ import {
   hasQuestionAfter,
   isUnknownOutcome,
   lastMessageId,
+  markHasSavedItems,
   replaceMessageIn,
   settledAnswerPollAction,
   shouldPollAnswer,
@@ -134,6 +135,15 @@ function refetchChat(queryClient: QueryClient) {
   return queryClient.invalidateQueries({
     queryKey: chatQueries.current().queryKey,
   });
+}
+
+/**
+ * 링크를 새로 저장했을 때(가져오기 I-1) 채팅에 알린다 — 저장물이 있는 것으로 먼저 바꾸고 C-1 을 다시 받아 서버 값으로 맞춘다.
+ * C-1 의 `hasSavedItems` 는 정리 전 · 정리 중인 저장물도 센다(서버 `be/api-chat.md`). 채팅 화면이 떠 있지 않으면 낡았다고만 표시해 들어올 때 받는다
+ */
+export function syncSavedItemToChat(queryClient: QueryClient) {
+  queryClient.setQueryData(chatQueries.current().queryKey, markHasSavedItems);
+  return refetchChat(queryClient);
 }
 
 function cachedMessages(queryClient: QueryClient) {

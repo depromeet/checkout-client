@@ -280,6 +280,22 @@ export function appendSentMessages<P>(
   };
 }
 
+/**
+ * 링크를 새로 저장했으면 첫 쪽을 저장물이 있는 것으로 바꾼다 — 인사 문구로 바뀌고 보내기가 켜진다 (CHAT-05).
+ * 저장에 성공했으면 저장물이 하나 이상이다. C-1 다시 받기가 실패해도 0개 화면에 남지 않게 먼저 맞춘다
+ */
+export function markHasSavedItems<P>(
+  data: ChatPages<P> | undefined,
+): ChatPages<P> | undefined {
+  if (data === undefined) return data;
+  const [latest, ...older] = data.pages;
+  if (latest === undefined) return data;
+  return {
+    ...data,
+    pages: [{ ...latest, hasSavedItems: true }, ...older],
+  };
+}
+
 /** 같은 id 의 메시지를 바꿔 끼운다 — 다시 묻기 · 답변 도착은 새 말풍선이 아니라 같은 자리다 (C-3 · C-4) */
 export function replaceMessageIn<P>(
   data: ChatPages<P> | undefined,

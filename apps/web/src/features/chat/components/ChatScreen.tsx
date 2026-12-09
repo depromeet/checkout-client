@@ -7,7 +7,7 @@
  * 외부 AI 전송 동의를 철회했으면(내 정보 A-5) 이전 대화만 보이고 입력창은 꺼지며, 입력창 위 안내의 [다시 동의하기]는 이 화면에서 다시 동의 창을 띄운다.
  * 막은 버튼([다시 시도하기])은 숨기지 않고 누르면 안내 창을 띄운다 (PRD COMMON-03, 서버 채팅 스펙 6절 "동의를 철회한 동안").
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import {
   useQuery,
@@ -55,6 +55,9 @@ import {
 
 type ConsentDialog = 'required' | 'reagree' | null;
 
+/** 첫 링크를 담은 뒤 토스트가 떠 있는 시간 — 가져오기 탭 일반 토스트와 같다 */
+const FIRST_LINK_SAVED_TOAST_MS = 3_000;
+
 export function ChatScreen() {
   const chat = useSuspenseInfiniteQuery({
     ...chatQueries.current(),
@@ -72,6 +75,18 @@ export function ChatScreen() {
   const { data: me } = useSuspenseQuery(memberQueries.me());
   const isConsentWithdrawn = isAiConsentWithdrawn(me);
   const [consentDialog, setConsentDialog] = useState<ConsentDialog>(null);
+  // [첫 링크 담기] 시트에서 새로 담은 뒤 인사 화면 위 토스트 (시안 3425:8963)
+  const [isFirstLinkSaved, setIsFirstLinkSaved] = useState(false);
+
+  // 토스트 내리기 타이머라 효과에서 한다(C-18). 떠 있는 시간은 가져오기 탭의 일반 토스트와 같다
+  useEffect(() => {
+    if (!isFirstLinkSaved) return;
+    const id = setTimeout(
+      () => setIsFirstLinkSaved(false),
+      FIRST_LINK_SAVED_TOAST_MS,
+    );
+    return () => clearTimeout(id);
+  }, [isFirstLinkSaved]);
 
   // [다시 시도하기]로 다시 보낸 질문 — 보내는 동안은 실패가 지워져 이것으로 같은 자리에 질문을 남기고,
   // 서버가 막아 결과를 아는 실패(403 · 409 등)로 끝나면 보내지 못한 질문으로 계속 보인다(failed). 다음 동작을 시작하면 비운다
@@ -236,17 +251,28 @@ export function ChatScreen() {
         onRetry={handleRetry}
         // 보내지 못한 질문의 [다시 시도하기]는 같은 질문을 다시 보낸다
         onResend={handleResend}
-        empty={<ChatWelcome hasSavedItems={latest.hasSavedItems} />}
+        empty={
+          <ChatWelcome
+            hasSavedItems={latest.hasSavedItems}
+            onFirstLinkSaved={() => setIsFirstLinkSaved(true)}
+            onConsentRequired={() => setConsentDialog('required')}
+          />
+        }
       />
       {hasActionError && (
         <Toast status="negative" className="mx-20">
           {CHAT_COPY.tryAgainLater}
         </Toast>
       )}
+      {isFirstLinkSaved && !hasActionError && (
+        <Toast status="positive" className="mx-20">
+          {CHAT_COPY.firstLinkSaved}
+        </Toast>
+      )}
+      {/* 답변을 기다리거나 동의를 철회했으면 입력까지 막고, 저장물이 0개면 보내기만 막는다 (CHAT-05) */}
       <ChatComposer
-        disabled={
-          isBusy || isConsentWithdrawn || !canSendQuestion(latest, messages)
-        }
+        disabled={isBusy || isConsentWithdrawn || generating !== null}
+        sendDisabled={!canSendQuestion(latest, messages)}
         placeholder={
           isConsentWithdrawn
             ? CHAT_COPY.consentWithdrawnPlaceholder

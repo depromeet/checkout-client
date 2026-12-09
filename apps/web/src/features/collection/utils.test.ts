@@ -259,7 +259,7 @@ describe('findBookmarked', () => {
 describe('removeSummaryItem', () => {
   it('최근 저장한 정보에서 그 저장물만 뺀다', () => {
     const summary = getItemSummarySchema.parse({
-      unconfirmed: { count: 0, lastSavedAt: null, thumbnailUrls: [] },
+      unconfirmed: { count: 0, lastSavedAt: null, thumbnailUrl: null },
       total: { count: 2 },
       bookmarked: { count: 0 },
       recent: [cardInput, { ...cardInput, itemId: 2 }],
