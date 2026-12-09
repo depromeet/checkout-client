@@ -262,17 +262,12 @@ function shelfAddLink(position: number, itemCount: number): ShelfAddLink {
 }
 
 /**
- * 미확인 카드 폴더에 넣을 썸네일 — 미확인 저장물 중 썸네일이 있는 최근 1개 (디자인 답변, PRD 2개 → 1개).
- * 서버는 최근 미확인 2개의 썸네일을 최근 것부터 주고 이미지가 없는 자리는 null 이라, 앞에서부터 쓸 수 있는 첫 주소를 고른다.
- * 없으면 null — 빈 폴더(NOT CHECKOUT)를 그린다.
- * 최근 2개 모두 썸네일이 없으면 그보다 앞서 저장한 미확인 저장물에 썸네일이 있어도 null 이다(서버가 2개만 준다)
+ * 미확인 카드 폴더에 넣을 썸네일 (PRD INSIGHT-03 미확인 썸네일).
+ * 서버가 썸네일이 있는 미확인 저장물 중 가장 최근 1개를 미확인 전체에서 골라 준다(S-1 `thumbnailUrl`).
+ * 없거나 안전하지 않은 주소면 null — 빈 폴더(NOT CHECKOUT)를 그린다.
  */
-export function unconfirmedThumbnail(thumbnailUrls: (string | null)[]) {
-  const url = thumbnailUrls.find(
-    (thumbnailUrl): thumbnailUrl is string =>
-      thumbnailUrl !== null && isSafeUrl(thumbnailUrl),
-  );
-  return url === undefined ? null : url;
+export function unconfirmedThumbnail(thumbnailUrl: string | null) {
+  return thumbnailUrl !== null && isSafeUrl(thumbnailUrl) ? thumbnailUrl : null;
 }
 
 /** 진열 칸 저장물의 제목 줄. `isPlaceholder` 면 저장물 값이 아닌 기본 문구라 흐리게 보인다 */

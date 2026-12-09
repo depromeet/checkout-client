@@ -17,7 +17,7 @@ import { unconfirmedThumbnail } from '@/features/collection/utils';
 import { cn } from '@/lib/cn';
 
 interface UnconfirmedFolderProps {
-  thumbnailUrls: (string | null)[];
+  thumbnailUrl: string | null;
   /** 자리 (C-60) — 폴더 바닥 기준으로 잡는다 */
   className: string;
 }
@@ -31,12 +31,12 @@ const FRONT_HEIGHT = 89;
 const PHOTO_SIZE = 80;
 
 export function UnconfirmedFolder({
-  thumbnailUrls,
+  thumbnailUrl: serverThumbnailUrl,
   className,
 }: UnconfirmedFolderProps) {
   // 불러오지 못한 주소를 기억한다 — 주소가 바뀌면 그 주소로 다시 시도한다
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
-  const thumbnailUrl = unconfirmedThumbnail(thumbnailUrls);
+  const thumbnailUrl = unconfirmedThumbnail(serverThumbnailUrl);
 
   if (thumbnailUrl === null || thumbnailUrl === failedSrc) {
     return (
