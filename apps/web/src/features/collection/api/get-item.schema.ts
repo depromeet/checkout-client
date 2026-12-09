@@ -3,8 +3,8 @@ import { z } from 'zod';
 import {
   categorySchema,
   platformNameSchema,
-  platformSchema,
 } from '@/features/collection/api/collection-item.schema';
+import { failReasonSchema, platformSchema } from '@/lib/api/item.schema';
 
 /** PENDING 정리 전, PROCESSING 정리 중, DONE 정리 완료(재분류 중 포함), FAILED 정리 실패 */
 export const processStatusSchema = z.enum([
@@ -12,13 +12,6 @@ export const processStatusSchema = z.enum([
   'PROCESSING',
   'DONE',
   'FAILED',
-]);
-
-/** 정리 실패 원인 (PRD 4-1). TEMPORARY 일시적 오류, ACCESS_DENIED 원문 접근 제한, DAILY_LIMIT 하루 한도 초과 */
-export const failReasonSchema = z.enum([
-  'TEMPORARY',
-  'ACCESS_DENIED',
-  'DAILY_LIMIT',
 ]);
 
 /** [다시 정리하기] 버튼 상태 — 값의 뜻은 spec S-3 `retry` 표 */
@@ -70,7 +63,6 @@ export const getItemSchema = z.object({
 });
 
 export type ProcessStatus = z.infer<typeof processStatusSchema>;
-export type FailReason = z.infer<typeof failReasonSchema>;
 export type RetryState = z.infer<typeof retryStateSchema>;
 export type ReclassifyState = z.infer<typeof reclassifyStateSchema>;
 export type ReclassifyResult = z.infer<typeof reclassifyResultSchema>;
