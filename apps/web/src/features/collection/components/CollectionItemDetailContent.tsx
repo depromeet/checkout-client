@@ -11,6 +11,8 @@ import { formatKoreaDate } from '@/lib/korea-date';
 interface CollectionItemDetailContentProps {
   item: ItemDetail;
   media: ReactNode;
+  /** 인스타그램 · X 게시물 임베드를 불러오지 못했다 — 안내 상자에 실패 줄을 보인다 */
+  embedFailed: boolean;
   openingOriginal: boolean;
   onOpenOriginal: () => void;
 }
@@ -23,6 +25,7 @@ interface CollectionItemDetailContentProps {
 export function CollectionItemDetailContent({
   item,
   media,
+  embedFailed,
   openingOriginal,
   onOpenOriginal,
 }: CollectionItemDetailContentProps) {
@@ -61,7 +64,7 @@ export function CollectionItemDetailContent({
         >
           {formatKoreaDate(item.savedAt)}에 담았어요.
         </time>
-        <CollectionItemDetailStatus item={item} />
+        <CollectionItemDetailStatus item={item} embedFailed={embedFailed} />
       </section>
       <div className="border-t-8 border-gray-50 px-20 pb-24">
         <dl className="flex h-dimension-56 items-center justify-between gap-12 border-b border-gray-100 typo-body-2-normal-bold">

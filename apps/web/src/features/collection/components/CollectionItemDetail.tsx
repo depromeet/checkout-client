@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 
 import { useMutationState, useSuspenseQuery } from '@tanstack/react-query';
 
@@ -16,8 +16,12 @@ import { CollectionBookmarkToast } from '@/features/collection/components/Collec
 import { CollectionItemDeleteMenu } from '@/features/collection/components/CollectionItemDeleteMenu';
 import { CollectionItemDetailContent } from '@/features/collection/components/CollectionItemDetailContent';
 import { CollectionItemDetailMedia } from '@/features/collection/components/CollectionItemDetailMedia';
+import { CollectionItemEmbed } from '@/features/collection/components/CollectionItemEmbed';
 import { CollectionMissingItem } from '@/features/collection/components/CollectionMissingItem';
-import type { CollectionItemNavigation } from '@/features/collection/utils';
+import {
+  type CollectionItemNavigation,
+  embedTarget,
+} from '@/features/collection/utils';
 import { ApiError } from '@/lib/api/api-error';
 
 interface CollectionItemDetailProps {
@@ -50,6 +54,10 @@ export function CollectionItemDetail({
     bookmarkError,
     deleteError,
   ].some(isMissingItem);
+  // 인스타그램 · X 게시물은 이미지 자리에 임베드한다. 불러오지 못하면 기본 이미지 자리와 안내 상자의 실패 줄 (IMPORT-05)
+  const embed = embedTarget(detail.data.originalUrl);
+  const [embedFailed, setEmbedFailed] = useState(false);
+  const showsEmbed = embed !== null && !embedFailed;
 
   useEffect(() => {
     if (isMissing) return;
@@ -75,8 +83,19 @@ export function CollectionItemDetail({
       <CollectionItemDetailContent
         item={detail.data}
         media={
-          <CollectionItemDetailMedia thumbnailUrl={detail.data.thumbnailUrl} />
+          showsEmbed ? (
+            <CollectionItemEmbed
+              kind={embed.kind}
+              source={embed.source}
+              onFail={() => setEmbedFailed(true)}
+            />
+          ) : (
+            <CollectionItemDetailMedia
+              thumbnailUrl={detail.data.thumbnailUrl}
+            />
+          )
         }
+        embedFailed={embedFailed}
         openingOriginal={original.isPending}
         onOpenOriginal={() => original.mutate()}
       />

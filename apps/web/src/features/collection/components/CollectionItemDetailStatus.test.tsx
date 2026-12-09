@@ -62,7 +62,7 @@ function renderStatus(patch: Partial<z.input<typeof getItemSchema>>) {
   } satisfies z.input<typeof getItemSchema>);
   render(
     <QueryClientProvider client={queryClient}>
-      <CollectionItemDetailStatus item={item} />
+      <CollectionItemDetailStatus item={item} embedFailed={false} />
     </QueryClientProvider>,
   );
 }
