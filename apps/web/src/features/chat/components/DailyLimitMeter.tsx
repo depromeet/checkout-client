@@ -2,8 +2,8 @@
  * ⋯ 메뉴 안 하루 질문 한도 (CHAT-07, 시안 2798:19889) — 위아래 8 · 사이 10. 제목 `Body 1 Normal/Bold` gray-900 · 설명 `Label 2/Regular` gray-400 ·
  * 막대(높이 8, 모서리 끝까지, 바닥 gray-100 · 채움 `primary/normal`) · 사이 16 · "5/30" `Label 2/Medium` gray-400.
  */
-import type { DailyLimit } from '@/features/chat/api/chat-message.schema';
 import { CHAT_COPY } from '@/features/chat/chat-copy';
+import type { DailyLimit } from '@/lib/api/chat-message.schema';
 
 type DailyLimitMeterProps = Pick<DailyLimit, 'used' | 'limit'>;
 

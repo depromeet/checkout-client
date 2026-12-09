@@ -11,44 +11,36 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 
-import { syncSavedItemToChat } from '@/features/chat/chat-queries';
-import { collectionQueries } from '@/features/collection/collection-queries';
-import type {
-  ImportFilter,
-  ImportItemsPage,
-} from '@/features/import/api/get-import-items.schema';
 import type { ImportStatus } from '@/features/import/api/get-import-status.schema';
-import type {
-  ImportCard,
-  ItemDailyLimit,
-} from '@/features/import/api/import-card.schema';
 import {
   getImportItems,
-  getImportLimits,
   getImportStatus,
-  retryItem,
   saveItem,
 } from '@/features/import/import-api';
 import {
-  msUntilReset,
   prependToPages,
-  removeFromPages,
-  replaceInPages,
   statusChanges,
   statusPollInterval,
   toSaveErrorKind,
   withCounts,
 } from '@/features/import/utils';
+import type { ImportFilter } from '@/lib/api/get-import-items.schema';
+import type { ImportCard } from '@/lib/api/import-card.schema';
+import {
+  IMPORT_FILTERS,
+  removeImportCards,
+  replaceImportCards,
+  updateImportPages,
+} from '@/lib/query/import-cache';
+import { syncSavedItemToChat } from '@/lib/query/item-cache';
+import { collectionKeys, importKeys } from '@/lib/query/item-cache-keys';
+import { invalidateItemLimits, setItemLimit } from '@/lib/query/item-queries';
 import { useSingleFlightMutation } from '@/lib/query/useSingleFlightMutation';
 
 // 가져오기 조회 팩토리 · 뮤테이션 훅 — 서버 호출은 import-api.ts, 판단 · 캐시 바꾸기 계산은 utils.ts 에 있다.
-// 여기는 쿼리 키, 다시 부르는 간격, 받은 값을 목록 · 한도 캐시에 넣는 일만 한다.
-// 조회는 화면이 바로 부른다 — 목록은 `useSuspenseInfiniteQuery(importQueries.items(filter))`, 한도는 `useSuspenseQuery(importQueries.limits())`,
+// I-3 다시 정리 · I-4 한도는 컬렉션 상세에서도 쓰는 공용 item-queries.ts 가 맡는다.
+// 조회는 화면이 바로 부른다 — 목록은 `useSuspenseInfiniteQuery(importQueries.items(filter))`,
 // 정리 상태 확인은 `useQuery(importQueries.status(ids, lastSavedAt))` + `useApplyImportStatus(onCompleted)` (C-23 · C-26 · C-17 예외)
-
-const IMPORT_FILTERS: readonly ImportFilter[] = ['ALL', 'UNCLASSIFIED'];
-const ALL_KEY = ['import'] as const;
-const LISTS_KEY = [...ALL_KEY, 'items'] as const;
 
 /** I-2 의 `cursor`. 첫 쪽은 null */
 type ImportPageParam = string | null;
@@ -66,11 +58,11 @@ const NOTHING_CHECKED: ImportStatus = {
 };
 
 export const importQueries = {
-  all: ALL_KEY,
+  all: importKeys.all,
   /** I-2 정리 상태 목록. 최근 저장순, `fetchNextPage` 가 다음 쪽을 받는다 */
   items: (filter: ImportFilter) =>
     infiniteQueryOptions({
-      queryKey: [...LISTS_KEY, filter],
+      queryKey: importKeys.items(filter),
       queryFn: ({
         pageParam,
         signal,
@@ -78,16 +70,6 @@ export const importQueries = {
         getImportItems({ filter, cursor: pageParam, signal }),
       initialPageParam: FIRST_PAGE,
       getNextPageParam: (page) => page.nextCursor,
-    }),
-  /** I-4 오늘 남은 한도. 다시 채워지는 시각(한국 시간 자정)이 지나면 저절로 다시 받는다 */
-  limits: () =>
-    queryOptions({
-      queryKey: [...importQueries.all, 'limits'],
-      queryFn: ({ signal }) => getImportLimits(signal),
-      refetchInterval: (query) =>
-        query.state.data === undefined
-          ? false
-          : msUntilReset(query.state.data.save.resetAt, Date.now()),
     }),
   /**
    * I-5 정리 상태 확인. 확인할 카드의 ID(`pollingItemIds`)를 넘기면 5초마다 확인한다.
@@ -123,17 +105,7 @@ export const importQueries = {
 const STATUS_QUERIES = { queryKey: [...importQueries.all, 'status'] };
 
 // ── 캐시 고치기 ───────────────────────────────────────
-// 계산은 `utils.ts` 에 있다 — 여기서는 그 결과를 목록 캐시에 넣기만 한다
-
-function updatePages(
-  queryClient: QueryClient,
-  filter: ImportFilter,
-  update: (pages: ImportItemsPage[]) => ImportItemsPage[],
-) {
-  queryClient.setQueryData(importQueries.items(filter).queryKey, (data) =>
-    data === undefined ? data : { ...data, pages: update(data.pages) },
-  );
-}
+// 가져오기 화면의 계산은 utils.ts, 공용 카드 교체 · 제거는 import-cache.ts 에 있다.
 
 /** 두 목록 캐시에 있는 카드 전부 — 상태 확인 응답과 비교할 때 쓴다 */
 function cachedCards(queryClient: QueryClient): ImportCard[] {
@@ -145,45 +117,7 @@ function cachedCards(queryClient: QueryClient): ImportCard[] {
 
 /** 새로 저장한 카드를 전체 목록 맨 위에 붙인다 */
 function prependCard(queryClient: QueryClient, card: ImportCard) {
-  updatePages(queryClient, 'ALL', (pages) => prependToPages(pages, card));
-}
-
-/** 같은 ID 의 카드를 두 목록에서 바꿔 끼운다 */
-function replaceCards(queryClient: QueryClient, cards: readonly ImportCard[]) {
-  for (const filter of IMPORT_FILTERS)
-    updatePages(queryClient, filter, (pages) => replaceInPages(pages, cards));
-}
-
-/** 카드를 두 목록에서 뺀다 — 정리 · 분류가 끝났을 때, 컬렉션 상세에서 지웠을 때(S-10) */
-export function removeImportCards(
-  queryClient: QueryClient,
-  itemIds: readonly number[],
-) {
-  for (const filter of IMPORT_FILTERS)
-    updatePages(queryClient, filter, (pages) =>
-      removeFromPages(pages, itemIds),
-    );
-}
-
-function updateLimit(
-  queryClient: QueryClient,
-  key: 'save' | 'retry',
-  limit: ItemDailyLimit,
-) {
-  queryClient.setQueryData(importQueries.limits().queryKey, (data) =>
-    data === undefined ? data : { ...data, [key]: limit },
-  );
-}
-
-/** 정리 상태 목록의 전체 · 미분류를 다시 받는다 */
-export function invalidateImportLists(queryClient: QueryClient) {
-  void queryClient.invalidateQueries({ queryKey: LISTS_KEY });
-}
-
-function refetchLimits(queryClient: QueryClient) {
-  void queryClient.invalidateQueries({
-    queryKey: importQueries.limits().queryKey,
-  });
+  updateImportPages(queryClient, 'ALL', (pages) => prependToPages(pages, card));
 }
 
 /**
@@ -192,21 +126,23 @@ function refetchLimits(queryClient: QueryClient) {
  */
 function applyStatus(queryClient: QueryClient, status: ImportStatus) {
   const changes = statusChanges(cachedCards(queryClient), status);
-  replaceCards(queryClient, status.items);
+  replaceImportCards(queryClient, status.items);
   removeImportCards(queryClient, status.completedItemIds);
   const { counts } = status;
   if (counts !== null)
     for (const filter of IMPORT_FILTERS)
-      updatePages(queryClient, filter, (pages) => withCounts(pages, counts));
+      updateImportPages(queryClient, filter, (pages) =>
+        withCounts(pages, counts),
+      );
   if (changes.refetchUnclassified)
     void queryClient.invalidateQueries({
       queryKey: importQueries.items('UNCLASSIFIED').queryKey,
     });
   // 미분류로 정리가 끝난 저장물도 컬렉션에 들어간다(S-1 · S-2).
   if (changes.completedItemIds.length > 0 || changes.refetchUnclassified) {
-    void queryClient.invalidateQueries({ queryKey: collectionQueries.lists });
+    void queryClient.invalidateQueries({ queryKey: collectionKeys.lists });
     void queryClient.invalidateQueries({
-      queryKey: collectionQueries.summary().queryKey,
+      queryKey: collectionKeys.summary,
     });
   }
   return changes.completedItemIds;
@@ -253,7 +189,6 @@ export function useApplyImportStatus(onCompleted: (itemIds: number[]) => void) {
  */
 export const importMutationKeys = {
   save: ['import', 'save'] as const,
-  retry: ['import', 'retry'] as const,
 };
 
 /**
@@ -272,42 +207,12 @@ export function useSaveItem() {
         prependCard(queryClient, result.item);
         void syncSavedItemToChat(queryClient);
       }
-      updateLimit(queryClient, 'save', result.saveLimit);
+      setItemLimit(queryClient, 'save', result.saveLimit);
     },
     // 한도 초과는 화면의 한도가 서버와 어긋났다는 뜻이다 — 다시 받아 입력을 끈다
     onError: (error) => {
       if (toSaveErrorKind(error) === 'limitExceeded')
-        refetchLimits(queryClient);
+        invalidateItemLimits(queryClient);
     },
-  });
-}
-
-/**
- * I-3 다시 정리하기. 받아들이면 카드가 정리 전으로 돌아간다.
- * 저장물 상세도 다시 받는다 — 카테고리가 없으면 정리 전, 있으면 `retry` 가 `IN_PROGRESS` 가 된다(spec 컬렉션 6절 저장물 상세 6).
- * 상세를 다시 받을 때까지 기다려 끝내, 그 사이 상세 버튼이 다시 누를 수 있는 모양으로 돌아가지 않게 한다
- */
-export function useRetryItem() {
-  const queryClient = useQueryClient();
-  return useSingleFlightMutation({
-    mutationKey: importMutationKeys.retry,
-    mutationFn: retryItem,
-    onSuccess: (result, itemId) => {
-      replaceCards(queryClient, [result.item]);
-      updateLimit(queryClient, 'retry', result.retryLimit);
-      return refetchDetail(queryClient, itemId);
-    },
-    // 409(다시 정리할 수 없음) · 429(한도 소진)는 화면이 옛 상태를 보고 있다는 뜻이다 — 다시 받아 맞춘다
-    onError: (_error, itemId) => {
-      invalidateImportLists(queryClient);
-      refetchLimits(queryClient);
-      void refetchDetail(queryClient, itemId);
-    },
-  });
-}
-
-function refetchDetail(queryClient: QueryClient, itemId: number) {
-  return queryClient.invalidateQueries({
-    queryKey: collectionQueries.detail(itemId).queryKey,
   });
 }

@@ -1,14 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { QueryClientProvider } from '@tanstack/react-query';
 
-import { itemCardSchema } from '@/features/collection/api/collection-item.schema';
-import type { ItemCard } from '@/features/collection/api/collection-item.schema';
-import {
-  getItemsSchema,
-  type ItemFilter,
-} from '@/features/collection/api/get-items.schema';
 import { collectionQueries } from '@/features/collection/collection-queries';
 import { CollectionListScreen } from '@/features/collection/components/CollectionListScreen';
+import { itemCardSchema } from '@/lib/api/collection-item.schema';
+import type { ItemCard } from '@/lib/api/collection-item.schema';
+import { getItemsSchema, type ItemFilter } from '@/lib/api/get-items.schema';
 import { makeQueryClient } from '@/lib/query/get-query-client';
 
 const NOW = Date.now();

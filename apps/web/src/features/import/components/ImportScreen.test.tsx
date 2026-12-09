@@ -11,13 +11,14 @@ import {
   AI_REAGREE_COPY,
   CONSENT_REQUIRED_COPY,
 } from '@/features/consent/consent-copy';
-import { getImportItemsSchema } from '@/features/import/api/get-import-items.schema';
-import { getImportLimitsSchema } from '@/features/import/api/get-import-limits.schema';
 import { ImportScreen } from '@/features/import/components/ImportScreen';
 import { importQueries } from '@/features/import/import-queries';
 import { myInfoSchema } from '@/features/member/api/get-my-info.schema';
 import { memberQueries } from '@/features/member/member-queries';
 import { ApiError } from '@/lib/api/api-error';
+import { getImportItemsSchema } from '@/lib/api/get-import-items.schema';
+import { getImportLimitsSchema } from '@/lib/api/get-import-limits.schema';
+import { itemQueries } from '@/lib/query/item-queries';
 
 // 저장은 늘 실패한다 — 기본은 연결 끊김(저장 실패 토스트), 시험마다 `saveError` 를 바꾼다. 뮤테이션 훅만 흉내 낸다(C-35)
 const mutations = vi.hoisted(() => ({
@@ -32,6 +33,14 @@ vi.mock('@/features/import/import-queries', async (importOriginal) => {
   return {
     ...actual,
     useSaveItem: () => ({ isPending: false, mutate: mutations.save.mutate }),
+  };
+});
+
+vi.mock('@/lib/query/item-queries', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('@/lib/query/item-queries')>();
+  return {
+    ...actual,
     useRetryItem: () => ({
       isPending: false,
       variables: undefined,
@@ -106,7 +115,7 @@ function renderScreen(
     ],
     pageParams: [null],
   });
-  queryClient.setQueryData(importQueries.limits().queryKey, limits);
+  queryClient.setQueryData(itemQueries.limits().queryKey, limits);
   queryClient.setQueryData(memberQueries.me().queryKey, { ...ME, ...me });
   render(
     <QueryClientProvider client={queryClient}>

@@ -4,9 +4,9 @@ import Link from 'next/link';
 import cardBookmark from '@/assets/collection/card-bookmark.svg';
 import cardTotal from '@/assets/collection/card-total.svg';
 import { ArrowUpRightIcon } from '@/components/icons/ArrowUpRightIcon';
-import type { ItemSummary } from '@/features/collection/api/get-item-summary.schema';
 import { UnconfirmedFolder } from '@/features/collection/components/UnconfirmedFolder';
 import { savedAgoLabel } from '@/features/collection/utils';
+import type { ItemSummary } from '@/lib/api/get-item-summary.schema';
 import { cn } from '@/lib/cn';
 import { ROUTES } from '@/lib/routes';
 

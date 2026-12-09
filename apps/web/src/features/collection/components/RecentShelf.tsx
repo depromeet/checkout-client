@@ -10,10 +10,10 @@ import { useId } from 'react';
 
 import signCollection from '@/assets/collection/sign-collection.svg';
 import signOpen from '@/assets/collection/sign-open.svg';
-import type { ItemCard } from '@/features/collection/api/collection-item.schema';
 import { RecentShelfItem } from '@/features/collection/components/RecentShelfItem';
 import { ShelfFiller } from '@/features/collection/components/ShelfFiller';
 import { fillShelfSlots, type ShelfSlot } from '@/features/collection/utils';
+import type { ItemCard } from '@/lib/api/collection-item.schema';
 
 interface RecentShelfProps {
   recent: ItemCard[];

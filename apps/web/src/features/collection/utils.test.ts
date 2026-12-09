@@ -14,14 +14,9 @@
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 
-import { itemCardSchema } from '@/features/collection/api/collection-item.schema';
-import { getItemSummarySchema } from '@/features/collection/api/get-item-summary.schema';
-import { getItemSchema } from '@/features/collection/api/get-item.schema';
-import { getItemsSchema } from '@/features/collection/api/get-items.schema';
 import {
   type BookmarkAction,
   type BookmarkRequest,
-  type ItemListData,
   type ShelfSlot,
   bookmarkCountDelta,
   canEditItem,
@@ -36,15 +31,22 @@ import {
   memoChange,
   nextBookmarkAction,
   parseItemId,
-  removeSummaryItem,
   reclassifyNotice,
   retryRemainingLabel,
   savedAgoLabel,
   shelfItemTitle,
-  shiftListCount,
   thumbnailFit,
   unconfirmedThumbnail,
 } from '@/features/collection/utils';
+import { itemCardSchema } from '@/lib/api/collection-item.schema';
+import { getItemSummarySchema } from '@/lib/api/get-item-summary.schema';
+import { getItemSchema } from '@/lib/api/get-item.schema';
+import { getItemsSchema } from '@/lib/api/get-items.schema';
+import {
+  type ItemListData,
+  removeSummaryItem,
+  shiftListCount,
+} from '@/lib/query/collection-cache';
 import { ROUTES } from '@/lib/routes';
 
 type Step =

@@ -28,12 +28,13 @@ import {
   hasQuestionAfter,
   isUnknownOutcome,
   lastMessageId,
-  markHasSavedItems,
   replaceMessageIn,
   settledAnswerPollAction,
   shouldPollAnswer,
 } from '@/features/chat/utils';
-import { syncOpenedCollectionItem } from '@/features/collection/collection-queries';
+import { syncOpenedCollectionItem } from '@/lib/query/collection-cache';
+import { invalidateCurrentChat } from '@/lib/query/item-cache';
+import { chatKeys } from '@/lib/query/item-cache-keys';
 import { useSingleFlightMutation } from '@/lib/query/useSingleFlightMutation';
 
 // 채팅 조회 팩토리 · 뮤테이션 훅 — 서버 호출은 chat-api.ts, 판단 · 캐시 바꾸기 규칙은 utils.ts 에 있다.
@@ -64,11 +65,11 @@ type ChatPageParam = number | null;
 const LATEST_PAGE: ChatPageParam = null;
 
 export const chatQueries = {
-  all: ['chat'] as const,
+  all: chatKeys.all,
   /** C-1 채팅 화면 불러오기. 첫 쪽이 가장 최근, `fetchNextPage` 가 더 앞의 메시지를 받는다 */
   current: () =>
     infiniteQueryOptions({
-      queryKey: [...chatQueries.all, 'current'],
+      queryKey: chatKeys.current,
       queryFn: ({
         pageParam,
         signal,
@@ -131,21 +132,6 @@ async function appendSent(queryClient: QueryClient, result: SendMessageResult) {
   );
 }
 
-function refetchChat(queryClient: QueryClient) {
-  return queryClient.invalidateQueries({
-    queryKey: chatQueries.current().queryKey,
-  });
-}
-
-/**
- * 링크를 새로 저장했을 때(가져오기 I-1) 채팅에 알린다 — 저장물이 있는 것으로 먼저 바꾸고 C-1 을 다시 받아 서버 값으로 맞춘다.
- * C-1 의 `hasSavedItems` 는 정리 전 · 정리 중인 저장물도 센다(서버 `be/api-chat.md`). 채팅 화면이 떠 있지 않으면 낡았다고만 표시해 들어올 때 받는다
- */
-export function syncSavedItemToChat(queryClient: QueryClient) {
-  queryClient.setQueryData(chatQueries.current().queryKey, markHasSavedItems);
-  return refetchChat(queryClient);
-}
-
 function cachedMessages(queryClient: QueryClient) {
   const data = queryClient.getQueryData(chatQueries.current().queryKey);
   return data === undefined ? [] : flattenMessages(data.pages);
@@ -182,7 +168,8 @@ export function useApplyPolledAnswer(messageId: number | null) {
       const action = settledAnswerPollAction(state, ANSWER_POLL_MAX_ATTEMPTS);
       if (action.kind === 'replace')
         void replaceMessage(queryClient, action.result);
-      else if (action.kind === 'refetchChat') void refetchChat(queryClient);
+      else if (action.kind === 'refetchChat')
+        void invalidateCurrentChat(queryClient);
     });
   }, [queryClient, messageId]);
 }
@@ -259,7 +246,7 @@ export function useSendQuestion() {
     // QuestionNotSentError 는 방금 확인해 대화가 이미 최신이다. 실패 안내는 화면이 mutation 의 error 로 그린다
     onError: (error) => {
       if (!(error instanceof QuestionNotSentError))
-        void refetchChat(queryClient);
+        void invalidateCurrentChat(queryClient);
     },
   });
   // 연타 거르기는 보낼 본문(앞뒤 공백을 지운 값)으로 비교한다 — '안녕' 과 '안녕 ' 은 같은 질문이다
@@ -280,7 +267,7 @@ export function useRetryAnswer() {
     mutationFn: retryMessage,
     onSuccess: (result) => replaceMessage(queryClient, result),
     // 404(지금 대화의 메시지가 아님) · 409(다시 물을 수 없음)는 화면이 옛 대화를 보고 있다는 뜻이다
-    onError: () => refetchChat(queryClient),
+    onError: () => invalidateCurrentChat(queryClient),
   });
 }
 
@@ -295,10 +282,10 @@ export function useStartNewChat() {
         queryKey: chatQueries.all,
         type: 'inactive',
       });
-      await refetchChat(queryClient);
+      await invalidateCurrentChat(queryClient);
     },
     // 409(답변을 만드는 중)면 화면이 모르는 답변이 있다 — 다시 받아 맞춘다
-    onError: () => refetchChat(queryClient),
+    onError: () => invalidateCurrentChat(queryClient),
   });
 }
 

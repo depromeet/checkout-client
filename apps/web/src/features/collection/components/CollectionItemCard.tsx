@@ -1,10 +1,10 @@
 import Link from 'next/link';
 
 import { Badge } from '@/components/badge/Badge';
-import type { ItemCard } from '@/features/collection/api/collection-item.schema';
 import { CollectionBookmarkButton } from '@/features/collection/components/CollectionBookmarkButton';
 import { CollectionListThumbnail } from '@/features/collection/components/CollectionListThumbnail';
 import { savedAgoLabel } from '@/features/collection/utils';
+import type { ItemCard } from '@/lib/api/collection-item.schema';
 import { type CollectionItemSource, collectionItemRoute } from '@/lib/routes';
 
 interface CollectionItemCardProps {

@@ -2,11 +2,11 @@
  * 답변 아래 관련 저장물 (CHAT-02, 시안 2798:19777). 답변에 쓴 것 먼저, 사이 14, 그 밖은 "관련자료" 아래(사이 8)에 둔다. 카드 사이 8.
  * "관련자료" `Label 2/Medium` gray-400. 누르면 원문을 새 탭으로 열고 원문 열기(S-4)를 보낸다. 한 칸은 RelatedItem.
  */
-import type { Reference } from '@/features/chat/api/chat-message.schema';
 import { CHAT_COPY } from '@/features/chat/chat-copy';
 import { useOpenOriginal } from '@/features/chat/chat-queries';
 import { RelatedItemGroup } from '@/features/chat/components/RelatedItemGroup';
 import { splitReferences } from '@/features/chat/utils';
+import type { Reference } from '@/lib/api/chat-message.schema';
 
 interface RelatedItemListProps {
   references: readonly Reference[];

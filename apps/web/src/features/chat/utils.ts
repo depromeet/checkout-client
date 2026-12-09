@@ -1,13 +1,10 @@
 import type { InfiniteData } from '@tanstack/react-query';
 
-import type {
-  ChatMessage,
-  Reference,
-} from '@/features/chat/api/chat-message.schema';
-import type { CurrentChatPage } from '@/features/chat/api/get-current-chat.schema';
 import type { MessageResult } from '@/features/chat/api/get-message.schema';
 import type { SendMessageResult } from '@/features/chat/api/send-message.schema';
 import { ApiError } from '@/lib/api/api-error';
+import type { ChatMessage, Reference } from '@/lib/api/chat-message.schema';
+import type { CurrentChatPage } from '@/lib/api/get-current-chat.schema';
 
 // ── 질문 ─────────────────────────────────────────────
 
@@ -277,22 +274,6 @@ export function appendSentMessages<P>(
       },
       ...older,
     ],
-  };
-}
-
-/**
- * 링크를 새로 저장했으면 첫 쪽을 저장물이 있는 것으로 바꾼다 — 인사 문구로 바뀌고 보내기가 켜진다 (CHAT-05).
- * 저장에 성공했으면 저장물이 하나 이상이다. C-1 다시 받기가 실패해도 0개 화면에 남지 않게 먼저 맞춘다
- */
-export function markHasSavedItems<P>(
-  data: ChatPages<P> | undefined,
-): ChatPages<P> | undefined {
-  if (data === undefined) return data;
-  const [latest, ...older] = data.pages;
-  if (latest === undefined) return data;
-  return {
-    ...data,
-    pages: [{ ...latest, hasSavedItems: true }, ...older],
   };
 }
 

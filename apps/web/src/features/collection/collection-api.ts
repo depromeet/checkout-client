@@ -3,25 +3,11 @@ import {
   chooseItemCategorySchema,
   type ChooseItemCategoryResult,
 } from '@/features/collection/api/choose-item-category.schema';
-import type { CategoryCode } from '@/features/collection/api/collection-item.schema';
 import { deleteItemResponseSchema } from '@/features/collection/api/delete-item.schema';
 import {
   type CategoryList,
   getCategoriesSchema,
 } from '@/features/collection/api/get-categories.schema';
-import {
-  getItemSummarySchema,
-  type ItemSummary,
-} from '@/features/collection/api/get-item-summary.schema';
-import {
-  getItemSchema,
-  type ItemDetail,
-} from '@/features/collection/api/get-item.schema';
-import {
-  getItemsSchema,
-  type ItemFilter,
-  type ItemPage,
-} from '@/features/collection/api/get-items.schema';
 import {
   updateItemMemoSchema,
   type UpdateItemMemoResult,
@@ -31,6 +17,17 @@ import {
   viewItemResponseSchema,
 } from '@/features/collection/api/view-item.schema';
 import { api } from '@/lib/api/client';
+import type { CategoryCode } from '@/lib/api/collection-item.schema';
+import {
+  getItemSummarySchema,
+  type ItemSummary,
+} from '@/lib/api/get-item-summary.schema';
+import { getItemSchema, type ItemDetail } from '@/lib/api/get-item.schema';
+import {
+  getItemsSchema,
+  type ItemFilter,
+  type ItemPage,
+} from '@/lib/api/get-items.schema';
 
 // 컬렉션이 부르는 서버 API — 주소를 정하고 부른 뒤 응답 스키마로 검사한 값을 돌려준다.
 // 캐시는 쿼리 훅(collection-queries.ts)이, 판단 · 계산은 utils.ts 가 한다.

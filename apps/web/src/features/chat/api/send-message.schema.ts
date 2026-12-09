@@ -1,9 +1,6 @@
 import { z } from 'zod';
 
-import {
-  dailyLimitSchema,
-  messageSchema,
-} from '@/features/chat/api/chat-message.schema';
+import { dailyLimitSchema, messageSchema } from '@/lib/api/chat-message.schema';
 
 // C-2 `POST /api/v1/chats/current/messages` — 질문 보내기 (201)
 // 하루 한도를 넘어도 에러가 아니라 201 이고, answer 가 FAILED + LIMIT_EXCEEDED 로 온다

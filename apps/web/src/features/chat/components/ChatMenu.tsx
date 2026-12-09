@@ -19,9 +19,9 @@ import { Divider } from '@/components/divider/Divider';
 import { DotsThreeIcon } from '@/components/icons/DotsThreeIcon';
 import { Menu } from '@/components/menu/Menu';
 import { MenuItem } from '@/components/menu/MenuItem';
-import type { DailyLimit } from '@/features/chat/api/chat-message.schema';
 import { CHAT_COPY } from '@/features/chat/chat-copy';
 import { DailyLimitMeter } from '@/features/chat/components/DailyLimitMeter';
+import type { DailyLimit } from '@/lib/api/chat-message.schema';
 
 interface ChatMenuProps {
   dailyLimit: DailyLimit;

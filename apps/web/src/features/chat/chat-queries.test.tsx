@@ -6,7 +6,6 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { getCurrentChatSchema } from '@/features/chat/api/get-current-chat.schema';
 import { CHAT_API } from '@/features/chat/chat-api';
 import {
   chatQueries,
@@ -16,6 +15,7 @@ import {
   useStartNewChat,
 } from '@/features/chat/chat-queries';
 import { flattenMessages } from '@/features/chat/utils';
+import { getCurrentChatSchema } from '@/lib/api/get-current-chat.schema';
 import { makeQueryClient } from '@/lib/query/get-query-client';
 
 const fetchMock = vi.fn<typeof fetch>();

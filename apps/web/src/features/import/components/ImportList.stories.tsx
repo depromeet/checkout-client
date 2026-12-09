@@ -2,19 +2,19 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { fn } from 'storybook/test';
 
-import {
-  getImportItemsSchema,
-  type ImportFilter,
-} from '@/features/import/api/get-import-items.schema';
-import {
-  type ImportCard,
-  importCardSchema,
-} from '@/features/import/api/import-card.schema';
 import { ImportList } from '@/features/import/components/ImportList';
 import { ImportLoadError } from '@/features/import/components/ImportLoadError';
 import { importQueries } from '@/features/import/import-queries';
 import { myInfoSchema } from '@/features/member/api/get-my-info.schema';
 import { memberQueries } from '@/features/member/member-queries';
+import {
+  getImportItemsSchema,
+  type ImportFilter,
+} from '@/lib/api/get-import-items.schema';
+import {
+  type ImportCard,
+  importCardSchema,
+} from '@/lib/api/import-card.schema';
 import { makeQueryClient } from '@/lib/query/get-query-client';
 
 const NOW = Date.parse('2026-12-07T03:00:00Z');

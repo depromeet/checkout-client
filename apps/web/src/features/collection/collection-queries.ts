@@ -6,9 +6,6 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 
-import { chatQueries } from '@/features/chat/chat-queries';
-import type { CategoryCode } from '@/features/collection/api/collection-item.schema';
-import type { ItemFilter } from '@/features/collection/api/get-items.schema';
 import type { ViewEntryPath } from '@/features/collection/api/view-item.schema';
 import {
   chooseItemCategory,
@@ -25,27 +22,26 @@ import {
   type BookmarkAction,
   type BookmarkPress,
   type BookmarkRequest,
-  type ItemListData,
-  type ItemPatch,
   bookmarkCountDelta,
   findBookmarked,
   isDetailInProgress,
   isFirstBookmarkPress,
   nextBookmarkAction,
-  patchDetail,
-  patchListItem,
-  patchSummaryItem,
-  removeListItem,
-  removeListItemAndCount,
-  removeSummaryItem,
-  shiftListCount,
   shiftSummaryBookmarkCount,
 } from '@/features/collection/utils';
-import {
-  invalidateImportLists,
-  removeImportCards,
-} from '@/features/import/import-queries';
+import type { CategoryCode } from '@/lib/api/collection-item.schema';
+import type { ItemFilter } from '@/lib/api/get-items.schema';
 import { openItem } from '@/lib/api/open-item';
+import {
+  type ItemListData,
+  patchCollectionItem,
+  removeListItem,
+  shiftListCount,
+  syncOpenedCollectionItem,
+} from '@/lib/query/collection-cache';
+import { invalidateImportLists } from '@/lib/query/import-cache';
+import { syncDeletedItem } from '@/lib/query/item-cache';
+import { collectionKeys } from '@/lib/query/item-cache-keys';
 import { useSingleFlightMutation } from '@/lib/query/useSingleFlightMutation';
 
 // 컬렉션 조회 팩토리와 뮤테이션 훅 — 서버 호출은 collection-api.ts, 판단 · 캐시 계산은 utils.ts 에 있다.
@@ -57,21 +53,16 @@ type ItemPageParam = string | null;
 const FIRST_PAGE: ItemPageParam = null;
 const DETAIL_POLL_INTERVAL_MS = 5_000;
 
-const ALL_KEY = ['collection'] as const;
-// 목록(`items`)과 상세(`item`)는 앞부분을 다르게 둔다 — 목록만 무효화할 때 상세까지 지우지 않게
-const LISTS_KEY = [...ALL_KEY, 'items'] as const;
-const DETAILS_KEY = [...ALL_KEY, 'item'] as const;
-
 export const collectionQueries = {
   /** 컬렉션 전체 — 무효화용 */
-  all: ALL_KEY,
+  all: collectionKeys.all,
   /** 목록 셋 모두 — 무효화 · 취소용 */
-  lists: LISTS_KEY,
+  lists: collectionKeys.lists,
 
   /** S-1 현황 카드 — 미확인 · 전체 · 북마크 개수와 최근 저장한 정보 */
   summary: () =>
     queryOptions({
-      queryKey: [...ALL_KEY, 'summary'] as const,
+      queryKey: collectionKeys.summary,
       queryFn: ({ signal }) => getItemSummary(signal),
     }),
 
@@ -81,7 +72,7 @@ export const collectionQueries = {
    */
   list: (filter: ItemFilter) =>
     infiniteQueryOptions({
-      queryKey: [...LISTS_KEY, filter] as const,
+      queryKey: collectionKeys.list(filter),
       // `FIRST_PAGE` 만 보면 쪽 번호가 null 로 좁혀져, 받는 쪽 타입을 적어 둔다
       queryFn: ({
         pageParam,
@@ -100,7 +91,7 @@ export const collectionQueries = {
    */
   detail: (itemId: number) =>
     queryOptions({
-      queryKey: [...DETAILS_KEY, itemId] as const,
+      queryKey: collectionKeys.detail(itemId),
       queryFn: ({ signal }) => getItem(itemId, signal),
       // 재분류 중 · 다시 정리 중(카테고리 있는 정리 실패)이면 끝날 때까지 5초마다 다시 받는다 (spec 6절 저장물 상세 5 · 6)
       refetchInterval: ({ state }) =>
@@ -112,7 +103,7 @@ export const collectionQueries = {
   /** S-8 고를 수 있는 카테고리. 서버가 고정 8개를 주므로 한 번 받으면 다시 받지 않는다 */
   categories: () =>
     queryOptions({
-      queryKey: [...ALL_KEY, 'categories'] as const,
+      queryKey: [...collectionKeys.all, 'categories'] as const,
       queryFn: ({ signal }) => getCategories(signal),
       staleTime: Infinity,
     }),
@@ -161,20 +152,6 @@ function cachedBookmarked(queryClient: QueryClient, itemId: number) {
   );
 }
 
-/** 이 저장물이 보이는 모든 캐시(상세 · 최근 저장한 정보 · 세 목록)를 같은 값으로 고친다 */
-function patchItem(queryClient: QueryClient, itemId: number, patch: ItemPatch) {
-  queryClient.setQueryData(collectionQueries.detail(itemId).queryKey, (item) =>
-    item === undefined ? item : patchDetail(item, patch),
-  );
-  queryClient.setQueryData(collectionQueries.summary().queryKey, (summary) =>
-    summary === undefined ? summary : patchSummaryItem(summary, itemId, patch),
-  );
-  queryClient.setQueriesData<ItemListData>(
-    { queryKey: collectionQueries.lists },
-    (data) => (data === undefined ? data : patchListItem(data, itemId, patch)),
-  );
-}
-
 /** 이 저장물의 북마크를 `bookmarked` 로 바꾸고 북마크 개수를 맞춘다. 캐시가 이미 그 상태면 그대로 둔다 */
 function setBookmarked(
   queryClient: QueryClient,
@@ -187,7 +164,7 @@ function setBookmarked(
   );
   if (delta === 0) return;
 
-  patchItem(queryClient, itemId, { bookmarked });
+  patchCollectionItem(queryClient, itemId, { bookmarked });
   queryClient.setQueryData(collectionQueries.summary().queryKey, (summary) =>
     summary === undefined ? summary : shiftSummaryBookmarkCount(summary, delta),
   );
@@ -319,7 +296,7 @@ export function useUpdateItemMemo(itemId: number) {
     scope: { id: itemMutationKeys.updateMemo(itemId).join('-') },
     mutationFn: (memo: string | null) => updateItemMemo(itemId, memo),
     onSuccess: ({ memo }) => {
-      patchItem(queryClient, itemId, { memo });
+      patchCollectionItem(queryClient, itemId, { memo });
       // 메모를 바꾸면 서버가 재분류 버튼을 바꾸고, 정리 실패 저장물은 메모로 자동 분류를 시작한다(S-6) — 상세를 다시 받아
       // 분류 중이면 5초 확인이 붙는다. 가져오기 정리 상태 카드도 메모 · 분류 상태를 보여 줘 다시 받는다
       invalidateImportLists(queryClient);
@@ -364,32 +341,6 @@ export function useRecordItemView(itemId: number) {
   });
 }
 
-/** S-4 성공 시 채팅과 상세에서 같은 컬렉션 캐시를 갱신한다. */
-export async function syncOpenedCollectionItem(
-  queryClient: QueryClient,
-  itemId: number,
-) {
-  await Promise.all([
-    queryClient.cancelQueries({
-      queryKey: collectionQueries.detail(itemId).queryKey,
-    }),
-    queryClient.cancelQueries({
-      queryKey: collectionQueries.summary().queryKey,
-    }),
-    queryClient.cancelQueries({ queryKey: collectionQueries.lists }),
-  ]);
-  patchItem(queryClient, itemId, { confirmed: true });
-  queryClient.setQueryData(
-    collectionQueries.list('UNCONFIRMED').queryKey,
-    (data) =>
-      data === undefined ? data : removeListItemAndCount(data, itemId),
-  );
-  void queryClient.invalidateQueries({
-    queryKey: collectionQueries.summary().queryKey,
-  });
-  void queryClient.invalidateQueries({ queryKey: collectionQueries.lists });
-}
-
 const openOriginalMutationKey = (itemId: number) =>
   [...collectionQueries.all, 'original', itemId] as const;
 
@@ -405,25 +356,6 @@ export function useOpenCollectionOriginal(itemId: number) {
 }
 
 /**
- * 없어진 저장물을 컬렉션 캐시에서 뺀다 — 세 목록과 개수, 최근 저장한 정보. 현황 개수는 다시 받는다.
- * 상세 조회 404(S-3)와 삭제(S-10)가 같이 쓴다. 두 번 불러도 결과가 같다
- */
-export function removeCollectionItem(queryClient: QueryClient, itemId: number) {
-  queryClient.setQueriesData<ItemListData>(
-    { queryKey: collectionQueries.lists },
-    (data) =>
-      data === undefined ? data : removeListItemAndCount(data, itemId),
-  );
-  queryClient.setQueryData(collectionQueries.summary().queryKey, (data) =>
-    data === undefined ? data : removeSummaryItem(data, itemId),
-  );
-  void queryClient.invalidateQueries({
-    queryKey: collectionQueries.summary().queryKey,
-  });
-  void queryClient.invalidateQueries({ queryKey: collectionQueries.lists });
-}
-
-/**
  * S-10 저장물 삭제. 지우면 컬렉션 세 목록 · 현황, 가져오기 정리 상태 목록에서 바로 빼고(가져오기 탭 개수는 다시 받는다),
  * 채팅은 다시 받아 이전 답변의 관련 저장물을 "삭제된 정보예요."로 보인다 (COMMON-02, 스펙 S-10).
  * 상세 캐시는 지금 화면이 쓰고 있어 지우지 않고 낡음으로만 둔다 — 다시 들어오면 새로 받아 404 로 빠진다.
@@ -434,22 +366,6 @@ export function useDeleteItem(itemId: number) {
   return useSingleFlightMutation({
     mutationKey: deleteMutationKey(itemId),
     mutationFn: () => deleteItem(itemId),
-    onSuccess: async () => {
-      await Promise.all([
-        queryClient.cancelQueries({ queryKey: collectionQueries.lists }),
-        queryClient.cancelQueries({
-          queryKey: collectionQueries.summary().queryKey,
-        }),
-      ]);
-      removeCollectionItem(queryClient, itemId);
-      removeImportCards(queryClient, [itemId]);
-      // 가져오기 탭 개수(I-2 첫 쪽 counts)는 서버만 안다 — 카드는 바로 빼고 개수는 다시 받는다
-      invalidateImportLists(queryClient);
-      void queryClient.invalidateQueries({
-        queryKey: collectionQueries.detail(itemId).queryKey,
-        refetchType: 'none',
-      });
-      void queryClient.invalidateQueries({ queryKey: chatQueries.all });
-    },
+    onSuccess: () => syncDeletedItem(queryClient, itemId),
   });
 }

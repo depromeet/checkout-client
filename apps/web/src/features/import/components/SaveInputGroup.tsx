@@ -9,7 +9,6 @@
  */
 import { TextArea } from '@/components/text-area/TextArea';
 import { TextField } from '@/components/text-field/TextField';
-import type { ItemDailyLimit } from '@/features/import/api/import-card.schema';
 import type { SaveItemInput } from '@/features/import/import-api';
 import {
   isMemoAtLimit,
@@ -17,6 +16,7 @@ import {
   type SaveErrorKind,
   saveLimitStatus,
 } from '@/features/import/utils';
+import type { ItemDailyLimit } from '@/lib/api/import-card.schema';
 
 // 가져오기 화면 시안(IMPORT-01 바텀시트 · 입력 오류) 문구
 const URL_ERROR: Partial<Record<SaveErrorKind, string>> = {

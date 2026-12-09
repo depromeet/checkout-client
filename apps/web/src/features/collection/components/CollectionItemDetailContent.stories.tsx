@@ -3,16 +3,16 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { fn, userEvent, within } from 'storybook/test';
 
 import { getCategoriesSchema } from '@/features/collection/api/get-categories.schema';
-import { getItemSchema } from '@/features/collection/api/get-item.schema';
 import { collectionQueries } from '@/features/collection/collection-queries';
 import { CollectionBookmarkButton } from '@/features/collection/components/CollectionBookmarkButton';
 import { CollectionItemDeleteMenu } from '@/features/collection/components/CollectionItemDeleteMenu';
 import { CollectionItemDetailContent } from '@/features/collection/components/CollectionItemDetailContent';
 import { CollectionItemDetailHeader } from '@/features/collection/components/CollectionItemDetailHeader';
 import { CollectionItemDetailMedia } from '@/features/collection/components/CollectionItemDetailMedia';
-import { getImportLimitsSchema } from '@/features/import/api/get-import-limits.schema';
-import { importQueries } from '@/features/import/import-queries';
+import { getImportLimitsSchema } from '@/lib/api/get-import-limits.schema';
+import { getItemSchema } from '@/lib/api/get-item.schema';
 import { makeQueryClient } from '@/lib/query/get-query-client';
+import { itemQueries } from '@/lib/query/item-queries';
 import { ROUTES } from '@/lib/routes';
 
 const ITEM = getItemSchema.parse({
@@ -73,7 +73,7 @@ function storyQueryClient() {
     }),
   );
   queryClient.setQueryData(
-    importQueries.limits().queryKey,
+    itemQueries.limits().queryKey,
     getImportLimitsSchema.parse({
       save: { used: 0, limit: 20, resetAt: RESET_AT },
       retry: { used: 1, limit: 5, resetAt: RESET_AT },

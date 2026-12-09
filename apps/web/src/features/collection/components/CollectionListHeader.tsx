@@ -2,7 +2,7 @@ import Link from 'next/link';
 
 import { AppBar } from '@/components/app-bar/AppBar';
 import { CaretLeftIcon } from '@/components/icons/CaretLeftIcon';
-import type { ItemFilter } from '@/features/collection/api/get-items.schema';
+import type { ItemFilter } from '@/lib/api/get-items.schema';
 import { ROUTES } from '@/lib/routes';
 
 export const COLLECTION_LIST_COPY = {

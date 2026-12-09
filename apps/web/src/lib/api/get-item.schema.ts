@@ -3,7 +3,7 @@ import { z } from 'zod';
 import {
   categorySchema,
   platformNameSchema,
-} from '@/features/collection/api/collection-item.schema';
+} from '@/lib/api/collection-item.schema';
 import { failReasonSchema, platformSchema } from '@/lib/api/item.schema';
 
 /** PENDING 정리 전, PROCESSING 정리 중, DONE 정리 완료(재분류 중 포함), FAILED 정리 실패 */

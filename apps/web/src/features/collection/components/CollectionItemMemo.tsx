@@ -16,7 +16,6 @@ import { IconButton } from '@/components/icon-button/IconButton';
 import { PlusIcon } from '@/components/icons/PlusIcon';
 import { TrashIcon } from '@/components/icons/TrashIcon';
 import { TextArea } from '@/components/text-area/TextArea';
-import type { ItemDetail } from '@/features/collection/api/get-item.schema';
 import { useUpdateItemMemo } from '@/features/collection/collection-queries';
 import {
   type DetailToast,
@@ -27,6 +26,7 @@ import {
 import { isMemoAtLimit, MEMO_MAX_LENGTH } from '@/features/import/utils';
 import { useRefetchMeOnConsentBlock } from '@/features/member/member-queries';
 import { isConsentRequiredError } from '@/features/member/utils';
+import type { ItemDetail } from '@/lib/api/get-item.schema';
 
 const MEMO_PLACEHOLDER = '내용을 입력해주세요';
 const MEMO_LIMIT_ERROR = `메모는 ${MEMO_MAX_LENGTH}자까지 입력할 수 있어요.`;

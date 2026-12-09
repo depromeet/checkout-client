@@ -1,12 +1,12 @@
-import type { ImportItemsPage } from '@/features/import/api/get-import-items.schema';
 import type { ImportStatus } from '@/features/import/api/get-import-status.schema';
+import { ApiError } from '@/lib/api/api-error';
+import type { ImportItemsPage } from '@/lib/api/get-import-items.schema';
 import type {
   ImportCard,
   ImportChip,
   ImportCounts,
   ItemDailyLimit,
-} from '@/features/import/api/import-card.schema';
-import { ApiError } from '@/lib/api/api-error';
+} from '@/lib/api/import-card.schema';
 import type { FailReason } from '@/lib/api/item.schema';
 
 /** 링크 저장(I-1) 실패를 화면 상태로 나눈 값. 안내 문구는 화면이 붙인다 */
@@ -89,30 +89,6 @@ export function prependToPages(
   });
 }
 
-/** 같은 ID 의 카드를 받은 카드로 바꿔 끼운다. 목록에 없는 카드는 더하지 않는다 */
-export function replaceInPages(
-  pages: readonly ImportItemsPage[],
-  cards: readonly ImportCard[],
-): ImportItemsPage[] {
-  const byId = new Map(cards.map((card) => [card.itemId, card]));
-  return pages.map((page) => ({
-    ...page,
-    items: page.items.map((item) => byId.get(item.itemId) ?? item),
-  }));
-}
-
-/** 정리 · 분류가 끝난 카드를 뺀다 */
-export function removeFromPages(
-  pages: readonly ImportItemsPage[],
-  itemIds: readonly number[],
-): ImportItemsPage[] {
-  const removed = new Set(itemIds);
-  return pages.map((page) => ({
-    ...page,
-    items: page.items.filter((item) => !removed.has(item.itemId)),
-  }));
-}
-
 /** 탭 개수를 상태 확인(I-5)이 준 값으로 바꾼다 — 개수는 첫 쪽에만 있다 (스펙 6절 정리 상태 목록 3번) */
 export function withCounts(
   pages: readonly ImportItemsPage[],
@@ -159,19 +135,6 @@ export function statusChanges(
         chipById.get(card.itemId) !== null,
     ),
   };
-}
-
-// ── 한도 ─────────────────────────────────────────────
-
-/**
- * 한도가 다시 채워지는 시각(`resetAt`)이 지난 뒤 한도를 다시 받기까지 더 기다리는 시간.
- * 서버와 시계가 조금 어긋나도 채워진 뒤의 값을 받게 한다
- */
-export const LIMIT_RESET_DELAY_MS = 1_000;
-
-/** 한도가 다시 채워질 때까지 남은 시간(ms). 이미 지났으면 더 기다리는 시간만 */
-export function msUntilReset(resetAt: string, now: number): number {
-  return Math.max(Date.parse(resetAt) - now, 0) + LIMIT_RESET_DELAY_MS;
 }
 
 const MINUTE_MS = 60_000;

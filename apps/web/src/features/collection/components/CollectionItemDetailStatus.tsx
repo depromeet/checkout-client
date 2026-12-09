@@ -1,7 +1,7 @@
 import { InlineAlert } from '@/components/inline-alert/InlineAlert';
-import type { ItemDetail } from '@/features/collection/api/get-item.schema';
 import { CollectionItemRetry } from '@/features/collection/components/CollectionItemRetry';
 import { detailNotice, detailRetryButton } from '@/features/collection/utils';
+import type { ItemDetail } from '@/lib/api/get-item.schema';
 
 interface CollectionItemDetailStatusProps {
   item: ItemDetail;

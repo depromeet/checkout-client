@@ -12,7 +12,7 @@ import Link from 'next/link';
 import { Badge } from '@/components/badge/Badge';
 import { Button } from '@/components/button/Button';
 import { Dialog } from '@/components/dialog/Dialog';
-import type { ImportCard } from '@/features/import/api/import-card.schema';
+import type { ImportCard } from '@/lib/api/import-card.schema';
 import { formatKoreaDate } from '@/lib/korea-date';
 import { collectionItemRoute } from '@/lib/routes';
 

@@ -9,10 +9,10 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { z } from 'zod';
 
-import { getItemSchema } from '@/features/collection/api/get-item.schema';
 import { CollectionItemMemo } from '@/features/collection/components/CollectionItemMemo';
 import type { DetailToast } from '@/features/collection/utils';
 import { ApiError } from '@/lib/api/api-error';
+import { getItemSchema } from '@/lib/api/get-item.schema';
 import { makeQueryClient } from '@/lib/query/get-query-client';
 
 interface MemoCallbacks {

@@ -3,12 +3,9 @@
  * 안내 `Body 1/Normal - Medium` gray-900, 버튼 Small · Outlined, 사이 8.
  */
 import { Button } from '@/components/button/Button';
-import type {
-  ChatMessage,
-  FailCode,
-} from '@/features/chat/api/chat-message.schema';
 import { CHAT_COPY } from '@/features/chat/chat-copy';
 import { BotBubble } from '@/features/chat/components/BotBubble';
+import type { ChatMessage, FailCode } from '@/lib/api/chat-message.schema';
 
 const FAILED_COPY: Record<FailCode, string> = {
   LIMIT_EXCEEDED: CHAT_COPY.limitExceeded,

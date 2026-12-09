@@ -4,13 +4,10 @@
  */
 import type { ComponentType } from 'react';
 
-import type {
-  ChatMessage,
-  MessageStatus,
-} from '@/features/chat/api/chat-message.schema';
 import { AnswerDone } from '@/features/chat/components/AnswerDone';
 import { AnswerFailed } from '@/features/chat/components/AnswerFailed';
 import { AnswerLoading } from '@/features/chat/components/AnswerLoading';
+import type { ChatMessage, MessageStatus } from '@/lib/api/chat-message.schema';
 
 interface BotMessageProps {
   message: ChatMessage;

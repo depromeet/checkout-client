@@ -1,0 +1,85 @@
+import {
+  type QueryClient,
+  queryOptions,
+  useQueryClient,
+} from '@tanstack/react-query';
+
+import type { ImportLimits } from '@/lib/api/get-import-limits.schema';
+import type { ItemDailyLimit } from '@/lib/api/import-card.schema';
+import { getImportLimits, retryItem } from '@/lib/api/item-api';
+import {
+  invalidateImportLists,
+  replaceImportCards,
+} from '@/lib/query/import-cache';
+import { collectionKeys, importKeys } from '@/lib/query/item-cache-keys';
+import { useSingleFlightMutation } from '@/lib/query/useSingleFlightMutation';
+
+/**
+ * 한도가 다시 채워지는 시각(`resetAt`)이 지난 뒤 한도를 다시 받기까지 더 기다리는 시간.
+ * 서버와 시계가 조금 어긋나도 채워진 뒤의 값을 받게 한다
+ */
+export const LIMIT_RESET_DELAY_MS = 1_000;
+
+/** 한도가 다시 채워질 때까지 남은 시간(ms). 이미 지났으면 더 기다리는 시간만 */
+export function msUntilReset(resetAt: string, now: number): number {
+  return Math.max(Date.parse(resetAt) - now, 0) + LIMIT_RESET_DELAY_MS;
+}
+
+export const itemQueries = {
+  /** I-4 오늘 남은 한도. 다시 채워지는 시각(한국 시간 자정)이 지나면 저절로 다시 받는다 */
+  limits: () =>
+    queryOptions({
+      queryKey: importKeys.limits,
+      queryFn: ({ signal }) => getImportLimits(signal),
+      refetchInterval: (query) =>
+        query.state.data === undefined
+          ? false
+          : msUntilReset(query.state.data.save.resetAt, Date.now()),
+    }),
+};
+
+export function setItemLimit(
+  queryClient: QueryClient,
+  key: 'save' | 'retry',
+  limit: ItemDailyLimit,
+) {
+  queryClient.setQueryData<ImportLimits>(importKeys.limits, (data) =>
+    data === undefined ? data : { ...data, [key]: limit },
+  );
+}
+
+export function invalidateItemLimits(queryClient: QueryClient) {
+  void queryClient.invalidateQueries({
+    queryKey: importKeys.limits,
+  });
+}
+
+/**
+ * I-3 다시 정리하기. 받아들이면 카드가 정리 전으로 돌아간다.
+ * 저장물 상세도 다시 받는다 — 카테고리가 없으면 정리 전, 있으면 `retry` 가 `IN_PROGRESS` 가 된다(spec 컬렉션 6절 저장물 상세 6).
+ * 상세를 다시 받을 때까지 기다려 끝내, 그 사이 상세 버튼이 다시 누를 수 있는 모양으로 돌아가지 않게 한다
+ */
+export function useRetryItem() {
+  const queryClient = useQueryClient();
+  return useSingleFlightMutation({
+    mutationKey: [...importKeys.all, 'retry'],
+    mutationFn: retryItem,
+    onSuccess: (result, itemId) => {
+      replaceImportCards(queryClient, [result.item]);
+      setItemLimit(queryClient, 'retry', result.retryLimit);
+      return invalidateCollectionDetail(queryClient, itemId);
+    },
+    // 409(다시 정리할 수 없음) · 429(한도 소진)는 화면이 옛 상태를 보고 있다는 뜻이다 — 다시 받아 맞춘다
+    onError: (_error, itemId) => {
+      invalidateImportLists(queryClient);
+      invalidateItemLimits(queryClient);
+      void invalidateCollectionDetail(queryClient, itemId);
+    },
+  });
+}
+
+function invalidateCollectionDetail(queryClient: QueryClient, itemId: number) {
+  return queryClient.invalidateQueries({
+    queryKey: collectionKeys.detail(itemId),
+  });
+}

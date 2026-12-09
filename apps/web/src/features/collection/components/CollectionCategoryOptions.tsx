@@ -3,8 +3,8 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
 
 import { Radio } from '@/components/radio/Radio';
-import type { CategoryCode } from '@/features/collection/api/collection-item.schema';
 import { collectionQueries } from '@/features/collection/collection-queries';
+import type { CategoryCode } from '@/lib/api/collection-item.schema';
 
 interface CollectionCategoryOptionsProps {
   /** 고른 카테고리. 미분류면 null — 아무것도 골라져 있지 않다 */

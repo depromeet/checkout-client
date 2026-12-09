@@ -3,7 +3,7 @@ import { z } from 'zod';
 import {
   importCardSchema,
   importCountsSchema,
-} from '@/features/import/api/import-card.schema';
+} from '@/lib/api/import-card.schema';
 
 // I-5 `GET /api/v1/import/items/status?ids=` — 정리 상태 확인
 // 가져오기 탭을 보는 동안 정리 전 · 정리 중 카드의 ID 로 5초마다 부른다 (IMPORT-03)

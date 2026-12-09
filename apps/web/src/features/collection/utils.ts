@@ -1,104 +1,18 @@
-import type { InfiniteData } from '@tanstack/react-query';
-
-import type { ItemCard } from '@/features/collection/api/collection-item.schema';
-import type { ItemSummary } from '@/features/collection/api/get-item-summary.schema';
-import type { ItemDetail } from '@/features/collection/api/get-item.schema';
-import type { ItemPage } from '@/features/collection/api/get-items.schema';
 import type { ViewEntryPath } from '@/features/collection/api/view-item.schema';
-import type { ItemDailyLimit } from '@/features/import/api/import-card.schema';
 import { ApiError } from '@/lib/api/api-error';
+import type { ItemCard } from '@/lib/api/collection-item.schema';
+import type { ItemSummary } from '@/lib/api/get-item-summary.schema';
+import type { ItemDetail } from '@/lib/api/get-item.schema';
+import type { ItemDailyLimit } from '@/lib/api/import-card.schema';
 import type { FailReason } from '@/lib/api/item.schema';
 import {
   type KoreaDay,
   koreaCalendarDaysBetween,
   toKoreaDay,
 } from '@/lib/korea-date';
+import type { ItemListData } from '@/lib/query/collection-cache';
 import { type CollectionItemSource, ROUTES } from '@/lib/routes';
 import { isSafeUrl } from '@/lib/safe-url';
-
-/**
- * S-2 목록 캐시 — 이어 불러오기 쪽들. 쪽 번호(`pageParams`)는 읽지 않아
- * 조회 팩토리의 키가 다는 타입(`InfiniteData<ItemPage>`)과 그대로 맞춘다
- */
-export type ItemListData = InfiniteData<ItemPage>;
-
-// ── 캐시 고치기 ───────────────────────────────────────
-
-/** 카드와 상세가 같이 가진 값 중 저장으로 바뀌는 것 */
-export type ItemPatch = Partial<
-  Pick<ItemCard, 'bookmarked' | 'confirmed' | 'memo'>
->;
-
-function patchCards<T extends ItemCard>(
-  cards: T[],
-  itemId: number,
-  patch: ItemPatch,
-) {
-  return cards.map((card) =>
-    card.itemId === itemId ? { ...card, ...patch } : card,
-  );
-}
-
-export function patchDetail(detail: ItemDetail, patch: ItemPatch): ItemDetail {
-  return { ...detail, ...patch };
-}
-
-/** 최근 저장한 정보 카드 중 이 저장물을 고친다 */
-export function patchSummaryItem(
-  summary: ItemSummary,
-  itemId: number,
-  patch: ItemPatch,
-): ItemSummary {
-  return { ...summary, recent: patchCards(summary.recent, itemId, patch) };
-}
-
-/** 최근 저장한 정보에서 이 저장물을 뺀다. 개수는 현황을 다시 받아 맞춘다 */
-export function removeSummaryItem(
-  summary: ItemSummary,
-  itemId: number,
-): ItemSummary {
-  return {
-    ...summary,
-    recent: summary.recent.filter((item) => item.itemId !== itemId),
-  };
-}
-
-/** 목록의 모든 쪽에서 이 저장물을 고친다 */
-export function patchListItem(
-  data: ItemListData,
-  itemId: number,
-  patch: ItemPatch,
-): ItemListData {
-  return {
-    ...data,
-    pages: data.pages.map((page) => ({
-      ...page,
-      items: patchCards(page.items, itemId, patch),
-    })),
-  };
-}
-
-/** 목록의 모든 쪽에서 이 저장물을 뺀다 */
-export function removeListItem(
-  data: ItemListData,
-  itemId: number,
-): ItemListData {
-  return {
-    ...data,
-    pages: data.pages.map((page) => ({
-      ...page,
-      items: page.items.filter((card) => card.itemId !== itemId),
-    })),
-  };
-}
-
-/** 항목을 본 목록의 개수만 바로 맞춘다. 아직 받지 않은 쪽은 서버 조회로 맞춘다. */
-export function removeListItemAndCount(data: ItemListData, itemId: number) {
-  const hasItem = data.pages.some((page) =>
-    page.items.some((item) => item.itemId === itemId),
-  );
-  return hasItem ? shiftListCount(removeListItem(data, itemId), -1) : data;
-}
 
 /**
  * 캐시에 보이는 이 저장물의 북마크 상태. 상세를 먼저 믿고, 없으면 최근 저장한 정보 · 목록 카드에서 찾는다.
@@ -135,19 +49,6 @@ export function shiftSummaryBookmarkCount(
   return {
     ...summary,
     bookmarked: { count: summary.bookmarked.count + delta },
-  };
-}
-
-/** 목록의 전체 개수를 움직인다. 개수는 첫 쪽에만 있다 (S-2) */
-export function shiftListCount(
-  data: ItemListData,
-  delta: number,
-): ItemListData {
-  const [first, ...rest] = data.pages;
-  if (first === undefined || first.count === null) return data;
-  return {
-    ...data,
-    pages: [{ ...first, count: first.count + delta }, ...rest],
   };
 }
 

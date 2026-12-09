@@ -4,9 +4,9 @@ import { QueryBoundary } from '@/components/query-boundary/QueryBoundary';
 import { RetryAction } from '@/components/retry-action/RetryAction';
 import { CollectionRetryRemaining } from '@/features/collection/components/CollectionRetryRemaining';
 import type { DetailRetryButton } from '@/features/collection/utils';
-import { useRetryItem } from '@/features/import/import-queries';
 import { useRefetchMeOnConsentBlock } from '@/features/member/member-queries';
 import { isConsentRequiredError } from '@/features/member/utils';
+import { useRetryItem } from '@/lib/query/item-queries';
 
 interface CollectionItemRetryProps {
   itemId: number;

@@ -1,5 +1,5 @@
-import type { ItemDetail } from '@/features/collection/api/get-item.schema';
 import { reclassifyNotice } from '@/features/collection/utils';
+import type { ItemDetail } from '@/lib/api/get-item.schema';
 
 interface CollectionItemReclassifyProps {
   item: ItemDetail;

@@ -5,7 +5,7 @@ import { useEffect } from 'react';
 
 import { useQueryClient } from '@tanstack/react-query';
 
-import { removeCollectionItem } from '@/features/collection/collection-queries';
+import { removeCollectionItem } from '@/lib/query/collection-cache';
 
 interface CollectionMissingItemProps {
   itemId: number;

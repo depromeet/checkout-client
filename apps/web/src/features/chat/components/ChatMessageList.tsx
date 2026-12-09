@@ -18,7 +18,6 @@ import {
 
 import { ChatFab } from '@/components/chat-fab/ChatFab';
 import { ArrowDownIcon } from '@/components/icons/ArrowDownIcon';
-import type { ChatMessage } from '@/features/chat/api/chat-message.schema';
 import { CHAT_COPY } from '@/features/chat/chat-copy';
 import { BotMessage } from '@/features/chat/components/BotMessage';
 import { UnsentQuestion } from '@/features/chat/components/UnsentQuestion';
@@ -28,6 +27,7 @@ import {
   isNearBottom,
   shouldFollowTail,
 } from '@/features/chat/utils';
+import type { ChatMessage } from '@/lib/api/chat-message.schema';
 
 interface OlderMessages {
   hasMore: boolean;
