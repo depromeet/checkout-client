@@ -29,9 +29,6 @@ export const CHAT_COPY = {
   consentWithdrawnNotice:
     '외부 AI 전송 동의를 철회해서 지금은 질문할 수 없어요. 나눈 대화는 그대로 볼 수 있어요.',
   consentWithdrawnPlaceholder: '동의하면 물어볼 수 있어요',
-  reagree: '다시 동의하기',
-  /** 막은 버튼([다시 시도하기])을 누르면 뜨는 안내 창 제목 — 시안 프레임은 없고 PRD COMMON-03 문구 */
-  consentRequiredTitle: '외부 AI 전송 동의가 필요해요.',
   // ⚠️ 시안에 없는 문구 — 화면 낭독기 이름(보이지 않음)과, 실패 안내가 시안에 없는 곳(대화 불러오기 · 새 대화 · 결과 모름)에 쓴 앞 문구 일부
   moreLabel: '더보기',
   scrollToLatest: '최신 메시지',

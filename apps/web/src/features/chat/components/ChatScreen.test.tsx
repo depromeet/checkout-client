@@ -20,7 +20,10 @@ import {
   QuestionNotSentError,
 } from '@/features/chat/chat-queries';
 import { ChatScreen } from '@/features/chat/components/ChatScreen';
-import { AI_REAGREE_COPY } from '@/features/consent/consent-copy';
+import {
+  AI_REAGREE_COPY,
+  CONSENT_REQUIRED_COPY,
+} from '@/features/consent/consent-copy';
 import { myInfoSchema } from '@/features/member/api/get-my-info.schema';
 import { memberQueries } from '@/features/member/member-queries';
 import { ApiError } from '@/lib/api/api-error';
@@ -501,7 +504,9 @@ describe('외부 AI 전송 동의 철회 (COMMON-03)', () => {
 
   it('[다시 동의하기]는 이 화면에서 다시 동의 창을 띄운다', async () => {
     const { user } = renderScreen({ me: withdrawn });
-    await user.click(screen.getByRole('button', { name: CHAT_COPY.reagree }));
+    await user.click(
+      screen.getByRole('button', { name: CONSENT_REQUIRED_COPY.reagree }),
+    );
     expect(
       screen.getByRole('dialog', { name: AI_REAGREE_COPY.title }),
     ).toBeInTheDocument();
@@ -516,10 +521,12 @@ describe('외부 AI 전송 동의 철회 (COMMON-03)', () => {
     expect(mutations.retry.mutate).not.toHaveBeenCalled();
 
     const dialog = screen.getByRole('dialog', {
-      name: CHAT_COPY.consentRequiredTitle,
+      name: CONSENT_REQUIRED_COPY.title,
     });
     await user.click(
-      within(dialog).getByRole('button', { name: CHAT_COPY.reagree }),
+      within(dialog).getByRole('button', {
+        name: CONSENT_REQUIRED_COPY.reagree,
+      }),
     );
     expect(
       screen.getByRole('dialog', { name: AI_REAGREE_COPY.title }),

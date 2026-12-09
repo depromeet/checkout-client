@@ -7,17 +7,22 @@
  * 카드 하나하나의 상태 변화는 화면 낭독기에 따로 알리지 않는다 — 5초마다 바뀌어 시끄럽다. 끝난 것은 정리 완료 토스트(`role="status"`)가 알린다(C-43).
  * 탭 이름 옆 개수("전체 7")는 I-2 의 `counts` 로 그리고, 5초 확인(I-5)을 받을 때마다 그 값으로 바꾼다(스펙 6절 정리 상태 목록 3번).
  * 토스트는 저장 실패 3초 · 정리 완료 8초 떠 있고, 마우스를 올려 두거나 키보드 초점이 안에 있는 동안은 사라지지 않는다 — [컬렉션에서 보기]를 누를 틈을 준다.
- * ⚠️ 임시: 동의 철회 안내 줄 · [다시 동의하기]는 #75 에서 잇는다
+ * 외부 AI 전송 동의를 철회한 동안(PRD COMMON-03, 시안 `IMPORT-04 · 정리 목록 - 동의 철회`)은 목록 맨 위에 안내 줄과 [다시 동의하기]를 두고,
+ * [링크 담기] · [다시 정리]는 숨기지 않은 채 누르면 API 를 부르지 않고 안내 창을 띄운다(스펙 6절 동의를 철회한 동안).
+ * [다시 동의하기]는 이 화면에서 다시 동의 확인 창을 띄운다 — 동의하면 내 정보가 바뀌어 5초 확인이 다시 돌고 멈춘 정리가 이어진다.
  */
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 
 import { QueryBoundary } from '@/components/query-boundary/QueryBoundary';
 import { Tab } from '@/components/tab/Tab';
 import { TabItem } from '@/components/tab/TabItem';
 import { Toast } from '@/components/toast/Toast';
+import { AiReagreeDialog } from '@/features/consent/components/AiReagreeDialog';
+import { ConsentRequiredDialog } from '@/features/consent/components/ConsentRequiredDialog';
+import { ConsentWithdrawnNotice } from '@/features/consent/components/ConsentWithdrawnNotice';
 import {
   type ImportFilter,
   importFilterSchema,
@@ -29,6 +34,8 @@ import { ImportStatusWatcher } from '@/features/import/components/ImportStatusWa
 import { SavePanel } from '@/features/import/components/SavePanel';
 import { importQueries } from '@/features/import/import-queries';
 import { countsOf } from '@/features/import/utils';
+import { memberQueries } from '@/features/member/member-queries';
+import { isAiConsentWithdrawn } from '@/features/member/utils';
 import { ROUTES } from '@/lib/routes';
 
 const TAB_LABEL: Record<ImportFilter, string> = {
@@ -44,6 +51,13 @@ const TAB_COUNT_KEY = {
 
 type ImportToast = 'saveFailed' | 'completed';
 
+/** 동의 철회 동안 띄우는 창 — 막은 버튼을 누르면 안내 창, [다시 동의하기]를 누르면 다시 동의 확인 창 */
+type ConsentDialog = 'required' | 'reagree';
+
+/** 동의를 철회한 동안 목록 맨 위 안내 (PRD COMMON-03 · 시안 2912:18565) */
+const CONSENT_WITHDRAWN_NOTICE =
+  '동의를 철회해서 정리가 멈춰 있어요. 다시 동의하면 이어서 정리돼요.';
+
 /** 토스트가 떠 있는 시간 — 정리 완료는 [컬렉션에서 보기]를 누를 수 있게 더 길게 둔다 */
 const TOAST_DURATION_MS: Record<ImportToast, number> = {
   saveFailed: 3_000,
@@ -53,6 +67,13 @@ const TOAST_DURATION_MS: Record<ImportToast, number> = {
 export function ImportScreen() {
   const [filter, setFilter] = useState<ImportFilter>('ALL');
   const [toast, setToast] = useState<ImportToast | null>(null);
+  const [consentDialog, setConsentDialog] = useState<ConsentDialog | null>(
+    null,
+  );
+  // 내 정보는 화면 입구(MemberGate)가 받아 두고, 받기 전에는 안쪽을 가린다. 여기는 틀(경계 밖)이라 기다리지 않고 캐시를 읽기만 한다 —
+  // 서버에서 미리 그릴 때 기다리거나 조회하지 않게(C-17 예외 · C-63). 받기 전이면 철회가 아닌 것으로 그린다
+  const { data: me } = useQuery(memberQueries.me());
+  const isConsentWithdrawn = me !== undefined && isAiConsentWithdrawn(me);
   const [isToastHovered, setIsToastHovered] = useState(false);
   const [isToastFocused, setIsToastFocused] = useState(false);
   const isToastHeld = isToastHovered || isToastFocused;
@@ -104,6 +125,10 @@ export function ImportScreen() {
     setFilter(importFilterSchema.parse(value));
   };
 
+  const handleConsentDialogChange = (open: boolean) => {
+    if (!open) setConsentDialog(null);
+  };
+
   return (
     <div className="flex flex-1 flex-col">
       {/* 5초 상태 확인 — 그리는 것이 없어 로딩 자리도 비운다. 경계 안이라 브라우저에서만 돈다 */}
@@ -129,14 +154,23 @@ export function ImportScreen() {
           ))}
         </Tab>
       </div>
-      <div className="flex-1 bg-gray-0 px-20 py-16">
+      <div className="flex flex-1 flex-col gap-12 bg-gray-0 px-20 py-16">
+        {/* 안내 줄은 두 탭 모두 목록 맨 위에 둔다 — 목록을 받지 못해도 보인다 */}
+        {isConsentWithdrawn && (
+          <ConsentWithdrawnNotice onReagree={() => setConsentDialog('reagree')}>
+            {CONSENT_WITHDRAWN_NOTICE}
+          </ConsentWithdrawnNotice>
+        )}
         {/* 탭을 바꾸면 경계도 새로 — 한 탭의 실패가 다른 탭에 남지 않게 */}
         <QueryBoundary
           key={filter}
           fallback={<ImportListLoading />}
           renderError={({ retry }) => <ImportLoadError onRetry={retry} />}
         >
-          <ImportList filter={filter} />
+          <ImportList
+            filter={filter}
+            onConsentRequired={() => setConsentDialog('required')}
+          />
         </QueryBoundary>
       </div>
       {/* 하단 탭 바로 위에 붙인다 — 하단 탭 높이(줄 53 + 위 선 1 + 아래 안전 영역, `BottomNavigation`)만큼 띄운다.
@@ -170,8 +204,18 @@ export function ImportScreen() {
         <SavePanel
           onSaved={() => setFilter('ALL')}
           onSaveFailed={() => setToast('saveFailed')}
+          onConsentRequired={() => setConsentDialog('required')}
         />
       </div>
+      <ConsentRequiredDialog
+        open={consentDialog === 'required'}
+        onOpenChange={handleConsentDialogChange}
+        onReagree={() => setConsentDialog('reagree')}
+      />
+      <AiReagreeDialog
+        open={consentDialog === 'reagree'}
+        onOpenChange={handleConsentDialogChange}
+      />
     </div>
   );
 }

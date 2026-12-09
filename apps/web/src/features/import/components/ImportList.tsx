@@ -5,12 +5,16 @@
  * 최근 저장순 카드를 쌓고, 끝에 닿으면 다음 쪽을 받는다(스펙 I-2). 바뀐 카드는 5초 확인(I-5)이 캐시를 고쳐 그대로 보인다.
  * 처음 받는 중 · 받지 못함은 부르는 쪽의 `QueryBoundary` 가 그린다(C-63). 다음 쪽을 받지 못하면 목록 아래에 같은 안내를 둔다.
  * 미분류 목록에는 위에 안내 한 줄을 둔다(시안). 비었으면 목록마다 다른 빈 안내를 보인다.
+ * 외부 AI 전송 동의를 철회한 동안 [다시 정리]는 다시 정리하지 않고 `onConsentRequired` 로 알린다(PRD COMMON-03). 모르고 보냈다가 403 이 와도 같다.
  * ⚠️ 임시:
  * - 빈 안내 아이콘은 시안의 굵은 체크가 공용 아이콘에 없어 `Icon/check` 로 그린다
  */
 import { useEffect, useRef } from 'react';
 
-import { useSuspenseInfiniteQuery } from '@tanstack/react-query';
+import {
+  useSuspenseInfiniteQuery,
+  useSuspenseQuery,
+} from '@tanstack/react-query';
 
 import { CheckIcon } from '@/components/icons/CheckIcon';
 import { InfoIcon } from '@/components/icons/InfoIcon';
@@ -20,6 +24,14 @@ import { ImportListLoading } from '@/features/import/components/ImportListLoadin
 import { ImportLoadError } from '@/features/import/components/ImportLoadError';
 import { importQueries, useRetryItem } from '@/features/import/import-queries';
 import { useCurrentMinute } from '@/features/import/useCurrentMinute';
+import {
+  memberQueries,
+  useRefetchMeOnConsentBlock,
+} from '@/features/member/member-queries';
+import {
+  isAiConsentWithdrawn,
+  isConsentRequiredError,
+} from '@/features/member/utils';
 
 interface EmptyCopy {
   title: string;
@@ -40,9 +52,11 @@ const EMPTY_COPY: Record<ImportFilter, EmptyCopy> = {
 
 interface ImportListProps {
   filter: ImportFilter;
+  /** 동의를 철회해 다시 정리할 수 없을 때 — 화면이 안내 창을 띄운다 */
+  onConsentRequired: () => void;
 }
 
-export function ImportList({ filter }: ImportListProps) {
+export function ImportList({ filter, onConsentRequired }: ImportListProps) {
   const {
     data,
     hasNextPage,
@@ -51,12 +65,27 @@ export function ImportList({ filter }: ImportListProps) {
     fetchNextPage,
   } = useSuspenseInfiniteQuery(importQueries.items(filter));
   const retryItem = useRetryItem();
+  const { data: me } = useSuspenseQuery(memberQueries.me());
+  const refetchMeOnConsentBlock = useRefetchMeOnConsentBlock();
   const now = useCurrentMinute();
   const endRef = useRef<HTMLDivElement>(null);
   const cards = data.pages.flatMap((page) => page.items);
   // 다음 쪽이 남았으면 비어 보여도 빈 안내를 띄우지 않는다
   const isEmpty = cards.length === 0 && !hasNextPage;
   const { title, description } = EMPTY_COPY[filter];
+
+  const handleRetry = (itemId: number) => {
+    if (isAiConsentWithdrawn(me)) {
+      onConsentRequired();
+      return;
+    }
+    retryItem.mutate(itemId, {
+      onError: (error) => {
+        refetchMeOnConsentBlock(error);
+        if (isConsentRequiredError(error)) onConsentRequired();
+      },
+    });
+  };
 
   // 목록 끝이 화면에 들어오면 다음 쪽을 받는다 — 화면 스크롤(브라우저 API)과 맞추는 일이라 효과에서 한다(C-18).
   // 다음 쪽을 받지 못했으면 저절로 다시 부르지 않고 [다시 불러오기]를 기다린다
@@ -109,7 +138,7 @@ export function ImportList({ filter }: ImportListProps) {
                 retrying={
                   retryItem.isPending && retryItem.variables === card.itemId
                 }
-                onRetry={() => retryItem.mutate(card.itemId)}
+                onRetry={() => handleRetry(card.itemId)}
               />
             </li>
           ))}
