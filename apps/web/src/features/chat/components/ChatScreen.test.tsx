@@ -363,6 +363,24 @@ describe('실패 (CHAT-06)', () => {
     );
   });
 
+  it('보내지 못한 첫 질문을 다시 보내는 동안 질문은 남고 실패 안내만 빠진다 — 인사 화면으로 돌아가지 않는다', async () => {
+    mutations.send = mutationDouble({
+      isError: true,
+      error: new QuestionNotSentError('회의록 템플릿', new Error('끊김')),
+    });
+    // 다시 보내면 실패가 지워지고 응답을 기다린다
+    mutations.send.mutate.mockImplementation(() => {
+      mutations.send = { ...mutationDouble(), isPending: true };
+    });
+    const { user } = renderScreen();
+
+    await user.click(screen.getByRole('button', { name: CHAT_COPY.retry }));
+
+    expect(screen.getByText('회의록 템플릿')).toBeInTheDocument();
+    expect(screen.queryByText(CHAT_COPY.answerFailed)).not.toBeInTheDocument();
+    expect(screen.queryByText(CHAT_COPY.greetingAsk)).not.toBeInTheDocument();
+  });
+
   it('결과를 대화에 그릴 수 없는 실패는 입력창 위 토스트로 알린다', () => {
     mutations.retry = mutationDouble({ isError: true });
     renderScreen();

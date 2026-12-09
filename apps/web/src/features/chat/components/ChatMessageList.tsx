@@ -41,8 +41,11 @@ interface ChatMessageListProps {
   messages: readonly ChatMessage[];
   /** 마지막 답변 아래에 정리 중 안내를 붙일까 — `shouldShowProcessingNotice` */
   showProcessingNotice: boolean;
-  /** 응답을 못 받았고 서버에도 없던 질문 — 실패 안내와 [다시 시도하기]로 다시 보낸다 (서버 스펙 C-2) */
-  unsentQuestion: string | null;
+  /**
+   * 응답을 못 받았고 서버에도 없던 질문 — 실패 안내와 [다시 시도하기]로 다시 보낸다 (서버 스펙 C-2).
+   * 다시 보내는 중(`resending`)에는 질문만 남긴다 — 처음 보낼 때처럼 안내 · 버튼 없이
+   */
+  unsentQuestion: { content: string; resending: boolean } | null;
   older: OlderMessages;
   onRetry: (messageId: number) => void;
   onResend: (question: string) => void;
@@ -72,7 +75,7 @@ export function ChatMessageList({
   const firstId = first === undefined ? null : first.id;
   const lastId = last === undefined ? null : last.id;
   // 새 말이 붙거나 마지막 답변의 상태가 바뀌면 끝이 바뀐 것이다
-  const tailKey = `${lastId ?? ''}:${last === undefined ? '' : last.status}:${unsentQuestion ?? ''}`;
+  const tailKey = `${lastId ?? ''}:${last === undefined ? '' : last.status}:${unsentQuestion === null ? '' : unsentQuestion.content}`;
   const { hasMore, isFetching, failed, onLoad } = older;
   const [isAtBottom, setIsAtBottom] = useState(true);
   // 맨 아래에서 마지막으로 본 끝 — 지금 끝과 다르고 맨 아래가 아니면 ↓ 버튼을 띄운다
@@ -179,21 +182,23 @@ export function ChatMessageList({
             ))}
             {unsentQuestion !== null && (
               <li className="flex flex-col gap-24">
-                <UserMessage content={unsentQuestion} />
-                <BotBubble>
-                  <div className="flex flex-col items-start gap-8">
-                    <p className="typo-body-1-normal-medium text-gray-900">
-                      {CHAT_COPY.answerFailed}
-                    </p>
-                    <Button
-                      variant="outlined"
-                      size="small"
-                      onClick={() => onResend(unsentQuestion)}
-                    >
-                      {CHAT_COPY.retry}
-                    </Button>
-                  </div>
-                </BotBubble>
+                <UserMessage content={unsentQuestion.content} />
+                {!unsentQuestion.resending && (
+                  <BotBubble>
+                    <div className="flex flex-col items-start gap-8">
+                      <p className="typo-body-1-normal-medium text-gray-900">
+                        {CHAT_COPY.answerFailed}
+                      </p>
+                      <Button
+                        variant="outlined"
+                        size="small"
+                        onClick={() => onResend(unsentQuestion.content)}
+                      >
+                        {CHAT_COPY.retry}
+                      </Button>
+                    </div>
+                  </BotBubble>
+                )}
               </li>
             )}
           </ol>

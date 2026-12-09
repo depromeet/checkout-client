@@ -66,10 +66,20 @@ export function ChatScreen() {
   const isConsentWithdrawn = isAiConsentWithdrawn(me);
   const [consentDialog, setConsentDialog] = useState<ConsentDialog>(null);
 
-  const unsentQuestion =
+  // [다시 시도하기]로 다시 보내는 질문 — 보내는 동안은 실패가 지워져, 이것으로 같은 자리에 질문을 남긴다
+  const [resendingQuestion, setResendingQuestion] = useState<string | null>(
+    null,
+  );
+  const notSentQuestion =
     sendQuestion.error instanceof QuestionNotSentError
       ? sendQuestion.error.content
       : null;
+  const unsentQuestion =
+    notSentQuestion !== null
+      ? { content: notSentQuestion, resending: false }
+      : sendQuestion.isPending && resendingQuestion !== null
+        ? { content: resendingQuestion, resending: true }
+        : null;
   const isBusy =
     sendQuestion.isPending || retryAnswer.isPending || startNewChat.isPending;
   // 동의가 없어 막힌 실패(403)가 철회 때문이면(내 정보를 다시 받아 확인) 토스트 대신 철회 안내가 알린다. 필수 약관 동의가 남은 경우면 토스트를 그대로 띄운다
@@ -79,7 +89,7 @@ export function ChatScreen() {
       isConsentRequiredError(retryAnswer.error));
   const hasActionError =
     !isBlockedByWithdrawal &&
-    ((sendQuestion.isError && unsentQuestion === null) ||
+    ((sendQuestion.isError && notSentQuestion === null) ||
       retryAnswer.isError ||
       startNewChat.isError ||
       chat.isFetchNextPageError);
@@ -109,6 +119,7 @@ export function ChatScreen() {
   // 저장 안 된 게 확인된 질문은 "보내지 못한 질문"으로 대화에 남는다
   const handleSend = (question: string, restoreQuestion: () => void) => {
     clearActionErrors();
+    setResendingQuestion(null);
     sendQuestion.mutate(question, {
       onError: (error) => {
         refetchMeOnConsentBlock(error);
@@ -124,7 +135,11 @@ export function ChatScreen() {
   const handleResend = (question: string) => {
     if (blockIfWithdrawn()) return;
     clearActionErrors();
-    sendQuestion.mutate(question, { onError: refetchMeOnConsentBlock });
+    setResendingQuestion(question);
+    sendQuestion.mutate(question, {
+      onError: refetchMeOnConsentBlock,
+      onSettled: () => setResendingQuestion(null),
+    });
   };
 
   const handleRetry = (messageId: number) => {
