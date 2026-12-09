@@ -1,5 +1,7 @@
 // 잡으려는 실패: 채팅 화면이 상태(첫 진입 · 0개 · 만드는 중 · 답변 · 실패 두 가지 · 보내지 못한 질문 · 정리 중)마다
 // 시안과 다른 것을 그리거나, 버튼(보내기 · 다시 시도하기 · ⋯ 메뉴 · 새 대화)이 막혀야 할 때 열리고 열려야 할 때 막히는 것.
+// 보내지 못한 질문의 실패 안내가 다음 질문을 보내면 사라지거나, 그 뒤 질문보다 아래로 가는 것,
+// 다음 질문이 서버에 막혀 앞 질문이 다시 마지막인데 [다시 시도하기]가 없거나, 막힌 다음 질문의 실패 토스트가 가려지는 것(CHAT-06).
 // 대화는 캐시에 심고 뮤테이션 훅만 흉내 낸다 (C-44). 진짜 서버로 못 만드는 상태(실패 · 0개 등)를 여기서 본다
 import { QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
@@ -146,7 +148,7 @@ function renderScreen({
       <ChatScreen />
     </QueryClientProvider>,
   );
-  return { user: userEvent.setup() };
+  return { user: userEvent.setup(), queryClient };
 }
 
 const input = () =>
@@ -440,6 +442,138 @@ describe('실패 (CHAT-06)', () => {
       expect(screen.getByText(CHAT_COPY.tryAgainLater)).toBeInTheDocument(),
     );
     expect(screen.queryByText('회의록 템플릿')).not.toBeInTheDocument();
+  });
+
+  /** 앞 글이 뒤 글보다 위에 있나 */
+  const isAbove = (upper: string, lower: string) =>
+    Boolean(
+      screen.getByText(upper).compareDocumentPosition(screen.getByText(lower)) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+
+  it('보내지 못한 질문 뒤에 다른 질문을 보내면 앞의 실패 안내는 그 질문 위에 남고 [다시 시도하기]만 사라진다', async () => {
+    mutations.send = mutationDouble({
+      isError: true,
+      error: new QuestionNotSentError('견적서 양식', new Error('끊김')),
+    });
+    const { user, queryClient } = renderScreen({
+      messages: [question, buildMessage()],
+    });
+    // 다음 질문은 보내져 서버 대화 끝에 붙는다
+    mutations.send.mutate.mockImplementation(() => {
+      mutations.send = mutationDouble();
+      queryClient.setQueryData(chatQueries.current().queryKey, {
+        pages: [
+          getCurrentChatSchema.parse({
+            ...LATEST,
+            messages: [
+              question,
+              buildMessage(),
+              buildMessage({ id: 3, role: 'USER', content: '다음 질문' }),
+              buildMessage({ id: 4, content: '두 번째 답' }),
+            ],
+          }),
+        ],
+        pageParams: [null],
+      });
+    });
+
+    await user.type(input(), '다음 질문');
+    await user.click(sendButton());
+
+    expect(screen.getByText('견적서 양식')).toBeInTheDocument();
+    expect(screen.getByText(CHAT_COPY.answerFailed)).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: CHAT_COPY.retry }),
+    ).not.toBeInTheDocument();
+    expect(isAbove('견적서 양식', '다음 질문')).toBe(true);
+    expect(isAbove(CHAT_COPY.answerFailed, '다음 질문')).toBe(true);
+  });
+
+  it('보내지 못한 질문이 쌓이면 안내는 모두 남고 [다시 시도하기]는 마지막 질문에만 있다', async () => {
+    mutations.send = mutationDouble({
+      isError: true,
+      error: new QuestionNotSentError('견적서 양식', new Error('끊김')),
+    });
+    // 다음 질문도 보내지 못한다
+    mutations.send.mutate.mockImplementation(() => {
+      mutations.send = mutationDouble({
+        isError: true,
+        error: new QuestionNotSentError('다음 질문', new Error('끊김')),
+      });
+    });
+    const { user } = renderScreen({ messages: [question, buildMessage()] });
+
+    await user.type(input(), '다음 질문');
+    await user.click(sendButton());
+
+    expect(screen.getAllByText(CHAT_COPY.answerFailed)).toHaveLength(2);
+    expect(isAbove('견적서 양식', '다음 질문')).toBe(true);
+    await user.click(screen.getByRole('button', { name: CHAT_COPY.retry }));
+    expect(mutations.send.mutate).toHaveBeenCalledWith(
+      '다음 질문',
+      expect.anything(),
+    );
+  });
+
+  it('보내지 못한 질문 뒤에 보낸 질문을 서버가 막으면(결과를 아는 실패) 앞 질문이 다시 마지막이라 [다시 시도하기]가 돌아온다', async () => {
+    mutations.send = mutationDouble({
+      isError: true,
+      error: new QuestionNotSentError('견적서 양식', new Error('끊김')),
+    });
+    const blocked = new ApiError({
+      kind: 'http',
+      message: '지금은 보낼 수 없어요.',
+      url: '/chats/current/messages',
+      status: 409,
+      code: 'ANSWER_GENERATING',
+    });
+    mutations.send.mutate.mockImplementation(
+      (_: string, options: { onError: (error: Error) => void }) => {
+        mutations.send = mutationDouble({ isError: true, error: blocked });
+        queueMicrotask(() => options.onError(blocked));
+      },
+    );
+    const { user } = renderScreen({ messages: [question, buildMessage()] });
+
+    await user.type(input(), '다음 질문');
+    await user.click(sendButton());
+
+    await waitFor(() => expect(input()).toHaveValue('다음 질문'));
+    expect(screen.getAllByText(CHAT_COPY.answerFailed)).toHaveLength(1);
+    // 막힌 다음 질문의 실패는 앞 질문의 안내와 따로 토스트로 알린다
+    expect(screen.getByText(CHAT_COPY.tryAgainLater)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: CHAT_COPY.retry }));
+    expect(mutations.send.mutate).toHaveBeenLastCalledWith(
+      '견적서 양식',
+      expect.anything(),
+    );
+  });
+
+  it('실패 답변 뒤에 보내지 못한 질문이 있으면 [다시 시도하기]는 마지막인 보내지 못한 질문에만 있다', async () => {
+    mutations.send = mutationDouble({
+      isError: true,
+      error: new QuestionNotSentError('견적서 양식', new Error('끊김')),
+    });
+    const { user } = renderScreen({
+      messages: [
+        question,
+        buildMessage({
+          status: 'FAILED',
+          failCode: 'ERROR',
+          retryable: true,
+          content: '',
+        }),
+      ],
+    });
+
+    expect(screen.getAllByText(CHAT_COPY.answerFailed)).toHaveLength(2);
+    await user.click(screen.getByRole('button', { name: CHAT_COPY.retry }));
+    expect(mutations.send.mutate).toHaveBeenCalledWith(
+      '견적서 양식',
+      expect.anything(),
+    );
+    expect(mutations.retry.mutate).not.toHaveBeenCalled();
   });
 
   it('결과를 대화에 그릴 수 없는 실패는 입력창 위 토스트로 알린다', () => {
