@@ -24,7 +24,7 @@ export function CollectionItemReclassify({
       className="mt-16 flex flex-col gap-12 rounded-12 bg-fill-pressed px-16 py-12"
     >
       <p className="flex flex-col text-gray-600">
-        <span className="typo-label-2-medium">{title}</span>
+        <span className="typo-label-2-bold">{title}</span>
         {description === undefined ? null : (
           <span className="typo-label-2-regular">{description}</span>
         )}

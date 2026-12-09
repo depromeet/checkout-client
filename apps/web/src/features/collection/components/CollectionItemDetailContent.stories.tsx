@@ -40,6 +40,13 @@ const LINK_ONLY = {
   linkOnly: true,
 } as const;
 
+/** 시안 "재분류" 화면들의 저장물 — 정리가 끝난 미분류, 여러 줄 메모 */
+const UNCLASSIFIED = {
+  ...ITEM,
+  category: null,
+  memo: '입력한 내용이 여러 줄로 들어가요.\n줄이 길어지면 영역 안에서 이어져요.',
+} as const;
+
 const meta = {
   title: '컬렉션/저장물 상세',
   component: CollectionItemDetailContent,
@@ -81,9 +88,8 @@ export const LinkOnly: Story = {
 export const Reclassifying: Story = {
   args: {
     item: getItemSchema.parse({
-      ...LINK_ONLY,
+      ...UNCLASSIFIED,
       reclassify: 'IN_PROGRESS',
-      memo: '주말에 갈 곳',
     }),
   },
 };
@@ -91,10 +97,9 @@ export const Reclassifying: Story = {
 export const ReclassifyNotFound: Story = {
   args: {
     item: getItemSchema.parse({
-      ...LINK_ONLY,
-      reclassify: 'AVAILABLE',
+      ...UNCLASSIFIED,
+      reclassify: 'MEMO_NOT_CHANGED',
       reclassifyResult: 'NOT_FOUND',
-      memo: '주말에 갈 곳',
     }),
   },
 };
@@ -102,9 +107,8 @@ export const ReclassifyNotFound: Story = {
 export const ReclassifyLimitReached: Story = {
   args: {
     item: getItemSchema.parse({
-      ...LINK_ONLY,
+      ...UNCLASSIFIED,
       reclassify: 'LIMIT_REACHED',
-      memo: '주말에 갈 곳',
     }),
   },
 };
@@ -112,9 +116,8 @@ export const ReclassifyLimitReached: Story = {
 export const ReclassifyMemoNotChanged: Story = {
   args: {
     item: getItemSchema.parse({
-      ...LINK_ONLY,
+      ...UNCLASSIFIED,
       reclassify: 'MEMO_NOT_CHANGED',
-      memo: '주말에 갈 곳',
     }),
   },
 };
