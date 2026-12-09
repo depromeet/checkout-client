@@ -4,6 +4,7 @@ import {
   type ChooseItemCategoryResult,
 } from '@/features/collection/api/choose-item-category.schema';
 import type { CategoryCode } from '@/features/collection/api/collection-item.schema';
+import { deleteItemResponseSchema } from '@/features/collection/api/delete-item.schema';
 import {
   type CategoryList,
   getCategoriesSchema,
@@ -115,6 +116,11 @@ export function chooseItemCategory(
   return api.post(COLLECTION_API.category(itemId), chooseItemCategorySchema, {
     body: { category },
   });
+}
+
+/** S-10 저장물 삭제 (204) */
+export function deleteItem(itemId: number): Promise<null> {
+  return api.delete(COLLECTION_API.item(itemId), deleteItemResponseSchema);
 }
 
 /** S-11 조회 기록 (204) */

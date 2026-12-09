@@ -51,6 +51,17 @@ export function patchSummaryItem(
   return { ...summary, recent: patchCards(summary.recent, itemId, patch) };
 }
 
+/** 최근 저장한 정보에서 이 저장물을 뺀다. 개수는 현황을 다시 받아 맞춘다 */
+export function removeSummaryItem(
+  summary: ItemSummary,
+  itemId: number,
+): ItemSummary {
+  return {
+    ...summary,
+    recent: summary.recent.filter((item) => item.itemId !== itemId),
+  };
+}
+
 /** 목록의 모든 쪽에서 이 저장물을 고친다 */
 export function patchListItem(
   data: ItemListData,

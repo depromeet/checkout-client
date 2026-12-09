@@ -6,11 +6,13 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 
+import { chatQueries } from '@/features/chat/chat-queries';
 import type { CategoryCode } from '@/features/collection/api/collection-item.schema';
 import type { ItemFilter } from '@/features/collection/api/get-items.schema';
 import type { ViewEntryPath } from '@/features/collection/api/view-item.schema';
 import {
   chooseItemCategory,
+  deleteItem,
   getCategories,
   getItem,
   getItems,
@@ -35,9 +37,11 @@ import {
   patchSummaryItem,
   removeListItem,
   removeListItemAndCount,
+  removeSummaryItem,
   shiftListCount,
   shiftSummaryBookmarkCount,
 } from '@/features/collection/utils';
+import { removeImportCards } from '@/features/import/import-queries';
 import { openItem } from '@/lib/api/open-item';
 import { useSingleFlightMutation } from '@/lib/query/useSingleFlightMutation';
 
@@ -128,6 +132,14 @@ const itemMutationKeys = {
   recordView: (itemId: number) =>
     [...collectionQueries.all, 'record-view', itemId] as const,
 };
+
+/** S-10 삭제 — 삭제 토스트가 뮤테이션 캐시에서 이 키의 성공을 찾는다 */
+export const COLLECTION_DELETE_MUTATION_KEY = [
+  ...collectionQueries.all,
+  'delete',
+] as const;
+export const deleteMutationKey = (itemId: number) =>
+  [...COLLECTION_DELETE_MUTATION_KEY, itemId] as const;
 
 // ── 캐시 고치기 ───────────────────────────────────────
 // 무엇으로 바꿀지는 `utils.ts` 의 순수 함수가 정하고, 여기서는 캐시에 잇기만 한다 (C-44)
@@ -375,5 +387,53 @@ export function useOpenCollectionOriginal(itemId: number) {
     scope: { id: openOriginalMutationKey(itemId).join('-') },
     mutationFn: () => openItem(itemId, 'DETAIL'),
     onSuccess: () => syncOpenedCollectionItem(queryClient, itemId),
+  });
+}
+
+/**
+ * 없어진 저장물을 컬렉션 캐시에서 뺀다 — 세 목록과 개수, 최근 저장한 정보. 현황 개수는 다시 받는다.
+ * 상세 조회 404(S-3)와 삭제(S-10)가 같이 쓴다. 두 번 불러도 결과가 같다
+ */
+export function removeCollectionItem(queryClient: QueryClient, itemId: number) {
+  queryClient.setQueriesData<ItemListData>(
+    { queryKey: collectionQueries.lists },
+    (data) =>
+      data === undefined ? data : removeListItemAndCount(data, itemId),
+  );
+  queryClient.setQueryData(collectionQueries.summary().queryKey, (data) =>
+    data === undefined ? data : removeSummaryItem(data, itemId),
+  );
+  void queryClient.invalidateQueries({
+    queryKey: collectionQueries.summary().queryKey,
+  });
+  void queryClient.invalidateQueries({ queryKey: collectionQueries.lists });
+}
+
+/**
+ * S-10 저장물 삭제. 지우면 컬렉션 세 목록 · 현황, 가져오기 정리 상태 목록에서 바로 빼고,
+ * 채팅은 다시 받아 이전 답변의 관련 저장물을 "삭제된 정보예요."로 보인다 (COMMON-02, 스펙 S-10).
+ * 상세 캐시는 지금 화면이 쓰고 있어 지우지 않고 낡음으로만 둔다 — 다시 들어오면 새로 받아 404 로 빠진다.
+ * 앞 화면으로 돌아가기는 부르는 쪽 `mutate(_, { onSuccess })`, 알림은 `CollectionDeleteToast` (C-24)
+ */
+export function useDeleteItem(itemId: number) {
+  const queryClient = useQueryClient();
+  return useSingleFlightMutation({
+    mutationKey: deleteMutationKey(itemId),
+    mutationFn: () => deleteItem(itemId),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.cancelQueries({ queryKey: collectionQueries.lists }),
+        queryClient.cancelQueries({
+          queryKey: collectionQueries.summary().queryKey,
+        }),
+      ]);
+      removeCollectionItem(queryClient, itemId);
+      removeImportCards(queryClient, [itemId]);
+      void queryClient.invalidateQueries({
+        queryKey: collectionQueries.detail(itemId).queryKey,
+        refetchType: 'none',
+      });
+      void queryClient.invalidateQueries({ queryKey: chatQueries.all });
+    },
   });
 }

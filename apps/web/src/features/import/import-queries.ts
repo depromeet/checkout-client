@@ -151,8 +151,11 @@ function replaceCards(queryClient: QueryClient, cards: readonly ImportCard[]) {
     updatePages(queryClient, filter, (pages) => replaceInPages(pages, cards));
 }
 
-/** 정리 · 분류가 끝난 카드를 두 목록에서 뺀다 */
-function removeCards(queryClient: QueryClient, itemIds: readonly number[]) {
+/** 카드를 두 목록에서 뺀다 — 정리 · 분류가 끝났을 때, 컬렉션 상세에서 지웠을 때(S-10) */
+export function removeImportCards(
+  queryClient: QueryClient,
+  itemIds: readonly number[],
+) {
   for (const filter of IMPORT_FILTERS)
     updatePages(queryClient, filter, (pages) =>
       removeFromPages(pages, itemIds),
@@ -189,7 +192,7 @@ function refetchLimits(queryClient: QueryClient) {
 function applyStatus(queryClient: QueryClient, status: ImportStatus) {
   const changes = statusChanges(cachedCards(queryClient), status);
   replaceCards(queryClient, status.items);
-  removeCards(queryClient, status.completedItemIds);
+  removeImportCards(queryClient, status.completedItemIds);
   const { counts } = status;
   if (counts !== null)
     for (const filter of IMPORT_FILTERS)
