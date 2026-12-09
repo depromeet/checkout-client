@@ -18,9 +18,14 @@ interface PolicyListBlock {
   items: readonly string[];
 }
 
+/** 시안 `Policy Table` 의 고정 칸 폭(px) — 처리방침 표에 나오는 값만 */
+export type PolicyColumnWidth = 64 | 76 | 90 | 91 | 96 | 103 | 128;
+
 interface PolicyTableBlock {
   kind: 'table';
   columns: readonly string[];
+  /** 앞 칸들의 시안 고정 폭 — 마지막 칸은 남는 폭을 모두 쓴다(시안 FILL)라 `columns` 보다 하나 적다 */
+  fixedColumnWidths: readonly PolicyColumnWidth[];
   /** 줄마다 `columns` 와 같은 개수의 칸 */
   rows: readonly (readonly string[])[];
 }
@@ -235,6 +240,7 @@ export const PRIVACY_POLICY_DOCUMENT: PolicyDocument = {
           kind: 'table',
           // 둘째 열 제목은 시안에 Policy Table 기본 글자("텍스트")가 남아 있어 "항목"으로 정함(12/10 팀 결정)
           columns: ['구분', '항목', '수집 방법', '법적 근거'],
+          fixedColumnWidths: [64, 103, 76],
           rows: [
             [
               '필수',
@@ -282,6 +288,7 @@ export const PRIVACY_POLICY_DOCUMENT: PolicyDocument = {
         {
           kind: 'table',
           columns: ['항목', '기간'],
+          fixedColumnWidths: [128],
           rows: [
             // 기간 칸은 시안에 Policy Table 기본 글자("텍스트")가 남아 있어 PRD COMMON-04 "탈퇴하면 … 30일 보관한 뒤 지운다"를 아래 줄 말투로 씀(12/10 팀 결정)
             ['회원정보, 저장물(삭제한 저장물 포함), 메모', '탈퇴 후 30일까지'],
@@ -322,6 +329,7 @@ export const PRIVACY_POLICY_DOCUMENT: PolicyDocument = {
         {
           kind: 'table',
           columns: ['수탁자', '맡기는 일'],
+          fixedColumnWidths: [128],
           rows: [
             [
               'Anthropic, PBC (Claude)',
@@ -351,6 +359,7 @@ export const PRIVACY_POLICY_DOCUMENT: PolicyDocument = {
             'Google (Gemini)',
             'Google (Google Forms)',
           ],
+          fixedColumnWidths: [64, 91, 90],
           rows: [
             [
               '법적 근거',
@@ -442,6 +451,7 @@ export const PRIVACY_POLICY_DOCUMENT: PolicyDocument = {
         {
           kind: 'table',
           columns: ['이름', '목적', '보관 기간'],
+          fixedColumnWidths: [96, 128],
           rows: [
             [
               '로그인 유지 쿠키',
