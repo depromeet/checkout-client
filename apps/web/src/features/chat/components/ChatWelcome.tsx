@@ -6,8 +6,17 @@ import { ChatNoSavedItems } from '@/features/chat/components/ChatNoSavedItems';
 
 interface ChatWelcomeProps {
   hasSavedItems: boolean;
+  /** 저장물 0개 화면의 [첫 링크 담기] 시트에서 새로 담았을 때 */
+  onFirstLinkSaved: () => void;
 }
 
-export function ChatWelcome({ hasSavedItems }: ChatWelcomeProps) {
-  return hasSavedItems ? <ChatGreeting /> : <ChatNoSavedItems />;
+export function ChatWelcome({
+  hasSavedItems,
+  onFirstLinkSaved,
+}: ChatWelcomeProps) {
+  return hasSavedItems ? (
+    <ChatGreeting />
+  ) : (
+    <ChatNoSavedItems onFirstLinkSaved={onFirstLinkSaved} />
+  );
 }

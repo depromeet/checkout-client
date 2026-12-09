@@ -1,5 +1,5 @@
 // 잡으려는 실패: Enter 가 줄바꿈과 보내기를 거꾸로 한다 · 한글 조합 중 Enter 로 반쯤 쓴 글이 나간다 ·
-// 공백뿐인 글이나 꺼진 동안 보내진다 · 보낸 뒤 글이 남는다. 모양 · 여러 줄 · 500자 안내는 공용 ChatInput 시험이 본다
+// 공백뿐인 글이나 꺼진 동안 · 보내기만 막힌 동안(저장물 0개) 보내진다 · 보낸 뒤 글이 남는다. 모양 · 여러 줄 · 500자 안내는 공용 ChatInput 시험이 본다
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -10,13 +10,14 @@ import { ChatComposer } from '@/features/chat/components/ChatComposer';
 const field = () =>
   screen.getByRole('textbox', { name: CHAT_COPY.placeholder });
 
-function renderComposer({ disabled = false } = {}) {
+function renderComposer({ disabled = false, sendDisabled = false } = {}) {
   const onSend =
     vi.fn<(question: string, restoreQuestion: () => void) => void>();
   const user = userEvent.setup();
   render(
     <ChatComposer
       disabled={disabled}
+      sendDisabled={sendDisabled}
       placeholder={CHAT_COPY.placeholder}
       onSend={onSend}
     />,
@@ -76,6 +77,18 @@ describe('보내기', () => {
     renderComposer({ disabled: true });
 
     expect(field()).toBeDisabled();
+    expect(
+      screen.getByRole('button', { name: CHAT_COPY.sendLabel }),
+    ).toBeDisabled();
+  });
+
+  it('보내기만 막힌 동안(저장물 0개)은 글을 쓸 수 있지만 Enter 로도 보내지 않는다', async () => {
+    const { user, onSend } = renderComposer({ sendDisabled: true });
+    await user.type(field(), '회의록');
+    await user.keyboard('{Enter}');
+
+    expect(onSend).not.toHaveBeenCalled();
+    expect(field()).toHaveValue('회의록');
     expect(
       screen.getByRole('button', { name: CHAT_COPY.sendLabel }),
     ).toBeDisabled();
