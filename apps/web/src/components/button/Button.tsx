@@ -23,8 +23,7 @@ export interface ButtonProps extends ComponentProps<'button'> {
   size?: ButtonSize;
 }
 
-const BASE_CLASS =
-  'inline-flex shrink-0 items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900';
+const BASE_CLASS = 'inline-flex shrink-0 items-center justify-center';
 
 // 꺼진 버튼에는 눌림 색이 들지 않게 `enabled:active:` 로 건다
 const VARIANT_CLASS: Record<ButtonVariant, string> = {
@@ -61,6 +60,10 @@ export function Button({
         BASE_CLASS,
         VARIANT_CLASS[variant],
         SIZE_CLASS[size],
+        // 텍스트형 버튼은 모달 자동 포커스에도 테두리 없이, 키보드 포커스는 밑줄로 구분한다(C-43).
+        variant === 'text' || variant === 'negative'
+          ? 'outline-none focus-visible:underline'
+          : 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900',
         className,
       )}
       {...props}

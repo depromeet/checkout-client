@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { fn, userEvent, within } from 'storybook/test';
+import { expect, fn, userEvent, within } from 'storybook/test';
 
 import { getCategoriesSchema } from '@/features/collection/api/get-categories.schema';
 import { collectionQueries } from '@/features/collection/collection-queries';
@@ -142,7 +142,10 @@ export const MoreMenu: Story = {
   },
 };
 
-/** 시안 "저장물 삭제 확인" — COMMON-02 확인 창 */
+/**
+ * 시안 "저장물 삭제 확인" — COMMON-02 확인 창.
+ * 잡으려는 실패: showModal 의 자동 포커스나 Tab 이동 때 취소·삭제 버튼에 검은 테두리가 생긴다.
+ */
 export const DeleteDialog: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -150,6 +153,37 @@ export const DeleteDialog: Story = {
     await userEvent.click(
       canvas.getByRole('menuitem', { name: '저장물 삭제' }),
     );
+
+    const dialog = await canvas.findByRole('dialog', {
+      name: '이 정보를 삭제할까요?',
+    });
+    const cancel = within(dialog).getByRole('button', { name: '취소' });
+    const remove = within(dialog).getByRole('button', { name: '삭제' });
+
+    await expect(cancel).toHaveFocus();
+    for (const button of [cancel, remove]) {
+      await expect(getComputedStyle(button).outlineStyle).toBe('none');
+      await expect(getComputedStyle(button).borderWidth).toBe('0px');
+    }
+
+    // 키보드 포커스는 테두리 대신 밑줄로 구분하고, 두 버튼 모두 같은 규칙을 따른다.
+    await userEvent.tab();
+    await expect(remove).toHaveFocus();
+    await expect(getComputedStyle(remove).outlineStyle).toBe('none');
+    // userEvent 는 합성 키 입력이라 :focus-visible 판정은 브라우저마다 다르다.
+    if (remove.matches(':focus-visible')) {
+      await expect(getComputedStyle(remove).textDecorationLine).toBe(
+        'underline',
+      );
+    }
+    await userEvent.tab({ shift: true });
+    await expect(cancel).toHaveFocus();
+    await expect(getComputedStyle(cancel).outlineStyle).toBe('none');
+    if (cancel.matches(':focus-visible')) {
+      await expect(getComputedStyle(cancel).textDecorationLine).toBe(
+        'underline',
+      );
+    }
   },
 };
 
