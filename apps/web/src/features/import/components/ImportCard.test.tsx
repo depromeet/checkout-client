@@ -212,7 +212,7 @@ describe('ImportCard', () => {
     expect(screen.queryByText('카테고리 분류 중')).not.toBeInTheDocument();
   });
 
-  it('[다시 정리하기]를 보내는 동안은 정리 중 칩과 분류 중 로딩을 보이고 실패 안내를 숨긴다', () => {
+  it('[다시 정리하기]를 보내는 동안은 정리 중 칩만 보이고 분류 중 문구와 실패 안내를 숨긴다', () => {
     render(
       <ImportCard
         card={{
@@ -229,7 +229,7 @@ describe('ImportCard', () => {
 
     expect(screen.getByText('정리 중')).toBeInTheDocument();
     expect(screen.queryByText('정리 실패')).not.toBeInTheDocument();
-    expect(screen.getByText('카테고리 분류 중')).toBeInTheDocument();
+    expect(screen.queryByText('카테고리 분류 중')).not.toBeInTheDocument();
     expect(
       screen.queryByText('일시적인 오류로 정리하지 못했어요.'),
     ).not.toBeInTheDocument();
