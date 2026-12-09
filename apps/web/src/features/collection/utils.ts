@@ -4,6 +4,7 @@ import type { ItemCard } from '@/features/collection/api/collection-item.schema'
 import type { ItemSummary } from '@/features/collection/api/get-item-summary.schema';
 import type { ItemDetail } from '@/features/collection/api/get-item.schema';
 import type { ItemPage } from '@/features/collection/api/get-items.schema';
+import { isSafeUrl } from '@/lib/safe-url';
 
 /**
  * S-2 목록 캐시 — 이어 불러오기 쪽들. 쪽 번호(`pageParams`)는 읽지 않아
@@ -205,21 +206,90 @@ function confirmedBefore(requests: BookmarkRequest[]) {
 /** 최근 담아둔 정보 진열 칸 수. 모양과 자리는 고정이다 (INSIGHT-03) */
 export const SHELF_SLOT_COUNT = 4;
 
+/**
+ * 대체 그래픽의 + 링크.
+ * `none` + 없음 · `link` + 를 얹고 가져오기 탭으로 가는 링크 ·
+ * `pointerOnly` 같은 링크지만 화면 낭독기와 Tab 순서에서는 뺀다 — 같은 이름 링크가 여러 번 들리지 않게
+ */
+export type ShelfAddLink = 'none' | 'link' | 'pointerOnly';
+
 /** 진열 칸 하나 — 저장물이거나, 남는 칸의 대체 그래픽 */
 export type ShelfSlot =
-  { kind: 'item'; item: ItemCard } | { kind: 'filler'; position: number };
+  | { kind: 'item'; item: ItemCard }
+  | { kind: 'filler'; position: number; addLink: ShelfAddLink };
 
 /**
  * 최근 저장순 저장물로 진열 칸 4개를 채운다. 모자라는 칸은 대체 그래픽이다.
- * 대체 그래픽은 개수에 세지 않고 상세로 가지 않는다 (PRD 4-3 최근 저장한 정보 진열)
+ * 대체 그래픽은 개수에 세지 않고 상세로 가지 않는다 (PRD 4-3 최근 저장한 정보 진열).
+ * + 는 저장물이 0개면 모든 칸에, 1개 이상이면 다음에 채워질 빈 칸 하나에만 붙는다 (디자인 답변 12/8).
+ * 화면 낭독기 · Tab 으로 닿는 + 링크는 다음에 채워질 칸 하나뿐이다 — 0개일 때 나머지 + 칸은 `pointerOnly`
  */
 export function fillShelfSlots(recent: ItemCard[]): ShelfSlot[] {
   return Array.from({ length: SHELF_SLOT_COUNT }, (_, position) => {
     const item = recent.at(position);
     return item === undefined
-      ? { kind: 'filler', position }
+      ? {
+          kind: 'filler',
+          position,
+          addLink: shelfAddLink(position, recent.length),
+        }
       : { kind: 'item', item };
   });
+}
+
+function shelfAddLink(position: number, itemCount: number): ShelfAddLink {
+  if (position === itemCount) return 'link';
+  return itemCount === 0 ? 'pointerOnly' : 'none';
+}
+
+/**
+ * 미확인 카드 폴더에 넣을 썸네일 — 미확인 저장물 중 썸네일이 있는 최근 1개 (디자인 답변, PRD 2개 → 1개).
+ * 서버는 최근 미확인 2개의 썸네일을 최근 것부터 주고 이미지가 없는 자리는 null 이라, 앞에서부터 쓸 수 있는 첫 주소를 고른다.
+ * 없으면 null — 빈 폴더(NOT CHECKOUT)를 그린다.
+ * 최근 2개 모두 썸네일이 없으면 그보다 앞서 저장한 미확인 저장물에 썸네일이 있어도 null 이다(서버가 2개만 준다)
+ */
+export function unconfirmedThumbnail(thumbnailUrls: (string | null)[]) {
+  const url = thumbnailUrls.find(
+    (thumbnailUrl): thumbnailUrl is string =>
+      thumbnailUrl !== null && isSafeUrl(thumbnailUrl),
+  );
+  return url === undefined ? null : url;
+}
+
+/** 진열 칸 저장물의 제목 줄. `isPlaceholder` 면 저장물 값이 아닌 기본 문구라 흐리게 보인다 */
+export interface ShelfItemTitle {
+  text: string;
+  isPlaceholder: boolean;
+}
+
+/**
+ * 진열 칸 저장물의 제목 줄 (시안 "Collection Case별 Card").
+ * A · B 는 제목, C 는 메모를 따옴표로 감싼다. 메모 없는 C 는 "{플랫폼}에서 담은 링크" 기본 문구다(디자인 답변).
+ * 보여 줄 값이 없으면(제목 없는 A · B, 플랫폼 이름도 없는 C) null
+ */
+export function shelfItemTitle(item: ItemCard): ShelfItemTitle | null {
+  if (item.cardType !== 'C') {
+    return item.title === null
+      ? null
+      : { text: item.title, isPlaceholder: false };
+  }
+  if (item.memo !== null) {
+    return { text: `“${item.memo}”`, isPlaceholder: false };
+  }
+  return item.platformName === null
+    ? null
+    : { text: `${item.platformName}에서 담은 링크`, isPlaceholder: true };
+}
+
+/**
+ * 썸네일을 칸에 넣는 방법 (시안 "Collection Case별 Card" A / Blur · A / Crop, 디자인 답변).
+ * `blur` — 가로형: 같은 이미지를 흐리게 깔고 원본 비율 그대로 가운데.
+ * `crop` — 정사각형 · 세로형: 가운데를 기준으로 잘라 채운다.
+ */
+export type ThumbnailFit = 'blur' | 'crop';
+
+export function thumbnailFit(width: number, height: number): ThumbnailFit {
+  return width > height ? 'blur' : 'crop';
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;

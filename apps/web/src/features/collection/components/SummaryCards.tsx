@@ -1,8 +1,11 @@
+import Image from 'next/image';
 import Link from 'next/link';
 
+import cardBookmark from '@/assets/collection/card-bookmark.svg';
+import cardTotal from '@/assets/collection/card-total.svg';
 import { ArrowUpRightIcon } from '@/components/icons/ArrowUpRightIcon';
 import type { ItemSummary } from '@/features/collection/api/get-item-summary.schema';
-import { ItemThumbnail } from '@/features/collection/components/ItemThumbnail';
+import { UnconfirmedFolder } from '@/features/collection/components/UnconfirmedFolder';
 import { savedAgoLabel } from '@/features/collection/utils';
 import { cn } from '@/lib/cn';
 import { ROUTES } from '@/lib/routes';
@@ -15,22 +18,38 @@ interface SummaryCardsProps {
 const CARD_CLASS =
   'relative overflow-hidden rounded-12 p-16 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text-strong';
 
+// 일러스트 자리는 시안 Collection (1) 현황 카드에서 잰 값이다
 const SECONDARY_CARDS = [
   {
     key: 'total',
     href: ROUTES.collectionAll,
     title: '전체',
-    description: '내 데이터 전체보기',
+    description: '모아둔 모든 정보',
     colors: 'bg-fill-pressed text-text-strong',
-    descriptionColor: 'text-text-neutral',
+    descriptionColor: 'text-text-alternative',
+    art: {
+      src: cardTotal,
+      width: 53,
+      height: 51,
+      // ⚠️ C-56 예외: Collection (1) 전체 카드 일러스트 위치(위 79px)
+      className: 'top-[79px] right-16',
+    },
   },
   {
     key: 'bookmarked',
     href: ROUTES.collectionBookmarked,
     title: '북마크',
-    description: '북마크한 정보보기',
+    description: '다시 보고 싶은 정보',
     colors: 'bg-inverse-bg text-inverse-text',
-    descriptionColor: 'text-inverse-text',
+    // 시안 북마크 카드 설명은 어두운 바탕 위 gray/500
+    descriptionColor: 'text-gray-500',
+    art: {
+      src: cardBookmark,
+      width: 34,
+      height: 50,
+      // ⚠️ C-56 예외: Collection (1) 북마크 카드 일러스트 위치(위 68px)
+      className: 'top-[68px] right-20',
+    },
   },
 ] as const;
 
@@ -45,11 +64,13 @@ export function SummaryCards({ summary, now }: SummaryCardsProps) {
     >
       <Link
         href={ROUTES.collectionUnconfirmed}
-        className={cn(CARD_CLASS, 'flex flex-col bg-primary text-text-strong')}
+        className={cn(CARD_CLASS, 'flex flex-col bg-primary text-on-primary')}
       >
         <span className="typo-headline-2-bold">미확인</span>
-        <span className="mt-4 typo-label-2-regular">미확인 정보 꺼내보기</span>
-        <span className="block pt-14 typo-title-1-bold text-on-primary">
+        <span className="mt-4 typo-label-2-regular">
+          아직 열어보지 않은 정보
+        </span>
+        <span className="block pt-14 typo-title-1-bold">
           {unconfirmed.count}
         </span>
         {unconfirmed.lastSavedAt === null ? null : (
@@ -57,28 +78,18 @@ export function SummaryCards({ summary, now }: SummaryCardsProps) {
             {savedAgoLabel(unconfirmed.lastSavedAt, now)}
           </span>
         )}
-        <div
-          aria-hidden="true"
-          className="mt-auto flex h-dimension-64 items-end justify-center gap-8 rounded-12 bg-bg/20 p-8"
-        >
-          {unconfirmed.thumbnailUrls.map((thumbnailUrl, index) => (
-            <ItemThumbnail
-              // 썸네일은 서버가 정한 순서의 고정된 최대 두 칸이다.
-              key={index}
-              thumbnailUrl={thumbnailUrl}
-              sizes="48px"
-              className="size-dimension-48 rounded-8 border-2 border-bg"
-            />
-          ))}
-        </div>
+        <UnconfirmedFolder
+          thumbnailUrls={unconfirmed.thumbnailUrls}
+          className="absolute bottom-20 left-1/2 -translate-x-1/2"
+        />
       </Link>
       <div className="flex flex-col gap-12">
         {SECONDARY_CARDS.map((card) => (
-          // ⚠️ C-56 예외: Collection (1) 전체·북마크 카드 높이(134px)
+          // ⚠️ C-56 예외: Collection (1) 전체·북마크 카드 높이(136px)
           <Link
             key={card.key}
             href={card.href}
-            className={cn(CARD_CLASS, 'h-[134px]', card.colors)}
+            className={cn(CARD_CLASS, 'h-[136px]', card.colors)}
           >
             <span className="flex flex-col gap-4">
               <span className="typo-headline-2-bold">{card.title}</span>
@@ -92,9 +103,12 @@ export function SummaryCards({ summary, now }: SummaryCardsProps) {
               {summary[card.key].count}
             </span>
             <ArrowUpRightIcon className="absolute top-16 right-16 size-dimension-20" />
-            <span
-              aria-hidden="true"
-              className="absolute right-16 bottom-16 size-dimension-48 rounded-8 bg-bg/40"
+            <Image
+              src={card.art.src}
+              alt=""
+              width={card.art.width}
+              height={card.art.height}
+              className={cn('absolute', card.art.className)}
             />
           </Link>
         ))}
