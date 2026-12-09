@@ -1,5 +1,5 @@
 // 잡으려는 실패: 북마크를 연달아 누르다 실패하면 화면이 서버와 다른 상태로 남거나, 북마크 개수가 틀어짐
-// 최근 담아둔 정보의 칸 수·순서와 자정 기준 저장 시점을 확인한다.
+// 최근 담아둔 정보의 칸 수·순서와 한국 자정 기준 저장 시점을 확인한다.
 // 썸네일 비율에 따라 흐린 배경(blur)과 자르기(crop)를 잘못 고르는 것, 메모 없는 C 카드의 제목 줄이 비는 것,
 // 미확인 카드 폴더에 썸네일 없는 자리나 쓸 수 없는 주소를 넣는 것,
 // 진열대 + 가 다음에 채워질 칸이 아닌 곳에 붙는 것,
@@ -379,53 +379,56 @@ describe('thumbnailFit', () => {
 });
 
 describe('savedAgoLabel', () => {
-  // 시각은 이 기기 시간대로 만든다 — 어느 시간대에서 돌려도 같은 달력 날짜가 되게
-  const now = new Date(2026, 11, 7, 9, 0);
-  const at = (...args: [number, number, number, number, number]) =>
-    new Date(...args).toISOString();
+  // 시각은 한국 시간(+09:00)으로 적는다 — 시험은 한국이 아닌 기기 시간대에서 돈다(vitest.setup.ts)
+  const now = new Date('2026-12-07T09:00:00+09:00');
 
   it('같은 날이면 오늘', () => {
-    expect(savedAgoLabel(at(2026, 11, 7, 0, 5), now)).toBe('오늘 저장');
+    expect(savedAgoLabel('2026-12-07T00:05:00+09:00', now)).toBe('오늘 저장');
   });
 
-  it('24시간이 안 지났어도 자정을 넘겼으면 1일 전', () => {
-    expect(savedAgoLabel(at(2026, 11, 6, 23, 50), now)).toBe('1일 전 저장');
+  it('24시간이 안 지났어도 한국 자정을 넘겼으면 1일 전', () => {
+    expect(savedAgoLabel('2026-12-06T23:50:00+09:00', now)).toBe('1일 전 저장');
+  });
+
+  it('UTC 날짜가 달라도 한국 날짜가 같으면 오늘', () => {
+    // UTC 로는 저장 12/6 23:00, 지금 12/7 00:00
+    expect(savedAgoLabel('2026-12-06T23:00:00Z', now)).toBe('오늘 저장');
   });
 
   it('7일까지는 일, 8일부터는 완료한 주를 센다', () => {
-    expect(savedAgoLabel(at(2026, 10, 30, 12, 0), now)).toBe('7일 전 저장');
-    expect(savedAgoLabel(at(2026, 10, 29, 12, 0), now)).toBe('1주 전 저장');
-    expect(savedAgoLabel(at(2026, 10, 23, 12, 0), now)).toBe('2주 전 저장');
+    expect(savedAgoLabel('2026-11-30T12:00:00+09:00', now)).toBe('7일 전 저장');
+    expect(savedAgoLabel('2026-11-29T12:00:00+09:00', now)).toBe('1주 전 저장');
+    expect(savedAgoLabel('2026-11-23T12:00:00+09:00', now)).toBe('2주 전 저장');
   });
 
-  it('저장일에 해당하는 날짜의 자정부터 달 수를 센다', () => {
-    const saved = at(2026, 0, 31, 15, 0);
-    expect(savedAgoLabel(saved, new Date(2026, 1, 27, 23, 59))).toBe(
+  it('저장일에 해당하는 날짜의 한국 자정부터 달 수를 센다', () => {
+    const saved = '2026-01-31T15:00:00+09:00';
+    expect(savedAgoLabel(saved, new Date('2026-02-27T23:59:00+09:00'))).toBe(
       '3주 전 저장',
     );
-    expect(savedAgoLabel(saved, new Date(2026, 1, 28, 0, 0))).toBe(
+    expect(savedAgoLabel(saved, new Date('2026-02-28T00:00:00+09:00'))).toBe(
       '1개월 전 저장',
     );
-    expect(savedAgoLabel(saved, new Date(2026, 2, 31, 0, 0))).toBe(
+    expect(savedAgoLabel(saved, new Date('2026-03-31T00:00:00+09:00'))).toBe(
       '2개월 전 저장',
     );
   });
 
   it('12개월부터 년을 세며 윤일은 2월 말에 1년이 된다', () => {
-    const saved = at(2024, 1, 29, 15, 0);
-    expect(savedAgoLabel(saved, new Date(2025, 1, 27, 23, 59))).toBe(
+    const saved = '2024-02-29T15:00:00+09:00';
+    expect(savedAgoLabel(saved, new Date('2025-02-27T23:59:00+09:00'))).toBe(
       '11개월 전 저장',
     );
-    expect(savedAgoLabel(saved, new Date(2025, 1, 28, 0, 0))).toBe(
+    expect(savedAgoLabel(saved, new Date('2025-02-28T00:00:00+09:00'))).toBe(
       '1년 전 저장',
     );
-    expect(savedAgoLabel(saved, new Date(2026, 1, 28, 0, 0))).toBe(
+    expect(savedAgoLabel(saved, new Date('2026-02-28T00:00:00+09:00'))).toBe(
       '2년 전 저장',
     );
   });
 
   it('지금보다 뒤인 시각은 오늘로 본다', () => {
-    expect(savedAgoLabel(at(2026, 11, 8, 1, 0), now)).toBe('오늘 저장');
+    expect(savedAgoLabel('2026-12-08T01:00:00+09:00', now)).toBe('오늘 저장');
   });
 });
 

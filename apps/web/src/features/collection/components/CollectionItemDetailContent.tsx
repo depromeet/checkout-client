@@ -5,7 +5,7 @@ import type { ItemDetail } from '@/features/collection/api/get-item.schema';
 import { CollectionItemDetailStatus } from '@/features/collection/components/CollectionItemDetailStatus';
 import { CollectionItemReclassify } from '@/features/collection/components/CollectionItemReclassify';
 import { CollectionOriginalLink } from '@/features/collection/components/CollectionOriginalLink';
-import { formatSavedDate } from '@/features/collection/utils';
+import { formatKoreaDate } from '@/lib/korea-date';
 
 interface CollectionItemDetailContentProps {
   item: ItemDetail;
@@ -54,7 +54,7 @@ export function CollectionItemDetailContent({
           dateTime={item.savedAt}
           className="mt-8 block typo-label-1-normal-regular text-gray-500"
         >
-          {formatSavedDate(item.savedAt)}에 담았어요
+          {formatKoreaDate(item.savedAt)}에 담았어요
         </time>
         <CollectionItemDetailStatus item={item} />
       </section>

@@ -8,6 +8,7 @@ import type { CurrentChatPage } from '@/features/chat/api/get-current-chat.schem
 import type { MessageResult } from '@/features/chat/api/get-message.schema';
 import type { SendMessageResult } from '@/features/chat/api/send-message.schema';
 import { ApiError } from '@/lib/api/api-error';
+import { formatKoreaDate } from '@/lib/korea-date';
 
 // ── 질문 ─────────────────────────────────────────────
 
@@ -261,13 +262,11 @@ export function splitReferences(references: readonly Reference[]) {
   };
 }
 
-/** 저장일을 시안 모양(`2026.11.20`)으로 — 보는 사람의 지역 시간 날짜 */
-export function formatSavedDate(isoDateTime: string) {
-  const date = new Date(isoDateTime);
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${date.getFullYear()}.${month}.${day}`;
-}
+/**
+ * 저장일을 시안 모양(`2026.11.20`)으로 — 한국 시간 날짜(결정 기록 0017).
+ * ⚠️ 임시: 채팅 화면 PR(#112)이 이 이름으로 저장일을 그린다 — 그 PR 이 병합되면 `formatKoreaDate` 를 바로 쓰고 지운다.
+ */
+export const formatSavedDate = formatKoreaDate;
 
 // ── 답변 글 ─────────────────────────────────────────
 

@@ -20,6 +20,7 @@ paths:
 - 기능 코드는 `src/features/<도메인>/` 안에 먼저 둔다. 두 기능 이상이 실제로 같이 쓰면 `src/lib` · `src/components` 로 올린다. 시안의 공용 컴포넌트 · 아이콘은 처음부터 `src/components/` — 시안 세트마다 폴더(`button/Button.tsx`), 아이콘은 `icons/` (C-06).
 - `page.tsx` · `layout.tsx` 는 조합만 한다. 상태·핸들러는 기능 컴포넌트로 (C-14).
 - 순수 함수는 기능 폴더의 `utils.ts` 하나에 모은다. 새로 만들기 전에 있는 것을 찾는다 (C-07 · C-08).
+- 날짜 · 날 수 · 자정은 한국 시간으로, `@/lib/korea-date` 로만 만든다 — `getDate` · `getMonth` · `setHours` 로 기기 날짜를 읽지 않는다 (C-64).
 - 경로 문자열은 상수 한 곳에서 꺼낸다. 경로·쿼리 키·응답 필드를 바꾸면 쓰는 곳을 같은 PR 에서 함께 고친다 (C-11).
 - 뜻이 있는 값은 이름 붙은 상수(`UPPER_SNAKE_CASE`)나 유니온으로 (C-54 · C-38).
 - 폴더·파일은 kebab-case, 컴포넌트 파일은 컴포넌트 이름(`ItemCard.tsx`), 훅 파일은 훅 이름(`useItems.ts`) (C-38).

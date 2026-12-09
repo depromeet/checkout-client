@@ -13,7 +13,7 @@ import { useSuspenseQuery } from '@tanstack/react-query';
 
 import type { MyInfo } from '@/features/member/api/get-my-info.schema';
 import { memberQueries } from '@/features/member/member-queries';
-import { formatDate } from '@/features/member/utils';
+import { formatKoreaDate } from '@/lib/korea-date';
 
 const LOGIN_PROVIDER_LABEL: Record<MyInfo['loginProvider'], string> = {
   KAKAO: '카카오',
@@ -29,7 +29,7 @@ export function AccountInfoCard() {
         <span className="text-gray-700/28">제공된 이메일 없음</span>
       ),
     ],
-    ['가입일', formatDate(data.joinedAt)],
+    ['가입일', formatKoreaDate(data.joinedAt)],
   ];
 
   return (

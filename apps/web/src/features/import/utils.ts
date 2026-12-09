@@ -148,26 +148,6 @@ export function formatRequestedAgo(requestedAt: string, now: number): string {
   return `${Math.floor(elapsed / DAY_MS)}일 전`;
 }
 
-const KOREA_DATE = new Intl.DateTimeFormat('ko-KR', {
-  timeZone: 'Asia/Seoul',
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-});
-
-/**
- * 처음 저장한 날짜 — 이미 저장한 링크 팝업(시안 `IMPORT-01 중복된 정보 팝업` "2026.11.30").
- * 하루 한도와 같이 한국 시간으로 날짜를 센다 — 자정 무렵 저장한 것이 다른 날로 보이지 않게
- */
-export function formatSavedDate(savedAt: string): string {
-  const parts = KOREA_DATE.formatToParts(new Date(savedAt));
-  const part = (type: Intl.DateTimeFormatPartTypes) => {
-    const found = parts.find((item) => item.type === type);
-    return found === undefined ? '' : found.value;
-  };
-  return `${part('year')}.${part('month')}.${part('day')}`;
-}
-
 /** [다시 정리] 버튼 — `hidden` 없음, `enabled` 누를 수 있음, `disabled` 보이지만 누를 수 없음 */
 export type RetryButtonState = 'hidden' | 'enabled' | 'disabled';
 

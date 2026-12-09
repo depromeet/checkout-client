@@ -9,11 +9,11 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
 
 import { memberQueries } from '@/features/member/member-queries';
-import { formatDate } from '@/features/member/utils';
+import { formatKoreaDate } from '@/lib/korea-date';
 
 export function AiConsentAgreedDate() {
   const { data } = useSuspenseQuery(memberQueries.termsAgreements());
   const { agreedAt } = data.aiTransfer;
 
-  return agreedAt !== null && `동의한 날 ${formatDate(agreedAt)}`;
+  return agreedAt !== null && `동의한 날 ${formatKoreaDate(agreedAt)}`;
 }

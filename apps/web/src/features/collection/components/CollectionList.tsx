@@ -15,7 +15,7 @@ import { CollectionListEmpty } from '@/features/collection/components/Collection
 import { COLLECTION_LIST_COPY } from '@/features/collection/components/CollectionListHeader';
 import { CollectionListPagination } from '@/features/collection/components/CollectionListPagination';
 import { CollectionLoadError } from '@/features/collection/components/CollectionLoadError';
-import { useLocalCalendarDay } from '@/features/collection/useLocalCalendarDay';
+import { useKoreaCalendarDay } from '@/features/collection/useKoreaCalendarDay';
 import { cn } from '@/lib/cn';
 import type { CollectionItemSource } from '@/lib/routes';
 
@@ -35,7 +35,7 @@ export function CollectionList({ filter }: CollectionListProps) {
   const { title, summary } = COLLECTION_LIST_COPY[filter];
   const count = query.data.pages[0].count;
   const items = query.data.pages.flatMap((page) => page.items);
-  const now = useLocalCalendarDay();
+  const now = useKoreaCalendarDay();
   const isEmpty = items.length === 0 && !query.hasNextPage;
 
   const handleLoadMore = () => {
