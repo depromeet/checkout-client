@@ -6,6 +6,7 @@ import type { ItemDetail } from '@/features/collection/api/get-item.schema';
 import type { ItemPage } from '@/features/collection/api/get-items.schema';
 import type { ViewEntryPath } from '@/features/collection/api/view-item.schema';
 import type { ItemDailyLimit } from '@/features/import/api/import-card.schema';
+import { ApiError } from '@/lib/api/api-error';
 import type { FailReason } from '@/lib/api/item.schema';
 import {
   type KoreaDay,
@@ -523,6 +524,52 @@ const RECLASSIFY_LINE: Record<
   MEMO_NOT_CHANGED: '메모를 수정하면 다시 분류할 수 있어요.',
   AVAILABLE: RECLASSIFY_INTRO,
 };
+
+// ── 상세 메모 · 카테고리 ───────────────────────────────────
+
+/**
+ * 메모 · 카테고리를 고칠 수 있나 — 정리 완료 · 정리 실패만. 정리 전 · 정리 중은 서버가 409 로 막는다 (spec S-6 · S-7, PRD 4-1 (12/9)).
+ * 동의 철회는 따로 본다 — 막아도 버튼은 숨기지 않고 안내 창을 띄운다 (COMMON-03)
+ */
+export function canEditItem(item: Pick<ItemDetail, 'processStatus'>) {
+  return item.processStatus === 'DONE' || item.processStatus === 'FAILED';
+}
+
+/** 없는 · 지운 · 다른 회원의 저장물(404) — 상세가 없는 저장물로 정리하고 돌아간다. 실패로 알리지 않는다 */
+export function isMissingItemError(error: unknown) {
+  return error instanceof ApiError && error.status === 404;
+}
+
+/** 상세에 띄우는 토스트 — 메모 · 카테고리 결과. `undo` 가 있으면 스낵바 [실행취소] */
+export interface DetailToast {
+  message: string;
+  status: 'default' | 'positive' | 'negative';
+  undo: (() => void) | null;
+}
+
+/** 메모 칸을 벗어날 때 보낼 일 — `none` 그대로, `save` 쓰기 · 고치기, `delete` 지우기 */
+export type MemoChange = 'none' | 'save' | 'delete';
+
+/**
+ * 메모 칸을 벗어날 때 보낼 일. 서버처럼 앞뒤 공백을 빼고 저장된 메모와 견준다 — 같으면 보내지 않는다.
+ * 비우거나 공백만 남기면 지운 것과 같다 (INSIGHT-05, spec S-6)
+ */
+export function memoChange(saved: string | null, draft: string): MemoChange {
+  const next = draft.trim();
+  if (next === (saved ?? '')) return 'none';
+  return next === '' ? 'delete' : 'save';
+}
+
+/**
+ * 동의를 철회해 정리가 멈춘 저장물 — 상세에 들어가지 못한다 (PRD COMMON-03).
+ * 철회 중에는 정리 중이던 저장물도 정리 전(`PENDING`)으로 온다 (spec S-3)
+ */
+export function isStoppedByConsent(
+  item: Pick<ItemDetail, 'processStatus'>,
+  consentWithdrawn: boolean,
+) {
+  return consentWithdrawn && item.processStatus === 'PENDING';
+}
 
 // ── 상세 진입 ─────────────────────────────────────────
 
