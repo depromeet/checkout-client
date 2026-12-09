@@ -2,13 +2,14 @@
  * 시안 `Mini Toast` (1팀 파일 Design System 페이지) 를 따른다 — 입력창 위 등에서 짧게 띄우는 작은 안내.
  * 시안 속성 Style → `variant` — React `style` 속성과 겹쳐 이름을 바꿨다(C-57). Dark · Light 는 높이 32, Info(입력 한도 등 안내)는 36.
  * 너비는 내용에 맞춰 늘어난다. 글자 앞 아이콘(시안 "아이콘 on-off" · Chat Input Limit 의 경고 아이콘)은 `icon` 컴포넌트로 받고
- * 크기는 여기서 `dimension/16` 으로 정한다(C-59). 색은 글자색을 따른다.
+ * 크기는 여기서 `dimension/16` 으로 정한다(C-59). 시안 세트에는 아이콘이 없고 아이콘을 넣은 예는 Chat Input Limit
+ * (`Icon/warning-circle` Fill=True · `foreground/negative/primary`) 하나뿐이라 그 모양 · 색으로 그린다.
  * 쓰는 토큰: `radius/full` · `spacing/12` · `spacing/6` · 높이 `dimension/32` · `dimension/36` · `Shadow/Normal/Small`(Dark · Light),
- * 색 Dark `gray/900` · `white` / Light `white` · `white` · `gray/700` / Info `secondary/50` · `secondary/500`.
+ * 색 Dark `gray/900` · `white` / Light `white` · `white` · `gray/700` / Info `secondary/50` · `secondary/500` / 아이콘 `foreground/negative/primary`.
  */
 import type { ComponentType, ReactNode } from 'react';
 
-import type { IconProps } from '@/components/icons/SvgIcon';
+import type { FillIconProps } from '@/components/icons/SvgIcon';
 import { cn } from '@/lib/cn';
 
 type MiniToastVariant = 'dark' | 'light' | 'info';
@@ -16,8 +17,8 @@ type MiniToastVariant = 'dark' | 'light' | 'info';
 interface MiniToastProps {
   /** 시안 기본 변형 Style=Dark */
   variant?: MiniToastVariant;
-  /** 글자 앞 아이콘 — 시안 "아이콘 on-off" 자리 */
-  icon?: ComponentType<IconProps>;
+  /** 글자 앞 아이콘 — 시안 "아이콘 on-off" 자리. Fill=True 로 그린다 */
+  icon?: ComponentType<FillIconProps>;
   children: ReactNode;
   className?: string;
 }
@@ -45,7 +46,12 @@ export function MiniToast({
         className,
       )}
     >
-      {Icon !== undefined && <Icon className="size-dimension-16 shrink-0" />}
+      {Icon !== undefined && (
+        <Icon
+          fill
+          className="size-dimension-16 shrink-0 text-foreground-negative-primary"
+        />
+      )}
       {children}
     </div>
   );
