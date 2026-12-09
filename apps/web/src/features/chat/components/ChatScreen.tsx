@@ -52,6 +52,7 @@ import {
   isAiConsentWithdrawn,
   isConsentRequiredError,
 } from '@/features/member/utils';
+import { useCloseOnHide } from '@/lib/useCloseOnHide';
 
 type ConsentDialog = 'required' | 'reagree' | null;
 
@@ -141,6 +142,19 @@ export function ChatScreen() {
     retryAnswer.reset();
     startNewChat.reset();
   };
+
+  // 다른 탭에 갔다 돌아오면 떠 있던 토스트는 닫혀 있다(#170). 실패로 끝난 것만 지운다 — 보내는 중인 요청을 지우면
+  // 끝난 뒤 처리(입력창 되돌리기 등)가 끊기고, 보내지 못한 질문은 대화에 남아야 해서 그 실패는 둔다
+  useCloseOnHide(() => {
+    setIsFirstLinkSaved(false);
+    if (retryAnswer.isError) retryAnswer.reset();
+    if (startNewChat.isError) startNewChat.reset();
+    if (
+      sendQuestion.isError &&
+      !(sendQuestion.error instanceof QuestionNotSentError)
+    )
+      sendQuestion.reset();
+  });
 
   // 다른 기기에서 철회해 이 화면이 아직 모르면 서버가 403 으로 막는다 — 내 정보를 다시 받아 철회 화면으로 바꾼다
   const refetchMeOnConsentBlock = useRefetchMeOnConsentBlock();

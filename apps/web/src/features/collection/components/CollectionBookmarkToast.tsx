@@ -9,6 +9,7 @@ import {
   COLLECTION_BOOKMARK_MUTATION_KEY,
   bookmarkMutationKey,
 } from '@/features/collection/collection-queries';
+import { useCloseOnHide } from '@/lib/useCloseOnHide';
 
 const TOAST_DURATION_MS = 3000;
 
@@ -26,6 +27,8 @@ export function CollectionBookmarkToast({
 }: CollectionBookmarkToastProps) {
   const client = useQueryClient();
   const [failure, setFailure] = useState<BookmarkFailure | null>(null);
+  // 다른 화면에 갔다 돌아오면 떠 있던 실패 토스트는 닫혀 있다(#170)
+  useCloseOnHide(() => setFailure(null));
 
   useEffect(() => {
     const cache = client.getMutationCache();
