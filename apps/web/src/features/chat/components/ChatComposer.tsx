@@ -65,6 +65,8 @@ export function ChatComposer({
         value={value}
         onChange={(event) => setValue(event.target.value)}
         onKeyDown={handleKeyDown}
+        // 휴대폰 키보드의 엔터 키를 "보내기"로 — 엔터가 보내기인 동작과 맞춘다
+        enterKeyHint="send"
         onSend={handleSend}
         disabled={disabled}
         sendDisabled={sendDisabled}
