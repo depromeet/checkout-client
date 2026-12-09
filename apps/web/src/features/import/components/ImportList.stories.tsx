@@ -109,7 +109,13 @@ const meta = {
     client.setQueryData(
       queryKey,
       {
-        pages: [getImportItemsSchema.parse({ items: cards, nextCursor: null })],
+        pages: [
+          getImportItemsSchema.parse({
+            counts: { all: cards.length, unclassified: 0 },
+            items: cards,
+            nextCursor: null,
+          }),
+        ],
         pageParams: [null],
       },
       { updatedAt: NOW },

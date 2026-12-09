@@ -2,6 +2,7 @@ import type { ImportItemsPage } from '@/features/import/api/get-import-items.sch
 import type { ImportStatus } from '@/features/import/api/get-import-status.schema';
 import type {
   ImportCard,
+  ImportCounts,
   ItemDailyLimit,
 } from '@/features/import/api/import-card.schema';
 import { ApiError } from '@/lib/api/api-error';
@@ -84,6 +85,22 @@ export function removeFromPages(
     ...page,
     items: page.items.filter((item) => !removed.has(item.itemId)),
   }));
+}
+
+/** 탭 개수를 상태 확인(I-5)이 준 값으로 바꾼다 — 개수는 첫 쪽에만 있다 (스펙 6절 정리 상태 목록 3번) */
+export function withCounts(
+  pages: readonly ImportItemsPage[],
+  counts: ImportCounts,
+): ImportItemsPage[] {
+  return pages.map((page, index) => (index === 0 ? { ...page, counts } : page));
+}
+
+/** 목록 첫 쪽의 탭 개수. 아직 받지 않았으면 null — 탭은 이름만 보인다 */
+export function countsOf(
+  pages: readonly ImportItemsPage[],
+): ImportCounts | null {
+  const [first] = pages;
+  return first === undefined ? null : first.counts;
 }
 
 export interface StatusChanges {

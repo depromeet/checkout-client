@@ -34,6 +34,7 @@ import {
   replaceInPages,
   statusChanges,
   toSaveErrorKind,
+  withCounts,
 } from '@/features/import/utils';
 import { useSingleFlightMutation } from '@/lib/query/useSingleFlightMutation';
 
@@ -56,7 +57,11 @@ const FIRST_PAGE: ImportPageParam = null;
  * 이 값을 "방금 받은 것"으로 두어(`initialDataUpdatedAt` · `staleTime`) 새 쿼리가 바로 부르지 않고 5초 뒤에 처음 부른다.
  * 서버 명세 I-5 웹 흐름 "5초는 앞 응답을 받은 때부터 센다" — ID 는 응답을 받거나 목록이 바뀐 바로 뒤에 바뀐다
  */
-const NOTHING_CHECKED: ImportStatus = { items: [], completedItemIds: [] };
+const NOTHING_CHECKED: ImportStatus = {
+  items: [],
+  completedItemIds: [],
+  counts: null,
+};
 
 export const importQueries = {
   all: ['import'] as const,
@@ -178,12 +183,16 @@ function refetchLimits(queryClient: QueryClient) {
 
 /**
  * 상태 확인 응답을 목록 캐시에 넣는다. 고르기 전에 지금 목록과 비교해, 이번 응답으로 새로 끝난 카드만 돌려준다(`statusChanges`).
- * 목록에 없는 카드는 더하지 않고, 끝난 카드는 두 목록에서 뺀다
+ * 목록에 없는 카드는 더하지 않고, 끝난 카드는 두 목록에서 뺀다. 탭 개수는 받은 `counts` 로 바꾼다
  */
 function applyStatus(queryClient: QueryClient, status: ImportStatus) {
   const changes = statusChanges(cachedCards(queryClient), status);
   replaceCards(queryClient, status.items);
   removeCards(queryClient, status.completedItemIds);
+  const { counts } = status;
+  if (counts !== null)
+    for (const filter of IMPORT_FILTERS)
+      updatePages(queryClient, filter, (pages) => withCounts(pages, counts));
   if (changes.refetchUnclassified)
     void queryClient.invalidateQueries({
       queryKey: importQueries.items('UNCLASSIFIED').queryKey,

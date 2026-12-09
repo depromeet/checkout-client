@@ -5,13 +5,15 @@
  * 위에서부터 제목 "정리 현황", 전체 · 미분류 탭, 회색 바탕의 정리 상태 목록, 하단 탭 위에 붙은 링크 담기 영역.
  * 가져오기 탭을 보는 동안 정리 전 · 정리 중 카드를 5초마다 확인하고, 끝난 카드가 있으면 정리 완료 토스트를 띄운다(PRD IMPORT-03, 스펙 6절).
  * 카드 하나하나의 상태 변화는 화면 낭독기에 따로 알리지 않는다 — 5초마다 바뀌어 시끄럽다. 끝난 것은 정리 완료 토스트(`role="status"`)가 알린다(C-43).
+ * 탭 이름 옆 개수("전체 7")는 I-2 의 `counts` 로 그리고, 5초 확인(I-5)을 받을 때마다 그 값으로 바꾼다(스펙 6절 정리 상태 목록 3번).
  * ⚠️ 임시:
- * - 시안 탭 이름의 개수("전체 7")는 I-2 응답에 없어 이름만 보인다 — 서버에 개수를 받을지 물어야 한다(#76)
  * - 토스트가 떠 있는 시간은 시안 · PRD 에 없어 임시 값이다
  * - 동의 철회 안내 줄 · [다시 동의하기]는 #75 에서 잇는다
  */
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+
+import { useInfiniteQuery } from '@tanstack/react-query';
 
 import { QueryBoundary } from '@/components/query-boundary/QueryBoundary';
 import { Tab } from '@/components/tab/Tab';
@@ -26,6 +28,8 @@ import { ImportListLoading } from '@/features/import/components/ImportListLoadin
 import { ImportLoadError } from '@/features/import/components/ImportLoadError';
 import { ImportStatusWatcher } from '@/features/import/components/ImportStatusWatcher';
 import { SavePanel } from '@/features/import/components/SavePanel';
+import { importQueries } from '@/features/import/import-queries';
+import { countsOf } from '@/features/import/utils';
 import { ROUTES } from '@/lib/routes';
 
 /** ⚠️ 임시: 토스트가 떠 있는 시간 — 시안 · PRD 에 없다 */
@@ -36,11 +40,23 @@ const TAB_LABEL: Record<ImportFilter, string> = {
   UNCLASSIFIED: '미분류',
 };
 
+/** 탭 개수 — `counts` 에서 탭마다 읽을 칸 */
+const TAB_COUNT_KEY = {
+  ALL: 'all',
+  UNCLASSIFIED: 'unclassified',
+} as const satisfies Record<ImportFilter, string>;
+
 type ImportToast = 'saveFailed' | 'completed';
 
 export function ImportScreen() {
   const [filter, setFilter] = useState<ImportFilter>('ALL');
   const [toast, setToast] = useState<ImportToast | null>(null);
+  // 탭 개수는 틀(경계 밖)이라 목록 캐시를 읽기만 한다 — 받기 전 · 실패면 이름만 보인다(C-17 예외).
+  // 전체 목록은 5초 확인(`ImportStatusWatcher`)이 늘 붙잡고 있어 어느 탭을 보든 남아 있다
+  const counts = useInfiniteQuery({
+    ...importQueries.items('ALL'),
+    select: ({ pages }) => countsOf(pages),
+  }).data;
 
   // 토스트 닫기는 타이머라 효과에서 한다(C-18)
   useEffect(() => {
@@ -71,7 +87,9 @@ export function ImportScreen() {
         >
           {importFilterSchema.options.map((option) => (
             <TabItem key={option} value={option}>
-              {TAB_LABEL[option]}
+              {counts === undefined || counts === null
+                ? TAB_LABEL[option]
+                : `${TAB_LABEL[option]} ${counts[TAB_COUNT_KEY[option]]}`}
             </TabItem>
           ))}
         </Tab>

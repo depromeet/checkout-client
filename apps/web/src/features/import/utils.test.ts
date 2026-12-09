@@ -6,7 +6,8 @@
 // 카드 아래 줄에서 재분류 문구보다 링크만 안내를 먼저 보이는 것,
 // 남은 저장 횟수의 강조 · 끄기 경계(4 → 3, 1 → 0)를 어긋나게 잡는 것,
 // 메모 글자 수를 서버와 다르게 세거나 [링크 담기]를 켜 둘 때 켜는 것,
-// 글이 섞인 링크를 잘못된 링크로 막거나 http(s) 가 없는 글을 통과시키는 것, 2,048자 경계를 어긋나게 잡는 것
+// 글이 섞인 링크를 잘못된 링크로 막거나 http(s) 가 없는 글을 통과시키는 것, 2,048자 경계를 어긋나게 잡는 것,
+// 상태 확인이 준 탭 개수를 첫 쪽이 아닌 곳에 넣거나 이어 받은 쪽(개수 없음)에서 읽는 것
 import { describe, expect, it } from 'vitest';
 
 import { getImportItemsSchema } from '@/features/import/api/get-import-items.schema';
@@ -17,6 +18,7 @@ import {
 } from '@/features/import/api/import-card.schema';
 import {
   cardStatusRow,
+  countsOf,
   failNotice,
   formatRequestedAgo,
   isSaveDisabled,
@@ -32,6 +34,7 @@ import {
   toSaveErrorKind,
   URL_MAX_LENGTH,
   urlInputError,
+  withCounts,
 } from '@/features/import/utils';
 import { ApiError } from '@/lib/api/api-error';
 
@@ -106,7 +109,7 @@ describe('pollingItemIds', () => {
 // ── 목록 캐시 계산 ─────────────────────────────────────
 
 const page = (cards: ImportCard[], nextCursor: string | null = null) =>
-  getImportItemsSchema.parse({ items: cards, nextCursor });
+  getImportItemsSchema.parse({ counts: null, items: cards, nextCursor });
 
 const cardOf = (itemId: number, chip: ImportCard['chip'] = 'PENDING') => ({
   ...card,
@@ -161,6 +164,23 @@ describe('replaceInPages', () => {
   });
 });
 
+describe('withCounts · countsOf', () => {
+  const counts = { all: 6, unclassified: 5 };
+
+  it('받은 개수를 첫 쪽에만 넣고 카드는 그대로 둔다', () => {
+    const pages = [page([cardOf(1)], 'next'), page([cardOf(2)])];
+    const next = withCounts(pages, counts);
+    expect(next.map((each) => each.counts)).toEqual([counts, null]);
+    expect(idsOf(next)).toEqual([[1], [2]]);
+  });
+
+  it('탭 개수는 첫 쪽에서 읽고, 쪽이 없으면 null', () => {
+    const pages = withCounts([page([cardOf(1)], 'next'), page([])], counts);
+    expect(countsOf(pages)).toEqual(counts);
+    expect(countsOf([])).toBeNull();
+  });
+});
+
 describe('removeFromPages', () => {
   it('끝난 카드를 모든 쪽에서 뺀다', () => {
     const pages = [page([cardOf(1), cardOf(2)]), page([cardOf(3)])];
@@ -170,7 +190,7 @@ describe('removeFromPages', () => {
 
 describe('statusChanges', () => {
   const statusOf = (items: ImportCard[], completedItemIds: number[]) =>
-    getImportStatusSchema.parse({ items, completedItemIds });
+    getImportStatusSchema.parse({ items, completedItemIds, counts: null });
 
   it('목록에 있던 카드가 끝나면 알릴 카드로 고른다', () => {
     const list = [cardOf(1, 'PROCESSING'), cardOf(2, 'PENDING')];
