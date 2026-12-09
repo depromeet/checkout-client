@@ -1,12 +1,12 @@
 /**
- * 시안 `App Bar` (Depromeet19 Design System · 🧩 Components) 를 따른다 — 화면 맨 위 제목 줄. 옛 `PageHeader` · `TopNavigation` 을 합쳤다.
+ * 시안 `App Bar` (1팀 파일 Design System 페이지) 를 따른다 — 화면 맨 위 제목 줄. 옛 `PageHeader` · `TopNavigation` 을 합쳤다.
  * 시안 속성은 같은 이름의 props 로(C-57): Type → `variant` — HTML `type` 속성과 겹쳐 이름을 바꿨다.
  * Default(제목 왼쪽) · Center(제목 가운데, 양쪽 칸 80 고정) · Large(버튼 줄 아래 큰 제목).
  * 시안 "뒤로가기/액션 버튼 on-off" 는 `leading` · `trailing` 슬롯으로 받는다(C-59) — 넣지 않으면 꺼진 것.
  * 버튼은 시안대로 `IconButton` Ghost · Medium(뒤로 가기 `Icon/caret-left`)을 쓰는 쪽이 넣는다. 이 컴포넌트는 라우터를 모른다.
  * 제목은 children, 화면 제목이라 `<h1>` 이다. 시안 "하단 구분선 on-off" 는 그려진 변형이 없어 아직 두지 않았다.
- * 상태 속성이 없어 State 는 없다. 쓰는 토큰: 높이 `app-bar/height` · 좌우 `spacing/8` · 제목 좌우 `spacing/12`,
- * 바탕 `color/bg` · 제목 `color/text-strong` + `Headline 2/Bold`(Large 는 `Title 2/Bold` · 안쪽 `spacing/8 · 20 · 16`).
+ * 상태 속성이 없어 State 는 없다. 쓰는 토큰: 높이 `dimension/56` · 좌우 `spacing/8` · 제목 좌우 `spacing/12`,
+ * 바탕 `white` · 제목 `gray/900` + `Headline 2/Bold`(Large 는 `Title 2/Bold` · 안쪽 `spacing/8 · 20 · 16`).
  */
 import type { ComponentProps, ReactNode } from 'react';
 
@@ -46,8 +46,8 @@ export function AppBar({
   const isLarge = variant === 'large';
 
   return (
-    <header className={cn('bg-bg', className)} {...props}>
-      <div className="flex h-dimension-app-bar-height items-center px-8">
+    <header className={cn('bg-white', className)} {...props}>
+      <div className="flex h-dimension-56 items-center px-8">
         <div className={cn('flex items-center', SIDE_CLASS[variant])}>
           {leading}
         </div>
@@ -56,7 +56,7 @@ export function AppBar({
         ) : (
           <h1
             className={cn(
-              'min-w-0 flex-1 truncate typo-headline-2-bold text-text-strong',
+              'min-w-0 flex-1 truncate typo-headline-2-bold text-gray-900',
               BAR_TITLE_CLASS[variant],
             )}
           >
@@ -70,7 +70,7 @@ export function AppBar({
         </div>
       </div>
       {isLarge && (
-        <h1 className="px-20 pt-8 pb-16 typo-title-2-bold text-text-strong">
+        <h1 className="px-20 pt-8 pb-16 typo-title-2-bold text-gray-900">
           {children}
         </h1>
       )}

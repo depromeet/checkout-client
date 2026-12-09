@@ -96,7 +96,7 @@ export function ShelfFiller({
           tabIndex={addLink === 'pointerOnly' ? -1 : undefined}
           className={cn(
             artClass,
-            'rounded-8 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text-strong',
+            'rounded-8 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900',
           )}
         >
           {art}

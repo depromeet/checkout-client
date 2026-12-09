@@ -1,11 +1,11 @@
 /**
- * 시안 `Button` (Depromeet19 Design System · 🧩 Components) 을 따른다.
+ * 시안 `Button` (1팀 파일 Design System 페이지) 을 따른다.
  * 시안 속성은 같은 이름의 props 로(C-57): Size → `size`(Large 56 · Medium 48 · Small 36),
- * Type → `variant` — HTML `type` 속성과 겹쳐 이름을 바꿨다. Primary(오렌지) · Action(검정) · Secondary · Outlined · Text · Negative(빨간 글씨 고스트).
+ * Type → `variant` — HTML `type` 속성과 겹쳐 이름을 바꿨다. Primary(오렌지) · Action(검정) · Secondary · Outlined · Text · Negative(바탕 없이 `primary/500` 글씨 — 시안 그대로).
  * 기본값은 시안 세트의 기본 변형(Size=Large, Type=Primary) — 그 변형을 쓸 때는 props 를 적지 않는다.
  * State 는 props 가 아니라 브라우저 상태로: Pressed → `active:`, Disabled → `disabled`.
- * 쓰는 토큰: 크기 `button/height-*` · `button/padding-*` · `button/radius(-small)`, 색 `color/primary` · `color/action` · `color/fill-tonal` · `color/border`
- * · `color/text-strong` · `color/text-neutral` · `color/negative`, 눌림 `*-pressed` · `color/fill-pressed` · `color/negative-surface`, 꺼짐 `color/disabled-bg` · `color/disabled-fg`.
+ * 쓰는 토큰: 크기 `dimension/36 · 48 · 56` · `spacing/12 · 16 · 20` · 반경 `radius/12`(Large) · `radius/10`(Medium) · `radius/8`(Small), 색 `primary/500` · `gray/900` · `gray/50` · `gray/100`
+ * · `gray/900` · `gray/800` · `primary/500`, 눌림 `primary/600` · `gray/800` · `gray/100` · `gray/50` · `primary/50`, 꺼짐 `gray/50` · `gray/200`.
  * 시안 버튼에는 아이콘 자리가 없어 `leading`/`trailing` 슬롯은 두지 않는다. 아이콘만 있는 버튼은 `IconButton`.
  */
 import type { ComponentProps } from 'react';
@@ -24,30 +24,27 @@ export interface ButtonProps extends ComponentProps<'button'> {
 }
 
 const BASE_CLASS =
-  'inline-flex shrink-0 items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text-strong';
+  'inline-flex shrink-0 items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900';
 
 // 꺼진 버튼에는 눌림 색이 들지 않게 `enabled:active:` 로 건다
 const VARIANT_CLASS: Record<ButtonVariant, string> = {
   primary:
-    'bg-primary text-on-primary enabled:active:bg-primary-pressed disabled:bg-disabled-bg disabled:text-disabled-fg',
+    'bg-primary-500 text-white enabled:active:bg-primary-600 disabled:bg-gray-50 disabled:text-gray-200',
   action:
-    'bg-action text-on-action enabled:active:bg-action-pressed disabled:bg-disabled-bg disabled:text-disabled-fg',
+    'bg-gray-900 text-white enabled:active:bg-gray-800 disabled:bg-gray-50 disabled:text-gray-200',
   secondary:
-    'bg-fill-tonal text-text-strong enabled:active:bg-fill-tonal-pressed disabled:bg-disabled-bg disabled:text-disabled-fg',
+    'bg-gray-50 text-gray-900 enabled:active:bg-gray-100 disabled:bg-gray-50 disabled:text-gray-200',
   outlined:
-    'border border-border text-text-strong enabled:active:bg-fill-pressed disabled:text-disabled-fg',
-  text: 'text-text-neutral enabled:active:bg-fill-pressed disabled:text-disabled-fg',
+    'border border-gray-100 text-gray-800 enabled:active:bg-gray-50 disabled:text-gray-200',
+  text: 'text-gray-800 enabled:active:bg-gray-50 disabled:text-gray-200',
   negative:
-    'text-negative enabled:active:bg-negative-surface disabled:text-disabled-fg',
+    'text-primary-500 enabled:active:bg-primary-50 disabled:text-gray-200',
 };
 
 const SIZE_CLASS: Record<ButtonSize, string> = {
-  large:
-    'h-dimension-button-height-large gap-6 rounded-button-radius px-button-padding-large typo-body-1-normal-bold',
-  medium:
-    'h-dimension-button-height-medium gap-4 rounded-button-radius px-button-padding-medium typo-body-2-normal-bold',
-  small:
-    'h-dimension-button-height-small gap-4 rounded-button-radius-small px-button-padding-small typo-label-1-normal-bold',
+  large: 'h-dimension-56 gap-6 rounded-12 px-20 typo-body-1-normal-bold',
+  medium: 'h-dimension-48 gap-4 rounded-10 px-16 typo-body-2-normal-bold',
+  small: 'h-dimension-36 gap-4 rounded-8 px-12 typo-label-1-normal-bold',
 };
 
 export function Button({

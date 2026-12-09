@@ -40,7 +40,7 @@ export function CollectionListHeader({ filter }: CollectionListHeaderProps) {
           <Link
             href={ROUTES.collection}
             aria-label="컬렉션으로 돌아가기"
-            className="flex size-dimension-40 shrink-0 items-center justify-center rounded-icon-button-radius text-text-neutral focus-visible:outline-2 focus-visible:outline-text-strong"
+            className="flex size-dimension-40 shrink-0 items-center justify-center rounded-12 text-gray-700 focus-visible:outline-2 focus-visible:outline-gray-900"
           >
             <CaretLeftIcon className="size-dimension-20" />
           </Link>
@@ -48,7 +48,7 @@ export function CollectionListHeader({ filter }: CollectionListHeaderProps) {
       >
         {title}
       </AppBar>
-      <p className="px-20 typo-label-1-normal-regular text-text-alternative">
+      <p className="px-20 typo-label-1-normal-regular text-gray-500">
         {description}
       </p>
     </>

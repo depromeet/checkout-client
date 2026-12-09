@@ -12,6 +12,7 @@ import {
   cssName,
   glassDeclarations,
   groupOf,
+  isStrokeWidth,
   isUnfilledOnBrand,
   numberUnit,
   ON_BRAND_MODE,
@@ -116,7 +117,10 @@ export function buildTokensCss(tokens: FigmaTokens) {
       for (const variable of collection.variables) {
         const name = cssName(variable, collection.name);
         root.push(`  ${name}: ${cssValue(variable, LIGHT_MODE)};`);
-        dark.push(`  ${name}: ${cssValue(variable, DARK_MODE)};`);
+        // 1팀 파일은 Figma 무료 플랜이라 모드가 하나다 — Dark 가 없으면 Dark 값을 만들지 않는다
+        if (collection.modes.includes(DARK_MODE)) {
+          dark.push(`  ${name}: ${cssValue(variable, DARK_MODE)};`);
+        }
         themeInline.push(`  ${semanticThemeName(variable)}: var(${name});`);
       }
       continue;
@@ -138,7 +142,8 @@ export function buildTokensCss(tokens: FigmaTokens) {
       const declaration = `  ${cssName(variable, collection.name)}: ${cssValue(variable, mode)};`;
       const inTheme =
         THEME_COLLECTIONS.includes(collection.name) ||
-        THEME_SCALE_GROUPS.includes(groupOf(variable.name));
+        THEME_SCALE_GROUPS.includes(groupOf(variable.name)) ||
+        isStrokeWidth(variable);
       (inTheme ? theme : root).push(declaration);
     }
   }
@@ -187,20 +192,27 @@ export function buildTokensCss(tokens: FigmaTokens) {
     ...root,
     '}',
     '',
-    '/* Dark 모드 값 — 켜는 방식(시스템 설정 · 앱이 알려 주기)은 아직 정하지 않았다. 이 속성을 건 요소 안에서만 Dark 값이 된다 */',
-    "[data-theme='dark'] {",
-    ...dark,
-    '}',
-    '',
-    '/* On Brand 값 — 브랜드색 바탕 요소에 이 속성을 걸면 안의 컴포넌트 토큰이 바탕 위 값이 된다 */',
-    "[data-tone='on-brand'] {",
-    ...onBrand,
-    '}',
-    '',
+    // Dark · On Brand 는 값이 있을 때만 — 1팀 파일은 모드 하나 · Component 컬렉션 없음
+    ...block(
+      '/* Dark 모드 값 — 켜는 방식(시스템 설정 · 앱이 알려 주기)은 아직 정하지 않았다. 이 속성을 건 요소 안에서만 Dark 값이 된다 */',
+      "[data-theme='dark']",
+      dark,
+    ),
+    ...block(
+      '/* On Brand 값 — 브랜드색 바탕 요소에 이 속성을 걸면 안의 컴포넌트 토큰이 바탕 위 값이 된다 */',
+      "[data-tone='on-brand']",
+      onBrand,
+    ),
     ...DIMENSION_UTILITIES,
     '',
     ...typoUtilities.flatMap((utility) => [utility, '']),
   ].join('\n');
+}
+
+/** 선언이 있을 때만 선택자 블록을 만든다 */
+function block(comment: string, selector: string, declarations: string[]) {
+  if (declarations.length === 0) return [];
+  return [comment, `${selector} {`, ...declarations, '}', ''];
 }
 
 // jsdom 시험 환경의 URL 은 node:fs 가 받지 않아 문자열 경로로 둔다

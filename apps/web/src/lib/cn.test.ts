@@ -18,7 +18,6 @@ describe('cn', () => {
     ['typo-body-1-normal-bold', 'typo-caption-1-regular'],
     ['p-0_5', 'p-4'],
     ['rounded-12', 'rounded-full'],
-    ['rounded-icon-button-radius-small', 'rounded-chat-input-send-radius'],
     ['shadow-normal-small', 'shadow-spread-medium'],
     ['drop-shadow-small', 'drop-shadow-xlarge'],
     ['text-gray-500', 'text-foreground-negative-primary'],
@@ -36,8 +35,8 @@ describe('cn', () => {
   });
 
   it('테두리 두께 토큰과 테두리 색은 서로 지우지 않고, 두께 토큰끼리는 뒤의 것만 남는다', () => {
-    expect(cn('border-width-field-border', 'border-border')).toBe(
-      'border-width-field-border border-border',
+    expect(cn('border-width-field-border', 'border-gray-150')).toBe(
+      'border-width-field-border border-gray-150',
     );
     expect(
       cn('border-width-field-border', 'border-width-field-border-focus'),

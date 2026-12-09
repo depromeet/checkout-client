@@ -16,9 +16,9 @@ const ROWS = Array.from({ length: 12 }, (_, index) => index + 1);
 /** 시안 Direction=Vertical */
 export const Vertical: Story = {
   render: () => (
-    <div className="scrollbar h-[200px] w-[200px] overflow-y-auto bg-bg p-12">
+    <div className="scrollbar h-[200px] w-[200px] overflow-y-auto bg-white p-12">
       {ROWS.map((row) => (
-        <p key={row} className="typo-body-2-normal-regular text-text-neutral">
+        <p key={row} className="typo-body-2-normal-regular text-gray-700">
           {row}
         </p>
       ))}
@@ -29,11 +29,11 @@ export const Vertical: Story = {
 /** 시안 Direction=Horizontal */
 export const Horizontal: Story = {
   render: () => (
-    <div className="flex scrollbar w-[200px] gap-12 overflow-x-auto bg-bg p-12">
+    <div className="flex scrollbar w-[200px] gap-12 overflow-x-auto bg-white p-12">
       {ROWS.map((row) => (
         <p
           key={row}
-          className="shrink-0 typo-body-2-normal-regular text-text-neutral"
+          className="shrink-0 typo-body-2-normal-regular text-gray-700"
         >
           {row}
         </p>

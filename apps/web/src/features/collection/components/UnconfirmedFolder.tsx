@@ -65,7 +65,7 @@ export function UnconfirmedFolder({
         height={FOLDER_HEIGHT}
         className="absolute top-16 left-0"
       />
-      <div className="absolute top-0 left-[26px] size-[80px] overflow-hidden rounded-8 bg-fill-tonal outline-3 outline-gray-100">
+      <div className="absolute top-0 left-[26px] size-[80px] overflow-hidden rounded-8 bg-gray-100 outline-3 outline-gray-100">
         <Image
           src={thumbnailUrl}
           alt=""

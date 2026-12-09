@@ -1,11 +1,11 @@
 /**
- * 디자인 시스템 시안(Depromeet19 Design System · 🧩 Components) `Badge` 세트를 따른다.
+ * 디자인 시스템 시안(1팀 파일 Design System 페이지) `Badge` 세트를 따른다.
  * 변형: Size(Small 18 · Medium 20 · Large 24 · XLarge 32) × Variant(Solid · Tonal · Outlined) × Color(Neutral · Primary · Secondary · Negative) · 앞 아이콘 on-off.
  * 기본값은 시안 세트의 기본 변형(Size=Small, Variant=Solid, Color=Neutral) — 그 변형을 쓸 때는 props 를 적지 않는다(C-57).
  * 앞 아이콘은 `icon` 컴포넌트로 받고 크기는 여기서 정한다(C-59) — 시안 `Leading Icon` 레이어 Small · Medium 12 · Large 14 · XLarge 16.
- * 토큰: 반경 `badge/radius-small`(12/7 16:13 시안은 네 크기 모두 small 을 건다 — medium 6 · large 8 은 토큰만 있다) · 높이 `dimension/18~32` · 좌우 `spacing/6 · 8 · 12` · 사이 `spacing/2 · 4`,
+ * 토큰: 반경 `radius/4`(Small · Medium) · `radius/6`(Large) · `radius/8`(XLarge) · 높이 `dimension/18~32` · 좌우 `spacing/6 · 8 · 12` · 사이 `spacing/2 · 4`,
  * 글자 Small `Caption 2/Bold` · Medium `Caption 1/Bold` · Large `Label 2/Bold` · XLarge `Label 1 Normal/Bold`.
- * 색은 Variant × Color 표(`TONE_CLASS`) — 시안 칸마다 걸린 `color/*` 토큰 그대로.
+ * 색은 Variant × Color 표(`TONE_CLASS`) — 시안 칸마다 걸린 기본 변수 그대로.
  */
 import type { ComponentProps, ComponentType } from 'react';
 
@@ -28,10 +28,10 @@ interface BadgeProps extends Omit<ComponentProps<'span'>, 'color'> {
 }
 
 const SIZE_CLASS: Record<BadgeSize, string> = {
-  small: 'h-dimension-18 gap-2 px-6 typo-caption-2-bold',
-  medium: 'h-dimension-20 gap-2 px-6 typo-caption-1-bold',
-  large: 'h-dimension-24 gap-2 px-8 typo-label-2-bold',
-  xlarge: 'h-dimension-32 gap-4 px-12 typo-label-1-normal-bold',
+  small: 'h-dimension-18 gap-2 rounded-4 px-6 typo-caption-2-bold',
+  medium: 'h-dimension-20 gap-2 rounded-4 px-6 typo-caption-1-bold',
+  large: 'h-dimension-24 gap-2 rounded-6 px-8 typo-label-2-bold',
+  xlarge: 'h-dimension-32 gap-4 rounded-8 px-12 typo-label-1-normal-bold',
 };
 
 const ICON_SIZE_CLASS: Record<BadgeSize, string> = {
@@ -43,22 +43,23 @@ const ICON_SIZE_CLASS: Record<BadgeSize, string> = {
 
 const TONE_CLASS: Record<BadgeVariant, Record<BadgeColor, string>> = {
   solid: {
-    neutral: 'bg-inverse-bg text-inverse-text',
-    primary: 'bg-accent text-on-accent',
-    secondary: 'bg-secondary-strong text-on-secondary',
-    negative: 'bg-negative text-on-status',
+    neutral: 'bg-gray-900 text-white',
+    primary: 'bg-primary-500 text-white',
+    secondary: 'bg-secondary-500 text-gray-0',
+    negative: 'bg-foreground-negative-primary text-white',
   },
   tonal: {
-    neutral: 'bg-fill-tonal text-text-neutral',
-    primary: 'bg-primary-subtle text-primary-text',
-    secondary: 'bg-secondary-subtle text-secondary-text',
-    negative: 'bg-negative-surface text-negative-strong',
+    neutral: 'bg-gray-50 text-gray-500',
+    primary: 'bg-primary-50 text-primary-500',
+    secondary: 'bg-secondary-50 text-secondary-500',
+    negative: 'bg-primary-50 text-foreground-negative-primary',
   },
   outlined: {
-    neutral: 'border border-border-strong text-text-neutral',
-    primary: 'border border-accent text-primary-text',
-    secondary: 'border border-secondary text-secondary-text',
-    negative: 'border border-border-negative text-negative-strong',
+    neutral: 'border border-gray-150 text-gray-700',
+    primary: 'border border-primary-300 text-primary-500',
+    secondary: 'border border-secondary-200 text-secondary-500',
+    negative:
+      'border border-line-negative-primary text-foreground-negative-primary',
   },
 };
 
@@ -74,7 +75,7 @@ export function Badge({
   return (
     <span
       className={cn(
-        'inline-flex shrink-0 items-center justify-center rounded-badge-radius-small',
+        'inline-flex shrink-0 items-center justify-center',
         SIZE_CLASS[size],
         TONE_CLASS[variant][color],
         className,

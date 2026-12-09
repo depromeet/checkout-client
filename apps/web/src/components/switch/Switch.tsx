@@ -1,11 +1,11 @@
 /**
- * 디자인 시스템 시안(Depromeet19 Design System · 🧩 Components) `Switch` 세트를 따른다.
+ * 디자인 시스템 시안(1팀 파일 Design System 페이지) `Switch` 세트를 따른다.
  * 변형: Size(Medium · Small) → `size`, 기본은 시안 기본 변형 Medium. Checked(Off · On) · State(Default · Disabled)는 상태라 props 를 따로 만들지 않고(C-57),
  * 옆 `Checkbox` 처럼 네이티브 체크박스(`role="switch"`)의 `checked` · `defaultChecked` · `onChange` · `disabled` 를 그대로 받는다(C-58 · C-62).
  * 시안에 글자가 없어 이름은 쓰는 쪽이 준다 — `aria-label`, 또는 `id` 와 `<label htmlFor>` · `aria-labelledby`.
- * 토큰: 반경 `radius/full` · 손잡이 `color/bg` + `Shadow/Drop/Small`.
+ * 토큰: 반경 `radius/full` · 손잡이 `white` + `Shadow/Drop/Small`.
  * - Medium: 높이 `dimension/32` · 폭 52 · 손잡이 26 / Small: 높이 `dimension/24` · 폭 40 · 손잡이 `dimension/20`
- * - Off: `color/border-strong` / On: `color/control-on` / Disabled Off: `color/disabled-bg` / Disabled On: `color/disabled-fg`
+ * - Off: `gray/150` / On: `primary/500` / Disabled Off: `gray/50` / Disabled On: `gray/200`
  */
 import type { ComponentProps } from 'react';
 
@@ -40,7 +40,7 @@ export function Switch({ size = 'medium', className, ...props }: SwitchProps) {
         type="checkbox"
         role="switch"
         className={cn(
-          'peer appearance-none rounded-full bg-border-strong checked:bg-control-on focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text-strong disabled:bg-disabled-bg disabled:checked:bg-disabled-fg',
+          'peer appearance-none rounded-full bg-gray-150 checked:bg-primary-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900 disabled:bg-gray-50 disabled:checked:bg-gray-200',
           TRACK_SIZE_CLASS[size],
         )}
         {...props}
@@ -48,7 +48,7 @@ export function Switch({ size = 'medium', className, ...props }: SwitchProps) {
       <span
         aria-hidden="true"
         className={cn(
-          'pointer-events-none absolute inset-y-0 my-auto rounded-full bg-bg drop-shadow-small',
+          'pointer-events-none absolute inset-y-0 my-auto rounded-full bg-white drop-shadow-small',
           KNOB_SIZE_CLASS[size],
         )}
       />

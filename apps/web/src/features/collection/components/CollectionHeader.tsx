@@ -21,12 +21,12 @@ export function CollectionHeader() {
         <Link
           href={ROUTES.mypage}
           aria-label="마이페이지"
-          className="text-text-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text-strong"
+          className="text-gray-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900"
         >
           <UserIcon className="size-dimension-24" />
         </Link>
       </div>
-      <p className="px-20 typo-label-1-normal-regular text-text-alternative">
+      <p className="px-20 typo-label-1-normal-regular text-gray-500">
         오늘은 어떤 정보를 꺼내볼까요?
       </p>
     </header>

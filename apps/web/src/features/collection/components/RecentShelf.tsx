@@ -25,7 +25,7 @@ const SLOTS_PER_SHELF = 2;
 // ⚠️ C-56 예외: 진열대 / G안 한 줄 · 흘려쓰기 진열 칸 높이(176px)
 const SLOT_HEIGHT_CLASS = 'h-[176px] min-w-0 flex-1';
 
-const ITEM_SLOT_CLASS = `flex ${SLOT_HEIGHT_CLASS} flex-col gap-6 overflow-hidden rounded-12 bg-bg px-10 pt-10 shadow-normal-small`;
+const ITEM_SLOT_CLASS = `flex ${SLOT_HEIGHT_CLASS} flex-col gap-6 overflow-hidden rounded-12 bg-white px-10 pt-10 shadow-normal-small`;
 
 export function RecentShelf({ recent }: RecentShelfProps) {
   const titleId = useId();
@@ -42,12 +42,10 @@ export function RecentShelf({ recent }: RecentShelfProps) {
       className="flex flex-col gap-12 px-20 pt-32 pb-12"
     >
       <div className="flex items-center justify-between">
-        <h2 id={titleId} className="typo-heading-2-bold text-text-strong">
+        <h2 id={titleId} className="typo-heading-2-bold text-gray-900">
           최근 담아둔 정보
         </h2>
-        <span className="typo-label-2-regular text-text-alternative">
-          최근 담은 순
-        </span>
+        <span className="typo-label-2-regular text-gray-500">최근 담은 순</span>
       </div>
       {/* ⚠️ C-56 예외: 진열대 아래 여백(36px) · 간판과 선반 사이(21px) */}
       <div className="flex flex-col rounded-12 bg-gray-0 px-12 pb-[36px]">

@@ -101,7 +101,7 @@ export const SmallNegative: Story = {
   args: { size: 'small', variant: 'negative' },
 };
 
-/** 시안 State=Disabled — Primary · Action · Secondary 는 바탕이 `color/disabled-bg` 로 바뀐다 */
+/** 시안 State=Disabled — Primary · Action · Secondary 는 바탕이 `surface/disable/primary` 로 바뀐다 */
 export const PrimaryDisabled: Story = {
   args: { size: 'large', variant: 'primary', disabled: true },
 };
@@ -114,7 +114,7 @@ export const SecondaryDisabled: Story = {
   args: { size: 'large', variant: 'secondary', disabled: true },
 };
 
-/** 시안 State=Disabled — Outlined 는 테두리를 남기고 글자만 `color/disabled-fg` */
+/** 시안 State=Disabled — Outlined 는 테두리를 남기고 글자만 `foreground/disable/primary` */
 export const OutlinedDisabled: Story = {
   args: { size: 'large', variant: 'outlined', disabled: true },
 };
@@ -125,19 +125,4 @@ export const TextDisabled: Story = {
 
 export const NegativeDisabled: Story = {
   args: { size: 'large', variant: 'negative', disabled: true },
-};
-
-/**
- * On Brand — 브랜드색 바탕 위에서는 Primary 가 흰 바탕 · 오렌지 글자, 반경이 둥글어진다.
- * 바탕은 `bg-primary-500` — `data-tone` 을 건 요소 안에서는 `color/primary` 가 흰색으로 바뀐다
- */
-export const PrimaryOnBrand: Story = {
-  args: { size: 'large', variant: 'primary' },
-  decorators: [
-    (Story) => (
-      <div data-tone="on-brand" className="bg-primary-500 p-16">
-        <Story />
-      </div>
-    ),
-  ],
 };

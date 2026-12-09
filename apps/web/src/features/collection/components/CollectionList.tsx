@@ -38,10 +38,10 @@ export function CollectionList({ filter }: CollectionListProps) {
   return (
     <div className="px-20 pt-16 pb-24">
       {/* ⚠️ C-56 예외: 목록 요약 카드 높이(104px, 3300:47311 · 47335 · 47359). */}
-      <div className="relative mb-8 min-h-[104px] overflow-hidden rounded-12 bg-fill-pressed p-20">
-        <p className="typo-label-2-regular text-text-alternative">{summary}</p>
+      <div className="relative mb-8 min-h-[104px] overflow-hidden rounded-12 bg-gray-50 p-20">
+        <p className="typo-label-2-regular text-gray-500">{summary}</p>
         {count === null ? null : (
-          <p className="pt-2 typo-title-1-bold text-text-strong">{count}개</p>
+          <p className="pt-2 typo-title-1-bold text-gray-900">{count}개</p>
         )}
         {filter === 'BOOKMARKED' ? (
           // ⚠️ C-56 예외: 북마크 요약 일러스트 오른쪽 여백(28px · 0개는 38px, Figma 목록 · 0개 프레임).
@@ -73,17 +73,14 @@ export function CollectionList({ filter }: CollectionListProps) {
       ) : (
         <section aria-labelledby={titleId} className="pt-16">
           <div className="mb-4 flex items-center justify-between gap-12">
-            <h2
-              id={titleId}
-              className="typo-label-1-normal-bold text-text-strong"
-            >
+            <h2 id={titleId} className="typo-label-1-normal-bold text-gray-900">
               {count === null ? title : `${title} ${count}개`}
             </h2>
-            <span className="typo-label-2-regular text-text-alternative">
+            <span className="typo-label-2-regular text-gray-500">
               최근 담은 순
             </span>
           </div>
-          <ul className="divide-y divide-divider">
+          <ul className="divide-y divide-gray-100">
             {items.map((item) => (
               <li key={item.itemId}>
                 <CollectionItemCard item={item} now={now} />

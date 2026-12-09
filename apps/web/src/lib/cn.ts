@@ -11,14 +11,14 @@ const twMerge = extendTailwindMerge<'typo' | 'border-width-token'>({
   extend: {
     theme: {
       spacing: [(value: string) => /^\d+_\d+$/.test(value)],
-      // 원값(`rounded-12`)과 컴포넌트 반경(`rounded-icon-button-radius-small` · `rounded-chat-input-send-radius`)
-      radius: [(value: string) => /^\d+$|(^|-)radius(-|$)/.test(value)],
+      // 반경 원값(`rounded-12`) — 컴포넌트 반경 토큰은 1팀 파일에서 없어졌다
+      radius: [(value: string) => /^\d+$/.test(value)],
       shadow: [(value: string) => /^(normal|spread)-/.test(value)],
       'drop-shadow': ['xsmall', 'small', 'medium', 'large', 'xlarge'],
     },
     classGroups: {
       typo: [{ typo: [(value: string) => value.length > 0] }],
-      // 테두리 두께 토큰(`border-width-field-border`) — 알리지 않으면 테두리 색으로 읽혀 `border-border` 에 지워진다
+      // 테두리 두께 토큰(`border-width-field-border`) — 알리지 않으면 테두리 색으로 읽혀 색 클래스(`border-gray-150`)에 지워진다
       'border-width-token': [
         { 'border-width': [(value: string) => value.length > 0] },
       ],
