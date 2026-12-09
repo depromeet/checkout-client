@@ -7,7 +7,7 @@
 // 남은 저장 횟수의 강조 · 끄기 경계(4 → 3, 1 → 0)를 어긋나게 잡는 것,
 // 메모 글자 수를 서버와 다르게 세거나 [링크 담기]를 켜 둘 때 켜는 것,
 // 글이 섞인 링크를 잘못된 링크로 막거나 http(s) 가 없는 글을 통과시키는 것, 2,048자 경계를 어긋나게 잡는 것,
-// [다시 정리]를 보내는 동안 실패 안내를 남기는 것,
+// 저장 직후 빠른 확인(10초 · 1초)의 경계를 어긋나게 잡는 것, [다시 정리]를 보내는 동안 실패 안내를 남기는 것,
 // 상태 확인이 준 탭 개수를 첫 쪽이 아닌 곳에 넣거나 이어 받은 쪽(개수 없음)에서 읽는 것
 import { describe, expect, it } from 'vitest';
 
@@ -27,6 +27,9 @@ import {
   memoLength,
   msUntilReset,
   pollingItemIds,
+  STATUS_POLL_INTERVAL_MS,
+  statusPollInterval,
+  FAST_STATUS_POLL_INTERVAL_MS,
   prependToPages,
   removeFromPages,
   replaceInPages,
@@ -83,6 +86,23 @@ describe('toSaveErrorKind', () => {
     expect(toSaveErrorKind(httpError(null))).toBe('unknown');
     expect(toSaveErrorKind(httpError('SOMETHING_NEW'))).toBe('unknown');
     expect(toSaveErrorKind(new Error('끊김'))).toBe('unknown');
+  });
+});
+
+describe('statusPollInterval', () => {
+  const SAVED_AT = Date.parse('2026-12-12T03:00:00Z');
+
+  it('저장한 뒤 10초 안은 1초마다, 그 뒤는 5초마다 확인한다', () => {
+    expect(statusPollInterval(SAVED_AT, SAVED_AT + 9_999)).toBe(
+      FAST_STATUS_POLL_INTERVAL_MS,
+    );
+    expect(statusPollInterval(SAVED_AT, SAVED_AT + 10_000)).toBe(
+      STATUS_POLL_INTERVAL_MS,
+    );
+  });
+
+  it('저장한 적이 없으면 5초마다 확인한다', () => {
+    expect(statusPollInterval(null, SAVED_AT)).toBe(STATUS_POLL_INTERVAL_MS);
   });
 });
 

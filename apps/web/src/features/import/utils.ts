@@ -32,6 +32,20 @@ export function toSaveErrorKind(error: unknown): SaveErrorKind {
   return SAVE_ERROR_BY_CODE.get(error.code) ?? 'unknown';
 }
 
+/** 가져오기 탭을 보는 동안 확인할 카드를 확인하는 간격 (IMPORT-03) */
+export const STATUS_POLL_INTERVAL_MS = 5_000;
+/** 링크를 저장한 직후의 확인 간격 — 방금 담은 카드의 정리 시작을 빨리 보인다 (서버 파트 확인) */
+export const FAST_STATUS_POLL_INTERVAL_MS = 1_000;
+/** 저장한 뒤 빠르게 확인하는 시간 */
+export const FAST_STATUS_POLL_WINDOW_MS = 10_000;
+
+/** 지금 확인 간격 — 마지막 저장(`lastSavedAt`)에서 10초 안이면 1초, 아니면 5초 */
+export function statusPollInterval(lastSavedAt: number | null, now: number) {
+  return lastSavedAt !== null && now - lastSavedAt < FAST_STATUS_POLL_WINDOW_MS
+    ? FAST_STATUS_POLL_INTERVAL_MS
+    : STATUS_POLL_INTERVAL_MS;
+}
+
 /** I-5 가 한 번에 받는 ID 수 (1~50) */
 export const STATUS_IDS_MAX = 50;
 

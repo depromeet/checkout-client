@@ -33,6 +33,7 @@ import {
   removeFromPages,
   replaceInPages,
   statusChanges,
+  statusPollInterval,
   toSaveErrorKind,
   withCounts,
 } from '@/features/import/utils';
@@ -41,10 +42,7 @@ import { useSingleFlightMutation } from '@/lib/query/useSingleFlightMutation';
 // 가져오기 조회 팩토리 · 뮤테이션 훅 — 서버 호출은 import-api.ts, 판단 · 캐시 바꾸기 계산은 utils.ts 에 있다.
 // 여기는 쿼리 키, 다시 부르는 간격, 받은 값을 목록 · 한도 캐시에 넣는 일만 한다.
 // 조회는 화면이 바로 부른다 — 목록은 `useSuspenseInfiniteQuery(importQueries.items(filter))`, 한도는 `useSuspenseQuery(importQueries.limits())`,
-// 정리 상태 확인은 `useQuery(importQueries.status(ids))` + `useApplyImportStatus(onCompleted)` (C-23 · C-26 · C-17 예외)
-
-/** 가져오기 탭을 보는 동안 정리 전 · 정리 중 카드를 확인하는 간격 (IMPORT-03) */
-export const STATUS_POLL_INTERVAL_MS = 5_000;
+// 정리 상태 확인은 `useQuery(importQueries.status(ids, lastSavedAt))` + `useApplyImportStatus(onCompleted)` (C-23 · C-26 · C-17 예외)
 
 const IMPORT_FILTERS: readonly ImportFilter[] = ['ALL', 'UNCLASSIFIED'];
 
@@ -54,8 +52,8 @@ const FIRST_PAGE: ImportPageParam = null;
 
 /**
  * 확인할 ID 가 바뀌어 새로 생긴 상태 확인 쿼리가 처음 갖는 값. 빈 결과라 받은 것이 없다.
- * 이 값을 "방금 받은 것"으로 두어(`initialDataUpdatedAt` · `staleTime`) 새 쿼리가 바로 부르지 않고 5초 뒤에 처음 부른다.
- * 서버 명세 I-5 웹 흐름 "5초는 앞 응답을 받은 때부터 센다" — ID 는 응답을 받거나 목록이 바뀐 바로 뒤에 바뀐다
+ * 이 값을 "방금 받은 것"으로 두어(`initialDataUpdatedAt` · `staleTime`) 새 쿼리가 바로 부르지 않고 확인 간격(`statusPollInterval`) 뒤에 처음 부른다 —
+ * 저장 직후에는 1초, 그 밖에는 5초. 서버 명세 I-5 웹 흐름 "간격은 앞 응답을 받은 때부터 센다" — ID 는 응답을 받거나 목록이 바뀐 바로 뒤에 바뀐다
  */
 const NOTHING_CHECKED: ImportStatus = {
   items: [],
@@ -88,13 +86,15 @@ export const importQueries = {
           : msUntilReset(query.state.data.save.resetAt, Date.now()),
     }),
   /**
-   * I-5 정리 상태 확인. 정리 전 · 정리 중 카드의 ID(`pollingItemIds`)를 넘기면 5초마다 확인한다.
+   * I-5 정리 상태 확인. 확인할 카드의 ID(`pollingItemIds`)를 넘기면 5초마다 확인한다.
+   * 링크를 저장한 뒤 10초 동안은 1초마다 확인한다 — 방금 담은 카드의 정리 시작을 빨리 보인다(서버 파트 확인).
+   * `lastSavedAt` 은 마지막으로 링크를 저장한 시각, 없으면 null. 간격은 부를 때마다 지금 시각으로 다시 정해 10초가 지나면 저절로 5초가 된다
    * 확인할 카드가 없으면 빈 배열 — 키에 ID 없이 조회를 끈다(C-23).
    * 화면을 떠나면 쿼리가 꺼지면서 확인도 멈춘다. 돌아오면 다시 시작한다 (스펙 I-5, PRD 4-1 제약).
    * ID 가 바뀌면 키가 바뀌어 앞 쿼리의 보내는 중인 요청은 취소된다 — 한 번에 하나만 보낸다.
    * 받은 카드를 목록에 넣고 정리 완료를 알리는 일은 `useApplyImportStatus` 가 한다 — queryFn 은 값만 돌려준다
    */
-  status: (itemIds: readonly number[]) =>
+  status: (itemIds: readonly number[], lastSavedAt: number | null) =>
     queryOptions({
       queryKey:
         itemIds.length === 0
@@ -106,10 +106,10 @@ export const importQueries = {
           : ({ signal }) => getImportStatus(itemIds, signal),
       initialData: NOTHING_CHECKED,
       initialDataUpdatedAt: () => Date.now(),
-      staleTime: STATUS_POLL_INTERVAL_MS,
-      refetchInterval: STATUS_POLL_INTERVAL_MS,
-      // 실패해도 5초 뒤 다음 확인이 이어진다 — 앱 기본 재시도까지 받으면 실패 직후 1 · 2초 간격으로 더 부른다.
-      // 스펙 I-5 웹 흐름 "5초는 앞 응답(실패 포함)을 받은 때부터 센다"
+      staleTime: () => statusPollInterval(lastSavedAt, Date.now()),
+      refetchInterval: () => statusPollInterval(lastSavedAt, Date.now()),
+      // 실패해도 다음 간격 뒤 확인이 이어진다 — 앱 기본 재시도까지 받으면 실패 직후 1 · 2초 간격으로 더 부른다.
+      // 스펙 I-5 웹 흐름 "간격은 앞 응답(실패 포함)을 받은 때부터 센다"
       retry: false,
       gcTime: 0,
     }),
@@ -204,7 +204,7 @@ function applyStatus(queryClient: QueryClient, status: ImportStatus) {
 
 /**
  * 정리 상태 확인(I-5) 응답을 받을 때마다 목록 캐시에 넣고, 이번에 정리가 끝난 카드가 있으면 `onCompleted` 를 그 ID 로 부른다 —
- * 화면이 정리 완료 토스트를 띄운다. 화면이 `useQuery(importQueries.status(ids))` 옆에서 부른다.
+ * 화면이 정리 완료 토스트를 띄운다. 화면이 `useQuery(importQueries.status(ids, lastSavedAt))` 옆에서 부른다.
  *
  * 쿼리 캐시의 받음 알림을 구독한다(C-18) — 처음 그릴 때 · 다시 들어올 때 · StrictMode 에서는 돌지 않고 새 응답마다 한 번 돈다.
  * `onCompleted` 는 구독 콜백 안에서 불려 토스트 state 를 바꿔도 된다(효과 본문이 아니다).
@@ -235,8 +235,11 @@ export function useApplyImportStatus(onCompleted: (itemIds: number[]) => void) {
 
 // ── 변경 ─────────────────────────────────────────────
 
-/** 뮤테이션 키 — 진행 중인 같은 요청을 찾아 연타를 거른다 (useSingleFlightMutation) */
-const importMutationKeys = {
+/**
+ * 뮤테이션 키 — 진행 중인 같은 요청을 찾아 연타를 거른다 (useSingleFlightMutation).
+ * 상태 확인 간격을 정할 때 마지막 저장 시각도 이 키로 뮤테이션 캐시에서 찾는다(C-27)
+ */
+export const importMutationKeys = {
   save: ['import', 'save'] as const,
   retry: ['import', 'retry'] as const,
 };
