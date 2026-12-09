@@ -255,6 +255,7 @@ export function ChatScreen() {
           <ChatWelcome
             hasSavedItems={latest.hasSavedItems}
             onFirstLinkSaved={() => setIsFirstLinkSaved(true)}
+            onConsentRequired={() => setConsentDialog('required')}
           />
         }
       />

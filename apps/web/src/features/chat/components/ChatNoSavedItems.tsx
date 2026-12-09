@@ -18,9 +18,14 @@ const [TITLE_FIRST, TITLE_SECOND] = CHAT_COPY.noSavedItemsTitle;
 interface ChatNoSavedItemsProps {
   /** 시트에서 새로 담았을 때 — 화면이 토스트로 알린다 */
   onFirstLinkSaved: () => void;
+  /** 동의를 철회한 동안 시트의 [링크 담기]를 눌렀을 때 — 화면이 안내 창을 띄운다 (COMMON-03) */
+  onConsentRequired: () => void;
 }
 
-export function ChatNoSavedItems({ onFirstLinkSaved }: ChatNoSavedItemsProps) {
+export function ChatNoSavedItems({
+  onFirstLinkSaved,
+  onConsentRequired,
+}: ChatNoSavedItemsProps) {
   const [isSheetOpen, setIsSheetOpen] = useState(false);
 
   return (
@@ -49,6 +54,7 @@ export function ChatNoSavedItems({ onFirstLinkSaved }: ChatNoSavedItemsProps) {
         open={isSheetOpen}
         onOpenChange={setIsSheetOpen}
         onSaved={onFirstLinkSaved}
+        onConsentRequired={onConsentRequired}
       />
     </div>
   );

@@ -5,6 +5,7 @@
  * 손잡이 · 제목 "새로운 링크 담기" 와 '남은 횟수' · 입력 묶음 · [링크 담기]. 입력 · 저장 흐름은 가져오기 담기 영역과 같은 `SaveLinkForm`.
  * 시안대로 닫기 버튼 없이 제목 줄 오른쪽에 '남은 횟수'를 둔다. 닫기는 시트 바깥(딤) 누르기 · Esc (12/10 팀 결정).
  * 제목 줄은 공용 시트 헤더(제목 + 닫기)가 아니라 시안 헤더 자리(높이 56 · 좌우 20)에 직접 그린다.
+ * 동의를 철회한 동안 [링크 담기]를 누르면 저장하지 않고 채팅 화면의 안내 창을 시트 위에 띄운다 — 다른 막은 버튼과 같다 (PRD COMMON-03).
  * 새로 담으면 시트를 닫고 쓰는 쪽에 알린다(인사 화면 위 토스트 — 시안 3425:8963). 담기 실패는 시트가 모달이라 시트 안 위에 토스트로 알린다.
  */
 import { useEffect, useState } from 'react';
@@ -23,12 +24,15 @@ interface ChatFirstLinkSheetProps {
   onOpenChange: (open: boolean) => void;
   /** 새로 담았을 때 — 시트는 이 컴포넌트가 닫는다 */
   onSaved: () => void;
+  /** 동의를 철회한 동안 [링크 담기]를 눌렀을 때 — 안내 창은 채팅 화면이 시트 위에 띄운다 (COMMON-03) */
+  onConsentRequired: () => void;
 }
 
 export function ChatFirstLinkSheet({
   open,
   onOpenChange,
   onSaved,
+  onConsentRequired,
 }: ChatFirstLinkSheetProps) {
   const [saveFailed, setSaveFailed] = useState(false);
 
@@ -67,6 +71,7 @@ export function ChatFirstLinkSheet({
         <SaveLinkForm
           onSaved={handleSaved}
           onSaveFailed={() => setSaveFailed(true)}
+          onConsentRequired={onConsentRequired}
         />
       </div>
     </BottomSheet>

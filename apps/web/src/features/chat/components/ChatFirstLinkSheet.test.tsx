@@ -1,5 +1,6 @@
 // 잡으려는 실패: 새로 담았는데 시트가 남거나 화면에 알리지 않는 것, 이미 담은 링크를 새로 담은 것처럼 알리는 것,
-// 담기에 실패했는데 모달 시트 뒤에 가려 아무 안내가 없는 것, 시안에 없는 닫기 버튼이 붙거나 바깥을 눌러도 닫히지 않는 것
+// 담기에 실패했는데 모달 시트 뒤에 가려 아무 안내가 없는 것, 시안에 없는 닫기 버튼이 붙거나 바깥을 눌러도 닫히지 않는 것,
+// 동의를 철회한 동안 [링크 담기]가 저장 API 를 부르는 것
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -9,6 +10,8 @@ import { ChatFirstLinkSheet } from '@/features/chat/components/ChatFirstLinkShee
 import { getImportLimitsSchema } from '@/features/import/api/get-import-limits.schema';
 import { saveItemSchema } from '@/features/import/api/save-item.schema';
 import { importQueries } from '@/features/import/import-queries';
+import { myInfoSchema } from '@/features/member/api/get-my-info.schema';
+import { memberQueries } from '@/features/member/member-queries';
 
 const RESET_AT = '2026-12-13T00:00:00+09:00';
 
@@ -43,6 +46,17 @@ type SaveOutcome =
   | { kind: 'success'; result: ReturnType<typeof saved> }
   | { kind: 'error'; error: Error };
 let outcome: SaveOutcome = { kind: 'success', result: saved(false) };
+const mutate = vi.fn();
+
+const ME = myInfoSchema.parse({
+  memberId: 1,
+  nickname: '현영',
+  loginProvider: 'KAKAO',
+  email: null,
+  joinedAt: '2026-11-20T01:00:00Z',
+  termsAgreementRequired: false,
+  aiTransferAgreed: true,
+});
 
 vi.mock('@/features/import/import-queries', async (importOriginal) => {
   const actual =
@@ -52,15 +66,16 @@ vi.mock('@/features/import/import-queries', async (importOriginal) => {
     useSaveItem: () => ({
       isPending: false,
       mutate: (
-        _input: unknown,
+        input: unknown,
         options: {
           onSuccess: (result: unknown) => void;
           onError: (error: Error) => void;
         },
-      ) =>
-        outcome.kind === 'success'
-          ? options.onSuccess(outcome.result)
-          : options.onError(outcome.error),
+      ) => {
+        mutate(input);
+        if (outcome.kind === 'success') options.onSuccess(outcome.result);
+        else options.onError(outcome.error);
+      },
     }),
   };
 });
@@ -76,21 +91,29 @@ beforeEach(() => {
     this.open = false;
   });
   outcome = { kind: 'success', result: saved(false) };
+  mutate.mockClear();
 });
 
-function renderSheet() {
+function renderSheet(me = ME) {
   const onOpenChange = vi.fn();
   const onSaved = vi.fn();
+  const onConsentRequired = vi.fn();
   const queryClient = new QueryClient({
     defaultOptions: { queries: { staleTime: Infinity, retry: false } },
   });
   queryClient.setQueryData(importQueries.limits().queryKey, limits);
+  queryClient.setQueryData(memberQueries.me().queryKey, me);
   render(
     <QueryClientProvider client={queryClient}>
-      <ChatFirstLinkSheet open onOpenChange={onOpenChange} onSaved={onSaved} />
+      <ChatFirstLinkSheet
+        open
+        onOpenChange={onOpenChange}
+        onSaved={onSaved}
+        onConsentRequired={onConsentRequired}
+      />
     </QueryClientProvider>,
   );
-  return { onOpenChange, onSaved };
+  return { onOpenChange, onSaved, onConsentRequired };
 }
 
 function save() {
@@ -149,5 +172,16 @@ describe('ChatFirstLinkSheet', () => {
     );
     fireEvent.click(sheet, { clientX: 100, clientY: 100 });
     expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it('동의를 철회한 동안 [링크 담기]를 누르면 저장하지 않고 안내 창을 부른다', () => {
+    const { onConsentRequired, onSaved } = renderSheet({
+      ...ME,
+      aiTransferAgreed: false,
+    });
+    save();
+    expect(mutate).not.toHaveBeenCalled();
+    expect(onConsentRequired).toHaveBeenCalled();
+    expect(onSaved).not.toHaveBeenCalled();
   });
 });
