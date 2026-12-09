@@ -85,7 +85,7 @@ describe('ConsentSettings', () => {
     ).toBeInTheDocument();
   });
 
-  it('철회 창의 점 목록이 창 설명으로 읽힌다', async () => {
+  it('철회 창의 설명 줄이 창 설명으로 읽힌다', async () => {
     renderSettings();
 
     await userEvent.click(

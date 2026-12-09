@@ -1,7 +1,8 @@
 /**
- * 카카오 로그인 버튼 — 시안 COMMON-01(`2352:8408`)의 `Button/Button`(Solid · Primary · Large)에 바탕만 카카오 노랑으로 덮은 것.
+ * 카카오 로그인 버튼 — 시안 로그인 화면(`3015:120202`)의 `Social Login / Property 1=Kakao`.
  * 이 화면에서만 쓰는 브랜드 버튼이고 인증 라우트로 가는 링크(`<a>`)라 공용 `Button`(`<button>` 만, 노랑 변형 없음)을 쓰지 않는다.
- * 크기는 공용 `Button` Large 와 같다(높이 48 · 모서리 14 · 좌우 20), 글자는 시안대로 Medium.
+ * 크기는 시안대로 높이 56 · 모서리 12 · 좌우 40 · 칸 사이 8, 글자는 Body 1 Normal/Bold · gray/900.
+ * 시안의 말풍선 아이콘(16×16)은 아이콘 컴포넌트가 아직 없어 넣지 않았다 — 아이콘이 생기면 글자 앞에 둔다.
  */
 import type { ComponentProps } from 'react';
 
@@ -28,8 +29,8 @@ export function KakaoLoginButton({
     <a
       href={href}
       className={cn(
-        // ⚠️ C-56 예외: 시안 바탕 #fae64d · 글자 #1d1b13 · 모서리 14 는 토큰 파일에 없어 시안 값 그대로 쓴다 — 토큰이 생기면 바꾼다
-        'inline-flex h-dimension-48 items-center justify-center rounded-[14px] bg-[#fae64d] px-20 typo-body-2-normal-medium text-[#1d1b13] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900',
+        // ⚠️ C-56 예외: 시안 바탕 #fee500(카카오 브랜드 노랑)은 변수가 붙어 있지 않고 토큰 파일에도 없어 시안 값 그대로 쓴다 — 토큰이 생기면 바꾼다
+        'inline-flex h-dimension-56 items-center justify-center gap-8 rounded-12 bg-[#fee500] px-40 typo-body-1-normal-bold text-gray-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900',
         className,
       )}
       onClick={clearAccessToken}

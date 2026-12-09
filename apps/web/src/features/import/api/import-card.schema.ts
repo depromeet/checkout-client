@@ -1,19 +1,11 @@
 import { z } from 'zod';
 
-// 가져오기 API(I-1 ~ I-5)가 같이 쓰는 조각 — 서버 `ImportDtos.kt` 의 `ImportCardResponse` · `ItemDailyLimitResponse`
+import { failReasonSchema, platformSchema } from '@/lib/api/item.schema';
 
-/** 플랫폼 종류. 화면에 보이는 이름은 `platformName` 이다 */
-export const platformSchema = z.enum(['YOUTUBE', 'BLOG', 'NOTION', 'OTHER']);
+// 가져오기 API(I-1 ~ I-5)가 같이 쓰는 조각 — 서버 `ImportDtos.kt` 의 `ImportCardResponse` · `ItemDailyLimitResponse`
 
 /** 상태 칩. `PENDING` 정리 전, `PROCESSING` 정리 중(재분류 중 포함), `FAILED` 정리 실패 */
 export const importChipSchema = z.enum(['PENDING', 'PROCESSING', 'FAILED']);
-
-/** 정리 실패 원인. `TEMPORARY` 일시적 오류, `ACCESS_DENIED` 원문 접근 제한, `DAILY_LIMIT` 하루 정리 한도 초과 */
-export const failReasonSchema = z.enum([
-  'TEMPORARY',
-  'ACCESS_DENIED',
-  'DAILY_LIMIT',
-]);
 
 /** 정리 상태 카드 */
 export const importCardSchema = z.object({
@@ -50,8 +42,6 @@ export const itemDailyLimitSchema = z.object({
   resetAt: z.iso.datetime({ offset: true }),
 });
 
-export type Platform = z.infer<typeof platformSchema>;
 export type ImportChip = z.infer<typeof importChipSchema>;
-export type FailReason = z.infer<typeof failReasonSchema>;
 export type ImportCard = z.infer<typeof importCardSchema>;
 export type ItemDailyLimit = z.infer<typeof itemDailyLimitSchema>;
