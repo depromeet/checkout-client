@@ -23,7 +23,7 @@ export function CollectionItemReclassify({
       role="status"
       className="mt-16 flex flex-col gap-12 rounded-12 bg-gray-50 px-16 py-12"
     >
-      <p className="flex flex-col text-gray-600">
+      <p className="flex flex-col gap-4 text-gray-600">
         <span className="typo-label-2-bold">{title}</span>
         {description === undefined ? null : (
           <span className="typo-label-2-regular">{description}</span>
