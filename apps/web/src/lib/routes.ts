@@ -20,3 +20,15 @@ export const ROUTES = {
   privacyPolicy: '/privacy-policy',
   aiConsent: '/ai-consent',
 } as const;
+
+/** 저장물 상세에 들어온 화면 — 상세 주소의 `from` 값. 돌아갈 곳 · 조회 기록 값은 `features/collection/utils.ts` */
+export type CollectionItemSource =
+  'dashboard' | 'all' | 'unconfirmed' | 'bookmarked' | 'import';
+
+export function collectionItemRoute(
+  itemId: number,
+  source?: CollectionItemSource,
+) {
+  const path = `${ROUTES.collection}/items/${itemId}`;
+  return source === undefined ? path : `${path}?from=${source}`;
+}

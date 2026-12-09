@@ -2,8 +2,13 @@ import type { InfiniteData } from '@tanstack/react-query';
 
 import type { ItemCard } from '@/features/collection/api/collection-item.schema';
 import type { ItemSummary } from '@/features/collection/api/get-item-summary.schema';
-import type { ItemDetail } from '@/features/collection/api/get-item.schema';
+import type {
+  FailReason,
+  ItemDetail,
+} from '@/features/collection/api/get-item.schema';
 import type { ItemPage } from '@/features/collection/api/get-items.schema';
+import type { ViewEntryPath } from '@/features/collection/api/view-item.schema';
+import { type CollectionItemSource, ROUTES } from '@/lib/routes';
 import { isSafeUrl } from '@/lib/safe-url';
 
 /**
@@ -15,7 +20,9 @@ export type ItemListData = InfiniteData<ItemPage>;
 // ── 캐시 고치기 ───────────────────────────────────────
 
 /** 카드와 상세가 같이 가진 값 중 저장으로 바뀌는 것 */
-export type ItemPatch = Partial<Pick<ItemCard, 'bookmarked' | 'memo'>>;
+export type ItemPatch = Partial<
+  Pick<ItemCard, 'bookmarked' | 'confirmed' | 'memo'>
+>;
 
 function patchCards<T extends ItemCard>(
   cards: T[],
@@ -67,6 +74,22 @@ export function removeListItem(
       items: page.items.filter((card) => card.itemId !== itemId),
     })),
   };
+}
+
+/** 항목을 본 목록의 개수만 바로 맞춘다. 아직 받지 않은 쪽은 서버 조회로 맞춘다. */
+export function removeListItemAndCount(data: ItemListData, itemId: number) {
+  const hasItem = data.pages.some((page) =>
+    page.items.some((item) => item.itemId === itemId),
+  );
+  return hasItem ? shiftListCount(removeListItem(data, itemId), -1) : data;
+}
+
+/** 상세 와이어프레임의 저장 날짜. */
+export function formatSavedDate(isoDateTime: string) {
+  const date = new Date(isoDateTime);
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${date.getFullYear()}.${month}.${day}`;
 }
 
 /**
@@ -332,3 +355,156 @@ export function savedAgoLabel(savedAt: string, now: Date) {
   if (months >= 1) return `${months}개월 전 저장`;
   return `${Math.floor(days / DAYS_PER_WEEK)}주 전 저장`;
 }
+
+// ── 상세 정리 상태 안내 ───────────────────────────────────────
+
+const FAILURE_DESCRIPTION: Record<FailReason, string> = {
+  TEMPORARY:
+    '일시적인 오류로 정보를 가져오지 못했어요. 저장한 링크와 메모는 그대로 남아 있어요',
+  ACCESS_DENIED: '공개되지 않은 페이지의 정보는 가져올 수 없어요',
+  DAILY_LIMIT: '오늘의 정리 한도를 초과했어요',
+};
+
+const PROCESS_LABEL: Record<ItemDetail['processStatus'], string | null> = {
+  PENDING: '정리 전',
+  PROCESSING: '정리 중',
+  FAILED: '정리 실패',
+  DONE: null,
+};
+
+/** 상세 정리 상태 칸의 굵은 상태 이름과 실패 안내. 없으면 null */
+export interface ProcessNotice {
+  process: string | null;
+  failDescription: string | null;
+}
+
+/**
+ * 상세의 정리 상태 안내 (PRD 4-1 화면 상태 · 정리 실패 표).
+ * 정리 실패여도 카테고리가 있으면(메모로 분류됐거나 직접 골라 컬렉션에 들어감) 실패 안내 대신
+ * "원문 정보를 가져오지 못했어요. …" 하나만 보인다 (PRD 4-1 '정리 실패 · 카테고리 있음' 12/8 확정, spec S-3)
+ */
+export function processNotice(item: ItemDetail): ProcessNotice {
+  if (item.processStatus === 'FAILED' && item.category !== null) {
+    return {
+      process: null,
+      failDescription:
+        '원문 정보를 가져오지 못했어요. 링크와 추가된 정보는 그대로 볼 수 있어요.',
+    };
+  }
+  return {
+    process: PROCESS_LABEL[item.processStatus],
+    failDescription:
+      item.failReason === null ? null : FAILURE_DESCRIPTION[item.failReason],
+  };
+}
+
+// ── 상세 재분류 안내 ───────────────────────────────────────
+
+/** 재분류 칸의 버튼 — `loading` 분류 중(비활성), `disabled` 누를 수 없는 [다시 분류하기] */
+export type ReclassifyButton = 'loading' | 'disabled';
+
+export interface ReclassifyNotice {
+  /** 첫 줄은 굵게, 둘째 줄은 이유 · 다음 할 일 */
+  lines: [string] | [string, string];
+  button: ReclassifyButton | null;
+}
+
+const RECLASSIFY_INTRO = '메모를 바탕으로 카테고리를 분류할 수 있어요.';
+
+/**
+ * 상세의 재분류 칸 (시안 "재분류 진행 중" · "재분류 결과 · 카테고리 못 찾음" · "재분류 · 하루 5회 소진", spec S-3 `reclassify` 표).
+ * 문구는 시안과 PRD 4-1 화면 상태를 따른다. 누를 수 있는 [다시 분류하기](`AVAILABLE`)는 재분류 요청(S-9)과 함께 붙여, 지금은 안내만 보인다.
+ * 보여 줄 것이 없으면(`HIDDEN` 이고 분류 결과도 없음) null
+ */
+export function reclassifyNotice(item: ItemDetail): ReclassifyNotice | null {
+  if (item.reclassify === 'IN_PROGRESS') {
+    // 정리 실패 저장물은 메모 자동 분류 중이고 버튼이 없다 (spec S-3)
+    return item.processStatus === 'FAILED'
+      ? { lines: ['메모를 바탕으로 카테고리를 분류하고 있어요.'], button: null }
+      : { lines: [RECLASSIFY_INTRO], button: 'loading' };
+  }
+  const button =
+    item.reclassify === 'HIDDEN' ? null : RECLASSIFY_BUTTON[item.reclassify];
+  if (item.reclassify === 'LIMIT_REACHED') {
+    return {
+      lines: [
+        '오늘 다시 분류할 수 있는 횟수를 모두 사용했어요.',
+        '내일 다시 시도할 수 있어요.',
+      ],
+      button,
+    };
+  }
+  // 오류(기타로 둠) · 못 찾음(재료 없이 미분류) 모두 같은 안내 (PRD 4-1 '자동 분류 오류' 12/8 확정, spec S-3)
+  if (item.reclassifyResult !== null) {
+    return {
+      lines: ['자동으로 분류하지 못했어요.', '카테고리를 직접 선택해 주세요.'],
+      button,
+    };
+  }
+  if (item.reclassify === 'HIDDEN') return null;
+  return { lines: [RECLASSIFY_LINE[item.reclassify]], button };
+}
+
+type ReclassifyShownState = Exclude<
+  ItemDetail['reclassify'],
+  'HIDDEN' | 'IN_PROGRESS'
+>;
+
+const RECLASSIFY_BUTTON: Record<ReclassifyShownState, ReclassifyButton | null> =
+  {
+    NOT_READY: 'disabled',
+    MEMO_NOT_CHANGED: 'disabled',
+    LIMIT_REACHED: 'disabled',
+    AVAILABLE: null,
+  };
+
+const RECLASSIFY_LINE: Record<
+  Exclude<ReclassifyShownState, 'LIMIT_REACHED'>,
+  string
+> = {
+  // PRD 4-1 문구 그대로 — 마침표 없음
+  NOT_READY: '정리가 완료된 후 다시 분류할 수 있어요',
+  MEMO_NOT_CHANGED: '메모를 수정하면 다시 분류할 수 있어요.',
+  AVAILABLE: RECLASSIFY_INTRO,
+};
+
+// ── 상세 진입 ─────────────────────────────────────────
+
+/** 상세 주소의 저장물 번호. 앞에 0 없는 양의 정수만 받고, 아니면 null(없는 화면) */
+export function parseItemId(segment: string) {
+  if (!/^[1-9]\d*$/.test(segment)) return null;
+  const itemId = Number(segment);
+  return Number.isSafeInteger(itemId) ? itemId : null;
+}
+
+/** 들어온 화면마다 돌아갈 곳과 S-11 조회 기록 값 */
+const COLLECTION_ITEM_NAVIGATION = {
+  dashboard: { backHref: ROUTES.collection, entryPath: 'DASHBOARD' },
+  all: { backHref: ROUTES.collectionAll, entryPath: 'COLLECTION' },
+  unconfirmed: {
+    backHref: ROUTES.collectionUnconfirmed,
+    entryPath: 'COLLECTION',
+  },
+  bookmarked: {
+    backHref: ROUTES.collectionBookmarked,
+    entryPath: 'COLLECTION',
+  },
+  import: { backHref: ROUTES.import, entryPath: 'IMPORT_DETAIL' },
+} as const satisfies Record<
+  CollectionItemSource,
+  { backHref: string; entryPath: ViewEntryPath }
+>;
+
+/** 주소의 진입 값은 등록된 화면으로만 돌아갈 수 있게 확인한다 */
+export function collectionItemNavigation(
+  source: string | string[] | undefined,
+) {
+  const match = Object.entries(COLLECTION_ITEM_NAVIGATION).find(
+    ([key]) => key === source,
+  );
+  return match === undefined ? COLLECTION_ITEM_NAVIGATION.all : match[1];
+}
+
+export type CollectionItemNavigation = ReturnType<
+  typeof collectionItemNavigation
+>;

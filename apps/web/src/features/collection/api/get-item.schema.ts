@@ -34,11 +34,12 @@ export const reclassifyStateSchema = z.enum([
   'HIDDEN',
   'NOT_READY',
   'IN_PROGRESS',
+  'MEMO_NOT_CHANGED',
   'LIMIT_REACHED',
   'AVAILABLE',
 ]);
 
-/** 마지막 재분류 결과 — NOT_FOUND 못 찾음, ERROR 분류 중 오류 (PRD 4-1 화면 상태) */
+/** 마지막 자동 분류 결과 — NOT_FOUND 재료가 없어 미분류로 끝남, ERROR 오류로 끝나 기타로 둠 (spec S-3, PRD 4-1 화면 상태) */
 export const reclassifyResultSchema = z.enum(['NOT_FOUND', 'ERROR']);
 
 // S-3 `GET /api/v1/items/{itemId}` — 저장물 상세. 정리 상태와 관계없이 준다. 조회 기록은 남기지 않는다(S-11)
@@ -61,7 +62,7 @@ export const getItemSchema = z.object({
   /** 정리 실패가 아니면 null */
   failReason: failReasonSchema.nullable(),
   retry: retryStateSchema,
-  /** 참이면 "링크만 저장된 자료예요". 정리 실패 저장물은 거짓이다 */
+  /** 참이면 "링크만 담아둔 정보예요." 안내. 정리 실패 저장물은 거짓이다 */
   linkOnly: z.boolean(),
   reclassify: reclassifyStateSchema,
   /** 카테고리가 있거나(찾았거나 직접 고름) · 재분류 중이거나 · 재분류한 적이 없으면 null */

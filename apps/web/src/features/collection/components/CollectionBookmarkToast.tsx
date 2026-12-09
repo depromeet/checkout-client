@@ -5,7 +5,10 @@ import { useEffect, useState } from 'react';
 import { matchMutation, useQueryClient } from '@tanstack/react-query';
 
 import { Toast } from '@/components/toast/Toast';
-import { COLLECTION_BOOKMARK_MUTATION_KEY } from '@/features/collection/collection-queries';
+import {
+  COLLECTION_BOOKMARK_MUTATION_KEY,
+  bookmarkMutationKey,
+} from '@/features/collection/collection-queries';
 
 const TOAST_DURATION_MS = 3000;
 
@@ -13,21 +16,26 @@ interface BookmarkFailure {
   message: string;
 }
 
-export function CollectionBookmarkToast() {
+interface CollectionBookmarkToastProps {
+  /** 이 저장물의 실패만 알린다. `null` 이면 컬렉션의 모든 저장물 */
+  itemId: number | null;
+}
+
+export function CollectionBookmarkToast({
+  itemId,
+}: CollectionBookmarkToastProps) {
   const client = useQueryClient();
   const [failure, setFailure] = useState<BookmarkFailure | null>(null);
 
   useEffect(() => {
     const cache = client.getMutationCache();
+    const watchedKey =
+      itemId === null
+        ? COLLECTION_BOOKMARK_MUTATION_KEY
+        : bookmarkMutationKey(itemId);
     return cache.subscribe((event) => {
       if (event.type !== 'updated' || event.action.type !== 'error') return;
-      if (
-        !matchMutation(
-          { mutationKey: COLLECTION_BOOKMARK_MUTATION_KEY },
-          event.mutation,
-        )
-      )
-        return;
+      if (!matchMutation({ mutationKey: watchedKey }, event.mutation)) return;
       const { mutationKey } = event.mutation.options;
       if (mutationKey === undefined) return;
 
@@ -46,7 +54,7 @@ export function CollectionBookmarkToast() {
             : '북마크를 해제하지 못했어요.',
       });
     });
-  }, [client]);
+  }, [client, itemId]);
 
   useEffect(() => {
     if (failure === null) return;

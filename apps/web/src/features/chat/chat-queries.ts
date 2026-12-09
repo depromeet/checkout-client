@@ -32,6 +32,7 @@ import {
   settledAnswerPollAction,
   shouldPollAnswer,
 } from '@/features/chat/utils';
+import { syncOpenedCollectionItem } from '@/features/collection/collection-queries';
 import { useSingleFlightMutation } from '@/lib/query/useSingleFlightMutation';
 
 // 채팅 조회 팩토리 · 뮤테이션 훅 — 서버 호출은 chat-api.ts, 판단 · 캐시 바꾸기 규칙은 utils.ts 에 있다.
@@ -287,8 +288,10 @@ export function useStartNewChat() {
  * 실패해도 원문은 이미 열려 있어 화면에 알리지 않는다 — 드물게 확인으로 바뀌지 않을 수 있다 (스펙 S-4 · PRD 4-3 제약)
  */
 export function useOpenOriginal() {
+  const queryClient = useQueryClient();
   return useSingleFlightMutation({
     mutationKey: chatMutationKeys.openOriginal,
     mutationFn: openItem,
+    onSuccess: (_data, itemId) => syncOpenedCollectionItem(queryClient, itemId),
   });
 }

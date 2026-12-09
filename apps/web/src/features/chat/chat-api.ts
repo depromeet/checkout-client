@@ -6,10 +6,6 @@ import {
   getMessageSchema,
   type MessageResult,
 } from '@/features/chat/api/get-message.schema';
-import {
-  CHAT_ENTRY_PATH,
-  openItemSchema,
-} from '@/features/chat/api/open-item.schema';
 import { retryMessageSchema } from '@/features/chat/api/retry-message.schema';
 import {
   sendMessageSchema,
@@ -17,6 +13,7 @@ import {
 } from '@/features/chat/api/send-message.schema';
 import { startNewChatSchema } from '@/features/chat/api/start-new-chat.schema';
 import { api } from '@/lib/api/client';
+import { openItem as openSavedItem } from '@/lib/api/open-item';
 
 // 채팅이 부르는 서버 API — 주소를 정하고 부른 뒤 응답 스키마로 검사한 값을 돌려준다.
 // 캐시 · 다시 부르기는 쿼리 훅(chat-queries.ts)이, 판단은 utils.ts 가 한다.
@@ -28,11 +25,6 @@ export const CHAT_API = {
   message: (messageId: number) => `/chats/current/messages/${messageId}`,
   retry: (messageId: number) => `/chats/current/messages/${messageId}/retry`,
   newChat: '/chats',
-} as const;
-
-// 서버 「API 스펙 — 컬렉션」 S-4. 채팅에서 관련 저장물을 누르면 채팅 API 가 아니라 이것을 부른다 (채팅 스펙 4절)
-export const ITEM_API = {
-  open: (itemId: number) => `/items/${itemId}/open`,
 } as const;
 
 /** 한 번에 받을 메시지 수 — 서버 기본값과 같다 (최대 100) */
@@ -80,8 +72,5 @@ export function startNewChat(): Promise<null> {
 
 /** S-4 원문 열기 (204). 새 탭을 연 뒤 보내므로 페이지를 떠나도 끝까지 가게 keepalive 로 보낸다 */
 export function openItem(savedItemId: number): Promise<null> {
-  return api.post(ITEM_API.open(savedItemId), openItemSchema, {
-    body: { entryPath: CHAT_ENTRY_PATH },
-    keepalive: true,
-  });
+  return openSavedItem(savedItemId, 'CHAT');
 }

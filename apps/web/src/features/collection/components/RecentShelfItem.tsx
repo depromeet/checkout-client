@@ -1,8 +1,11 @@
+import Link from 'next/link';
+
 import type { ItemCard } from '@/features/collection/api/collection-item.schema';
 import { ItemFallbackArt } from '@/features/collection/components/ItemFallbackArt';
 import { ShelfThumbnail } from '@/features/collection/components/ShelfThumbnail';
 import { shelfItemTitle } from '@/features/collection/utils';
 import { cn } from '@/lib/cn';
+import { collectionItemRoute } from '@/lib/routes';
 
 interface RecentShelfItemProps {
   item: ItemCard;
@@ -18,7 +21,14 @@ export function RecentShelfItem({ item, className }: RecentShelfItemProps) {
   const title = shelfItemTitle(item);
 
   return (
-    <div className={className}>
+    <Link
+      href={collectionItemRoute(item.itemId, 'dashboard')}
+      aria-label={title || item.platformName ? undefined : '저장물 상세'}
+      className={cn(
+        className,
+        'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900',
+      )}
+    >
       {item.platformName === null ? null : (
         <span className="flex h-dimension-18 w-fit items-center rounded-4 bg-gray-100 px-6 typo-caption-2-medium text-gray-500">
           {item.platformName}
@@ -43,7 +53,7 @@ export function RecentShelfItem({ item, className }: RecentShelfItemProps) {
       ) : (
         <ItemFallbackArt />
       )}
-    </div>
+    </Link>
   );
 }
 

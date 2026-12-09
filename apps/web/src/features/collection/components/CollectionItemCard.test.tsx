@@ -1,10 +1,11 @@
-// 잡으려는 실패: 유형 C의 메모 · 플랫폼 누락, 북마크 버튼 동작, 썸네일 실패 뒤 대체 이미지 누락.
-import { fireEvent, render, screen } from '@testing-library/react';
+// 잡으려는 실패: 유형 C의 메모 · 플랫폼 누락, 상세 링크 주소, 북마크 버튼 동작, 썸네일 실패 뒤 대체 이미지 누락.
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { itemCardSchema } from '@/features/collection/api/collection-item.schema';
 import { CollectionItemCard } from '@/features/collection/components/CollectionItemCard';
+import { collectionItemRoute } from '@/lib/routes';
 
 const { toggleBookmark } = vi.hoisted(() => ({ toggleBookmark: vi.fn() }));
 
@@ -29,14 +30,19 @@ const ITEM = itemCardSchema.parse({
 });
 
 describe('CollectionItemCard', () => {
-  it('링크 저장물의 정보를 표시하고 북마크를 버튼으로 제공한다', async () => {
-    render(<CollectionItemCard item={ITEM} now={NOW} />);
+  it('링크 저장물의 정보만 상세 링크에 표시하고 북마크는 독립 버튼으로 제공한다', async () => {
+    render(<CollectionItemCard item={ITEM} source="all" now={NOW} />);
 
-    expect(screen.getByText('Instagram')).toBeInTheDocument();
-    expect(screen.getByText('주말에 방문할 곳')).toBeInTheDocument();
-    expect(screen.getByText('미확인')).toBeInTheDocument();
-    expect(screen.getByText('1일 전 저장')).toBeInTheDocument();
-    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    const link = screen.getByRole('link', {
+      name: /주말에 방문할 곳.*Instagram/,
+    });
+    expect(link).toHaveAttribute(
+      'href',
+      collectionItemRoute(ITEM.itemId, 'all'),
+    );
+    expect(within(link).getByText('미확인')).toBeInTheDocument();
+    expect(within(link).getByText('1일 전 저장')).toBeInTheDocument();
+    expect(within(link).queryByRole('button')).not.toBeInTheDocument();
 
     const button = screen.getByRole('button', {
       name: '북마크',
@@ -50,6 +56,7 @@ describe('CollectionItemCard', () => {
     render(
       <CollectionItemCard
         item={itemCardSchema.parse({ ...ITEM, confirmed: true })}
+        source="unconfirmed"
         now={NOW}
       />,
     );
@@ -62,12 +69,14 @@ describe('CollectionItemCard', () => {
       cardType: 'A',
       title: '저장한 정보',
     });
-    const { rerender } = render(<CollectionItemCard item={item} now={NOW} />);
+    const { rerender } = render(
+      <CollectionItemCard item={item} source="all" now={NOW} />,
+    );
     const withImage = itemCardSchema.parse({
       ...item,
       thumbnailUrl: 'https://example.com/first.jpg',
     });
-    rerender(<CollectionItemCard item={withImage} now={NOW} />);
+    rerender(<CollectionItemCard item={withImage} source="all" now={NOW} />);
     fireEvent.error(screen.getByRole('presentation', { hidden: true }));
     expect(screen.queryByRole('presentation', { hidden: true })).toBeNull();
 
@@ -77,6 +86,7 @@ describe('CollectionItemCard', () => {
           ...withImage,
           thumbnailUrl: 'https://example.com/second.jpg',
         })}
+        source="all"
         now={NOW}
       />,
     );
@@ -92,6 +102,7 @@ describe('CollectionItemCard', () => {
       render(
         <CollectionItemCard
           item={itemCardSchema.parse({ ...ITEM, memo })}
+          source="all"
           now={NOW}
         />,
       );
@@ -104,6 +115,7 @@ describe('CollectionItemCard', () => {
     render(
       <CollectionItemCard
         item={itemCardSchema.parse({ ...ITEM, memo: null, platformName: null })}
+        source="all"
         now={NOW}
       />,
     );

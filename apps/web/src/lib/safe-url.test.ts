@@ -2,7 +2,7 @@
 // 브라우저가 다른 사이트로 읽는 주소(`/\example.com` 등)가 우리 사이트 경로로 통과하는 것
 import { describe, expect, it } from 'vitest';
 
-import { isSafeUrl } from '@/lib/safe-url';
+import { isSafeUrl, toSafeExternalUrl } from '@/lib/safe-url';
 
 describe('isSafeUrl', () => {
   it.each([
@@ -25,5 +25,23 @@ describe('isSafeUrl', () => {
     'thumbnail.png',
   ])('%s 는 막는다', (url) => {
     expect(isSafeUrl(url)).toBe(false);
+  });
+});
+
+describe('toSafeExternalUrl', () => {
+  it('주소를 정규화하고 원문 쿼리를 유지한다', () => {
+    expect(toSafeExternalUrl('HTTPS://Example.COM/watch?t=90')).toBe(
+      'https://example.com/watch?t=90',
+    );
+  });
+
+  it.each([
+    '/relative',
+    '//example.com',
+    ' JAVASCRIPT:example',
+    'data:text/plain,example',
+    '주소 아님',
+  ])('%s는 원문 주소로 쓰지 않는다', (url) => {
+    expect(toSafeExternalUrl(url)).toBeNull();
   });
 });

@@ -31,7 +31,6 @@ import {
   shouldPollAnswer,
   shouldShowProcessingNotice,
   splitReferences,
-  toSafeExternalUrl,
 } from '@/features/chat/utils';
 import { ApiError } from '@/lib/api/api-error';
 
@@ -151,25 +150,6 @@ describe('parseAnswerContent', () => {
 
   it('빈 글은 그릴 것이 없다', () => {
     expect(parseAnswerContent('')).toEqual([]);
-  });
-});
-
-describe('toSafeExternalUrl', () => {
-  it.each(['https://example.com/a?b=1', 'http://example.com'])(
-    '%s 는 링크로 쓴다',
-    (url) => {
-      expect(toSafeExternalUrl(url)).toBe(new URL(url).href);
-    },
-  );
-
-  it.each([
-    'javascript:alert(1)',
-    'JAVASCRIPT:alert(1)',
-    'data:text/html,<script>alert(1)</script>',
-    'ftp://example.com',
-    '주소 아님',
-  ])('%s 는 막는다', (url) => {
-    expect(toSafeExternalUrl(url)).toBeNull();
   });
 });
 

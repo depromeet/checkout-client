@@ -17,6 +17,13 @@ import { CollectionListPagination } from '@/features/collection/components/Colle
 import { CollectionLoadError } from '@/features/collection/components/CollectionLoadError';
 import { useLocalCalendarDay } from '@/features/collection/useLocalCalendarDay';
 import { cn } from '@/lib/cn';
+import type { CollectionItemSource } from '@/lib/routes';
+
+const LIST_SOURCE = {
+  ALL: 'all',
+  UNCONFIRMED: 'unconfirmed',
+  BOOKMARKED: 'bookmarked',
+} satisfies Record<ItemFilter, CollectionItemSource>;
 
 interface CollectionListProps {
   filter: ItemFilter;
@@ -83,7 +90,11 @@ export function CollectionList({ filter }: CollectionListProps) {
           <ul className="divide-y divide-gray-100">
             {items.map((item) => (
               <li key={item.itemId}>
-                <CollectionItemCard item={item} now={now} />
+                <CollectionItemCard
+                  item={item}
+                  source={LIST_SOURCE[filter]}
+                  now={now}
+                />
               </li>
             ))}
           </ul>
@@ -98,7 +109,7 @@ export function CollectionList({ filter }: CollectionListProps) {
       {query.isFetchingNextPage ? (
         <div aria-busy="true" className="h-16" />
       ) : null}
-      <CollectionBookmarkToast />
+      <CollectionBookmarkToast itemId={null} />
     </div>
   );
 }

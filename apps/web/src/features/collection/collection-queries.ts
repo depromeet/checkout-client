@@ -33,9 +33,11 @@ import {
   patchListItem,
   patchSummaryItem,
   removeListItem,
+  removeListItemAndCount,
   shiftListCount,
   shiftSummaryBookmarkCount,
 } from '@/features/collection/utils';
+import { openItem } from '@/lib/api/open-item';
 import { useSingleFlightMutation } from '@/lib/query/useSingleFlightMutation';
 
 // 컬렉션 조회 팩토리와 뮤테이션 훅 — 서버 호출은 collection-api.ts, 판단 · 캐시 계산은 utils.ts 에 있다.
@@ -45,6 +47,7 @@ import { useSingleFlightMutation } from '@/lib/query/useSingleFlightMutation';
 /** S-2 의 `cursor`. 첫 쪽은 null */
 type ItemPageParam = string | null;
 const FIRST_PAGE: ItemPageParam = null;
+const RECLASSIFY_POLL_INTERVAL_MS = 5_000;
 
 const ALL_KEY = ['collection'] as const;
 // 목록(`items`)과 상세(`item`)는 앞부분을 다르게 둔다 — 목록만 무효화할 때 상세까지 지우지 않게
@@ -91,6 +94,10 @@ export const collectionQueries = {
     queryOptions({
       queryKey: [...DETAILS_KEY, itemId] as const,
       queryFn: ({ signal }) => getItem(itemId, signal),
+      refetchInterval: ({ state }) =>
+        state.data !== undefined && state.data.reclassify === 'IN_PROGRESS'
+          ? RECLASSIFY_POLL_INTERVAL_MS
+          : false,
     }),
 
   /** S-8 고를 수 있는 카테고리. 서버가 고정 8개를 주므로 한 번 받으면 다시 받지 않는다 */
@@ -107,7 +114,7 @@ export const COLLECTION_BOOKMARK_MUTATION_KEY = [
   ...collectionQueries.all,
   'bookmark',
 ] as const;
-const bookmarkMutationKey = (itemId: number) =>
+export const bookmarkMutationKey = (itemId: number) =>
   [...COLLECTION_BOOKMARK_MUTATION_KEY, itemId] as const;
 
 /** 저장물마다 진행 중인 같은 변경을 찾아 연타를 거른다(useSingleFlightMutation) — 변수에 저장물 id 가 없어 키에 넣는다 */
@@ -326,5 +333,45 @@ export function useRecordItemView(itemId: number) {
   return useSingleFlightMutation({
     mutationKey: itemMutationKeys.recordView(itemId),
     mutationFn: (entryPath: ViewEntryPath) => recordItemView(itemId, entryPath),
+  });
+}
+
+/** S-4 성공 시 채팅과 상세에서 같은 컬렉션 캐시를 갱신한다. */
+export async function syncOpenedCollectionItem(
+  queryClient: QueryClient,
+  itemId: number,
+) {
+  await Promise.all([
+    queryClient.cancelQueries({
+      queryKey: collectionQueries.detail(itemId).queryKey,
+    }),
+    queryClient.cancelQueries({
+      queryKey: collectionQueries.summary().queryKey,
+    }),
+    queryClient.cancelQueries({ queryKey: collectionQueries.lists }),
+  ]);
+  patchItem(queryClient, itemId, { confirmed: true });
+  queryClient.setQueryData(
+    collectionQueries.list('UNCONFIRMED').queryKey,
+    (data) =>
+      data === undefined ? data : removeListItemAndCount(data, itemId),
+  );
+  void queryClient.invalidateQueries({
+    queryKey: collectionQueries.summary().queryKey,
+  });
+  void queryClient.invalidateQueries({ queryKey: collectionQueries.lists });
+}
+
+const openOriginalMutationKey = (itemId: number) =>
+  [...collectionQueries.all, 'original', itemId] as const;
+
+export function useOpenCollectionOriginal(itemId: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: openOriginalMutationKey(itemId),
+    // 같은 저장물의 원문 열기는 차례로 보낸다 — 값은 `collection-original-<id>`
+    scope: { id: openOriginalMutationKey(itemId).join('-') },
+    mutationFn: () => openItem(itemId, 'DETAIL'),
+    onSuccess: () => syncOpenedCollectionItem(queryClient, itemId),
   });
 }

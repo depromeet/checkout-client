@@ -1,15 +1,23 @@
+import Link from 'next/link';
+
 import { Badge } from '@/components/badge/Badge';
 import type { ItemCard } from '@/features/collection/api/collection-item.schema';
 import { CollectionBookmarkButton } from '@/features/collection/components/CollectionBookmarkButton';
 import { CollectionListThumbnail } from '@/features/collection/components/CollectionListThumbnail';
 import { savedAgoLabel } from '@/features/collection/utils';
+import { type CollectionItemSource, collectionItemRoute } from '@/lib/routes';
 
 interface CollectionItemCardProps {
   item: ItemCard;
+  source: CollectionItemSource;
   now: Date;
 }
 
-export function CollectionItemCard({ item, now }: CollectionItemCardProps) {
+export function CollectionItemCard({
+  item,
+  source,
+  now,
+}: CollectionItemCardProps) {
   const linkOnly = item.cardType === 'C';
   const memo = linkOnly && item.memo !== null ? item.memo.trim() : null;
   const platformName = (item.platformName ?? '').trim();
@@ -18,7 +26,11 @@ export function CollectionItemCard({ item, now }: CollectionItemCardProps) {
   const platformBadge = linkOnly && !memo ? null : item.platformName;
   return (
     <div className="flex items-center gap-4">
-      <div className="flex min-w-0 flex-1 items-center gap-12 py-14 has-[[data-image-placeholder]]:py-12">
+      <Link
+        href={collectionItemRoute(item.itemId, source)}
+        aria-label={title ? undefined : '저장물 상세'}
+        className="flex min-w-0 flex-1 items-center gap-12 py-14 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gray-900 has-[[data-image-placeholder]]:py-12"
+      >
         <CollectionListThumbnail
           cardType={item.cardType}
           thumbnailUrl={item.thumbnailUrl}
@@ -45,10 +57,11 @@ export function CollectionItemCard({ item, now }: CollectionItemCardProps) {
             </time>
           </span>
         </span>
-      </div>
+      </Link>
       <CollectionBookmarkButton
         itemId={item.itemId}
         bookmarked={item.bookmarked}
+        placement="card"
       />
     </div>
   );
