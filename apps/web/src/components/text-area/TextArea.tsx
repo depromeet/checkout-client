@@ -80,12 +80,15 @@ export function TextArea({
     else if (ref !== undefined && ref !== null) ref.current = node;
   };
 
-  // 내용 높이에 맞춘다 — 줄여 둔 뒤 재야 지운 만큼 줄어든다
+  // 내용 높이에 맞춘다 — 줄여 둔 뒤 재야 지운 만큼 줄어든다.
+  // 숨긴 칸(`hidden` 안 — 회원 입구가 내 정보를 받기 전 등)은 잰 값이 0 이라, 그때는 높이를 비워 `rows` 한 줄로 둔다 —
+  // 0 을 적으면 보이게 된 뒤에도 값이 바뀔 때까지 칸이 사라진다(#140)
   const fitHeight = () => {
     const textarea = textareaRef.current;
     if (textarea === null) return;
     textarea.style.height = 'auto';
-    textarea.style.height = `${textarea.scrollHeight}px`;
+    const { scrollHeight } = textarea;
+    textarea.style.height = scrollHeight === 0 ? '' : `${scrollHeight}px`;
   };
 
   // 쓰는 쪽이 값을 바꿔도(비우기 등) 높이를 다시 맞춘다
