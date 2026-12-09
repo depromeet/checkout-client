@@ -30,8 +30,11 @@ const SCRIPT_SRC: Record<EmbedKind, string> = {
 /** 접혔을 때 보이는 높이 — 기본 이미지 자리와 같다 */
 const COLLAPSED_HEIGHT = 192;
 
-/** 인스타그램은 실패를 알려 주지 않아, 상세를 연 뒤 이 시간 안에 게시물이 그려지지 않으면 불러오지 못한 것으로 본다(#152 리뷰 답변) */
-const INSTAGRAM_LOAD_TIMEOUT_MS = 5_000;
+/**
+ * 상세를 연 뒤 이 시간 안에 게시물이 그려지지 않으면 불러오지 못한 것으로 본다 — 시안 · PRD 에 값이 없어 디자인과 정했다(#152 리뷰).
+ * 인스타그램은 실패를 알려 주지 않고, X 도 iframe 안쪽 요청이 막히면 결과가 영영 오지 않아 로딩 표시만 남는다
+ */
+const EMBED_LOAD_TIMEOUT_MS = 5_000;
 
 /**
  * 저장물 상세 이미지 자리의 인스타그램 · X 게시물 임베드 (PRD IMPORT-05 12/5 확정, 결정 기록 0018).
@@ -39,7 +42,7 @@ const INSTAGRAM_LOAD_TIMEOUT_MS = 5_000;
  * - 불러오는 중: 이미지 자리(192) 가운데 로딩 표시(24). 나머지 상세는 그대로 쓴다.
  * - 성공: 192 로 잘라 보이고 아래 가운데 [펼치기]. 펼치면 게시물 높이 그대로(캡션까지) [접기]. 192 보다 짧으면 버튼이 없다.
  * - 불러오지 못함(스크립트가 실리지 않음 · X 게시물이 지워졌거나 비공개): `onFail` — 부르는 쪽이 기본 이미지 자리로 바꾼다.
- *   인스타그램은 공식 스크립트가 실패를 알려 주지 않아, 5초 안에 게시물이 그려지지 않으면 불러오지 못한 것으로 본다.
+ *   두 플랫폼 모두 5초 안에 게시물이 그려지지 않으면 불러오지 못한 것으로 본다(`EMBED_LOAD_TIMEOUT_MS`).
  *   지워졌거나 비공개인 게시물은 iframe 안에 인스타그램 안내가 그려져 성공으로 보인다 — 알 수 있는 방법이 없다.
  * 스크립트는 이 컴포넌트가 그려질 때만 싣는다 — 임베드 대상이 아니면 Meta · X 에 요청하지 않는다.
  */
@@ -106,12 +109,12 @@ export function CollectionItemEmbed({
     };
   }, [scriptReady, kind, source]);
 
-  // 인스타그램이 제한 시간 안에 그려지지 않으면 실패로 본다 — 그려지면(`loaded`) 타이머를 지운다
+  // 제한 시간 안에 그려지지 않으면 실패로 본다 — 그려지면(`loaded`) 타이머를 지운다
   useEffect(() => {
-    if (kind !== 'INSTAGRAM' || loaded) return;
-    const timer = window.setTimeout(() => fail(), INSTAGRAM_LOAD_TIMEOUT_MS);
+    if (loaded) return;
+    const timer = window.setTimeout(() => fail(), EMBED_LOAD_TIMEOUT_MS);
     return () => window.clearTimeout(timer);
-  }, [kind, loaded]);
+  }, [loaded]);
 
   // 게시물 높이는 스크립트가 정하고 그 뒤로도 바뀐다 — 접힌 높이보다 길 때만 [펼치기]를 둔다
   useEffect(() => {

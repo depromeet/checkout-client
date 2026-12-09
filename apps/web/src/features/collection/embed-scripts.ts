@@ -63,7 +63,7 @@ export async function renderXPost(target: HTMLElement, postId: string) {
 /**
  * 인스타그램 게시물을 `target` 안에 그린다(캡션 포함). 공식 스크립트가 블록 인용을 iframe 으로 바꾼다.
  * 스크립트가 실리지 않았으면 false. 게시물을 못 불러와도 iframe 안에 인스타그램 안내가 뜰 뿐 알려 주지 않는다 —
- * 그려지지 않는 경우는 임베드 컴포넌트가 제한 시간(5초)으로 실패를 정한다
+ * 그려지지 않는 경우는 임베드 컴포넌트가 제한 시간(5초, X 와 같음)으로 실패를 정한다
  */
 export function renderInstagramPost(target: HTMLElement, permalink: string) {
   const embeds = instagramEmbeds();
