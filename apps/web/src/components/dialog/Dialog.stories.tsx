@@ -4,12 +4,14 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 
 import { Button } from '@/components/button/Button';
-import { Dialog, type DialogVariant } from '@/components/dialog/Dialog';
+import {
+  Dialog,
+  type DialogTone,
+  type DialogVariant,
+} from '@/components/dialog/Dialog';
 
-type Tone = 'default' | 'negative';
-
-/** 시안 Tone × Type 별 버튼 — Tone 은 Dialog props 가 아니라 넣는 Button 의 variant 로 고른다 */
-const ACTIONS: Record<Tone, Record<DialogVariant, ReactNode>> = {
+/** 시안 Tone × Type 별 버튼 — Tone 은 여백을 `tone` 으로, 버튼 색은 넣는 Button 의 variant 로 고른다 */
+const ACTIONS: Record<DialogTone, Record<DialogVariant, ReactNode>> = {
   default: {
     single: (
       <Button variant="primary" size="medium">
@@ -76,11 +78,11 @@ const BASE = {
 };
 
 function storyArgs(
-  tone: Tone,
+  tone: DialogTone,
   variant: DialogVariant,
   align: 'left' | 'center',
 ) {
-  return { ...BASE, variant, align, actions: ACTIONS[tone][variant] };
+  return { ...BASE, tone, variant, align, actions: ACTIONS[tone][variant] };
 }
 
 const meta = {
