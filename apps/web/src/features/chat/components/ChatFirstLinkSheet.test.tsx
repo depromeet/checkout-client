@@ -170,6 +170,7 @@ describe('ChatFirstLinkSheet', () => {
     vi.spyOn(sheet, 'getBoundingClientRect').mockReturnValue(
       new DOMRect(0, 500, 393, 336),
     );
+    fireEvent.mouseDown(sheet, { clientX: 100, clientY: 100 });
     fireEvent.click(sheet, { clientX: 100, clientY: 100 });
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
