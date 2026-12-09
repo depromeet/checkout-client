@@ -39,6 +39,7 @@ function renderList(older: { failed: boolean; onLoad: () => void }) {
     messages: [],
     showProcessingNotice: false,
     unsentQuestion: null,
+    pastUnsentQuestions: [],
     onRetry: () => {},
     onResend: () => {},
     empty: null,

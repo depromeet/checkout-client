@@ -8,6 +8,7 @@
  * 시안 `Content`(2798:19739): 위 72(⋯ 버튼이 떠 있는 띠 자리) · 좌우 20 · 아래 16 · 말 사이 24.
  */
 import {
+  Fragment,
   type ReactNode,
   useEffect,
   useLayoutEffect,
@@ -15,13 +16,12 @@ import {
   useState,
 } from 'react';
 
-import { Button } from '@/components/button/Button';
 import { ChatFab } from '@/components/chat-fab/ChatFab';
 import { ArrowDownIcon } from '@/components/icons/ArrowDownIcon';
 import type { ChatMessage } from '@/features/chat/api/chat-message.schema';
 import { CHAT_COPY } from '@/features/chat/chat-copy';
-import { BotBubble } from '@/features/chat/components/BotBubble';
 import { BotMessage } from '@/features/chat/components/BotMessage';
+import { UnsentQuestion } from '@/features/chat/components/UnsentQuestion';
 import { UserMessage } from '@/features/chat/components/UserMessage';
 import {
   canRetryAnswer,
@@ -37,6 +37,13 @@ interface OlderMessages {
   onLoad: () => void;
 }
 
+/** 다음 질문을 보내 마지막이 아니게 된 보내지 못한 질문 — 안내만 남는다. 그때 대화의 마지막 메시지(`afterId`) 바로 뒤에 그린다 */
+export interface PastUnsentQuestion {
+  content: string;
+  /** 그때 대화의 마지막 메시지 id. 대화가 비어 있었으면 `null` — 대화 맨 앞에 그린다 */
+  afterId: number | null;
+}
+
 interface ChatMessageListProps {
   messages: readonly ChatMessage[];
   /** 마지막 답변 아래에 정리 중 안내를 붙일까 — `shouldShowProcessingNotice` */
@@ -46,6 +53,8 @@ interface ChatMessageListProps {
    * 다시 보내는 중(`resending`)에는 질문만 남긴다 — 처음 보낼 때처럼 안내 · 버튼 없이
    */
   unsentQuestion: { content: string; resending: boolean } | null;
+  /** 지난 보내지 못한 질문 — 보낸 순서대로. 그 메시지가 대화에 없으면(다른 기기에서 새 대화) 그리지 않는다 */
+  pastUnsentQuestions: readonly PastUnsentQuestion[];
   older: OlderMessages;
   onRetry: (messageId: number) => void;
   onResend: (question: string) => void;
@@ -57,6 +66,7 @@ export function ChatMessageList({
   messages,
   showProcessingNotice,
   unsentQuestion,
+  pastUnsentQuestions,
   older,
   onRetry,
   onResend,
@@ -87,7 +97,24 @@ export function ChatMessageList({
     if (scroll) scroll.scrollTop = scroll.scrollHeight;
   };
 
-  const isEmpty = messages.length === 0 && unsentQuestion === null;
+  const isEmpty =
+    messages.length === 0 &&
+    unsentQuestion === null &&
+    pastUnsentQuestions.length === 0;
+  // 보내지 못한 질문이 마지막 메시지 뒤에 있으면 그 답변은 마지막이 아니다 — 답변의 [다시 시도하기]를 숨긴다 (CHAT-06)
+  const hasUnsentAtEnd =
+    unsentQuestion !== null ||
+    pastUnsentQuestions.some((past) => past.afterId === lastId);
+  const renderPastUnsent = (afterId: number | null) =>
+    pastUnsentQuestions.map(
+      (past, index) =>
+        past.afterId === afterId && (
+          // 지난 목록은 뒤에 붙기만 해 순번이 바뀌지 않는다
+          <li key={`unsent-${index}`}>
+            <UnsentQuestion content={past.content} showNotice onResend={null} />
+          </li>
+        ),
+    );
 
   // 끝이 바뀌면 맨 아래였거나 새 질문을 보냈을 때만 따라 내려간다. 스크롤은 화면(DOM) 일이라 효과에서 한다 (C-18)
   // 빈 대화(첫 진입 화면)는 위에서부터 보여야 해 따라가지 않는다
@@ -164,41 +191,35 @@ export function ChatMessageList({
           empty
         ) : (
           <ol className="flex flex-col gap-24 px-20 pt-72 pb-16">
+            {renderPastUnsent(null)}
             {messages.map((message) => (
-              <li key={message.id}>
-                {message.role === 'USER' ? (
-                  <UserMessage content={message.content} />
-                ) : (
-                  <BotMessage
-                    message={message}
-                    canRetry={canRetryAnswer(message, messages)}
-                    showProcessingNotice={
-                      showProcessingNotice && message.id === lastId
-                    }
-                    onRetry={onRetry}
-                  />
-                )}
-              </li>
+              <Fragment key={message.id}>
+                <li>
+                  {message.role === 'USER' ? (
+                    <UserMessage content={message.content} />
+                  ) : (
+                    <BotMessage
+                      message={message}
+                      canRetry={
+                        !hasUnsentAtEnd && canRetryAnswer(message, messages)
+                      }
+                      showProcessingNotice={
+                        showProcessingNotice && message.id === lastId
+                      }
+                      onRetry={onRetry}
+                    />
+                  )}
+                </li>
+                {renderPastUnsent(message.id)}
+              </Fragment>
             ))}
             {unsentQuestion !== null && (
-              <li className="flex flex-col gap-24">
-                <UserMessage content={unsentQuestion.content} />
-                {!unsentQuestion.resending && (
-                  <BotBubble>
-                    <div className="flex flex-col items-start gap-8">
-                      <p className="typo-body-1-normal-medium text-gray-900">
-                        {CHAT_COPY.answerFailed}
-                      </p>
-                      <Button
-                        variant="outlined"
-                        size="small"
-                        onClick={() => onResend(unsentQuestion.content)}
-                      >
-                        {CHAT_COPY.retry}
-                      </Button>
-                    </div>
-                  </BotBubble>
-                )}
+              <li>
+                <UnsentQuestion
+                  content={unsentQuestion.content}
+                  showNotice={!unsentQuestion.resending}
+                  onResend={() => onResend(unsentQuestion.content)}
+                />
               </li>
             )}
           </ol>

@@ -28,7 +28,10 @@ import {
 } from '@/features/chat/chat-queries';
 import { ChatComposer } from '@/features/chat/components/ChatComposer';
 import { ChatMenu } from '@/features/chat/components/ChatMenu';
-import { ChatMessageList } from '@/features/chat/components/ChatMessageList';
+import {
+  ChatMessageList,
+  type PastUnsentQuestion,
+} from '@/features/chat/components/ChatMessageList';
 import { ChatWelcome } from '@/features/chat/components/ChatWelcome';
 import { ConsentRequiredDialog } from '@/features/chat/components/ConsentRequiredDialog';
 import { ConsentWithdrawnNotice } from '@/features/chat/components/ConsentWithdrawnNotice';
@@ -39,6 +42,7 @@ import {
   isAiConsentWithdrawn,
   isConsentRequiredError,
   isUnknownOutcome,
+  lastMessageId,
   shouldShowProcessingNotice,
   toChatView,
 } from '@/features/chat/utils';
@@ -86,6 +90,11 @@ export function ChatScreen() {
           : sendQuestion.isPending
             ? { content: resend.question, resending: true }
             : null;
+  // 다음 질문을 보내 마지막이 아니게 된 보내지 못한 질문 — 안내는 남고 [다시 시도하기]만 사라진다 (CHAT-06).
+  // 서버에 없는 질문이라 이 화면에만 있다 — 다시 들어오면(새로고침) 지금 보내지 못한 질문과 같이 사라진다
+  const [pastUnsentQuestions, setPastUnsentQuestions] = useState<
+    readonly PastUnsentQuestion[]
+  >([]);
   const isBusy =
     sendQuestion.isPending || retryAnswer.isPending || startNewChat.isPending;
   // 동의가 없어 막힌 실패(403)가 철회 때문이면(내 정보를 다시 받아 확인) 토스트 대신 철회 안내가 알린다. 필수 약관 동의가 남은 경우면 토스트를 그대로 띄운다
@@ -123,17 +132,31 @@ export function ChatScreen() {
 
   // 서버가 막아 결과를 아는 실패면 쓴 글을 입력창에 되돌린다. 결과를 모르는 실패는 다시 보내면 질문이 두 번 생길 수 있어 되돌리지 않고,
   // 저장 안 된 게 확인된 질문은 "보내지 못한 질문"으로 대화에 남는다
+  // 지금 보내지 못한 질문은 대화의 마지막 메시지 뒤에 있다 — 그 자리에 안내로 남기고 새 질문을 보낸다
   const handleSend = (question: string, restoreQuestion: () => void) => {
+    const previousUnsent =
+      unsentQuestion !== null && !unsentQuestion.resending
+        ? unsentQuestion.content
+        : null;
+    if (previousUnsent !== null)
+      setPastUnsentQuestions((past) => [
+        ...past,
+        { content: previousUnsent, afterId: lastMessageId(messages) },
+      ]);
     clearActionErrors();
     setResend(null);
     sendQuestion.mutate(question, {
       onError: (error) => {
         refetchMeOnConsentBlock(error);
-        if (
-          !(error instanceof QuestionNotSentError) &&
-          !isUnknownOutcome(error)
-        )
-          restoreQuestion();
+        if (error instanceof QuestionNotSentError || isUnknownOutcome(error))
+          return;
+        restoreQuestion();
+        // 서버가 막아 새 질문이 대화에 들어가지 않았다 — 앞 보내지 못한 질문이 다시 대화의 마지막이라 [다시 시도하기]를 되돌린다 (CHAT-06).
+        // 보내는 동안 입력창이 막혀 다른 보내기가 끼어들지 않으므로, 지난 목록 끝이 방금 옮긴 그 질문이다
+        if (previousUnsent !== null) {
+          setPastUnsentQuestions((past) => past.slice(0, -1));
+          setResend({ question: previousUnsent, failed: true });
+        }
       },
     });
   };
@@ -172,7 +195,10 @@ export function ChatScreen() {
   const handleStartNewChat = () => {
     clearActionErrors();
     setResend(null);
-    startNewChat.mutate();
+    // 지난 보내지 못한 질문은 대화를 비운 뒤에만 지운다 — 새 대화가 막히면 지금 대화에 그대로 남는다
+    startNewChat.mutate(undefined, {
+      onSuccess: () => setPastUnsentQuestions([]),
+    });
   };
 
   return (
@@ -190,6 +216,7 @@ export function ChatScreen() {
         messages={messages}
         showProcessingNotice={shouldShowProcessingNotice(latest, messages)}
         unsentQuestion={unsentQuestion}
+        pastUnsentQuestions={pastUnsentQuestions}
         older={{
           // 앞 메시지를 못 받았으면 맨 위를 벗어났다 다시 닿을 때만 다시 받는다(목록이 가른다). 실패는 토스트로 알리고, 다시 받아 성공하면 토스트도 내려간다
           hasMore: chat.hasNextPage,
