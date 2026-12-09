@@ -25,12 +25,6 @@ vi.mock('@/features/collection/collection-queries', async (importOriginal) => ({
   useReclassifyItem: () => reclassify,
 }));
 
-// 심어 둔 한도를 그대로 보도록 다시 받는 요청은 응답 없이 멈춰 둔다
-vi.mock('@/lib/api/item-api', async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  getImportLimits: () => new Promise(() => {}),
-}));
-
 const RESET_AT = '2026-12-12T15:00:00Z';
 
 function renderReclassify(

@@ -340,6 +340,7 @@ export function useChooseItemCategory(itemId: number) {
  * 409(재분류할 수 없음) · 429(한도 소진)는 화면이 옛 상태를 보고 있다는 뜻이다 — 상세 · 한도를 다시 받아 맞춘다(spec 6절 에러 3).
  * 403 동의는 부르는 쪽이 내 정보를 다시 받고 안내 창을 띄운다.
  * 메모와 같은 줄(`scope`)에 서서, 메모를 고치고 바로 누르면 메모 저장이 끝난 뒤에 보낸다 — 먼저 가면 고치기 전 메모로 분류된다
+ * 줄은 순서만 지킨다 — 앞 메모 저장이 실패해도 재분류는 나가 서버에 남은 메모로 분류한다(메모 실패는 메모 칸이 토스트로 알린다)
  */
 export function useReclassifyItem(itemId: number) {
   const queryClient = useQueryClient();
