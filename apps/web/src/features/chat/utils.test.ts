@@ -23,6 +23,7 @@ import {
   isNearBottom,
   isSendableQuestion,
   isUnknownOutcome,
+  markHasSavedItems,
   MAX_QUESTION_LENGTH,
   parseAnswerContent,
   pollAttempts,
@@ -568,6 +569,19 @@ describe('대화 캐시 고치기', () => {
         },
       ],
     });
+  });
+
+  it('링크를 새로 저장하면 첫 쪽이 저장물이 있는 것으로 바뀌고, 앞 쪽 · 메시지는 그대로다', () => {
+    const latest = buildPage({
+      hasSavedItems: false,
+      messages: [buildMessage({ id: 3 })],
+    });
+    const older = buildPage({ hasSavedItems: false });
+
+    expect(markHasSavedItems(buildChat([latest, older]))).toMatchObject({
+      pages: [{ hasSavedItems: true, messages: latest.messages }, older],
+    });
+    expect(markHasSavedItems(undefined)).toBeUndefined();
   });
 
   it('대화를 아직 못 받았으면 그대로 둔다', () => {

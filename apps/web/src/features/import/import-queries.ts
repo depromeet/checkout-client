@@ -11,7 +11,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 
-import { chatQueries } from '@/features/chat/chat-queries';
+import { syncSavedItemToChat } from '@/features/chat/chat-queries';
 import { collectionQueries } from '@/features/collection/collection-queries';
 import type {
   ImportFilter,
@@ -251,8 +251,7 @@ export const importMutationKeys = {
 
 /**
  * I-1 링크 저장. 새로 저장하면 전체 목록 맨 위에 붙이고 '오늘 N개 남음'을 고친다.
- * 새로 저장하면 채팅 화면(C-1)도 다시 받게 한다 — 저장물이 0개였으면 인사 문구로 바뀌고 보내기가 켜진다(PRD CHAT-05).
- * C-1 의 `hasSavedItems` 는 정리 전 · 정리 중인 저장물도 센다(서버 `be/api-chat.md`). 채팅 화면이 떠 있지 않으면 낡았다고만 표시해 들어올 때 받는다.
+ * 새로 저장하면 채팅에도 알린다(`syncSavedItemToChat`) — 저장물이 0개였으면 인사 문구로 바뀌고 보내기가 켜진다(PRD CHAT-05).
  * 이미 저장한 링크(`alreadySaved`)는 목록을 건드리지 않는다 — 화면이 결과의 `item` 으로 팝업을 띄운다.
  * 실패는 `toSaveErrorKind(error)` 로 화면 상태를 고른다.
  */
@@ -264,9 +263,7 @@ export function useSaveItem() {
     onSuccess: (result) => {
       if (!result.alreadySaved) {
         prependCard(queryClient, result.item);
-        void queryClient.invalidateQueries({
-          queryKey: chatQueries.current().queryKey,
-        });
+        void syncSavedItemToChat(queryClient);
       }
       updateLimit(queryClient, 'save', result.saveLimit);
     },
