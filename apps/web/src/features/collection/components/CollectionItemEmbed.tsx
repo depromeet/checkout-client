@@ -78,18 +78,26 @@ export function CollectionItemEmbed({
       };
     }
 
-    // 인스타그램은 블록 인용을 iframe 으로 바꾼다 — 그 iframe 이 다 불러와지면 성공으로 본다
-    const observer = new MutationObserver(() => {
+    // 인스타그램은 블록 인용을 높이 0 인 iframe 으로 바꾸고, 게시물을 다 그린 iframe 이 알려 준 높이를 붙인다.
+    // iframe 의 load 는 그보다 먼저 와 빈 칸이 잠깐 보인다 — 높이가 생기면 성공으로 본다
+    const frameSize = new ResizeObserver((entries) => {
+      if (entries.some((entry) => entry.contentRect.height > 0)) {
+        frameSize.disconnect();
+        handleLoaded();
+      }
+    });
+    const frameAdded = new MutationObserver(() => {
       const frame = slot.querySelector('iframe');
       if (frame === null) return;
-      observer.disconnect();
-      frame.addEventListener('load', handleLoaded, { once: true });
+      frameAdded.disconnect();
+      frameSize.observe(frame);
     });
-    observer.observe(slot, { childList: true, subtree: true });
+    frameAdded.observe(slot, { childList: true, subtree: true });
     if (!renderInstagramPost(slot, source)) handleFailed();
     return () => {
       active = false;
-      observer.disconnect();
+      frameAdded.disconnect();
+      frameSize.disconnect();
       slot.remove();
     };
   }, [scriptReady, kind, source]);
@@ -131,12 +139,12 @@ export function CollectionItemEmbed({
           className={cn(
             '[&_.twitter-tweet]:my-0! [&_.twitter-tweet]:w-full! [&_.twitter-tweet]:max-w-none!',
             '[&_iframe]:m-0! [&_iframe]:w-full! [&_iframe]:max-w-none! [&_iframe]:min-w-0! [&_iframe]:rounded-none! [&_iframe]:border-0!',
-            !loaded && 'invisible',
           )}
         />
       </div>
+      {/* 불러오는 동안 게시물을 숨기지 않고 흰 바탕으로 덮는다 — 인스타그램은 보이지 않는 iframe 의 높이를 알려 주지 않는다 */}
       {loaded ? null : (
-        <div className="absolute inset-0 flex items-center justify-center">
+        <div className="absolute inset-0 flex items-center justify-center rounded-12 bg-white">
           <LoadingIndicator size={24} />
         </div>
       )}
