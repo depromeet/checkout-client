@@ -23,6 +23,8 @@ export function CollectionMissingItem({
   const router = useRouter();
   const client = useQueryClient();
 
+  // ⚠️ C-18 예외: S-3 조회 404 는 누름도 뮤테이션도 아니라 옮길 핸들러 · 콜백이 없다.
+  // 그려질 때 한 번 목록 · 현황 캐시에서 빼고 돌아간다. 두 번 돌아도 결과가 같다
   useEffect(() => {
     client.setQueriesData<ItemListData>(
       { queryKey: collectionQueries.lists },

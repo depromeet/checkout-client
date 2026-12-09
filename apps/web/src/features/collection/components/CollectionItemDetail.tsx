@@ -45,7 +45,8 @@ export function CollectionItemDetail({
   useEffect(() => {
     if (isMissing) return;
 
-    // 화면이 표시될 때만 기록한다. Strict Mode의 첫 effect는 전송 전에 정리된다.
+    // ⚠️ C-18 예외: S-11 조회 기록은 "표시될 때 한 번"이라 옮길 핸들러가 없어 타이머로 보낸다.
+    // Strict Mode 의 첫 효과는 보내기 전에 정리된다
     const task = window.setTimeout(() => recordView(entryPath), 0);
     return () => window.clearTimeout(task);
   }, [entryPath, isMissing, recordView]);
