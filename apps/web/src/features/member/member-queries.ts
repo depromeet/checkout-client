@@ -11,6 +11,7 @@ import {
   withdrawAiTransfer,
   withdrawMember,
 } from '@/features/member/member-api';
+import { isConsentRequiredError } from '@/features/member/utils';
 import { clearSession } from '@/lib/api/session';
 import { useSingleFlightMutation } from '@/lib/query/useSingleFlightMutation';
 
@@ -43,6 +44,20 @@ const memberMutationKeys = {
 // 동의 · 철회는 A-5(`termsAgreementRequired` · `aiTransferAgreed`)와 A-6 을 함께 바꾼다
 function refetchMember(queryClient: QueryClient) {
   return queryClient.invalidateQueries({ queryKey: memberQueries.all });
+}
+
+/**
+ * 다른 기기에서 철회해 화면이 아직 모르면 서버가 외부 AI 로 보내는 요청을 403 으로 막는다 —
+ * 그 실패면 내 정보를 다시 받아 철회 화면(안내 줄 · 막은 버튼 · 정리 상태 확인 멈춤)으로 바꾼다. 뮤테이션 `onError` 에서 부른다
+ */
+export function useRefetchMeOnConsentBlock() {
+  const queryClient = useQueryClient();
+  return (error: Error) => {
+    if (isConsentRequiredError(error))
+      void queryClient.invalidateQueries({
+        queryKey: memberQueries.me().queryKey,
+      });
+  };
 }
 
 /** A-4 약관 동의 — 가입 동의와, 외부 AI 전송 동의를 철회한 뒤 다시 동의할 때 */

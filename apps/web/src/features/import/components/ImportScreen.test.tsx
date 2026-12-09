@@ -1,7 +1,8 @@
 // 잡으려는 실패: 탭에 서버가 준 개수를 붙이지 않거나 다른 칸의 개수를 붙이는 것,
 // 토스트가 정한 시간(저장 실패 3초)보다 빨리 · 늦게 사라지는 것, 마우스를 올려 두거나 키보드 초점이 안에 있는데도 사라지는 것,
 // 손가락으로 누른 것을 마우스처럼 붙잡아 휴대폰에서 토스트가 남는 것,
-// 동의를 철회한 동안 정리 상태를 확인하거나 안내 줄이 없거나 [링크 담기] · [다시 정리]가 API 를 부르는 것, 동의 403 을 저장 실패 토스트로 보이는 것
+// 동의를 철회한 동안 정리 상태를 확인하거나 안내 줄이 없거나 [링크 담기] · [다시 정리하기]가 API 를 부르는 것, 동의 403 을 저장 실패 토스트로 보이는 것,
+// 모르고 보낸 저장 · 다시 정리가 동의 403 으로 막혀도 내 정보를 다시 받지 않아 철회 화면으로 바뀌지 않는 것
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -112,6 +113,20 @@ function renderScreen(
       <ImportScreen />
     </QueryClientProvider>,
   );
+  return queryClient;
+}
+
+// 내 정보를 다시 받으러 간 요청은 끝나지 않게 붙잡는다 — 무효화됐는지만 본다
+function holdRefetch() {
+  return vi
+    .spyOn(globalThis, 'fetch')
+    .mockReturnValue(new Promise<Response>(() => undefined));
+}
+
+function expectMeInvalidated(queryClient: QueryClient) {
+  expect(queryClient.getQueryState(memberQueries.me().queryKey)).toMatchObject({
+    isInvalidated: true,
+  });
 }
 
 function failSave() {
@@ -280,5 +295,31 @@ describe('ImportScreen — 동의 철회', () => {
       screen.getByRole('dialog', { name: CONSENT_REQUIRED_COPY.title }),
     ).toBeInTheDocument();
     expect(screen.queryByText(SAVE_FAILED)).not.toBeInTheDocument();
+  });
+
+  it('모르고 보낸 저장이 동의 403 으로 막히면 내 정보를 다시 받는다', () => {
+    const fetchSpy = holdRefetch();
+    mutations.saveError = CONSENT_BLOCKED;
+    const queryClient = renderScreen();
+    failSave();
+
+    expectMeInvalidated(queryClient);
+    fetchSpy.mockRestore();
+  });
+
+  it('모르고 보낸 [다시 정리하기]가 동의 403 으로 막히면 안내 창을 띄우고 내 정보를 다시 받는다', () => {
+    const fetchSpy = holdRefetch();
+    mutations.retry.mutate.mockImplementation(
+      (_itemId: number, options: { onError: (error: Error) => void }) =>
+        options.onError(CONSENT_BLOCKED),
+    );
+    const queryClient = renderScreen();
+    fireEvent.click(screen.getByRole('button', { name: '다시 정리하기' }));
+
+    expect(
+      screen.getByRole('dialog', { name: CONSENT_REQUIRED_COPY.title }),
+    ).toBeInTheDocument();
+    expectMeInvalidated(queryClient);
+    fetchSpy.mockRestore();
   });
 });

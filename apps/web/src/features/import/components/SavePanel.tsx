@@ -31,7 +31,10 @@ import {
   toSaveErrorKind,
   urlInputError,
 } from '@/features/import/utils';
-import { memberQueries } from '@/features/member/member-queries';
+import {
+  memberQueries,
+  useRefetchMeOnConsentBlock,
+} from '@/features/member/member-queries';
 import { isAiConsentWithdrawn } from '@/features/member/utils';
 import { cn } from '@/lib/cn';
 
@@ -63,6 +66,7 @@ export function SavePanel({
   const saveItem = useSaveItem();
   // 틀(경계 밖)이라 내 정보 캐시를 읽기만 한다(C-17 예외 · C-63). 받기 전이면 보내 보고, 막히면 서버의 403 으로 안내 창을 띄운다
   const { data: me } = useQuery(memberQueries.me());
+  const refetchMeOnConsentBlock = useRefetchMeOnConsentBlock();
   const [input, setInput] = useState(EMPTY_INPUT);
   const [serverError, setServerError] = useState<SaveErrorKind | null>(null);
   const [urlChecked, setUrlChecked] = useState(false);
@@ -102,6 +106,7 @@ export function SavePanel({
         onSaved();
       },
       onError: (error) => {
+        refetchMeOnConsentBlock(error);
         const kind = toSaveErrorKind(error);
         if (INLINE_ERRORS.has(kind)) setServerError(kind);
         else if (kind === 'consentRequired') onConsentRequired();

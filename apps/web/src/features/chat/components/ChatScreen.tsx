@@ -11,7 +11,6 @@ import { useState } from 'react';
 
 import {
   useQuery,
-  useQueryClient,
   useSuspenseInfiniteQuery,
   useSuspenseQuery,
 } from '@tanstack/react-query';
@@ -41,7 +40,10 @@ import {
 import { AiReagreeDialog } from '@/features/consent/components/AiReagreeDialog';
 import { ConsentRequiredDialog } from '@/features/consent/components/ConsentRequiredDialog';
 import { ConsentWithdrawnNotice } from '@/features/consent/components/ConsentWithdrawnNotice';
-import { memberQueries } from '@/features/member/member-queries';
+import {
+  memberQueries,
+  useRefetchMeOnConsentBlock,
+} from '@/features/member/member-queries';
 import {
   isAiConsentWithdrawn,
   isConsentRequiredError,
@@ -63,7 +65,6 @@ export function ChatScreen() {
   const sendQuestion = useSendQuestion();
   const retryAnswer = useRetryAnswer();
   const startNewChat = useStartNewChat();
-  const queryClient = useQueryClient();
   const { data: me } = useSuspenseQuery(memberQueries.me());
   const isConsentWithdrawn = isAiConsentWithdrawn(me);
   const [consentDialog, setConsentDialog] = useState<ConsentDialog>(null);
@@ -110,12 +111,7 @@ export function ChatScreen() {
   };
 
   // 다른 기기에서 철회해 이 화면이 아직 모르면 서버가 403 으로 막는다 — 내 정보를 다시 받아 철회 화면으로 바꾼다
-  const refetchMeOnConsentBlock = (error: Error) => {
-    if (isConsentRequiredError(error))
-      void queryClient.invalidateQueries({
-        queryKey: memberQueries.me().queryKey,
-      });
-  };
+  const refetchMeOnConsentBlock = useRefetchMeOnConsentBlock();
 
   // 철회 중이면 막은 버튼은 부르지 않고 안내 창을 띄운다
   const blockIfWithdrawn = () => {

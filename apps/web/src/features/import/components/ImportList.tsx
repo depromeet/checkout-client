@@ -24,7 +24,10 @@ import { ImportListLoading } from '@/features/import/components/ImportListLoadin
 import { ImportLoadError } from '@/features/import/components/ImportLoadError';
 import { importQueries, useRetryItem } from '@/features/import/import-queries';
 import { useCurrentMinute } from '@/features/import/useCurrentMinute';
-import { memberQueries } from '@/features/member/member-queries';
+import {
+  memberQueries,
+  useRefetchMeOnConsentBlock,
+} from '@/features/member/member-queries';
 import {
   isAiConsentWithdrawn,
   isConsentRequiredError,
@@ -63,6 +66,7 @@ export function ImportList({ filter, onConsentRequired }: ImportListProps) {
   } = useSuspenseInfiniteQuery(importQueries.items(filter));
   const retryItem = useRetryItem();
   const { data: me } = useSuspenseQuery(memberQueries.me());
+  const refetchMeOnConsentBlock = useRefetchMeOnConsentBlock();
   const now = useCurrentMinute();
   const endRef = useRef<HTMLDivElement>(null);
   const cards = data.pages.flatMap((page) => page.items);
@@ -77,6 +81,7 @@ export function ImportList({ filter, onConsentRequired }: ImportListProps) {
     }
     retryItem.mutate(itemId, {
       onError: (error) => {
+        refetchMeOnConsentBlock(error);
         if (isConsentRequiredError(error)) onConsentRequired();
       },
     });
