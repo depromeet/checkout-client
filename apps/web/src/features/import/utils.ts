@@ -40,10 +40,13 @@ const POLLING_CHIPS: ReadonlySet<ImportCard['chip']> = new Set([
   'PROCESSING',
 ]);
 
-/** 정리 상태를 5초마다 확인할 카드 — 정리 전 · 정리 중(재분류 중 포함)만. 정리 실패 · 칩 없음은 더 바뀌지 않는다 */
+/**
+ * 정리 상태를 5초마다 확인할 카드 — 정리 전 · 정리 중 카드와 재분류 중(`reclassifying`)인 카드 (스펙 6절 정리 상태 목록 2번).
+ * 재분류 중인 정리 실패 카드는 메모로 자동 분류하는 중이라, 카테고리가 생기면 끝난 카드로 온다. 그 밖의 정리 실패 · 칩 없음은 더 바뀌지 않는다
+ */
 export function pollingItemIds(cards: readonly ImportCard[]): number[] {
   return cards
-    .filter((card) => POLLING_CHIPS.has(card.chip))
+    .filter((card) => POLLING_CHIPS.has(card.chip) || card.reclassifying)
     .map((card) => card.itemId)
     .slice(0, STATUS_IDS_MAX);
 }

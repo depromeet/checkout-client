@@ -98,6 +98,15 @@ describe('pollingItemIds', () => {
     ).toEqual([1, 2]);
   });
 
+  it('재분류 중인 카드는 정리 실패 · 칩 없음이어도 고른다', () => {
+    expect(
+      pollingItemIds([
+        { ...card, itemId: 3, chip: 'FAILED', reclassifying: true },
+        { ...card, itemId: 4, chip: null, reclassifying: true },
+      ]),
+    ).toEqual([3, 4]);
+  });
+
   it('한 번에 50개까지만 보낸다', () => {
     const cards = Array.from({ length: 60 }, (_, index) => ({
       ...card,
