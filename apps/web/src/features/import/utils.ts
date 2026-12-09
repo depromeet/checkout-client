@@ -220,10 +220,14 @@ const MEMO_NEEDED_MESSAGE = '링크만 저장된 자료예요. 메모를 입력�
 /**
  * 카드 아래 줄에 무엇을 보일지. 재분류 중 → 정리 실패 → 링크만 저장됨 순서다 (스펙 6절 정리 상태 목록 4 · 5번).
  * 재분류 문구가 링크만 안내보다 먼저다. 정리 실패 저장물은 재분류 중이거나 링크만 저장된 것이 아니다.
+ * [다시 정리]를 보내는 동안(`retrying`)은 정리 실패 안내 대신 재분류 중처럼 로딩과 "카테고리 분류 중"을 보인다(디자인 답변).
  * 아래 줄이 없으면 `null`
  */
-export function cardStatusRow(card: ImportCard): CardStatusRow | null {
-  if (card.reclassifying)
+export function cardStatusRow(
+  card: ImportCard,
+  retrying: boolean,
+): CardStatusRow | null {
+  if (card.reclassifying || retrying)
     return { kind: 'reclassifying', message: RECLASSIFYING_MESSAGE };
   const notice = failNotice(card);
   if (notice !== null) return { kind: 'failed', ...notice };

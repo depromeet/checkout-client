@@ -7,6 +7,7 @@
 // 남은 저장 횟수의 강조 · 끄기 경계(4 → 3, 1 → 0)를 어긋나게 잡는 것,
 // 메모 글자 수를 서버와 다르게 세거나 [링크 담기]를 켜 둘 때 켜는 것,
 // 글이 섞인 링크를 잘못된 링크로 막거나 http(s) 가 없는 글을 통과시키는 것, 2,048자 경계를 어긋나게 잡는 것,
+// [다시 정리]를 보내는 동안 실패 안내를 남기는 것,
 // 상태 확인이 준 탭 개수를 첫 쪽이 아닌 곳에 넣거나 이어 받은 쪽(개수 없음)에서 읽는 것
 import { describe, expect, it } from 'vitest';
 
@@ -327,23 +328,29 @@ describe('failNotice', () => {
 describe('cardStatusRow', () => {
   it('재분류 중이면 링크만 저장된 카드라도 재분류 문구를 보인다', () => {
     expect(
-      cardStatusRow({
-        ...card,
-        chip: 'PROCESSING',
-        reclassifying: true,
-        memoNeeded: true,
-      }),
+      cardStatusRow(
+        {
+          ...card,
+          chip: 'PROCESSING',
+          reclassifying: true,
+          memoNeeded: true,
+        },
+        false,
+      ),
     ).toEqual({ kind: 'reclassifying', message: '카테고리 분류 중' });
   });
 
   it('정리 실패면 실패 안내와 [다시 정리] 상태를 보인다', () => {
     expect(
-      cardStatusRow({
-        ...card,
-        chip: 'FAILED',
-        failReason: 'TEMPORARY',
-        retryable: true,
-      }),
+      cardStatusRow(
+        {
+          ...card,
+          chip: 'FAILED',
+          failReason: 'TEMPORARY',
+          retryable: true,
+        },
+        false,
+      ),
     ).toEqual({
       kind: 'failed',
       message: '일시적인 오류로 정리하지 못했어요.',
@@ -352,16 +359,27 @@ describe('cardStatusRow', () => {
   });
 
   it('링크만 저장되고 메모가 없으면 링크만 안내를 보인다', () => {
-    expect(cardStatusRow({ ...card, chip: null, memoNeeded: true })).toEqual({
+    expect(
+      cardStatusRow({ ...card, chip: null, memoNeeded: true }, false),
+    ).toEqual({
       kind: 'memoNeeded',
       message: '링크만 저장된 자료예요. 메모를 입력해주세요.',
     });
   });
 
+  it('[다시 정리]를 보내는 동안은 실패 안내 대신 로딩 · 분류 중 문구를 보인다', () => {
+    expect(
+      cardStatusRow(
+        { ...card, chip: 'FAILED', failReason: 'TEMPORARY', retryable: true },
+        true,
+      ),
+    ).toEqual({ kind: 'reclassifying', message: '카테고리 분류 중' });
+  });
+
   it('정리 전 · 정리 중 · 칩 없는 카드는 아래 줄이 없다', () => {
-    expect(cardStatusRow({ ...card, chip: 'PENDING' })).toBeNull();
-    expect(cardStatusRow({ ...card, chip: 'PROCESSING' })).toBeNull();
-    expect(cardStatusRow({ ...card, chip: null })).toBeNull();
+    expect(cardStatusRow({ ...card, chip: 'PENDING' }, false)).toBeNull();
+    expect(cardStatusRow({ ...card, chip: 'PROCESSING' }, false)).toBeNull();
+    expect(cardStatusRow({ ...card, chip: null }, false)).toBeNull();
   });
 });
 

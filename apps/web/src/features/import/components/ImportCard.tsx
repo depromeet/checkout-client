@@ -4,6 +4,8 @@
  * 카드 바탕 흰색 · 모서리 12 · 안쪽 12 · 간격 8, 위쪽 줄 `Caption 1/Regular` gray-400, 제목 `Label 1 Normal/Bold` gray-900.
  * 아래 줄(시안 `Status Row`)은 구분선 · 위 6 · 간격 8, 문구 `Caption 1/Regular` gray-500 — 무엇을 보일지는 `cardStatusRow`.
  * [다시 정리하기]는 공용 `TextAction`(Size=S, 시안 문구 그대로)이다. 누를 수 없을 때는 버튼을 끈다(`disabled`).
+ * [다시 정리하기]를 보내는 동안(`retrying`)은 정리 중 칩과 아래 줄의 로딩 · "카테고리 분류 중"을 보인다. 실패하면 정리 실패 카드로 돌아오고 따로 알리지 않는다 —
+ * 카드가 바뀌는 것으로 결과를 알 수 있다(디자인 답변, 시안 `IMPORT-04 · 정리 현황 · 바텀시트 접음`)
  */
 import type { ComponentProps } from 'react';
 
@@ -32,13 +34,16 @@ interface ImportCardProps {
   card: ImportCardData;
   /** 정리 시작 시점("3분 전")을 셀 지금 시각 — 화면이 넘긴다 */
   now: number;
+  /** [다시 정리하기]를 보내는 중인가 */
+  retrying: boolean;
   /** [다시 정리하기]를 누르면 — 화면이 I-3 을 부른다 */
   onRetry: () => void;
 }
 
-export function ImportCard({ card, now, onRetry }: ImportCardProps) {
-  const chip = card.chip === null ? null : CHIP[card.chip];
-  const row = cardStatusRow(card);
+export function ImportCard({ card, now, retrying, onRetry }: ImportCardProps) {
+  const shownChip = retrying ? 'PROCESSING' : card.chip;
+  const chip = shownChip === null ? null : CHIP[shownChip];
+  const row = cardStatusRow(card, retrying);
 
   return (
     <div className="flex flex-col gap-8 rounded-12 bg-white p-12">
