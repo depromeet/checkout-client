@@ -15,22 +15,21 @@ export function KeyboardViewport() {
     const viewport = window.visualViewport;
     if (viewport === null) return;
     const root = document.documentElement;
+    // 화면에 실제로 보이는 높이 — 두 손가락으로 확대하면 visualViewport.height 가 배율만큼 줄어, 배율을 곱해 확대를 키보드로 보지 않는다
+    const screenHeight = () => viewport.height * viewport.scale;
     // 키보드 없이 보이던 높이 — 글 칸에 포커스가 없을 때마다 다시 잰다(화면 돌리기 · 주소창 접힘)
-    let fullHeight = viewport.height;
+    let fullHeight = screenHeight();
     let frame = 0;
 
     const update = () => {
       const textEntryFocused = isTextEntry(document.activeElement);
+      const viewportHeight = screenHeight();
       fullHeight = textEntryFocused
-        ? Math.max(fullHeight, viewport.height)
-        : viewport.height;
+        ? Math.max(fullHeight, viewportHeight)
+        : viewportHeight;
       root.toggleAttribute(
         'data-keyboard-open',
-        isKeyboardOpen({
-          textEntryFocused,
-          viewportHeight: viewport.height,
-          fullHeight,
-        }),
+        isKeyboardOpen({ textEntryFocused, viewportHeight, fullHeight }),
       );
       root.style.setProperty(
         '--visual-viewport-top',

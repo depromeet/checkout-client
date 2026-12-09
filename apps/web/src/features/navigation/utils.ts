@@ -33,7 +33,7 @@ export function isTextEntry(element: Element | null): boolean {
 interface KeyboardState {
   /** 지금 포커스가 글 칸에 있나 */
   textEntryFocused: boolean;
-  /** 지금 보이는 높이(`visualViewport.height`) */
+  /** 지금 화면에 보이는 높이(`visualViewport.height` × 확대 배율) */
   viewportHeight: number;
   /** 키보드 없이 보이던 높이 — 글 칸 포커스 전에 잰 값 */
   fullHeight: number;
