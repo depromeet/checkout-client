@@ -1,7 +1,7 @@
 // 잡으려는 실패: 채팅 화면이 상태(첫 진입 · 0개 · 만드는 중 · 답변 · 실패 두 가지 · 보내지 못한 질문 · 정리 중)마다
 // 시안과 다른 것을 그리거나, 버튼(보내기 · 다시 시도하기 · ⋯ 메뉴 · 새 대화)이 막혀야 할 때 열리고 열려야 할 때 막히는 것.
 // 보내지 못한 질문의 실패 안내가 다음 질문을 보내면 사라지거나, 그 뒤 질문보다 아래로 가는 것,
-// 다음 질문이 서버에 막혀 앞 질문이 다시 마지막인데 [다시 시도하기]가 없는 것(CHAT-06).
+// 다음 질문이 서버에 막혀 앞 질문이 다시 마지막인데 [다시 시도하기]가 없거나, 막힌 다음 질문의 실패 토스트가 가려지는 것(CHAT-06).
 // 대화는 캐시에 심고 뮤테이션 훅만 흉내 낸다 (C-44). 진짜 서버로 못 만드는 상태(실패 · 0개 등)를 여기서 본다
 import { QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
@@ -538,6 +538,8 @@ describe('실패 (CHAT-06)', () => {
 
     await waitFor(() => expect(input()).toHaveValue('다음 질문'));
     expect(screen.getAllByText(CHAT_COPY.answerFailed)).toHaveLength(1);
+    // 막힌 다음 질문의 실패는 앞 질문의 안내와 따로 토스트로 알린다
+    expect(screen.getByText(CHAT_COPY.tryAgainLater)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: CHAT_COPY.retry }));
     expect(mutations.send.mutate).toHaveBeenLastCalledWith(
       '견적서 양식',

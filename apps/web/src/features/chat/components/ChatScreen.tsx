@@ -76,6 +76,9 @@ export function ChatScreen() {
     question: string;
     failed: boolean;
   } | null>(null);
+  // 다음 질문이 서버에 막혀 다시 대화의 마지막이 된 앞 보내지 못한 질문 — 다시 보내기(resend)와 따로 들어,
+  // 막힌 다음 질문의 실패 토스트를 가리지 않는다. 다음 동작을 시작하면 비운다
+  const [restoredUnsent, setRestoredUnsent] = useState<string | null>(null);
   const notSentQuestion =
     sendQuestion.error instanceof QuestionNotSentError
       ? sendQuestion.error.content
@@ -90,6 +93,10 @@ export function ChatScreen() {
           : sendQuestion.isPending
             ? { content: resend.question, resending: true }
             : null;
+  const currentUnsent =
+    unsentQuestion === null && restoredUnsent !== null
+      ? { content: restoredUnsent, resending: false }
+      : unsentQuestion;
   // 다음 질문을 보내 마지막이 아니게 된 보내지 못한 질문 — 안내는 남고 [다시 시도하기]만 사라진다 (CHAT-06).
   // 서버에 없는 질문이라 이 화면에만 있다 — 다시 들어오면(새로고침) 지금 보내지 못한 질문과 같이 사라진다
   const [pastUnsentQuestions, setPastUnsentQuestions] = useState<
@@ -104,6 +111,7 @@ export function ChatScreen() {
       isConsentRequiredError(retryAnswer.error));
   const hasActionError =
     !isBlockedByWithdrawal &&
+    // 보내기 실패는 그 질문이 보내지 못한 질문으로 대화에 남으면(저장 안 됨 확인 · 다시 보내기 실패) 안내가 대신한다
     ((sendQuestion.isError && unsentQuestion === null) ||
       retryAnswer.isError ||
       startNewChat.isError ||
@@ -135,8 +143,8 @@ export function ChatScreen() {
   // 지금 보내지 못한 질문은 대화의 마지막 메시지 뒤에 있다 — 그 자리에 안내로 남기고 새 질문을 보낸다
   const handleSend = (question: string, restoreQuestion: () => void) => {
     const previousUnsent =
-      unsentQuestion !== null && !unsentQuestion.resending
-        ? unsentQuestion.content
+      currentUnsent !== null && !currentUnsent.resending
+        ? currentUnsent.content
         : null;
     if (previousUnsent !== null)
       setPastUnsentQuestions((past) => [
@@ -145,6 +153,7 @@ export function ChatScreen() {
       ]);
     clearActionErrors();
     setResend(null);
+    setRestoredUnsent(null);
     sendQuestion.mutate(question, {
       onError: (error) => {
         refetchMeOnConsentBlock(error);
@@ -155,7 +164,7 @@ export function ChatScreen() {
         // 보내는 동안 입력창이 막혀 다른 보내기가 끼어들지 않으므로, 지난 목록 끝이 방금 옮긴 그 질문이다
         if (previousUnsent !== null) {
           setPastUnsentQuestions((past) => past.slice(0, -1));
-          setResend({ question: previousUnsent, failed: true });
+          setRestoredUnsent(previousUnsent);
         }
       },
     });
@@ -165,6 +174,7 @@ export function ChatScreen() {
   const handleResend = (question: string) => {
     if (blockIfWithdrawn()) return;
     clearActionErrors();
+    setRestoredUnsent(null);
     setResend({ question, failed: false });
     sendQuestion.mutate(question, {
       onSuccess: () => setResend(null),
@@ -195,6 +205,7 @@ export function ChatScreen() {
   const handleStartNewChat = () => {
     clearActionErrors();
     setResend(null);
+    setRestoredUnsent(null);
     // 지난 보내지 못한 질문은 대화를 비운 뒤에만 지운다 — 새 대화가 막히면 지금 대화에 그대로 남는다
     startNewChat.mutate(undefined, {
       onSuccess: () => setPastUnsentQuestions([]),
@@ -215,7 +226,7 @@ export function ChatScreen() {
       <ChatMessageList
         messages={messages}
         showProcessingNotice={shouldShowProcessingNotice(latest, messages)}
-        unsentQuestion={unsentQuestion}
+        unsentQuestion={currentUnsent}
         pastUnsentQuestions={pastUnsentQuestions}
         older={{
           // 앞 메시지를 못 받았으면 맨 위를 벗어났다 다시 닿을 때만 다시 받는다(목록이 가른다). 실패는 토스트로 알리고, 다시 받아 성공하면 토스트도 내려간다
