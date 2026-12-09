@@ -21,11 +21,15 @@ interface CollectionFloatingToastProps {
   children: ReactNode;
 }
 
-/** 화면 아래 고정 요소 중 가장 위 요소의 윗변이 화면 아래에서 떨어진 거리. 없으면 null */
+/**
+ * 화면 아래 고정 요소 중 가장 위 요소의 윗변이 화면 아래에서 떨어진 거리. 없으면 null.
+ * 숨은(크기 0) 요소는 뺀다 — 입력 중 숨긴 하단 탭(`AppBottomNav`)은 윗변이 0 으로 재어진다
+ */
 function bottomBarHeight() {
-  const tops = [...document.querySelectorAll('[data-bottom-bar]')].map(
-    (bar) => bar.getBoundingClientRect().top,
-  );
+  const tops = [...document.querySelectorAll('[data-bottom-bar]')]
+    .map((bar) => bar.getBoundingClientRect())
+    .filter((rect) => rect.height > 0)
+    .map((rect) => rect.top);
   return tops.length === 0 ? null : window.innerHeight - Math.min(...tops);
 }
 
@@ -47,17 +51,22 @@ export function CollectionFloatingToast({
     return () => window.clearTimeout(timeout);
   }, [leaving]);
 
-  // 떠 있는 동안 하단 기준선을 잰다 — 화면을 옮기거나 안내가 붙으면 고정 요소가 바뀌어 DOM 변화 · 창 크기 변화마다 다시 잰다
+  // 떠 있는 동안 하단 기준선을 잰다 — 화면을 옮기거나 안내가 붙으면 고정 요소가 바뀌어 DOM 변화 · 창 크기 변화마다 다시 잰다.
+  // 하단 탭은 입력칸 포커스로 DOM 변화 없이 숨었다 나타나 포커스가 옮겨질 때도 다시 잰다
   useEffect(() => {
     const measure = () => setBarHeight(bottomBarHeight());
     const frame = window.requestAnimationFrame(measure);
     const observer = new MutationObserver(measure);
     observer.observe(document.body, { childList: true, subtree: true });
     window.addEventListener('resize', measure);
+    document.addEventListener('focusin', measure);
+    document.addEventListener('focusout', measure);
     return () => {
       window.cancelAnimationFrame(frame);
       observer.disconnect();
       window.removeEventListener('resize', measure);
+      document.removeEventListener('focusin', measure);
+      document.removeEventListener('focusout', measure);
     };
   }, []);
 
