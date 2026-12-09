@@ -1,25 +1,40 @@
 // 잡으려는 실패: 탭에 서버가 준 개수를 붙이지 않거나 다른 칸의 개수를 붙이는 것,
 // 토스트가 정한 시간(저장 실패 3초)보다 빨리 · 늦게 사라지는 것, 마우스를 올려 두거나 키보드 초점이 안에 있는데도 사라지는 것,
-// 손가락으로 누른 것을 마우스처럼 붙잡아 휴대폰에서 토스트가 남는 것
+// 손가락으로 누른 것을 마우스처럼 붙잡아 휴대폰에서 토스트가 남는 것,
+// 동의를 철회한 동안 정리 상태를 확인하거나 안내 줄이 없거나 [링크 담기] · [다시 정리]가 API 를 부르는 것, 동의 403 을 저장 실패 토스트로 보이는 것
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import {
+  AI_REAGREE_COPY,
+  CONSENT_REQUIRED_COPY,
+} from '@/features/consent/consent-copy';
 import { getImportItemsSchema } from '@/features/import/api/get-import-items.schema';
 import { getImportLimitsSchema } from '@/features/import/api/get-import-limits.schema';
 import { ImportScreen } from '@/features/import/components/ImportScreen';
 import { importQueries } from '@/features/import/import-queries';
+import { myInfoSchema } from '@/features/member/api/get-my-info.schema';
+import { memberQueries } from '@/features/member/member-queries';
+import { ApiError } from '@/lib/api/api-error';
 
-// 저장은 늘 연결이 끊겨 실패한다 — 저장 실패 토스트를 띄우는 길. 뮤테이션 훅만 흉내 낸다(C-35)
+// 저장은 늘 실패한다 — 기본은 연결 끊김(저장 실패 토스트), 시험마다 `saveError` 를 바꾼다. 뮤테이션 훅만 흉내 낸다(C-35)
+const mutations = vi.hoisted(() => ({
+  saveError: new Error('끊김') as Error,
+  save: { mutate: vi.fn() },
+  retry: { mutate: vi.fn() },
+}));
+
 vi.mock('@/features/import/import-queries', async (importOriginal) => {
   const actual =
     await importOriginal<typeof import('@/features/import/import-queries')>();
   return {
     ...actual,
-    useSaveItem: () => ({
+    useSaveItem: () => ({ isPending: false, mutate: mutations.save.mutate }),
+    useRetryItem: () => ({
       isPending: false,
-      mutate: (_input: unknown, options: { onError: (error: Error) => void }) =>
-        options.onError(new Error('끊김')),
+      variables: undefined,
+      mutate: mutations.retry.mutate,
     }),
   };
 });
@@ -27,24 +42,24 @@ vi.mock('@/features/import/import-queries', async (importOriginal) => {
 const SAVE_FAILED = '링크를 저장하지 못했어요. 다시 시도해주세요.';
 const RESET_AT = '2026-12-13T00:00:00+09:00';
 
-// 정리 실패 카드 하나 — 더 확인할 카드가 없어 5초 확인이 돌지 않는다
+const failedCard = {
+  originalUrl: 'https://brunch.co.kr/@example/123',
+  title: '작은 습관을 만드는 방법',
+  platform: 'OTHER',
+  platformName: '브런치',
+  chip: 'FAILED',
+  memoNeeded: false,
+  reclassifying: false,
+  requestedAt: '2026-12-12T03:00:00Z',
+  savedAt: '2026-12-12T03:00:00Z',
+};
+
+// 정리 실패 카드만 — 더 확인할 카드가 없어 5초 확인이 돌지 않는다. 2번은 [다시 정리]가 있다
 const page = getImportItemsSchema.parse({
   counts: { all: 7, unclassified: 5 },
   items: [
-    {
-      itemId: 1,
-      originalUrl: 'https://brunch.co.kr/@example/123',
-      title: '작은 습관을 만드는 방법',
-      platform: 'OTHER',
-      platformName: '브런치',
-      chip: 'FAILED',
-      failReason: 'ACCESS_DENIED',
-      retryable: false,
-      memoNeeded: false,
-      reclassifying: false,
-      requestedAt: '2026-12-12T03:00:00Z',
-      savedAt: '2026-12-12T03:00:00Z',
-    },
+    { ...failedCard, itemId: 1, failReason: 'ACCESS_DENIED', retryable: false },
+    { ...failedCard, itemId: 2, failReason: 'TEMPORARY', retryable: true },
   ],
   nextCursor: null,
 });
@@ -55,15 +70,43 @@ const limits = getImportLimitsSchema.parse({
   reclassify: { used: 0, limit: 5, resetAt: RESET_AT },
 });
 
-function renderScreen() {
+const ME = myInfoSchema.parse({
+  memberId: 1,
+  nickname: '현영',
+  loginProvider: 'KAKAO',
+  email: null,
+  joinedAt: '2026-11-20T01:00:00Z',
+  termsAgreementRequired: false,
+  aiTransferAgreed: true,
+});
+const WITHDRAWN = { aiTransferAgreed: false };
+
+const CONSENT_BLOCKED = new ApiError({
+  kind: 'http',
+  message: '동의 필요',
+  url: '/api/v1/items',
+  status: 403,
+  code: 'AUTH_TERMS_AGREEMENT_REQUIRED',
+});
+
+function renderScreen(
+  me: Partial<typeof ME> = {},
+  extraItems: readonly object[] = [],
+) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { staleTime: Infinity, retry: false } },
   });
   queryClient.setQueryData(importQueries.items('ALL').queryKey, {
-    pages: [page],
+    pages: [
+      getImportItemsSchema.parse({
+        ...page,
+        items: [...extraItems, ...page.items],
+      }),
+    ],
     pageParams: [null],
   });
   queryClient.setQueryData(importQueries.limits().queryKey, limits);
+  queryClient.setQueryData(memberQueries.me().queryKey, { ...ME, ...me });
   render(
     <QueryClientProvider client={queryClient}>
       <ImportScreen />
@@ -86,6 +129,22 @@ const toastBox = () => {
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
+  mutations.saveError = new Error('끊김');
+  mutations.save.mutate.mockReset();
+  mutations.save.mutate.mockImplementation(
+    (_input: unknown, options: { onError: (error: Error) => void }) =>
+      options.onError(mutations.saveError),
+  );
+  mutations.retry.mutate.mockReset();
+  // jsdom 은 dialog 의 showModal · close 가 없다 — open 속성만 바꾸는 흉내로 채운다(공용 Dialog 테스트와 같음)
+  HTMLDialogElement.prototype.showModal = vi.fn(function (
+    this: HTMLDialogElement,
+  ) {
+    this.open = true;
+  });
+  HTMLDialogElement.prototype.close = vi.fn(function (this: HTMLDialogElement) {
+    this.open = false;
+  });
 });
 
 afterEach(() => {
@@ -142,6 +201,84 @@ describe('ImportScreen', () => {
 
     fireEvent.focusOut(toastBox(), { relatedTarget: document.body });
     act(() => vi.advanceTimersByTime(3_000));
+    expect(screen.queryByText(SAVE_FAILED)).not.toBeInTheDocument();
+  });
+});
+
+describe('ImportScreen — 동의 철회', () => {
+  const notice =
+    '동의를 철회해서 정리가 멈춰 있어요. 다시 동의하면 이어서 정리돼요.';
+
+  it('동의한 회원에게는 안내 줄이 없다', () => {
+    renderScreen();
+    expect(screen.queryByText(notice)).not.toBeInTheDocument();
+  });
+
+  it('목록 맨 위 안내의 [다시 동의하기]는 이 화면에서 다시 동의 창을 띄운다', () => {
+    renderScreen(WITHDRAWN);
+    expect(screen.getByText(notice)).toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole('button', { name: CONSENT_REQUIRED_COPY.reagree }),
+    );
+    expect(
+      screen.getByRole('dialog', { name: AI_REAGREE_COPY.title }),
+    ).toBeInTheDocument();
+  });
+
+  it('[링크 담기]는 저장하지 않고 안내 창 → [다시 동의하기]로 다시 동의 창', () => {
+    renderScreen(WITHDRAWN);
+    failSave();
+    expect(mutations.save.mutate).not.toHaveBeenCalled();
+
+    const dialog = screen.getByRole('dialog', {
+      name: CONSENT_REQUIRED_COPY.title,
+    });
+    fireEvent.click(
+      within(dialog).getByRole('button', {
+        name: CONSENT_REQUIRED_COPY.reagree,
+      }),
+    );
+    expect(
+      screen.getByRole('dialog', { name: AI_REAGREE_COPY.title }),
+    ).toBeInTheDocument();
+  });
+
+  it('[다시 정리하기]는 다시 정리하지 않고 안내 창을 띄운다', () => {
+    renderScreen(WITHDRAWN);
+    fireEvent.click(screen.getByRole('button', { name: '다시 정리하기' }));
+
+    expect(mutations.retry.mutate).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole('dialog', { name: CONSENT_REQUIRED_COPY.title }),
+    ).toBeInTheDocument();
+  });
+
+  it('정리가 멈춘 카드가 있어도 상태를 확인하지 않는다', () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    renderScreen(WITHDRAWN, [
+      {
+        ...failedCard,
+        itemId: 3,
+        chip: 'PENDING',
+        failReason: null,
+        retryable: false,
+      },
+    ]);
+    act(() => vi.advanceTimersByTime(6_000));
+
+    expect(fetchSpy).not.toHaveBeenCalled();
+    fetchSpy.mockRestore();
+  });
+
+  it('모르고 보낸 저장이 동의 403 으로 막히면 저장 실패 토스트 대신 안내 창', () => {
+    mutations.saveError = CONSENT_BLOCKED;
+    renderScreen();
+    failSave();
+
+    expect(
+      screen.getByRole('dialog', { name: CONSENT_REQUIRED_COPY.title }),
+    ).toBeInTheDocument();
     expect(screen.queryByText(SAVE_FAILED)).not.toBeInTheDocument();
   });
 });

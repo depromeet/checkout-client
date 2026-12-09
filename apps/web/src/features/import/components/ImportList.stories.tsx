@@ -13,6 +13,8 @@ import {
 import { ImportList } from '@/features/import/components/ImportList';
 import { ImportLoadError } from '@/features/import/components/ImportLoadError';
 import { importQueries } from '@/features/import/import-queries';
+import { myInfoSchema } from '@/features/member/api/get-my-info.schema';
+import { memberQueries } from '@/features/member/member-queries';
 import { makeQueryClient } from '@/lib/query/get-query-client';
 
 const NOW = Date.parse('2026-12-07T03:00:00Z');
@@ -93,6 +95,17 @@ const CARDS = [
   },
 ].map((card) => importCardSchema.parse(card));
 
+// 동의한 회원 — 목록은 [다시 정리]를 누를 때 동의 상태를 본다
+const ME = myInfoSchema.parse({
+  memberId: 1,
+  nickname: '현영',
+  loginProvider: 'KAKAO',
+  email: null,
+  joinedAt: '2026-11-20T01:00:00Z',
+  termsAgreementRequired: false,
+  aiTransferAgreed: true,
+});
+
 interface ImportListStoryArgs {
   filter: ImportFilter;
   cards: ImportCard[];
@@ -106,6 +119,10 @@ const meta = {
     const { queryKey } = importQueries.items(filter);
     const client = makeQueryClient();
     client.setQueryDefaults(queryKey, { staleTime: Infinity });
+    client.setQueryDefaults(memberQueries.me().queryKey, {
+      staleTime: Infinity,
+    });
+    client.setQueryData(memberQueries.me().queryKey, ME);
     client.setQueryData(
       queryKey,
       {
@@ -123,7 +140,7 @@ const meta = {
     return (
       <QueryClientProvider client={client}>
         <div className="mx-auto min-h-dvh max-w-md bg-gray-0 px-20 py-16">
-          <ImportList filter={filter} />
+          <ImportList filter={filter} onConsentRequired={fn()} />
         </div>
       </QueryClientProvider>
     );
