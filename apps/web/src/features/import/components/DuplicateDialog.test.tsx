@@ -4,8 +4,8 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { importCardSchema } from '@/features/import/api/import-card.schema';
 import { DuplicateDialog } from '@/features/import/components/DuplicateDialog';
+import { importCardSchema } from '@/lib/api/import-card.schema';
 
 const card = importCardSchema.parse({
   itemId: 41,

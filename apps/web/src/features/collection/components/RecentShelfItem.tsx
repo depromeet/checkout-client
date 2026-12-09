@@ -1,10 +1,10 @@
 import Link from 'next/link';
 
 import { Badge } from '@/components/badge/Badge';
-import type { ItemCard } from '@/features/collection/api/collection-item.schema';
 import { ItemFallbackArt } from '@/features/collection/components/ItemFallbackArt';
 import { ShelfThumbnail } from '@/features/collection/components/ShelfThumbnail';
 import { shelfItemTitle } from '@/features/collection/utils';
+import type { ItemCard } from '@/lib/api/collection-item.schema';
 import { cn } from '@/lib/cn';
 import { collectionItemRoute } from '@/lib/routes';
 

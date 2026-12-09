@@ -3,7 +3,7 @@ import { z } from 'zod';
 import {
   importCardSchema,
   importCountsSchema,
-} from '@/features/import/api/import-card.schema';
+} from '@/lib/api/import-card.schema';
 
 // I-2 `GET /api/v1/import/items?filter=&cursor=&size=` — 정리 상태 목록
 

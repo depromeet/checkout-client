@@ -13,8 +13,6 @@ import { BottomSheet } from '@/components/bottom-sheet/BottomSheet';
 import { Button } from '@/components/button/Button';
 import { Cta } from '@/components/cta/Cta';
 import { CaretRightIcon } from '@/components/icons/CaretRightIcon';
-import type { CategoryCode } from '@/features/collection/api/collection-item.schema';
-import type { ItemDetail } from '@/features/collection/api/get-item.schema';
 import { useChooseItemCategory } from '@/features/collection/collection-queries';
 import { CollectionCategoryOptions } from '@/features/collection/components/CollectionCategoryOptions';
 import { CollectionQueryBoundary } from '@/features/collection/components/CollectionQueryBoundary';
@@ -25,6 +23,8 @@ import {
 } from '@/features/collection/utils';
 import { useRefetchMeOnConsentBlock } from '@/features/member/member-queries';
 import { isConsentRequiredError } from '@/features/member/utils';
+import type { CategoryCode } from '@/lib/api/collection-item.schema';
+import type { ItemDetail } from '@/lib/api/get-item.schema';
 
 const SHEET_DESCRIPTION = '어떤 관심사에 어울리는 정보인가요?';
 const CATEGORY_CHOOSE_FAILED = '카테고리를 바꾸지 못했어요.';

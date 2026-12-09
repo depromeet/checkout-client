@@ -2,13 +2,13 @@ import { type ReactNode, useId } from 'react';
 
 import { Badge } from '@/components/badge/Badge';
 import { Cta } from '@/components/cta/Cta';
-import type { ItemDetail } from '@/features/collection/api/get-item.schema';
 import { CollectionItemCategory } from '@/features/collection/components/CollectionItemCategory';
 import { CollectionItemDetailStatus } from '@/features/collection/components/CollectionItemDetailStatus';
 import { CollectionItemMemo } from '@/features/collection/components/CollectionItemMemo';
 import { CollectionItemReclassify } from '@/features/collection/components/CollectionItemReclassify';
 import { CollectionOriginalLink } from '@/features/collection/components/CollectionOriginalLink';
 import type { DetailToast } from '@/features/collection/utils';
+import type { ItemDetail } from '@/lib/api/get-item.schema';
 import { formatKoreaDate } from '@/lib/korea-date';
 
 interface CollectionItemDetailContentProps {

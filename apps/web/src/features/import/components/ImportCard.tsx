@@ -16,15 +16,15 @@ import type { ComponentProps } from 'react';
 import { Badge } from '@/components/badge/Badge';
 import { LoadingIndicator } from '@/components/loading-indicator/LoadingIndicator';
 import { TextAction } from '@/components/text-action/TextAction';
-import type {
-  ImportCard as ImportCardData,
-  ImportChip,
-} from '@/features/import/api/import-card.schema';
 import {
   cardStatusRow,
   formatRequestedAgo,
   opensDetail,
 } from '@/features/import/utils';
+import type {
+  ImportCard as ImportCardData,
+  ImportChip,
+} from '@/lib/api/import-card.schema';
 import { collectionItemRoute } from '@/lib/routes';
 
 interface Chip {

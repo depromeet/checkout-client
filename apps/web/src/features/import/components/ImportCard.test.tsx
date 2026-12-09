@@ -8,8 +8,8 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
-import { importCardSchema } from '@/features/import/api/import-card.schema';
 import { ImportCard } from '@/features/import/components/ImportCard';
+import { importCardSchema } from '@/lib/api/import-card.schema';
 
 const REQUESTED_AT = '2026-12-12T03:00:00Z';
 const THREE_MINUTES_LATER = Date.parse(REQUESTED_AT) + 3 * 60_000;

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { itemCardSchema } from '@/features/collection/api/collection-item.schema';
+import { itemCardSchema } from '@/lib/api/collection-item.schema';
 
 /** S-2 `filter`. ALL 전체(기본), UNCONFIRMED 미확인, BOOKMARKED 북마크 */
 export const itemFilterSchema = z.enum(['ALL', 'UNCONFIRMED', 'BOOKMARKED']);

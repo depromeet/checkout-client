@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { BookmarkSimpleIcon } from '@/components/icons/BookmarkSimpleIcon';
 import { CheckIcon } from '@/components/icons/CheckIcon';
 import { PlusIcon } from '@/components/icons/PlusIcon';
-import type { ItemFilter } from '@/features/collection/api/get-items.schema';
+import type { ItemFilter } from '@/lib/api/get-items.schema';
 import { cn } from '@/lib/cn';
 import { ROUTES } from '@/lib/routes';
 

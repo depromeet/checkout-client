@@ -11,29 +11,20 @@
 // 상태 확인이 준 탭 개수를 첫 쪽이 아닌 곳에 넣거나 이어 받은 쪽(개수 없음)에서 읽는 것
 import { describe, expect, it } from 'vitest';
 
-import { getImportItemsSchema } from '@/features/import/api/get-import-items.schema';
 import { getImportStatusSchema } from '@/features/import/api/get-import-status.schema';
-import {
-  type ImportCard,
-  importCardSchema,
-} from '@/features/import/api/import-card.schema';
 import {
   cardStatusRow,
   countsOf,
   failNotice,
   formatRequestedAgo,
   isSaveDisabled,
-  LIMIT_RESET_DELAY_MS,
   memoLength,
-  msUntilReset,
   opensDetail,
   pollingItemIds,
   STATUS_POLL_INTERVAL_MS,
   statusPollInterval,
   FAST_STATUS_POLL_INTERVAL_MS,
   prependToPages,
-  removeFromPages,
-  replaceInPages,
   saveLimitStatus,
   statusChanges,
   toSaveErrorKind,
@@ -42,6 +33,13 @@ import {
   withCounts,
 } from '@/features/import/utils';
 import { ApiError } from '@/lib/api/api-error';
+import { getImportItemsSchema } from '@/lib/api/get-import-items.schema';
+import {
+  type ImportCard,
+  importCardSchema,
+} from '@/lib/api/import-card.schema';
+import { removeFromPages, replaceInPages } from '@/lib/query/import-cache';
+import { LIMIT_RESET_DELAY_MS, msUntilReset } from '@/lib/query/item-queries';
 
 function httpError(code: string | null) {
   return new ApiError({

@@ -7,11 +7,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CHAT_COPY } from '@/features/chat/chat-copy';
 import { ChatFirstLinkSheet } from '@/features/chat/components/ChatFirstLinkSheet';
-import { getImportLimitsSchema } from '@/features/import/api/get-import-limits.schema';
 import { saveItemSchema } from '@/features/import/api/save-item.schema';
-import { importQueries } from '@/features/import/import-queries';
 import { myInfoSchema } from '@/features/member/api/get-my-info.schema';
 import { memberQueries } from '@/features/member/member-queries';
+import { getImportLimitsSchema } from '@/lib/api/get-import-limits.schema';
+import { itemQueries } from '@/lib/query/item-queries';
 
 const RESET_AT = '2026-12-13T00:00:00+09:00';
 
@@ -101,7 +101,7 @@ function renderSheet(me = ME) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { staleTime: Infinity, retry: false } },
   });
-  queryClient.setQueryData(importQueries.limits().queryKey, limits);
+  queryClient.setQueryData(itemQueries.limits().queryKey, limits);
   queryClient.setQueryData(memberQueries.me().queryKey, me);
   render(
     <QueryClientProvider client={queryClient}>

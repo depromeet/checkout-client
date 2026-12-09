@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { itemCardSchema } from '@/features/collection/api/collection-item.schema';
+import { itemCardSchema } from '@/lib/api/collection-item.schema';
 
 const countSchema = z.object({ count: z.number().int().nonnegative() });
 

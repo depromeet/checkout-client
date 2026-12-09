@@ -3,12 +3,6 @@
 import type { InfiniteData } from '@tanstack/react-query';
 import { describe, expect, it } from 'vitest';
 
-import type {
-  ChatMessage,
-  DailyLimit,
-  Reference,
-} from '@/features/chat/api/chat-message.schema';
-import type { CurrentChatPage } from '@/features/chat/api/get-current-chat.schema';
 import { getMessageSchema } from '@/features/chat/api/get-message.schema';
 import {
   answerPollAction,
@@ -23,7 +17,6 @@ import {
   isNearBottom,
   isSendableQuestion,
   isUnknownOutcome,
-  markHasSavedItems,
   MAX_QUESTION_LENGTH,
   parseAnswerContent,
   pollAttempts,
@@ -36,6 +29,13 @@ import {
   toChatView,
 } from '@/features/chat/utils';
 import { ApiError } from '@/lib/api/api-error';
+import type {
+  ChatMessage,
+  DailyLimit,
+  Reference,
+} from '@/lib/api/chat-message.schema';
+import type { CurrentChatPage } from '@/lib/api/get-current-chat.schema';
+import { markHasSavedItems } from '@/lib/query/item-cache';
 
 type SavedReference = Extract<Reference, { deleted: false }>;
 

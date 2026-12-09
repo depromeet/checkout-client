@@ -16,11 +16,10 @@ import {
 
 import { CheckCircleIcon } from '@/components/icons/CheckCircleIcon';
 import { InfoIcon } from '@/components/icons/InfoIcon';
-import type { ImportFilter } from '@/features/import/api/get-import-items.schema';
 import { ImportCard } from '@/features/import/components/ImportCard';
 import { ImportListLoading } from '@/features/import/components/ImportListLoading';
 import { ImportLoadError } from '@/features/import/components/ImportLoadError';
-import { importQueries, useRetryItem } from '@/features/import/import-queries';
+import { importQueries } from '@/features/import/import-queries';
 import { useCurrentMinute } from '@/features/import/useCurrentMinute';
 import {
   memberQueries,
@@ -30,6 +29,8 @@ import {
   isAiConsentWithdrawn,
   isConsentRequiredError,
 } from '@/features/member/utils';
+import type { ImportFilter } from '@/lib/api/get-import-items.schema';
+import { useRetryItem } from '@/lib/query/item-queries';
 
 interface EmptyCopy {
   title: string;

@@ -1,11 +1,11 @@
 /**
  * 완료된 답변 — 답변 글 · 관련 저장물(사이 14), 그 아래 8 에 정리 중 안내 (시안 2798:19777 · 2798:19983)
  */
-import type { ChatMessage } from '@/features/chat/api/chat-message.schema';
 import { AnswerContent } from '@/features/chat/components/AnswerContent';
 import { BotBubble } from '@/features/chat/components/BotBubble';
 import { ProcessingNotice } from '@/features/chat/components/ProcessingNotice';
 import { RelatedItemList } from '@/features/chat/components/RelatedItemList';
+import type { ChatMessage } from '@/lib/api/chat-message.schema';
 
 interface AnswerDoneProps {
   message: ChatMessage;

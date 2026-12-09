@@ -3,8 +3,8 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
-import { itemCardSchema } from '@/features/collection/api/collection-item.schema';
 import { CollectionItemCard } from '@/features/collection/components/CollectionItemCard';
+import { itemCardSchema } from '@/lib/api/collection-item.schema';
 import { collectionItemRoute } from '@/lib/routes';
 
 const { toggleBookmark } = vi.hoisted(() => ({ toggleBookmark: vi.fn() }));

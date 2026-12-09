@@ -6,13 +6,13 @@
  */
 import { useQuery } from '@tanstack/react-query';
 
-import { importQueries } from '@/features/import/import-queries';
 import { saveLimitStatus } from '@/features/import/utils';
 import { cn } from '@/lib/cn';
+import { itemQueries } from '@/lib/query/item-queries';
 
 export function SaveLimitLabel() {
   // 한도를 못 받아도 담기는 쓸 수 있어 경계로 감싸지 않는다(C-17 예외, `SaveLinkForm` 과 같은 캐시)
-  const limits = useQuery(importQueries.limits());
+  const limits = useQuery(itemQueries.limits());
   if (limits.data === undefined) return null;
 
   const status = saveLimitStatus(limits.data.save);

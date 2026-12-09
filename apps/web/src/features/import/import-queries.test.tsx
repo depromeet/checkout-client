@@ -7,20 +7,19 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { getCurrentChatSchema } from '@/features/chat/api/get-current-chat.schema';
-import { chatQueries } from '@/features/chat/chat-queries';
-import { getItemSummarySchema } from '@/features/collection/api/get-item-summary.schema';
-import { getItemsSchema } from '@/features/collection/api/get-items.schema';
-import { collectionQueries } from '@/features/collection/collection-queries';
-import { getImportItemsSchema } from '@/features/import/api/get-import-items.schema';
-import { importCardSchema } from '@/features/import/api/import-card.schema';
 import {
   importQueries,
   useApplyImportStatus,
-  useRetryItem,
   useSaveItem,
 } from '@/features/import/import-queries';
+import { getCurrentChatSchema } from '@/lib/api/get-current-chat.schema';
+import { getImportItemsSchema } from '@/lib/api/get-import-items.schema';
+import { getItemSummarySchema } from '@/lib/api/get-item-summary.schema';
+import { getItemsSchema } from '@/lib/api/get-items.schema';
+import { importCardSchema } from '@/lib/api/import-card.schema';
 import { makeQueryClient } from '@/lib/query/get-query-client';
+import { chatKeys, collectionKeys } from '@/lib/query/item-cache-keys';
+import { useRetryItem } from '@/lib/query/item-queries';
 
 const fetchMock = vi.fn<typeof fetch>();
 let answerAll: () => void = () => {};
@@ -138,11 +137,11 @@ describe('가져오기 결과를 다른 탭에 반영', () => {
     '$name 응답 뒤 컬렉션 목록과 현황을 무효화한다',
     async ({ items, completedItemIds }) => {
       const client = makeQueryClient();
-      const summaryKey = collectionQueries.summary().queryKey;
+      const summaryKey = collectionKeys.summary;
       const listKeys = [
-        collectionQueries.list('ALL').queryKey,
-        collectionQueries.list('UNCONFIRMED').queryKey,
-        collectionQueries.list('BOOKMARKED').queryKey,
+        collectionKeys.list('ALL'),
+        collectionKeys.list('UNCONFIRMED'),
+        collectionKeys.list('BOOKMARKED'),
       ];
       const emptyList = getItemsSchema.parse({
         count: 0,
@@ -191,7 +190,7 @@ describe('가져오기 결과를 다른 탭에 반영', () => {
 
   it('새 링크 저장 뒤 캐시에 있던 채팅의 저장물 0개 상태를 갱신하고 대화 조회를 무효화한다', async () => {
     const client = makeQueryClient();
-    const { queryKey } = chatQueries.current();
+    const queryKey = chatKeys.current;
     const dailyLimit = { used: 0, limit: 30, resetAt: '2026-12-12T15:00:00Z' };
     client.setQueryData(queryKey, {
       pages: [

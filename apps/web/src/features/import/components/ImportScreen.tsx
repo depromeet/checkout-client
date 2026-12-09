@@ -26,10 +26,6 @@ import { Toast } from '@/components/toast/Toast';
 import { AiReagreeDialog } from '@/features/consent/components/AiReagreeDialog';
 import { ConsentRequiredDialog } from '@/features/consent/components/ConsentRequiredDialog';
 import { ConsentWithdrawnNotice } from '@/features/consent/components/ConsentWithdrawnNotice';
-import {
-  type ImportFilter,
-  importFilterSchema,
-} from '@/features/import/api/get-import-items.schema';
 import { ImportList } from '@/features/import/components/ImportList';
 import { ImportListLoading } from '@/features/import/components/ImportListLoading';
 import { ImportLoadError } from '@/features/import/components/ImportLoadError';
@@ -39,6 +35,10 @@ import { importQueries } from '@/features/import/import-queries';
 import { countsOf } from '@/features/import/utils';
 import { memberQueries } from '@/features/member/member-queries';
 import { isAiConsentWithdrawn } from '@/features/member/utils';
+import {
+  type ImportFilter,
+  importFilterSchema,
+} from '@/lib/api/get-import-items.schema';
 import { ROUTES } from '@/lib/routes';
 
 const TAB_LABEL: Record<ImportFilter, string> = {

@@ -8,13 +8,13 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { z } from 'zod';
 
-import type { CategoryCode } from '@/features/collection/api/collection-item.schema';
 import { getCategoriesSchema } from '@/features/collection/api/get-categories.schema';
-import { getItemSchema } from '@/features/collection/api/get-item.schema';
 import { collectionQueries } from '@/features/collection/collection-queries';
 import { CollectionItemCategory } from '@/features/collection/components/CollectionItemCategory';
 import type { DetailToast } from '@/features/collection/utils';
 import { ApiError } from '@/lib/api/api-error';
+import type { CategoryCode } from '@/lib/api/collection-item.schema';
+import { getItemSchema } from '@/lib/api/get-item.schema';
 import { makeQueryClient } from '@/lib/query/get-query-client';
 
 interface CategoryCallbacks {

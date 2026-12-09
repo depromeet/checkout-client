@@ -5,7 +5,7 @@ import { useState } from 'react';
 
 import folderArt from '@/assets/collection/card-total.svg';
 import { ImageIcon } from '@/components/icons/ImageIcon';
-import type { ItemCardType } from '@/features/collection/api/collection-item.schema';
+import type { ItemCardType } from '@/lib/api/collection-item.schema';
 import { cn } from '@/lib/cn';
 import { isSafeUrl } from '@/lib/safe-url';
 

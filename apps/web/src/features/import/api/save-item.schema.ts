@@ -3,7 +3,7 @@ import { z } from 'zod';
 import {
   importCardSchema,
   itemDailyLimitSchema,
-} from '@/features/import/api/import-card.schema';
+} from '@/lib/api/import-card.schema';
 
 // I-1 `POST /api/v1/items` — 링크 저장
 // 새로 저장하면 201, 이미 저장한 링크면 200 이고 alreadySaved 가 참이다 (저장 개수에 세지 않는다)

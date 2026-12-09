@@ -12,10 +12,10 @@ import {
   useRecordItemView,
   useUpdateItemMemo,
 } from '@/features/collection/collection-queries';
-import { getImportItemsSchema } from '@/features/import/api/get-import-items.schema';
-import { getImportLimitsSchema } from '@/features/import/api/get-import-limits.schema';
-import { importQueries } from '@/features/import/import-queries';
+import { getImportItemsSchema } from '@/lib/api/get-import-items.schema';
+import { getImportLimitsSchema } from '@/lib/api/get-import-limits.schema';
 import { makeQueryClient } from '@/lib/query/get-query-client';
+import { importKeys } from '@/lib/query/item-cache-keys';
 
 const fetchMock = vi.fn<typeof fetch>();
 let answerAll: () => void = () => {};
@@ -137,8 +137,8 @@ describe('컬렉션 변경을 가져오기에 반영', () => {
     async ({ useHook, variables, response }) => {
       const client = makeQueryClient();
       const listKeys = [
-        importQueries.items('ALL').queryKey,
-        importQueries.items('UNCLASSIFIED').queryKey,
+        importKeys.items('ALL'),
+        importKeys.items('UNCLASSIFIED'),
       ];
       const page = getImportItemsSchema.parse({
         counts: { all: 0, unclassified: 0 },
@@ -147,7 +147,7 @@ describe('컬렉션 변경을 가져오기에 반영', () => {
       });
       for (const key of listKeys)
         client.setQueryData(key, { pages: [page], pageParams: [null] });
-      const limitsKey = importQueries.limits().queryKey;
+      const limitsKey = importKeys.limits;
       const limit = { used: 0, limit: 5, resetAt: '2026-12-12T15:00:00Z' };
       client.setQueryData(
         limitsKey,

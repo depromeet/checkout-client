@@ -1,8 +1,8 @@
 /**
  * 관련 저장물 한 묶음 — 답변에 쓴 것, 또는 "관련자료" 아래의 것 (RelatedItemList). 사이 8.
  */
-import type { Reference } from '@/features/chat/api/chat-message.schema';
 import { RelatedItem } from '@/features/chat/components/RelatedItem';
+import type { Reference } from '@/lib/api/chat-message.schema';
 
 interface RelatedItemGroupProps {
   references: readonly Reference[];

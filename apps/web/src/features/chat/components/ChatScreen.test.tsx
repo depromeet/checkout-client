@@ -8,14 +8,6 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type {
-  ChatMessage,
-  Reference,
-} from '@/features/chat/api/chat-message.schema';
-import {
-  type CurrentChatPage,
-  getCurrentChatSchema,
-} from '@/features/chat/api/get-current-chat.schema';
 import { CHAT_COPY } from '@/features/chat/chat-copy';
 import {
   chatQueries,
@@ -29,6 +21,11 @@ import {
 import { myInfoSchema } from '@/features/member/api/get-my-info.schema';
 import { memberQueries } from '@/features/member/member-queries';
 import { ApiError } from '@/lib/api/api-error';
+import type { ChatMessage, Reference } from '@/lib/api/chat-message.schema';
+import {
+  type CurrentChatPage,
+  getCurrentChatSchema,
+} from '@/lib/api/get-current-chat.schema';
 import { makeQueryClient } from '@/lib/query/get-query-client';
 
 // 뮤테이션은 "불렀나"와 상태에 따른 그리기만 본다 — 훅마다 이 테스트가 정한 상태를 돌려준다

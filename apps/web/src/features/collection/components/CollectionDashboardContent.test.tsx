@@ -6,9 +6,9 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { z } from 'zod';
 
-import { getItemSummarySchema } from '@/features/collection/api/get-item-summary.schema';
 import { collectionQueries } from '@/features/collection/collection-queries';
 import { CollectionDashboardContent } from '@/features/collection/components/CollectionDashboardContent';
+import { getItemSummarySchema } from '@/lib/api/get-item-summary.schema';
 import { makeQueryClient } from '@/lib/query/get-query-client';
 import { ROUTES } from '@/lib/routes';
 

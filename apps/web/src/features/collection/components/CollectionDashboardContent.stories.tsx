@@ -2,12 +2,12 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { z } from 'zod';
 
+import { collectionQueries } from '@/features/collection/collection-queries';
+import { CollectionDashboardContent } from '@/features/collection/components/CollectionDashboardContent';
 import {
   getItemSummarySchema,
   type ItemSummary,
-} from '@/features/collection/api/get-item-summary.schema';
-import { collectionQueries } from '@/features/collection/collection-queries';
-import { CollectionDashboardContent } from '@/features/collection/components/CollectionDashboardContent';
+} from '@/lib/api/get-item-summary.schema';
 import { makeQueryClient } from '@/lib/query/get-query-client';
 
 // 시안 "01 · 컬렉션" 대시보드 프레임과 나란히 보려고 둔다 — 문구 · 개수는 시안 값

@@ -8,24 +8,24 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { z } from 'zod';
 
-import { getItemSchema } from '@/features/collection/api/get-item.schema';
 import { CollectionItemDetailStatus } from '@/features/collection/components/CollectionItemDetailStatus';
-import { getImportLimitsSchema } from '@/features/import/api/get-import-limits.schema';
-import { importQueries } from '@/features/import/import-queries';
 import { ApiError } from '@/lib/api/api-error';
+import { getImportLimitsSchema } from '@/lib/api/get-import-limits.schema';
+import { getItemSchema } from '@/lib/api/get-item.schema';
 import { makeQueryClient } from '@/lib/query/get-query-client';
+import { itemQueries } from '@/lib/query/item-queries';
 
 const { retry } = vi.hoisted(() => ({
   retry: { mutate: vi.fn(), isPending: false },
 }));
 
-vi.mock('@/features/import/import-queries', async (importOriginal) => ({
+vi.mock('@/lib/query/item-queries', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useRetryItem: () => retry,
 }));
 
 // 심어 둔 한도를 그대로 보도록 다시 받는 요청은 응답 없이 멈춰 둔다
-vi.mock('@/features/import/import-api', async (importOriginal) => ({
+vi.mock('@/lib/api/item-api', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   getImportLimits: () => new Promise(() => {}),
 }));
@@ -40,7 +40,7 @@ function renderStatus(
 ) {
   const queryClient = makeQueryClient();
   queryClient.setQueryData(
-    importQueries.limits().queryKey,
+    itemQueries.limits().queryKey,
     getImportLimitsSchema.parse({
       save: { used: 0, limit: 20, resetAt: RESET_AT },
       retry: { used: 1, limit: 5, resetAt: RESET_AT },
