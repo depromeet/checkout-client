@@ -34,6 +34,7 @@ export const reclassifyStateSchema = z.enum([
   'HIDDEN',
   'NOT_READY',
   'IN_PROGRESS',
+  'MEMO_NOT_CHANGED',
   'LIMIT_REACHED',
   'AVAILABLE',
 ]);
