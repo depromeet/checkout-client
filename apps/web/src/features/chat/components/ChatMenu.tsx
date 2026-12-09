@@ -87,7 +87,8 @@ export function ChatMenu({
           className="absolute top-full right-0 mt-8 w-[260px]"
         >
           <DailyLimitMeter {...dailyLimit} />
-          <Divider />
+          {/* 시안 3015:28891 — 구분선은 판 안쪽 칸(좌우 20)의 폭이라 끝까지 닿지 않는다 */}
+          <Divider className="mx-20" />
           <MenuItem disabled={!canStartNewChat} onClick={handleOpenConfirm}>
             {CHAT_COPY.startNewChat}
           </MenuItem>
