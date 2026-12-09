@@ -1,12 +1,11 @@
-// 잡으려는 실패: ⋯ 메뉴의 '저장물 삭제'가 확인 창을 열지 않는 것, [취소]가 지우는 것,
+// 잡으려는 실패: ⋯ 메뉴의 [삭제하기]가 확인 창을 열지 않는 것, [취소]가 지우는 것,
 // 지웠는데 앞 화면으로 돌아가지 않는 것, 보내는 중 · 옮기는 사이 버튼이 다시 눌리는 것,
-// 삭제가 실패했는데 창 안에 알리지 않는 것, 이미 없는 저장물(404)을 실패로 알리는 것
+// 삭제가 실패했는데 창이 남아 토스트를 가리는 것
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CollectionItemDeleteMenu } from '@/features/collection/components/CollectionItemDeleteMenu';
-import { ApiError } from '@/lib/api/api-error';
 
 const replace = vi.fn();
 vi.mock('next/navigation', () => ({
@@ -16,19 +15,19 @@ vi.mock('next/navigation', () => ({
 interface DeleteState {
   isPending: boolean;
   isSuccess: boolean;
-  error: Error | null;
 }
 
-const deleteState: DeleteState = {
-  isPending: false,
-  isSuccess: false,
-  error: null,
-};
+interface DeleteCallbacks {
+  onSuccess: () => void;
+  onError: () => void;
+}
+
+const deleteState: DeleteState = { isPending: false, isSuccess: false };
 const deleteItem =
-  vi.fn<(variables: undefined, options: { onSuccess: () => void }) => void>();
+  vi.fn<(variables: undefined, options: DeleteCallbacks) => void>();
 
 vi.mock('@/features/collection/collection-queries', () => ({
-  useDeleteItem: () => ({ ...deleteState, mutate: deleteItem, reset: vi.fn() }),
+  useDeleteItem: () => ({ ...deleteState, mutate: deleteItem }),
 }));
 
 const BACK_HREF = '/collection/unconfirmed';
@@ -39,18 +38,8 @@ function renderMenu() {
 
 async function openDialog(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole('button', { name: '더보기' }));
-  await user.click(screen.getByRole('menuitem', { name: '저장물 삭제' }));
+  await user.click(screen.getByRole('menuitem', { name: '삭제하기' }));
   return screen.getByRole('dialog', { name: '이 정보를 삭제할까요?' });
-}
-
-function apiError(status: number) {
-  return new ApiError({
-    kind: 'http',
-    message: '실패',
-    url: '/api/v1/items/7',
-    status,
-    code: null,
-  });
 }
 
 // jsdom 은 dialog 의 showModal · close 가 없다 — open 속성만 바꾸는 흉내로 채운다(공용 Dialog 테스트와 같음)
@@ -76,7 +65,7 @@ afterEach(() => {
 });
 
 describe('CollectionItemDeleteMenu', () => {
-  it("⋯ 메뉴의 '저장물 삭제'는 메뉴를 닫고 확인 창을 연다", async () => {
+  it('⋯ 메뉴의 [삭제하기]는 메뉴를 닫고 확인 창을 연다', async () => {
     const user = userEvent.setup();
     renderMenu();
 
@@ -140,26 +129,17 @@ describe('CollectionItemDeleteMenu', () => {
     },
   );
 
-  it('실패하면 창 안에 알리고 다시 누를 수 있다', async () => {
-    deleteState.error = apiError(500);
+  it('실패하면 확인 창을 닫는다 — 실패 토스트가 창에 가리지 않게', async () => {
+    deleteItem.mockImplementation((_, { onError }) => onError());
     const user = userEvent.setup();
     renderMenu();
 
     const dialog = await openDialog(user);
+    await user.click(within(dialog).getByRole('button', { name: '삭제' }));
 
-    expect(within(dialog).getByRole('alert')).toHaveTextContent(
-      '삭제에 실패했어요',
-    );
-    expect(within(dialog).getByRole('button', { name: '삭제' })).toBeEnabled();
-  });
-
-  it('이미 없는 저장물(404)은 실패로 알리지 않는다 — 상세가 없는 저장물로 정리한다', async () => {
-    deleteState.error = apiError(404);
-    const user = userEvent.setup();
-    renderMenu();
-
-    const dialog = await openDialog(user);
-
-    expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('dialog', { name: '이 정보를 삭제할까요?' }),
+    ).not.toBeInTheDocument();
+    expect(replace).not.toHaveBeenCalled();
   });
 });

@@ -112,7 +112,7 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
 
-/** ⋯ 더보기를 연 상태 — '저장물 삭제' 한 칸 */
+/** ⋯ 더보기를 연 상태 — [삭제하기] 한 칸 */
 export const MoreMenu: Story = {
   play: async ({ canvasElement }) => {
     await userEvent.click(
@@ -126,9 +126,7 @@ export const DeleteDialog: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: '더보기' }));
-    await userEvent.click(
-      canvas.getByRole('menuitem', { name: '저장물 삭제' }),
-    );
+    await userEvent.click(canvas.getByRole('menuitem', { name: '삭제하기' }));
   },
 };
 
