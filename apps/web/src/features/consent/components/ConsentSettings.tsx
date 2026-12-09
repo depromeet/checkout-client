@@ -8,7 +8,7 @@
  * 저장 실패 문구는 시안에 없어 로그아웃 창처럼 창 설명 아래에 띄운다.
  * 시안: 동의함 2869:40944 · 철회함 2869:41217 · 철회 확인 창 2869:38009 · 다시 동의 확인 창 2869:38006(3177:30040 · 3177:30057 은 같은 그림).
  * 카드 사이 16, 둘째 카드 제목 `Body 1 Normal/Bold` `gray/800` · 설명 `Label 1 Reading/Regular` `gray/500` · 화살표 `gray/200` · 글과 화살표 사이 12.
- * 창 설명은 시안대로 점 없이 줄만 나눈다. 창은 두 시안 모두 Tone=Negative · Type=Double — 취소 Text · 동작 Negative(다시 동의도 시안대로 빨간 글씨).
+ * 창 설명은 시안대로 점 없이 줄만 나눈다. 창은 두 시안 모두 Tone=Negative · Type=Double — 취소 Text · 동작 Negative(다시 동의도 시안대로 `primary/500` 글씨).
  * 창 문구는 시안 · PRD COMMON-03(12/3 확정) 그대로. 보내는 정보는 OQ-36 이 닫히면 맞춘다.
  */
 import { useState } from 'react';
