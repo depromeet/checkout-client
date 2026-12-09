@@ -3,9 +3,12 @@ import { type ReactNode, useId } from 'react';
 import { Badge } from '@/components/badge/Badge';
 import { Cta } from '@/components/cta/Cta';
 import type { ItemDetail } from '@/features/collection/api/get-item.schema';
+import { CollectionItemCategory } from '@/features/collection/components/CollectionItemCategory';
 import { CollectionItemDetailStatus } from '@/features/collection/components/CollectionItemDetailStatus';
+import { CollectionItemMemo } from '@/features/collection/components/CollectionItemMemo';
 import { CollectionItemReclassify } from '@/features/collection/components/CollectionItemReclassify';
 import { CollectionOriginalLink } from '@/features/collection/components/CollectionOriginalLink';
+import type { DetailToast } from '@/features/collection/utils';
 import { formatKoreaDate } from '@/lib/korea-date';
 
 interface CollectionItemDetailContentProps {
@@ -15,12 +18,18 @@ interface CollectionItemDetailContentProps {
   embedFailed: boolean;
   openingOriginal: boolean;
   onOpenOriginal: () => void;
+  /** 외부 AI 전송 동의를 철회했나 — 메모 · 카테고리 · [다시 정리하기]를 막는다 (COMMON-03) */
+  consentWithdrawn: boolean;
+  /** 막은 버튼을 눌렀거나 서버가 동의 없음(403)으로 막았을 때 — 안내 창 */
+  onConsentRequired: () => void;
+  /** 메모 · 카테고리 결과 토스트 */
+  onNotify: (toast: DetailToast) => void;
 }
 
 /**
  * 저장물 상세 본문 (시안 "재분류 진행 중" 등 콘텐츠 상세 — Content Detail Template/Captured).
  * 미디어 · 플랫폼 · 제목 · 담은 날 → 굵은 띠 → 카테고리 · 메모 · 재분류 안내, [원문 보기]는 화면 아래에 붙는다.
- * 카테고리 고르기(›) · 메모 편집(휴지통 · 글자 수) · ⋯ 메뉴는 그 기능과 함께 붙인다.
+ * 카테고리 고르기(›)는 `CollectionItemCategory`, 메모 쓰기 · 고치기 · 지우기는 `CollectionItemMemo`.
  */
 export function CollectionItemDetailContent({
   item,
@@ -28,6 +37,9 @@ export function CollectionItemDetailContent({
   embedFailed,
   openingOriginal,
   onOpenOriginal,
+  consentWithdrawn,
+  onConsentRequired,
+  onNotify,
 }: CollectionItemDetailContentProps) {
   const titleId = useId();
   const title = item.title || item.platformName;
@@ -64,25 +76,26 @@ export function CollectionItemDetailContent({
         >
           {formatKoreaDate(item.savedAt)}에 담았어요.
         </time>
-        <CollectionItemDetailStatus item={item} embedFailed={embedFailed} />
+        <CollectionItemDetailStatus
+          item={item}
+          embedFailed={embedFailed}
+          consentWithdrawn={consentWithdrawn}
+          onConsentRequired={onConsentRequired}
+        />
       </section>
       <div className="border-t-8 border-gray-50 px-20 pb-24">
-        <dl className="flex h-dimension-56 items-center justify-between gap-12 border-b border-gray-100 typo-body-2-reading-bold">
-          <dt className="shrink-0 text-gray-900">카테고리</dt>
-          <dd className="truncate typo-body-2-reading-regular text-gray-500">
-            {item.category === null ? '미분류' : item.category.name}
-          </dd>
-        </dl>
-        {item.memo === null ? null : (
-          <div className="pt-16">
-            <h2 className="px-2 typo-body-2-reading-bold text-gray-900">
-              메모
-            </h2>
-            <p className="mt-10 rounded-12 border border-gray-150 px-16 py-12 typo-body-1-normal-regular wrap-anywhere whitespace-pre-wrap text-gray-900">
-              {item.memo}
-            </p>
-          </div>
-        )}
+        <CollectionItemCategory
+          item={item}
+          consentWithdrawn={consentWithdrawn}
+          onConsentRequired={onConsentRequired}
+          onNotify={onNotify}
+        />
+        <CollectionItemMemo
+          item={item}
+          consentWithdrawn={consentWithdrawn}
+          onConsentRequired={onConsentRequired}
+          onNotify={onNotify}
+        />
         <CollectionItemReclassify item={item} />
       </div>
       <Cta safeArea data-bottom-bar className="sticky bottom-0 mt-auto">

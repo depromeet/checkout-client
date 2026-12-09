@@ -2,7 +2,9 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { fn, userEvent, within } from 'storybook/test';
 
+import { getCategoriesSchema } from '@/features/collection/api/get-categories.schema';
 import { getItemSchema } from '@/features/collection/api/get-item.schema';
+import { collectionQueries } from '@/features/collection/collection-queries';
 import { CollectionBookmarkButton } from '@/features/collection/components/CollectionBookmarkButton';
 import { CollectionItemDeleteMenu } from '@/features/collection/components/CollectionItemDeleteMenu';
 import { CollectionItemDetailContent } from '@/features/collection/components/CollectionItemDetailContent';
@@ -52,9 +54,24 @@ const UNCLASSIFIED = {
 
 const RESET_AT = '2026-12-12T15:00:00Z';
 
-/** [다시 정리하기] 오른쪽 "오늘 N회 남음" 을 그리도록 오늘 한도(I-4)를 심은 캐시 */
+/** [다시 정리하기] 오른쪽 "오늘 N회 남음" 을 그리도록 오늘 한도(I-4)를, 카테고리 고르기 시트를 위해 카테고리 목록(S-8)을 심은 캐시 */
 function storyQueryClient() {
   const queryClient = makeQueryClient();
+  queryClient.setQueryData(
+    collectionQueries.categories().queryKey,
+    getCategoriesSchema.parse({
+      categories: [
+        { code: 'PLACE', name: '맛집·장소' },
+        { code: 'SHOPPING', name: '제품·쇼핑' },
+        { code: 'LIFESTYLE', name: '레시피·생활' },
+        { code: 'WORK_STUDY', name: '업무·학습' },
+        { code: 'CONTENT', name: '콘텐츠·아티클' },
+        { code: 'DESIGN', name: '디자인·아이디어' },
+        { code: 'BENEFIT', name: '쿠폰·티켓·기프티콘' },
+        { code: 'ETC', name: '기타' },
+      ],
+    }),
+  );
   queryClient.setQueryData(
     importQueries.limits().queryKey,
     getImportLimitsSchema.parse({
@@ -84,6 +101,9 @@ const meta = {
     embedFailed: false,
     openingOriginal: false,
     onOpenOriginal: fn(),
+    consentWithdrawn: false,
+    onConsentRequired: fn(),
+    onNotify: fn(),
   },
   decorators: [
     (Story, { args }) => (
@@ -131,6 +151,30 @@ export const DeleteDialog: Story = {
       canvas.getByRole('menuitem', { name: '저장물 삭제' }),
     );
   },
+};
+
+/** 시안 "메모 200자 초과"(4005:21932) — 200자에서 더 입력되지 않고 칸 아래에 알린다 */
+export const MemoAtLimit: Story = {
+  args: {
+    item: getItemSchema.parse({
+      ...ITEM,
+      memo: '200자 입력됨'.repeat(25).slice(0, 200),
+    }),
+  },
+};
+
+/** 시안 "카테고리 변경 시트"(3658:116069) — 카테고리 줄의 › 를 누른 상태 */
+export const CategorySheet: Story = {
+  play: async ({ canvasElement }) => {
+    await userEvent.click(
+      within(canvasElement).getByRole('button', { name: /카테고리/ }),
+    );
+  },
+};
+
+/** 시안 "정리 완료 · 동의 철회 후"(3177:30605) — 메모 · 카테고리를 숨기지 않고 누르면 안내 창(COMMON-03) */
+export const ConsentWithdrawn: Story = {
+  args: { item: getItemSchema.parse(LINK_ONLY), consentWithdrawn: true },
 };
 
 export const LinkOnly: Story = {

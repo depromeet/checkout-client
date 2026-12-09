@@ -8,7 +8,9 @@
 // 컬렉션에 들어간 정리 실패 저장물에 정리 실패 안내가 남는 것,
 // 저장물 상세에서 진입한 화면으로 돌아가지 못하거나 외부 주소로 이동하는 것,
 // 상세 주소의 잘못된 저장물 번호로 서버를 부르는 것,
-// 인스타그램 · X 프로필 · 스토리 같은 게시물이 아닌 주소를 임베드하거나 게시물 주소를 놓치는 것
+// 인스타그램 · X 프로필 · 스토리 같은 게시물이 아닌 주소를 임베드하거나 게시물 주소를 놓치는 것,
+// 정리 전 · 정리 중 저장물의 메모 · 카테고리를 고치게 하는 것, 바뀌지 않은 메모를 보내거나 비운 메모를 저장으로 보내는 것,
+// 동의를 철회해 정리가 멈춘 저장물의 상세를 보여 주는 것
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 
@@ -22,6 +24,7 @@ import {
   type ItemListData,
   type ShelfSlot,
   bookmarkCountDelta,
+  canEditItem,
   collectionItemNavigation,
   detailNotice,
   detailRetryButton,
@@ -29,6 +32,8 @@ import {
   fillShelfSlots,
   findBookmarked,
   isFirstBookmarkPress,
+  isStoppedByConsent,
+  memoChange,
   nextBookmarkAction,
   parseItemId,
   removeSummaryItem,
@@ -792,5 +797,37 @@ describe('embedTarget', () => {
     '잘못된 주소',
   ])('게시물이 아닌 주소 %s 는 임베드하지 않는다', (url) => {
     expect(embedTarget(url)).toBeNull();
+  });
+});
+
+describe('canEditItem', () => {
+  it('정리 완료 · 정리 실패만 메모 · 카테고리를 고칠 수 있다', () => {
+    expect(canEditItem({ processStatus: 'DONE' })).toBe(true);
+    expect(canEditItem({ processStatus: 'FAILED' })).toBe(true);
+    expect(canEditItem({ processStatus: 'PENDING' })).toBe(false);
+    expect(canEditItem({ processStatus: 'PROCESSING' })).toBe(false);
+  });
+});
+
+describe('memoChange', () => {
+  it('앞뒤 공백을 빼고 저장된 메모와 같으면 보내지 않는다', () => {
+    expect(memoChange('주말에 갈 곳', '  주말에 갈 곳 ')).toBe('none');
+    expect(memoChange(null, '   ')).toBe('none');
+  });
+
+  it('바뀌었으면 저장, 비우거나 공백만 남기면 지우기', () => {
+    expect(memoChange(null, '새 메모')).toBe('save');
+    expect(memoChange('주말에 갈 곳', '주말에 갈 곳 두 군데')).toBe('save');
+    expect(memoChange('주말에 갈 곳', '')).toBe('delete');
+    expect(memoChange('주말에 갈 곳', '  ')).toBe('delete');
+  });
+});
+
+describe('isStoppedByConsent', () => {
+  it('동의를 철회한 동안 정리 전 저장물만 막는다', () => {
+    expect(isStoppedByConsent({ processStatus: 'PENDING' }, true)).toBe(true);
+    expect(isStoppedByConsent({ processStatus: 'PENDING' }, false)).toBe(false);
+    expect(isStoppedByConsent({ processStatus: 'FAILED' }, true)).toBe(false);
+    expect(isStoppedByConsent({ processStatus: 'DONE' }, true)).toBe(false);
   });
 });

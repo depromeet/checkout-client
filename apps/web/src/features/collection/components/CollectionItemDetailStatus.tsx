@@ -7,6 +7,9 @@ interface CollectionItemDetailStatusProps {
   item: ItemDetail;
   /** 인스타그램 · X 게시물 임베드를 불러오지 못했다 — 문구는 `detailNotice` 가 정한다 */
   embedFailed: boolean;
+  /** 동의를 철회했으면 [다시 정리하기]를 누르면 안내 창 (COMMON-03) */
+  consentWithdrawn: boolean;
+  onConsentRequired: () => void;
 }
 
 /**
@@ -18,6 +21,8 @@ interface CollectionItemDetailStatusProps {
 export function CollectionItemDetailStatus({
   item,
   embedFailed,
+  consentWithdrawn,
+  onConsentRequired,
 }: CollectionItemDetailStatusProps) {
   const notice = detailNotice(item, { embedFailed });
   if (notice === null) return null;
@@ -30,7 +35,12 @@ export function CollectionItemDetailStatus({
       title={notice.title}
       action={
         retry === null ? null : (
-          <CollectionItemRetry itemId={item.itemId} state={retry} />
+          <CollectionItemRetry
+            itemId={item.itemId}
+            state={retry}
+            consentWithdrawn={consentWithdrawn}
+            onConsentRequired={onConsentRequired}
+          />
         )
       }
       className="mt-16"

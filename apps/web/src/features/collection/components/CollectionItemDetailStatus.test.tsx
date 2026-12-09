@@ -1,5 +1,6 @@
 // 잡으려는 실패: 정리 실패 상세의 [다시 정리하기]가 눌러야 할 때 막히거나(AVAILABLE) 막혀야 할 때 눌리는 것(한도 · 다시 정리 중),
-// 누르면 그 저장물로 다시 정리를 보내지 않는 것, 원문 접근 제한에 버튼이 생기는 것, 남은 횟수를 한도와 다르게 세는 것.
+// 누르면 그 저장물로 다시 정리를 보내지 않는 것, 원문 접근 제한에 버튼이 생기는 것, 남은 횟수를 한도와 다르게 세는 것,
+// 동의를 철회한 동안 다시 정리를 보내거나 안내 창을 띄우지 않는 것, 모르고 보낸 다시 정리가 동의 403 으로 막혀도 안내 창을 띄우지 않는 것.
 // 한도는 캐시에 심고 다시 정리 뮤테이션 훅만 흉내 낸다 (C-35)
 import { QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
@@ -11,6 +12,7 @@ import { getItemSchema } from '@/features/collection/api/get-item.schema';
 import { CollectionItemDetailStatus } from '@/features/collection/components/CollectionItemDetailStatus';
 import { getImportLimitsSchema } from '@/features/import/api/get-import-limits.schema';
 import { importQueries } from '@/features/import/import-queries';
+import { ApiError } from '@/lib/api/api-error';
 import { makeQueryClient } from '@/lib/query/get-query-client';
 
 const { retry } = vi.hoisted(() => ({
@@ -30,7 +32,12 @@ vi.mock('@/features/import/import-api', async (importOriginal) => ({
 
 const RESET_AT = '2026-12-12T15:00:00Z';
 
-function renderStatus(patch: Partial<z.input<typeof getItemSchema>>) {
+const onConsentRequired = vi.fn();
+
+function renderStatus(
+  patch: Partial<z.input<typeof getItemSchema>>,
+  consentWithdrawn = false,
+) {
   const queryClient = makeQueryClient();
   queryClient.setQueryData(
     importQueries.limits().queryKey,
@@ -62,7 +69,12 @@ function renderStatus(patch: Partial<z.input<typeof getItemSchema>>) {
   } satisfies z.input<typeof getItemSchema>);
   render(
     <QueryClientProvider client={queryClient}>
-      <CollectionItemDetailStatus item={item} embedFailed={false} />
+      <CollectionItemDetailStatus
+        item={item}
+        embedFailed={false}
+        consentWithdrawn={consentWithdrawn}
+        onConsentRequired={onConsentRequired}
+      />
     </QueryClientProvider>,
   );
 }
@@ -71,6 +83,7 @@ describe('CollectionItemDetailStatus', () => {
   beforeEach(() => {
     retry.mutate.mockReset();
     retry.isPending = false;
+    onConsentRequired.mockReset();
   });
 
   it('다시 정리할 수 있으면 [다시 정리하기]가 그 저장물로 다시 정리를 보낸다', async () => {
@@ -80,7 +93,38 @@ describe('CollectionItemDetailStatus', () => {
     expect(button).toBeEnabled();
     expect(button).toHaveTextContent('오늘 4회 남음');
     await userEvent.click(button);
-    expect(retry.mutate).toHaveBeenCalledExactlyOnceWith(7);
+    expect(retry.mutate).toHaveBeenCalledExactlyOnceWith(7, expect.anything());
+  });
+
+  it('동의를 철회한 동안은 다시 정리를 보내지 않고 안내 창을 띄운다', async () => {
+    renderStatus({}, true);
+
+    await userEvent.click(
+      screen.getByRole('button', { name: /다시 정리하기/ }),
+    );
+    expect(retry.mutate).not.toHaveBeenCalled();
+    expect(onConsentRequired).toHaveBeenCalledOnce();
+  });
+
+  it('모르고 보낸 다시 정리가 동의 403 으로 막히면 안내 창을 띄운다', async () => {
+    retry.mutate.mockImplementation(
+      (_: number, { onError }: { onError: (error: Error) => void }) =>
+        onError(
+          new ApiError({
+            kind: 'http',
+            message: '동의 필요',
+            url: '/api/v1/import/items/7/retry',
+            status: 403,
+            code: 'AUTH_TERMS_AGREEMENT_REQUIRED',
+          }),
+        ),
+    );
+    renderStatus({});
+
+    await userEvent.click(
+      screen.getByRole('button', { name: /다시 정리하기/ }),
+    );
+    expect(onConsentRequired).toHaveBeenCalledOnce();
   });
 
   it.each(['WAIT_NEXT_DAY', 'LIMIT_REACHED'] as const)(

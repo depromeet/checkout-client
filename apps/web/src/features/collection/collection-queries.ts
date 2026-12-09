@@ -126,8 +126,11 @@ export const COLLECTION_BOOKMARK_MUTATION_KEY = [
 export const bookmarkMutationKey = (itemId: number) =>
   [...COLLECTION_BOOKMARK_MUTATION_KEY, itemId] as const;
 
-/** 저장물마다 진행 중인 같은 변경을 찾아 연타를 거른다(useSingleFlightMutation) — 변수에 저장물 id 가 없어 키에 넣는다 */
-const itemMutationKeys = {
+/**
+ * 저장물마다 진행 중인 같은 변경을 찾아 연타를 거른다(useSingleFlightMutation) — 변수에 저장물 id 가 없어 키에 넣는다.
+ * 상세는 메모 · 카테고리 요청의 404 를 이 키로 찾아 없는 저장물로 정리한다
+ */
+export const itemMutationKeys = {
   updateMemo: (itemId: number) =>
     [...collectionQueries.all, 'update-memo', itemId] as const,
   chooseCategory: (itemId: number) =>
@@ -312,16 +315,25 @@ export function useUpdateItemMemo(itemId: number) {
   const queryClient = useQueryClient();
   return useSingleFlightMutation({
     mutationKey: itemMutationKeys.updateMemo(itemId),
+    // 같은 저장물의 메모 요청은 누른 차례대로 보낸다 — 칸을 벗어나며 보낸 저장과 바로 누른 휴지통이 뒤바뀌어 지운 메모가 되살아나지 않게
+    scope: { id: itemMutationKeys.updateMemo(itemId).join('-') },
     mutationFn: (memo: string | null) => updateItemMemo(itemId, memo),
     onSuccess: ({ memo }) => {
       patchItem(queryClient, itemId, { memo });
+      // 메모를 바꾸면 서버가 재분류 버튼을 바꾸고, 정리 실패 저장물은 메모로 자동 분류를 시작한다(S-6) — 상세를 다시 받아
+      // 분류 중이면 5초 확인이 붙는다. 가져오기 정리 상태 카드도 메모 · 분류 상태를 보여 줘 다시 받는다
+      void queryClient.invalidateQueries({ queryKey: importQueries.all });
+      return queryClient.invalidateQueries({
+        queryKey: collectionQueries.detail(itemId).queryKey,
+      });
     },
   });
 }
 
 /**
- * S-7 카테고리 직접 고르기. 카드에는 카테고리가 없어 상세만 고친다.
+ * S-7 카테고리 직접 고르기. 카드에는 카테고리가 없어 상세만 바로 고친다.
  * 고르면 서버가 재분류 버튼 · 결과도 바꾸므로(S-7) 상세를 다시 받는다.
+ * 카테고리 없는 정리 실패 저장물은 고르면 컬렉션에 들어가고(S-7) 가져오기 정리 상태에서 빠져, 컬렉션 · 가져오기 목록도 다시 받는다.
  * 실패(`ITEM_CATEGORY_NOT_EDITABLE` 등)는 화면이 `onError` 로 알린다
  */
 export function useChooseItemCategory(itemId: number) {
@@ -335,9 +347,8 @@ export function useChooseItemCategory(itemId: number) {
         collectionQueries.detail(itemId).queryKey,
         (item) => (item === undefined ? item : { ...item, category }),
       );
-      return queryClient.invalidateQueries({
-        queryKey: collectionQueries.detail(itemId).queryKey,
-      });
+      void queryClient.invalidateQueries({ queryKey: importQueries.all });
+      return queryClient.invalidateQueries({ queryKey: collectionQueries.all });
     },
   });
 }
