@@ -9,12 +9,12 @@ import { collectionQueries } from '@/features/collection/collection-queries';
 import { CollectionDashboardEmpty } from '@/features/collection/components/CollectionDashboardEmpty';
 import { RecentShelf } from '@/features/collection/components/RecentShelf';
 import { SummaryCards } from '@/features/collection/components/SummaryCards';
-import { useLocalCalendarDay } from '@/features/collection/useLocalCalendarDay';
+import { useKoreaCalendarDay } from '@/features/collection/useKoreaCalendarDay';
 import { ROUTES } from '@/lib/routes';
 
 export function CollectionDashboardContent() {
   const { data: summary } = useSuspenseQuery(collectionQueries.summary());
-  const now = useLocalCalendarDay();
+  const now = useKoreaCalendarDay();
   const isEmpty = summary.total.count === 0;
   const moveLink = isEmpty
     ? { href: ROUTES.import, label: '정보 가져오기' }

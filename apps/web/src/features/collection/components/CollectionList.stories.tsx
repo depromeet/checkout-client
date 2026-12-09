@@ -11,15 +11,12 @@ import { collectionQueries } from '@/features/collection/collection-queries';
 import { CollectionListScreen } from '@/features/collection/components/CollectionListScreen';
 import { makeQueryClient } from '@/lib/query/get-query-client';
 
-const NOW = new Date();
+const NOW = Date.now();
+const DAY_MS = 24 * 60 * 60 * 1000;
 
+// 한국 날짜로 N일 전 — 한국은 서머타임이 없어 하루씩 빼면 된다
 function savedDaysAgo(days: number) {
-  return new Date(
-    NOW.getFullYear(),
-    NOW.getMonth(),
-    NOW.getDate() - days,
-    12,
-  ).toISOString();
+  return new Date(NOW - days * DAY_MS).toISOString();
 }
 
 const ITEMS = [
@@ -79,7 +76,7 @@ const meta = {
         pages: [getItemsSchema.parse({ count, items, nextCursor: null })],
         pageParams: [null],
       },
-      { updatedAt: NOW.getTime() },
+      { updatedAt: NOW },
     );
     return (
       <QueryClientProvider client={client}>

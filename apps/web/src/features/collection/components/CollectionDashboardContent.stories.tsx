@@ -11,13 +11,9 @@ import { CollectionDashboardContent } from '@/features/collection/components/Col
 import { makeQueryClient } from '@/lib/query/get-query-client';
 
 // 시안 "01 · 컬렉션" 대시보드 프레임과 나란히 보려고 둔다 — 문구 · 개수는 시안 값
-const NOW = new Date();
-const YESTERDAY = new Date(
-  NOW.getFullYear(),
-  NOW.getMonth(),
-  NOW.getDate() - 1,
-  12,
-).toISOString();
+const NOW = Date.now();
+// 한국 날짜로 어제 — 한국은 서머타임이 없어 하루를 빼면 된다
+const YESTERDAY = new Date(NOW - 24 * 60 * 60 * 1000).toISOString();
 
 const card = (
   input: Pick<
@@ -75,7 +71,7 @@ const meta = {
     const client = makeQueryClient();
     client.setQueryDefaults(queryKey, { staleTime: Infinity });
     client.setQueryData(queryKey, summary, {
-      updatedAt: NOW.getTime(),
+      updatedAt: NOW,
     });
     return (
       <QueryClientProvider client={client}>

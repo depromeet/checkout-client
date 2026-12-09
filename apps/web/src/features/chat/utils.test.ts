@@ -18,7 +18,6 @@ import {
   canStartNewChat,
   findGeneratingMessage,
   flattenMessages,
-  formatSavedDate,
   hasPollAttemptsLeft,
   hasQuestionAfter,
   isSendableQuestion,
@@ -256,11 +255,6 @@ describe('질문 · 관련 저장물', () => {
       cited: [second],
       related: [first, third],
     });
-  });
-
-  it('저장일은 보는 사람의 지역 날짜로 2026.11.20 모양이다', () => {
-    const localNoon = new Date(2026, 10, 20, 12).toISOString();
-    expect(formatSavedDate(localNoon)).toBe('2026.11.20');
   });
 });
 

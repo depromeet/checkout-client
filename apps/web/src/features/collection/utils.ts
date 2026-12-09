@@ -8,6 +8,11 @@ import type {
 } from '@/features/collection/api/get-item.schema';
 import type { ItemPage } from '@/features/collection/api/get-items.schema';
 import type { ViewEntryPath } from '@/features/collection/api/view-item.schema';
+import {
+  type KoreaDay,
+  koreaCalendarDaysBetween,
+  toKoreaDay,
+} from '@/lib/korea-date';
 import { type CollectionItemSource, ROUTES } from '@/lib/routes';
 import { isSafeUrl } from '@/lib/safe-url';
 
@@ -82,14 +87,6 @@ export function removeListItemAndCount(data: ItemListData, itemId: number) {
     page.items.some((item) => item.itemId === itemId),
   );
   return hasItem ? shiftListCount(removeListItem(data, itemId), -1) : data;
-}
-
-/** 상세 와이어프레임의 저장 날짜. */
-export function formatSavedDate(isoDateTime: string) {
-  const date = new Date(isoDateTime);
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${date.getFullYear()}.${month}.${day}`;
 }
 
 /**
@@ -315,40 +312,26 @@ export function thumbnailFit(width: number, height: number): ThumbnailFit {
   return width > height ? 'blur' : 'crop';
 }
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 const DAYS_PER_WEEK = 7;
 const MONTHS_PER_YEAR = 12;
 
-/** 이 기기 시간대의 달력 날짜로 센 날 수. 자정을 넘기면 하루다 */
-function calendarDaysBetween(from: Date, to: Date) {
-  const fromDay = Date.UTC(from.getFullYear(), from.getMonth(), from.getDate());
-  const toDay = Date.UTC(to.getFullYear(), to.getMonth(), to.getDate());
-  return Math.round((toDay - fromDay) / DAY_MS);
-}
-
-/** 저장일의 일자가 더 짧은 달에 없으면 그 달의 마지막 날에 한 달이 찬다. */
-function completedCalendarMonths(from: Date, to: Date) {
+/** 한국 날짜로 센 지난 달 수. 저장일의 일자가 더 짧은 달에 없으면 그 달의 마지막 날에 한 달이 찬다. */
+function completedCalendarMonths(from: KoreaDay, to: KoreaDay) {
   const months =
-    (to.getFullYear() - from.getFullYear()) * MONTHS_PER_YEAR +
-    to.getMonth() -
-    from.getMonth();
-  const lastDayOfMonth = new Date(
-    to.getFullYear(),
-    to.getMonth() + 1,
-    0,
-  ).getDate();
-  const anniversaryDay = Math.min(from.getDate(), lastDayOfMonth);
-  return months - (to.getDate() < anniversaryDay ? 1 : 0);
+    (to.year - from.year) * MONTHS_PER_YEAR + to.month - from.month;
+  // `to.month` 는 1~12 라 0부터 세는 Date.UTC 에는 다음 달이다 — 그 달의 0일 = 이번 달 마지막 날
+  const lastDayOfMonth = new Date(Date.UTC(to.year, to.month, 0)).getUTCDate();
+  const anniversaryDay = Math.min(from.day, lastDayOfMonth);
+  return months - (to.day < anniversaryDay ? 1 : 0);
 }
 
-/** 12/6 컬렉션 회의 합의: 기기의 자정 기준으로 7일까지는 일, 그 뒤는 주·월·년 단위로 표시한다. */
+/** 한국 자정 기준(결정 기록 0017)으로 7일까지는 일, 그 뒤는 주·월·년 단위로 표시한다. */
 export function savedAgoLabel(savedAt: string, now: Date) {
-  const saved = new Date(savedAt);
-  const days = calendarDaysBetween(saved, now);
+  const days = koreaCalendarDaysBetween(savedAt, now);
   if (days <= 0) return '오늘 저장';
   if (days <= DAYS_PER_WEEK) return `${days}일 전 저장`;
 
-  const months = completedCalendarMonths(saved, now);
+  const months = completedCalendarMonths(toKoreaDay(savedAt), toKoreaDay(now));
   if (months >= MONTHS_PER_YEAR) {
     return `${Math.floor(months / MONTHS_PER_YEAR)}년 전 저장`;
   }
