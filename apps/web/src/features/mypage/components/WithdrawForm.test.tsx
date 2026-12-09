@@ -1,5 +1,5 @@
 // 잡으려는 실패: 사유 → 확인 → 완료 · 실패 단계가 엉뚱하게 넘어가는 것, [다시 시도하기]가 같은 사유로 다시 보내지 않는 것,
-// 다시 보내는 동안 실패 화면이 사라지는 것, 실패 [취소]가 마이페이지로 가지 않는 것
+// 다시 보내는 동안 실패 화면이 사라지는 것, 실패 [취소] · 왼쪽 위 뒤로 가기가 마이페이지로 가지 않는 것
 import { useState } from 'react';
 
 import type { MutationStatus } from '@tanstack/react-query';
@@ -11,7 +11,9 @@ import { WithdrawForm } from '@/features/mypage/components/WithdrawForm';
 
 const push = vi.fn();
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
+const back = vi.fn();
+
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push, back }) }));
 
 // 탈퇴 폼은 늘 두 콜백을 넘긴다
 interface MutateOptions {
@@ -73,6 +75,7 @@ beforeEach(() => {
   });
   mutate.mockClear();
   push.mockClear();
+  back.mockClear();
 });
 
 describe('WithdrawForm', () => {
@@ -112,5 +115,26 @@ describe('WithdrawForm', () => {
     await user.click(screen.getByRole('button', { name: '취소' }));
 
     expect(push).toHaveBeenCalledWith('/mypage');
+  });
+
+  it('실패 화면 왼쪽 위 뒤로 가기는 [취소]와 같이 마이페이지로 간다 — 브라우저 뒤로 가기가 아니다', async () => {
+    render(<WithdrawForm />);
+    const user = await submitWithOther();
+    act(() => finish('error'));
+
+    await user.click(screen.getByRole('button', { name: '뒤로 가기' }));
+
+    expect(push).toHaveBeenCalledWith('/mypage');
+    expect(back).not.toHaveBeenCalled();
+  });
+
+  it('사유 화면 왼쪽 위 뒤로 가기는 브라우저 뒤로 가기 그대로다', async () => {
+    const user = userEvent.setup();
+    render(<WithdrawForm />);
+
+    await user.click(screen.getByRole('button', { name: '뒤로 가기' }));
+
+    expect(back).toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
   });
 });
