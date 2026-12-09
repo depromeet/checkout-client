@@ -116,11 +116,11 @@ function renderScreen(
   return queryClient;
 }
 
-// 내 정보를 다시 받으러 간 요청은 끝나지 않게 붙잡는다 — 무효화됐는지만 본다
+// 내 정보를 다시 받으러 간 요청은 끝나지 않게 붙잡는다 — 무효화됐는지만 본다. 되돌리기는 afterEach
 function holdRefetch() {
-  return vi
-    .spyOn(globalThis, 'fetch')
-    .mockReturnValue(new Promise<Response>(() => undefined));
+  vi.spyOn(globalThis, 'fetch').mockReturnValue(
+    new Promise<Response>(() => undefined),
+  );
 }
 
 function expectMeInvalidated(queryClient: QueryClient) {
@@ -164,6 +164,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 describe('ImportScreen', () => {
@@ -283,7 +284,6 @@ describe('ImportScreen — 동의 철회', () => {
     act(() => vi.advanceTimersByTime(6_000));
 
     expect(fetchSpy).not.toHaveBeenCalled();
-    fetchSpy.mockRestore();
   });
 
   it('모르고 보낸 저장이 동의 403 으로 막히면 저장 실패 토스트 대신 안내 창', () => {
@@ -298,17 +298,16 @@ describe('ImportScreen — 동의 철회', () => {
   });
 
   it('모르고 보낸 저장이 동의 403 으로 막히면 내 정보를 다시 받는다', () => {
-    const fetchSpy = holdRefetch();
+    holdRefetch();
     mutations.saveError = CONSENT_BLOCKED;
     const queryClient = renderScreen();
     failSave();
 
     expectMeInvalidated(queryClient);
-    fetchSpy.mockRestore();
   });
 
   it('모르고 보낸 [다시 정리하기]가 동의 403 으로 막히면 안내 창을 띄우고 내 정보를 다시 받는다', () => {
-    const fetchSpy = holdRefetch();
+    holdRefetch();
     mutations.retry.mutate.mockImplementation(
       (_itemId: number, options: { onError: (error: Error) => void }) =>
         options.onError(CONSENT_BLOCKED),
@@ -320,6 +319,5 @@ describe('ImportScreen — 동의 철회', () => {
       screen.getByRole('dialog', { name: CONSENT_REQUIRED_COPY.title }),
     ).toBeInTheDocument();
     expectMeInvalidated(queryClient);
-    fetchSpy.mockRestore();
   });
 });
