@@ -42,7 +42,7 @@ import {
   shiftSummaryBookmarkCount,
 } from '@/features/collection/utils';
 import {
-  importQueries,
+  invalidateImportLists,
   removeImportCards,
 } from '@/features/import/import-queries';
 import { openItem } from '@/lib/api/open-item';
@@ -322,7 +322,7 @@ export function useUpdateItemMemo(itemId: number) {
       patchItem(queryClient, itemId, { memo });
       // 메모를 바꾸면 서버가 재분류 버튼을 바꾸고, 정리 실패 저장물은 메모로 자동 분류를 시작한다(S-6) — 상세를 다시 받아
       // 분류 중이면 5초 확인이 붙는다. 가져오기 정리 상태 카드도 메모 · 분류 상태를 보여 줘 다시 받는다
-      void queryClient.invalidateQueries({ queryKey: importQueries.all });
+      invalidateImportLists(queryClient);
       return queryClient.invalidateQueries({
         queryKey: collectionQueries.detail(itemId).queryKey,
       });
@@ -347,7 +347,7 @@ export function useChooseItemCategory(itemId: number) {
         collectionQueries.detail(itemId).queryKey,
         (item) => (item === undefined ? item : { ...item, category }),
       );
-      void queryClient.invalidateQueries({ queryKey: importQueries.all });
+      invalidateImportLists(queryClient);
       return queryClient.invalidateQueries({ queryKey: collectionQueries.all });
     },
   });
@@ -444,7 +444,7 @@ export function useDeleteItem(itemId: number) {
       removeCollectionItem(queryClient, itemId);
       removeImportCards(queryClient, [itemId]);
       // 가져오기 탭 개수(I-2 첫 쪽 counts)는 서버만 안다 — 카드는 바로 빼고 개수는 다시 받는다
-      void queryClient.invalidateQueries({ queryKey: importQueries.all });
+      invalidateImportLists(queryClient);
       void queryClient.invalidateQueries({
         queryKey: collectionQueries.detail(itemId).queryKey,
         refetchType: 'none',

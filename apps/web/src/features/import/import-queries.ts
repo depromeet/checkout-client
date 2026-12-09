@@ -47,6 +47,8 @@ import { useSingleFlightMutation } from '@/lib/query/useSingleFlightMutation';
 // 정리 상태 확인은 `useQuery(importQueries.status(ids, lastSavedAt))` + `useApplyImportStatus(onCompleted)` (C-23 · C-26 · C-17 예외)
 
 const IMPORT_FILTERS: readonly ImportFilter[] = ['ALL', 'UNCLASSIFIED'];
+const ALL_KEY = ['import'] as const;
+const LISTS_KEY = [...ALL_KEY, 'items'] as const;
 
 /** I-2 의 `cursor`. 첫 쪽은 null */
 type ImportPageParam = string | null;
@@ -64,11 +66,11 @@ const NOTHING_CHECKED: ImportStatus = {
 };
 
 export const importQueries = {
-  all: ['import'] as const,
+  all: ALL_KEY,
   /** I-2 정리 상태 목록. 최근 저장순, `fetchNextPage` 가 다음 쪽을 받는다 */
   items: (filter: ImportFilter) =>
     infiniteQueryOptions({
-      queryKey: [...importQueries.all, 'items', filter],
+      queryKey: [...LISTS_KEY, filter],
       queryFn: ({
         pageParam,
         signal,
@@ -173,11 +175,9 @@ function updateLimit(
   );
 }
 
-function refetchLists(queryClient: QueryClient) {
-  for (const filter of IMPORT_FILTERS)
-    void queryClient.invalidateQueries({
-      queryKey: importQueries.items(filter).queryKey,
-    });
+/** 정리 상태 목록의 전체 · 미분류를 다시 받는다 */
+export function invalidateImportLists(queryClient: QueryClient) {
+  void queryClient.invalidateQueries({ queryKey: LISTS_KEY });
 }
 
 function refetchLimits(queryClient: QueryClient) {
@@ -202,6 +202,13 @@ function applyStatus(queryClient: QueryClient, status: ImportStatus) {
     void queryClient.invalidateQueries({
       queryKey: importQueries.items('UNCLASSIFIED').queryKey,
     });
+  // 미분류로 정리가 끝난 저장물도 컬렉션에 들어간다(S-1 · S-2).
+  if (changes.completedItemIds.length > 0 || changes.refetchUnclassified) {
+    void queryClient.invalidateQueries({ queryKey: collectionQueries.lists });
+    void queryClient.invalidateQueries({
+      queryKey: collectionQueries.summary().queryKey,
+    });
+  }
   return changes.completedItemIds;
 }
 
@@ -292,7 +299,7 @@ export function useRetryItem() {
     },
     // 409(다시 정리할 수 없음) · 429(한도 소진)는 화면이 옛 상태를 보고 있다는 뜻이다 — 다시 받아 맞춘다
     onError: (_error, itemId) => {
-      refetchLists(queryClient);
+      invalidateImportLists(queryClient);
       refetchLimits(queryClient);
       void refetchDetail(queryClient, itemId);
     },
