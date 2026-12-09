@@ -25,12 +25,12 @@ export function LoginPanel() {
 
   return (
     <main className="flex min-h-dvh flex-col bg-white">
-      <div className="flex flex-1 flex-col items-center justify-center gap-64 px-20">
-        <section className="flex flex-col items-center">
+      <div className="flex flex-1 flex-col items-center justify-center gap-64">
+        <section className="flex w-full flex-col items-center">
           <LoginIntro />
         </section>
 
-        <div className="flex w-full flex-col gap-10 pb-24">
+        <div className="flex w-full flex-col gap-10 px-20 pb-24">
           {errorCode !== null && (
             <p
               role="alert"
