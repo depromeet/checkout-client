@@ -1,7 +1,9 @@
 // 잡으려는 실패: 카드가 상태와 다른 칩을 보이는 것, 제목이 없을 때 빈 줄을 보이는 것,
 // 플랫폼 이름이 없을 때 앞에 구분점만 남는 것, 아래 줄에 상태와 다른 안내를 보이는 것,
 // [다시 정리하기]가 원문 접근 제한에 보이거나 다시 정리할 수 없을 때 눌리는 것,
-// [다시 정리하기]를 보내는 동안 정리 실패 안내와 버튼이 남는 것
+// [다시 정리하기]를 보내는 동안 정리 실패 안내와 버튼이 남는 것,
+// 정리 실패 카드가 저장물 상세로 가지 않거나 정리 중 카드가 가 버리는 것,
+// [다시 정리하기]가 링크 안에 들어가 상세로 가 버리는 것
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -234,5 +236,48 @@ describe('ImportCard', () => {
     expect(
       screen.queryByRole('button', { name: '다시 정리하기' }),
     ).not.toBeInTheDocument();
+  });
+
+  it('카드는 가져오기에서 들어온 저장물 상세로 가고, [다시 정리하기]는 링크 밖에 있다', () => {
+    render(
+      <ImportCard
+        card={{
+          ...card,
+          chip: 'FAILED',
+          failReason: 'TEMPORARY',
+          retryable: true,
+        }}
+        now={THREE_MINUTES_LATER}
+        retrying={false}
+        onRetry={noop}
+      />,
+    );
+
+    const link = screen.getByRole('link');
+    expect(link).toHaveAttribute(
+      'href',
+      `/collection/items/${card.itemId}?from=import`,
+    );
+    expect(link).not.toContainElement(
+      screen.getByRole('button', { name: '다시 정리하기' }),
+    );
+  });
+
+  it('[다시 정리하기]를 보내는 동안은 정리 중이라 상세로 가지 않는다', () => {
+    render(
+      <ImportCard
+        card={{
+          ...card,
+          chip: 'FAILED',
+          failReason: 'TEMPORARY',
+          retryable: true,
+        }}
+        now={THREE_MINUTES_LATER}
+        retrying
+        onRetry={noop}
+      />,
+    );
+
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 });

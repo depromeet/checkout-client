@@ -2,6 +2,7 @@ import type { ImportItemsPage } from '@/features/import/api/get-import-items.sch
 import type { ImportStatus } from '@/features/import/api/get-import-status.schema';
 import type {
   ImportCard,
+  ImportChip,
   ImportCounts,
   ItemDailyLimit,
 } from '@/features/import/api/import-card.schema';
@@ -30,6 +31,14 @@ const SAVE_ERROR_BY_CODE = new Map<string, SaveErrorKind>([
 export function toSaveErrorKind(error: unknown): SaveErrorKind {
   if (!(error instanceof ApiError) || error.code === null) return 'unknown';
   return SAVE_ERROR_BY_CODE.get(error.code) ?? 'unknown';
+}
+
+/**
+ * 카드를 누르면 저장물 상세로 가는가 — 정리 전 · 정리 중 카드는 가지 않는다(PRD 4-1 정리 상태 목록).
+ * [다시 정리]를 보내는 동안은 정리 중으로 보이므로 화면에 보이는 칩으로 판단한다
+ */
+export function opensDetail(chip: ImportChip | null) {
+  return chip !== 'PENDING' && chip !== 'PROCESSING';
 }
 
 /** 가져오기 탭을 보는 동안 확인할 카드를 확인하는 간격 (IMPORT-03) */
