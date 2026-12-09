@@ -6,7 +6,7 @@
  * State 는 props 가 아니라 브라우저 상태로: Pressed → `active:`, Disabled → `disabled`.
  * 아이콘은 컴포넌트로 받고 크기는 여기서 정한다(C-59). 글자가 없어 `aria-label` 이 필수다(C-42 · C-58).
  * 쓰는 토큰: 크기 `dimension/48 · 40 · 32` · 반경 `radius/12`(Large) · `radius/10`(Medium) · `radius/8`(Small), 색 `gray/900` · `white` · `gray/50` · `gray/100`
- * · `white` · `gray/900` · `gray/700`, 눌림 `*-pressed` · `gray/50`, 꺼짐 `gray/50` · `gray/200`.
+ * · `white` · `gray/900` · `gray/700`, 눌림 `gray/800` · `gray/100` · `gray/50`, 꺼짐 `gray/50` · `gray/200`.
  */
 import type { ComponentProps, ComponentType } from 'react';
 

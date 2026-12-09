@@ -1,11 +1,11 @@
 /**
  * 시안 `Button` (1팀 파일 Design System 페이지) 을 따른다.
  * 시안 속성은 같은 이름의 props 로(C-57): Size → `size`(Large 56 · Medium 48 · Small 36),
- * Type → `variant` — HTML `type` 속성과 겹쳐 이름을 바꿨다. Primary(오렌지) · Action(검정) · Secondary · Outlined · Text · Negative(빨간 글씨 고스트).
+ * Type → `variant` — HTML `type` 속성과 겹쳐 이름을 바꿨다. Primary(오렌지) · Action(검정) · Secondary · Outlined · Text · Negative(바탕 없이 `primary/500` 글씨 — 시안 그대로).
  * 기본값은 시안 세트의 기본 변형(Size=Large, Type=Primary) — 그 변형을 쓸 때는 props 를 적지 않는다.
  * State 는 props 가 아니라 브라우저 상태로: Pressed → `active:`, Disabled → `disabled`.
  * 쓰는 토큰: 크기 `dimension/36 · 48 · 56` · `spacing/12 · 16 · 20` · 반경 `radius/12`(Large) · `radius/10`(Medium) · `radius/8`(Small), 색 `primary/500` · `gray/900` · `gray/50` · `gray/100`
- * · `gray/900` · `gray/800` · `primary/500`, 눌림 `*-pressed` · `gray/50` · `primary/50`, 꺼짐 `gray/50` · `gray/200`.
+ * · `gray/900` · `gray/800` · `primary/500`, 눌림 `primary/600` · `gray/800` · `gray/100` · `gray/50` · `primary/50`, 꺼짐 `gray/50` · `gray/200`.
  * 시안 버튼에는 아이콘 자리가 없어 `leading`/`trailing` 슬롯은 두지 않는다. 아이콘만 있는 버튼은 `IconButton`.
  */
 import type { ComponentProps } from 'react';
