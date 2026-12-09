@@ -1,9 +1,8 @@
 import { z } from 'zod';
 
-// 컬렉션 API(S-1 ~ S-11)가 같이 쓰는 조각 — 서버 `ItemDtos.kt` · spec `be/api-collection.md` 2절 "공통 모양"
+import { platformSchema } from '@/lib/api/item.schema';
 
-/** 화면에 보이는 이름은 `platformName` 이다 */
-export const platformSchema = z.enum(['YOUTUBE', 'BLOG', 'NOTION', 'OTHER']);
+// 컬렉션 API(S-1 ~ S-11)가 같이 쓰는 조각 — 서버 `ItemDtos.kt` · spec `be/api-collection.md` 2절 "공통 모양"
 
 /** A 제목 + 썸네일, B 제목만, C 제목 없음(링크만). 서버가 정한다 (PRD 4-3 카드 유형) */
 export const itemCardTypeSchema = z.enum(['A', 'B', 'C']);
@@ -51,7 +50,6 @@ export const itemCardSchema = z.object({
   bookmarked: z.boolean(),
 });
 
-export type Platform = z.infer<typeof platformSchema>;
 export type ItemCardType = z.infer<typeof itemCardTypeSchema>;
 export type CategoryCode = z.infer<typeof categoryCodeSchema>;
 export type Category = z.infer<typeof categorySchema>;

@@ -1,11 +1,11 @@
 import type { ImportItemsPage } from '@/features/import/api/get-import-items.schema';
 import type { ImportStatus } from '@/features/import/api/get-import-status.schema';
 import type {
-  FailReason,
   ImportCard,
   ItemDailyLimit,
 } from '@/features/import/api/import-card.schema';
 import { ApiError } from '@/lib/api/api-error';
+import type { FailReason } from '@/lib/api/item.schema';
 
 /** 링크 저장(I-1) 실패를 화면 상태로 나눈 값. 안내 문구는 화면이 붙인다 */
 export type SaveErrorKind =

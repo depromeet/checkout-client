@@ -2,12 +2,10 @@ import type { InfiniteData } from '@tanstack/react-query';
 
 import type { ItemCard } from '@/features/collection/api/collection-item.schema';
 import type { ItemSummary } from '@/features/collection/api/get-item-summary.schema';
-import type {
-  FailReason,
-  ItemDetail,
-} from '@/features/collection/api/get-item.schema';
+import type { ItemDetail } from '@/features/collection/api/get-item.schema';
 import type { ItemPage } from '@/features/collection/api/get-items.schema';
 import type { ViewEntryPath } from '@/features/collection/api/view-item.schema';
+import type { FailReason } from '@/lib/api/item.schema';
 import {
   type KoreaDay,
   koreaCalendarDaysBetween,
