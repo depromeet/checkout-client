@@ -1,9 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { fn } from 'storybook/test';
+import { fn, userEvent, within } from 'storybook/test';
 
 import { getItemSchema } from '@/features/collection/api/get-item.schema';
 import { CollectionBookmarkButton } from '@/features/collection/components/CollectionBookmarkButton';
+import { CollectionItemDeleteMenu } from '@/features/collection/components/CollectionItemDeleteMenu';
 import { CollectionItemDetailContent } from '@/features/collection/components/CollectionItemDetailContent';
 import { CollectionItemDetailHeader } from '@/features/collection/components/CollectionItemDetailHeader';
 import { CollectionItemDetailMedia } from '@/features/collection/components/CollectionItemDetailMedia';
@@ -88,11 +89,15 @@ const meta = {
       <QueryClientProvider client={storyQueryClient()}>
         <main className="relative mx-auto flex min-h-dvh max-w-md flex-col">
           <CollectionItemDetailHeader backHref={ROUTES.collectionAll} />
-          <div className="absolute top-8 right-12">
+          <div className="absolute top-8 right-8 flex">
             <CollectionBookmarkButton
               itemId={args.item.itemId}
               bookmarked={args.item.bookmarked}
               placement="header"
+            />
+            <CollectionItemDeleteMenu
+              itemId={args.item.itemId}
+              backHref={ROUTES.collectionAll}
             />
           </div>
           <Story />
@@ -106,6 +111,26 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
+
+/** ⋯ 더보기를 연 상태 — '저장물 삭제' 한 칸 */
+export const MoreMenu: Story = {
+  play: async ({ canvasElement }) => {
+    await userEvent.click(
+      within(canvasElement).getByRole('button', { name: '더보기' }),
+    );
+  },
+};
+
+/** 시안 "저장물 삭제 확인" — COMMON-02 확인 창 */
+export const DeleteDialog: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: '더보기' }));
+    await userEvent.click(
+      canvas.getByRole('menuitem', { name: '저장물 삭제' }),
+    );
+  },
+};
 
 export const LinkOnly: Story = {
   args: { item: getItemSchema.parse(LINK_ONLY) },
