@@ -8,6 +8,7 @@
  * - Tone → `tone` — Default · Negative. 여백이 다르다(Negative 는 아래 12 · 칸 사이 20, Default 는 20 · 24).
  *   버튼 색은 `actions` 에 넣는 `Button` 의 variant 로 고른다 —
  *   Default 는 Primary(Double 은 Secondary · Primary, Vertical 은 Primary · Text), Negative 는 Negative(+ Text)
+ *   Negative 의 Single · Double 은 버튼을 늘리지 않고 글자 폭으로 둔다 — Left 는 오른쪽에 붙이고, Center 는 Single 만 가운데(Double 은 반반)
  * 시안 "타이틀/설명 on-off" 는 `title` · 본문(`children`, 시안 "설명")을 넣지 않으면 꺼진다. 제목이 없으면 창 이름을 `aria-label` 로 준다.
  * 본문은 창 설명(`aria-describedby`)으로 읽힌다. 시안 "콘텐츠 Slot on-off" 는 그려진 변형이 없어 자리 이름 슬롯 `content` 만 둔다 —
  * 글 칸과 버튼 칸 사이에 놓는다(C-59 — 본문은 `children`, 자리가 정해진 것만 슬롯).
@@ -75,6 +76,19 @@ const ALIGN_CLASS: Record<DialogAlign, string> = {
   center: 'text-center',
 };
 
+/** 버튼 칸 배치 — 시안 Tone=Negative 의 Single · Double 만 버튼이 글자 폭이다(Left 는 오른쪽, Single · Center 는 가운데) */
+function actionsClass(
+  tone: DialogTone,
+  variant: DialogVariant,
+  align: DialogAlign,
+) {
+  if (tone === 'negative' && variant !== 'vertical') {
+    if (align === 'left') return 'justify-end';
+    if (variant === 'single') return 'justify-center';
+  }
+  return VARIANT_CLASS[variant];
+}
+
 export function Dialog({
   open,
   onOpenChange,
@@ -130,7 +144,7 @@ export function Dialog({
           </div>
         )}
         {content}
-        <div className={cn('flex gap-8', VARIANT_CLASS[variant])}>
+        <div className={cn('flex gap-8', actionsClass(tone, variant, align))}>
           {actions}
         </div>
       </div>
