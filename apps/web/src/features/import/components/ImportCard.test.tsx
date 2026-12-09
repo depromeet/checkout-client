@@ -1,6 +1,9 @@
 // 잡으려는 실패: 카드가 상태와 다른 칩을 보이는 것, 제목이 없을 때 빈 줄을 보이는 것,
 // 플랫폼 이름이 없을 때 앞에 구분점만 남는 것, 아래 줄에 상태와 다른 안내를 보이는 것,
-// [다시 정리하기]가 원문 접근 제한에 보이거나 다시 정리할 수 없을 때 눌리는 것
+// [다시 정리하기]가 원문 접근 제한에 보이거나 다시 정리할 수 없을 때 눌리는 것,
+// [다시 정리하기]를 보내는 동안 정리 실패 안내와 버튼이 남는 것,
+// 정리 실패 카드가 저장물 상세로 가지 않거나 정리 중 카드가 가 버리는 것,
+// [다시 정리하기]가 링크 안에 들어가 상세로 가 버리는 것
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -30,7 +33,14 @@ const noop = () => {};
 
 describe('ImportCard', () => {
   it('플랫폼 이름 · 정리 시작 시점과 제목을 보인다', () => {
-    render(<ImportCard card={card} now={THREE_MINUTES_LATER} onRetry={noop} />);
+    render(
+      <ImportCard
+        card={card}
+        now={THREE_MINUTES_LATER}
+        retrying={false}
+        onRetry={noop}
+      />,
+    );
 
     expect(screen.getByText('브런치')).toBeInTheDocument();
     expect(screen.getByText('3분 전')).toBeInTheDocument();
@@ -42,6 +52,7 @@ describe('ImportCard', () => {
       <ImportCard
         card={{ ...card, title: null }}
         now={THREE_MINUTES_LATER}
+        retrying={false}
         onRetry={noop}
       />,
     );
@@ -56,6 +67,7 @@ describe('ImportCard', () => {
       <ImportCard
         card={{ ...card, platformName: null }}
         now={THREE_MINUTES_LATER}
+        retrying={false}
         onRetry={noop}
       />,
     );
@@ -73,6 +85,7 @@ describe('ImportCard', () => {
       <ImportCard
         card={{ ...card, chip }}
         now={THREE_MINUTES_LATER}
+        retrying={false}
         onRetry={noop}
       />,
     );
@@ -85,6 +98,7 @@ describe('ImportCard', () => {
       <ImportCard
         card={{ ...card, chip: null }}
         now={THREE_MINUTES_LATER}
+        retrying={false}
         onRetry={noop}
       />,
     );
@@ -98,6 +112,7 @@ describe('ImportCard', () => {
       <ImportCard
         card={{ ...card, chip: 'PROCESSING', reclassifying: true }}
         now={THREE_MINUTES_LATER}
+        retrying={false}
         onRetry={noop}
       />,
     );
@@ -110,6 +125,7 @@ describe('ImportCard', () => {
       <ImportCard
         card={{ ...card, chip: null, memoNeeded: true }}
         now={THREE_MINUTES_LATER}
+        retrying={false}
         onRetry={noop}
       />,
     );
@@ -130,6 +146,7 @@ describe('ImportCard', () => {
           retryable: true,
         }}
         now={THREE_MINUTES_LATER}
+        retrying={false}
         onRetry={onRetry}
       />,
     );
@@ -154,6 +171,7 @@ describe('ImportCard', () => {
           retryable: false,
         }}
         now={THREE_MINUTES_LATER}
+        retrying={false}
         onRetry={onRetry}
       />,
     );
@@ -169,6 +187,7 @@ describe('ImportCard', () => {
       <ImportCard
         card={{ ...card, chip: 'FAILED', failReason: 'ACCESS_DENIED' }}
         now={THREE_MINUTES_LATER}
+        retrying={false}
         onRetry={noop}
       />,
     );
@@ -180,9 +199,85 @@ describe('ImportCard', () => {
   });
 
   it('정리 전 카드는 아래 줄이 없다', () => {
-    render(<ImportCard card={card} now={THREE_MINUTES_LATER} onRetry={noop} />);
+    render(
+      <ImportCard
+        card={card}
+        now={THREE_MINUTES_LATER}
+        retrying={false}
+        onRetry={noop}
+      />,
+    );
 
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
     expect(screen.queryByText('카테고리 분류 중')).not.toBeInTheDocument();
+  });
+
+  it('[다시 정리하기]를 보내는 동안은 정리 중 칩과 분류 중 로딩을 보이고 실패 안내를 숨긴다', () => {
+    render(
+      <ImportCard
+        card={{
+          ...card,
+          chip: 'FAILED',
+          failReason: 'TEMPORARY',
+          retryable: true,
+        }}
+        now={THREE_MINUTES_LATER}
+        retrying
+        onRetry={noop}
+      />,
+    );
+
+    expect(screen.getByText('정리 중')).toBeInTheDocument();
+    expect(screen.queryByText('정리 실패')).not.toBeInTheDocument();
+    expect(screen.getByText('카테고리 분류 중')).toBeInTheDocument();
+    expect(
+      screen.queryByText('일시적인 오류로 정리하지 못했어요.'),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: '다시 정리하기' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('카드는 가져오기에서 들어온 저장물 상세로 가고, [다시 정리하기]는 링크 밖에 있다', () => {
+    render(
+      <ImportCard
+        card={{
+          ...card,
+          chip: 'FAILED',
+          failReason: 'TEMPORARY',
+          retryable: true,
+        }}
+        now={THREE_MINUTES_LATER}
+        retrying={false}
+        onRetry={noop}
+      />,
+    );
+
+    const link = screen.getByRole('link');
+    expect(link).toHaveAttribute(
+      'href',
+      `/collection/items/${card.itemId}?from=import`,
+    );
+    expect(link).not.toContainElement(
+      screen.getByRole('button', { name: '다시 정리하기' }),
+    );
+  });
+
+  it('[다시 정리하기]를 보내는 동안은 정리 중이라 상세로 가지 않는다', () => {
+    render(
+      <ImportCard
+        card={{
+          ...card,
+          chip: 'FAILED',
+          failReason: 'TEMPORARY',
+          retryable: true,
+        }}
+        now={THREE_MINUTES_LATER}
+        retrying
+        onRetry={noop}
+      />,
+    );
+
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 });

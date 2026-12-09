@@ -42,6 +42,15 @@ export const itemDailyLimitSchema = z.object({
   resetAt: z.iso.datetime({ offset: true }),
 });
 
+/** 정리 상태 두 목록의 전체 개수 — 탭에 보인다 (I-2 · I-5 `counts`, PRD 4-1 '정리가 끝나지 않은 저장물') */
+export const importCountsSchema = z.object({
+  /** 전체 */
+  all: z.number().int(),
+  /** 미분류 */
+  unclassified: z.number().int(),
+});
+
 export type ImportChip = z.infer<typeof importChipSchema>;
 export type ImportCard = z.infer<typeof importCardSchema>;
 export type ItemDailyLimit = z.infer<typeof itemDailyLimitSchema>;
+export type ImportCounts = z.infer<typeof importCountsSchema>;

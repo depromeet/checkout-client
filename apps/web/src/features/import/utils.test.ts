@@ -6,7 +6,9 @@
 // 카드 아래 줄에서 재분류 문구보다 링크만 안내를 먼저 보이는 것,
 // 남은 저장 횟수의 강조 · 끄기 경계(4 → 3, 1 → 0)를 어긋나게 잡는 것,
 // 메모 글자 수를 서버와 다르게 세거나 [링크 담기]를 켜 둘 때 켜는 것,
-// 글이 섞인 링크를 잘못된 링크로 막거나 http(s) 가 없는 글을 통과시키는 것, 2,048자 경계를 어긋나게 잡는 것
+// 글이 섞인 링크를 잘못된 링크로 막거나 http(s) 가 없는 글을 통과시키는 것, 2,048자 경계를 어긋나게 잡는 것,
+// 정리 전 · 정리 중 카드가 상세로 가는 것, 저장 직후 빠른 확인(10초 · 1초)의 경계를 어긋나게 잡는 것, [다시 정리]를 보내는 동안 실패 안내를 남기는 것,
+// 상태 확인이 준 탭 개수를 첫 쪽이 아닌 곳에 넣거나 이어 받은 쪽(개수 없음)에서 읽는 것
 import { describe, expect, it } from 'vitest';
 
 import { getImportItemsSchema } from '@/features/import/api/get-import-items.schema';
@@ -17,13 +19,18 @@ import {
 } from '@/features/import/api/import-card.schema';
 import {
   cardStatusRow,
+  countsOf,
   failNotice,
   formatRequestedAgo,
   isSaveDisabled,
   LIMIT_RESET_DELAY_MS,
   memoLength,
   msUntilReset,
+  opensDetail,
   pollingItemIds,
+  STATUS_POLL_INTERVAL_MS,
+  statusPollInterval,
+  FAST_STATUS_POLL_INTERVAL_MS,
   prependToPages,
   removeFromPages,
   replaceInPages,
@@ -32,6 +39,7 @@ import {
   toSaveErrorKind,
   URL_MAX_LENGTH,
   urlInputError,
+  withCounts,
 } from '@/features/import/utils';
 import { ApiError } from '@/lib/api/api-error';
 
@@ -82,6 +90,32 @@ describe('toSaveErrorKind', () => {
   });
 });
 
+describe('opensDetail', () => {
+  it('정리 실패 · 칩 없는 카드만 상세로 간다', () => {
+    expect(opensDetail('FAILED')).toBe(true);
+    expect(opensDetail(null)).toBe(true);
+    expect(opensDetail('PENDING')).toBe(false);
+    expect(opensDetail('PROCESSING')).toBe(false);
+  });
+});
+
+describe('statusPollInterval', () => {
+  const SAVED_AT = Date.parse('2026-12-12T03:00:00Z');
+
+  it('저장한 뒤 10초 안은 1초마다, 그 뒤는 5초마다 확인한다', () => {
+    expect(statusPollInterval(SAVED_AT, SAVED_AT + 9_999)).toBe(
+      FAST_STATUS_POLL_INTERVAL_MS,
+    );
+    expect(statusPollInterval(SAVED_AT, SAVED_AT + 10_000)).toBe(
+      STATUS_POLL_INTERVAL_MS,
+    );
+  });
+
+  it('저장한 적이 없으면 5초마다 확인한다', () => {
+    expect(statusPollInterval(null, SAVED_AT)).toBe(STATUS_POLL_INTERVAL_MS);
+  });
+});
+
 describe('pollingItemIds', () => {
   it('정리 전 · 정리 중 카드만 고른다', () => {
     expect(
@@ -92,6 +126,15 @@ describe('pollingItemIds', () => {
         { ...card, itemId: 4, chip: null },
       ]),
     ).toEqual([1, 2]);
+  });
+
+  it('재분류 중인 카드는 정리 실패 · 칩 없음이어도 고른다', () => {
+    expect(
+      pollingItemIds([
+        { ...card, itemId: 3, chip: 'FAILED', reclassifying: true },
+        { ...card, itemId: 4, chip: null, reclassifying: true },
+      ]),
+    ).toEqual([3, 4]);
   });
 
   it('한 번에 50개까지만 보낸다', () => {
@@ -106,7 +149,7 @@ describe('pollingItemIds', () => {
 // ── 목록 캐시 계산 ─────────────────────────────────────
 
 const page = (cards: ImportCard[], nextCursor: string | null = null) =>
-  getImportItemsSchema.parse({ items: cards, nextCursor });
+  getImportItemsSchema.parse({ counts: null, items: cards, nextCursor });
 
 const cardOf = (itemId: number, chip: ImportCard['chip'] = 'PENDING') => ({
   ...card,
@@ -161,6 +204,23 @@ describe('replaceInPages', () => {
   });
 });
 
+describe('withCounts · countsOf', () => {
+  const counts = { all: 6, unclassified: 5 };
+
+  it('받은 개수를 첫 쪽에만 넣고 카드는 그대로 둔다', () => {
+    const pages = [page([cardOf(1)], 'next'), page([cardOf(2)])];
+    const next = withCounts(pages, counts);
+    expect(next.map((each) => each.counts)).toEqual([counts, null]);
+    expect(idsOf(next)).toEqual([[1], [2]]);
+  });
+
+  it('탭 개수는 첫 쪽에서 읽고, 쪽이 없으면 null', () => {
+    const pages = withCounts([page([cardOf(1)], 'next'), page([])], counts);
+    expect(countsOf(pages)).toEqual(counts);
+    expect(countsOf([])).toBeNull();
+  });
+});
+
 describe('removeFromPages', () => {
   it('끝난 카드를 모든 쪽에서 뺀다', () => {
     const pages = [page([cardOf(1), cardOf(2)]), page([cardOf(3)])];
@@ -170,7 +230,7 @@ describe('removeFromPages', () => {
 
 describe('statusChanges', () => {
   const statusOf = (items: ImportCard[], completedItemIds: number[]) =>
-    getImportStatusSchema.parse({ items, completedItemIds });
+    getImportStatusSchema.parse({ items, completedItemIds, counts: null });
 
   it('목록에 있던 카드가 끝나면 알릴 카드로 고른다', () => {
     const list = [cardOf(1, 'PROCESSING'), cardOf(2, 'PENDING')];
@@ -307,23 +367,29 @@ describe('failNotice', () => {
 describe('cardStatusRow', () => {
   it('재분류 중이면 링크만 저장된 카드라도 재분류 문구를 보인다', () => {
     expect(
-      cardStatusRow({
-        ...card,
-        chip: 'PROCESSING',
-        reclassifying: true,
-        memoNeeded: true,
-      }),
+      cardStatusRow(
+        {
+          ...card,
+          chip: 'PROCESSING',
+          reclassifying: true,
+          memoNeeded: true,
+        },
+        false,
+      ),
     ).toEqual({ kind: 'reclassifying', message: '카테고리 분류 중' });
   });
 
   it('정리 실패면 실패 안내와 [다시 정리] 상태를 보인다', () => {
     expect(
-      cardStatusRow({
-        ...card,
-        chip: 'FAILED',
-        failReason: 'TEMPORARY',
-        retryable: true,
-      }),
+      cardStatusRow(
+        {
+          ...card,
+          chip: 'FAILED',
+          failReason: 'TEMPORARY',
+          retryable: true,
+        },
+        false,
+      ),
     ).toEqual({
       kind: 'failed',
       message: '일시적인 오류로 정리하지 못했어요.',
@@ -332,16 +398,27 @@ describe('cardStatusRow', () => {
   });
 
   it('링크만 저장되고 메모가 없으면 링크만 안내를 보인다', () => {
-    expect(cardStatusRow({ ...card, chip: null, memoNeeded: true })).toEqual({
+    expect(
+      cardStatusRow({ ...card, chip: null, memoNeeded: true }, false),
+    ).toEqual({
       kind: 'memoNeeded',
       message: '링크만 저장된 자료예요. 메모를 입력해주세요.',
     });
   });
 
+  it('[다시 정리]를 보내는 동안은 실패 안내 대신 로딩 · 분류 중 문구를 보인다', () => {
+    expect(
+      cardStatusRow(
+        { ...card, chip: 'FAILED', failReason: 'TEMPORARY', retryable: true },
+        true,
+      ),
+    ).toEqual({ kind: 'reclassifying', message: '카테고리 분류 중' });
+  });
+
   it('정리 전 · 정리 중 · 칩 없는 카드는 아래 줄이 없다', () => {
-    expect(cardStatusRow({ ...card, chip: 'PENDING' })).toBeNull();
-    expect(cardStatusRow({ ...card, chip: 'PROCESSING' })).toBeNull();
-    expect(cardStatusRow({ ...card, chip: null })).toBeNull();
+    expect(cardStatusRow({ ...card, chip: 'PENDING' }, false)).toBeNull();
+    expect(cardStatusRow({ ...card, chip: 'PROCESSING' }, false)).toBeNull();
+    expect(cardStatusRow({ ...card, chip: null }, false)).toBeNull();
   });
 });
 

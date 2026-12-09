@@ -106,6 +106,9 @@ export function ImportList({ filter }: ImportListProps) {
                 // 1분마다 갱신되는 지금 시각으로 센다 — 확인할 카드가 없어도 "N분 전"이 멈추지 않는다.
                 // 경계(QueryBoundary) 안이라 브라우저에서만 그려져 미리 그리기에 걸리지 않는다(C-63)
                 now={now}
+                retrying={
+                  retryItem.isPending && retryItem.variables === card.itemId
+                }
                 onRetry={() => retryItem.mutate(card.itemId)}
               />
             </li>

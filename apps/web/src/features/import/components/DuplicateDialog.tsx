@@ -1,43 +1,67 @@
 'use client';
 
 /**
- * 이미 저장한 링크 팝업 — 시안 `IMPORT-01 중복된 정보 팝업`, 스펙 I-1 200 `alreadySaved`.
- * 기존 저장물의 플랫폼 · 처음 저장한 날짜와 제목(없으면 링크)을 테두리 상자(시안 "콘텐츠 Slot")에 보여 준다.
- * ⚠️ 임시: 시안의 [보러 가기](기존 저장물 상세로 이동)는 저장물 상세 화면(#73)이 아직 없어 빼고 [닫기]만 둔다 — 상세 경로가 생기면 더한다.
+ * 이미 저장한 링크 팝업 — 시안 `IMPORT-01 · 중복된 정보 팝업`(3177:30257), 스펙 I-1 200 `alreadySaved`.
+ * 테두리 상자(시안 `Content Card`)에 기존 저장물의 제목(두 줄까지, 없으면 링크)과 플랫폼 · 처음 저장한 날짜 배지를 보여 준다.
+ * [닫기] Secondary · [보러가기] Primary 를 같은 폭으로 나란히 둔다(Dialog Type=Double).
+ * [보러가기]는 기존 저장물 상세로 간다 — 가져오기에서 들어간 것으로 남겨(`from=import`) 조회 기록은 `IMPORT_DETAIL`, 뒤로 가기는 가져오기 탭이다.
  * 부모가 대상(`item`)이 있을 때만 그린다(C-22).
  */
+import Link from 'next/link';
+
+import { Badge } from '@/components/badge/Badge';
 import { Button } from '@/components/button/Button';
 import { Dialog } from '@/components/dialog/Dialog';
 import type { ImportCard } from '@/features/import/api/import-card.schema';
 import { formatKoreaDate } from '@/lib/korea-date';
+import { collectionItemRoute } from '@/lib/routes';
 
 interface DuplicateDialogProps {
   item: ImportCard;
   onClose: () => void;
 }
 
+// 이동이라 `Button` 대신 링크로 그린다(C-42) — 모양은 `Button` Primary · Medium 과 같다
+const VIEW_LINK_CLASS =
+  'inline-flex h-dimension-48 items-center justify-center gap-4 rounded-10 bg-primary-500 px-16 typo-body-2-normal-bold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900 active:bg-primary-600';
+
 export function DuplicateDialog({ item, onClose }: DuplicateDialogProps) {
-  const meta = [item.platformName, formatKoreaDate(item.savedAt)]
-    .filter((part) => part !== null)
-    .join(' · ');
+  const badges = [item.platformName, formatKoreaDate(item.savedAt)].filter(
+    (badge) => badge !== null,
+  );
 
   return (
     <Dialog
       open
       onOpenChange={onClose}
+      variant="double"
       title="이미 담아둔 정보예요."
       content={
-        <div className="flex flex-col gap-4 rounded-12 border border-gray-150 p-16">
-          <p className="typo-caption-1-regular text-gray-400">{meta}</p>
-          <p className="truncate typo-label-1-normal-bold text-gray-900">
+        <div className="flex flex-col gap-8 rounded-12 border border-gray-100 p-16">
+          <p className="line-clamp-2 typo-label-1-normal-bold wrap-anywhere text-gray-900">
             {item.title ?? item.originalUrl}
           </p>
+          <div className="flex flex-wrap gap-4">
+            {badges.map((badge) => (
+              <Badge key={badge} variant="tonal">
+                {badge}
+              </Badge>
+            ))}
+          </div>
         </div>
       }
       actions={
-        <Button variant="outlined" size="medium" onClick={onClose}>
-          닫기
-        </Button>
+        <>
+          <Button variant="secondary" size="medium" onClick={onClose}>
+            닫기
+          </Button>
+          <Link
+            href={collectionItemRoute(item.itemId, 'import')}
+            className={VIEW_LINK_CLASS}
+          >
+            보러가기
+          </Link>
+        </>
       }
     />
   );

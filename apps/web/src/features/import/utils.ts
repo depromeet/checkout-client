@@ -2,6 +2,8 @@ import type { ImportItemsPage } from '@/features/import/api/get-import-items.sch
 import type { ImportStatus } from '@/features/import/api/get-import-status.schema';
 import type {
   ImportCard,
+  ImportChip,
+  ImportCounts,
   ItemDailyLimit,
 } from '@/features/import/api/import-card.schema';
 import { ApiError } from '@/lib/api/api-error';
@@ -31,6 +33,28 @@ export function toSaveErrorKind(error: unknown): SaveErrorKind {
   return SAVE_ERROR_BY_CODE.get(error.code) ?? 'unknown';
 }
 
+/**
+ * 카드를 누르면 저장물 상세로 가는가 — 정리 전 · 정리 중 카드는 가지 않는다(PRD 4-1 정리 상태 목록).
+ * [다시 정리]를 보내는 동안은 정리 중으로 보이므로 화면에 보이는 칩으로 판단한다
+ */
+export function opensDetail(chip: ImportChip | null) {
+  return chip !== 'PENDING' && chip !== 'PROCESSING';
+}
+
+/** 가져오기 탭을 보는 동안 확인할 카드를 확인하는 간격 (IMPORT-03) */
+export const STATUS_POLL_INTERVAL_MS = 5_000;
+/** 링크를 저장한 직후의 확인 간격 — 방금 담은 카드의 정리 시작을 빨리 보인다 (서버 파트 확인) */
+export const FAST_STATUS_POLL_INTERVAL_MS = 1_000;
+/** 저장한 뒤 빠르게 확인하는 시간 */
+export const FAST_STATUS_POLL_WINDOW_MS = 10_000;
+
+/** 지금 확인 간격 — 마지막 저장(`lastSavedAt`)에서 10초 안이면 1초, 아니면 5초 */
+export function statusPollInterval(lastSavedAt: number | null, now: number) {
+  return lastSavedAt !== null && now - lastSavedAt < FAST_STATUS_POLL_WINDOW_MS
+    ? FAST_STATUS_POLL_INTERVAL_MS
+    : STATUS_POLL_INTERVAL_MS;
+}
+
 /** I-5 가 한 번에 받는 ID 수 (1~50) */
 export const STATUS_IDS_MAX = 50;
 
@@ -39,10 +63,13 @@ const POLLING_CHIPS: ReadonlySet<ImportCard['chip']> = new Set([
   'PROCESSING',
 ]);
 
-/** 정리 상태를 5초마다 확인할 카드 — 정리 전 · 정리 중(재분류 중 포함)만. 정리 실패 · 칩 없음은 더 바뀌지 않는다 */
+/**
+ * 정리 상태를 5초마다 확인할 카드 — 정리 전 · 정리 중 카드와 재분류 중(`reclassifying`)인 카드 (스펙 6절 정리 상태 목록 2번).
+ * 재분류 중인 정리 실패 카드는 메모로 자동 분류하는 중이라, 카테고리가 생기면 끝난 카드로 온다. 그 밖의 정리 실패 · 칩 없음은 더 바뀌지 않는다
+ */
 export function pollingItemIds(cards: readonly ImportCard[]): number[] {
   return cards
-    .filter((card) => POLLING_CHIPS.has(card.chip))
+    .filter((card) => POLLING_CHIPS.has(card.chip) || card.reclassifying)
     .map((card) => card.itemId)
     .slice(0, STATUS_IDS_MAX);
 }
@@ -84,6 +111,22 @@ export function removeFromPages(
     ...page,
     items: page.items.filter((item) => !removed.has(item.itemId)),
   }));
+}
+
+/** 탭 개수를 상태 확인(I-5)이 준 값으로 바꾼다 — 개수는 첫 쪽에만 있다 (스펙 6절 정리 상태 목록 3번) */
+export function withCounts(
+  pages: readonly ImportItemsPage[],
+  counts: ImportCounts,
+): ImportItemsPage[] {
+  return pages.map((page, index) => (index === 0 ? { ...page, counts } : page));
+}
+
+/** 목록 첫 쪽의 탭 개수. 아직 받지 않았으면 null — 탭은 이름만 보인다 */
+export function countsOf(
+  pages: readonly ImportItemsPage[],
+): ImportCounts | null {
+  const [first] = pages;
+  return first === undefined ? null : first.counts;
 }
 
 export interface StatusChanges {
@@ -203,10 +246,14 @@ const MEMO_NEEDED_MESSAGE = '링크만 저장된 자료예요. 메모를 입력�
 /**
  * 카드 아래 줄에 무엇을 보일지. 재분류 중 → 정리 실패 → 링크만 저장됨 순서다 (스펙 6절 정리 상태 목록 4 · 5번).
  * 재분류 문구가 링크만 안내보다 먼저다. 정리 실패 저장물은 재분류 중이거나 링크만 저장된 것이 아니다.
+ * [다시 정리]를 보내는 동안(`retrying`)은 정리 실패 안내 대신 재분류 중처럼 로딩과 "카테고리 분류 중"을 보인다(디자인 답변).
  * 아래 줄이 없으면 `null`
  */
-export function cardStatusRow(card: ImportCard): CardStatusRow | null {
-  if (card.reclassifying)
+export function cardStatusRow(
+  card: ImportCard,
+  retrying: boolean,
+): CardStatusRow | null {
+  if (card.reclassifying || retrying)
     return { kind: 'reclassifying', message: RECLASSIFYING_MESSAGE };
   const notice = failNotice(card);
   if (notice !== null) return { kind: 'failed', ...notice };
