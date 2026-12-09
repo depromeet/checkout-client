@@ -422,6 +422,10 @@ describe('urlInputError', () => {
     expect(urlInputError('http://example.com')).toBeNull();
   });
 
+  it('대문자로 시작해도 통과시킨다 — iOS 키보드가 첫 글자를 대문자로 바꾼다', () => {
+    expect(urlInputError('Https://example.com')).toBeNull();
+  });
+
   it('글이 섞여 있어도 링크가 있으면 통과시킨다 — 서버가 링크만 뽑는다', () => {
     expect(
       urlInputError('이거 나중에 보기 https://youtu.be/abc123?t=90'),

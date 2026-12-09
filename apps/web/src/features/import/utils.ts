@@ -274,8 +274,8 @@ export function isMemoTooLong(memo: string): boolean {
 /** 링크로 보는 길이 상한 — 스펙 I-1 `ITEM_URL_TOO_LONG` */
 export const URL_MAX_LENGTH = 2_048;
 
-/** 링크로 보는 것 — `http://` · `https://` 로 시작하는 주소. 글이 섞여 있으면 첫 링크만 본다(스펙 I-1) */
-const URL_PATTERN = /https?:\/\/\S+/;
+/** 링크로 보는 것 — `http://` · `https://` 로 시작하는 주소(대소문자 무관, 서버 `SaveInput` 과 같다). 글이 섞여 있으면 첫 링크만 본다(스펙 I-1) */
+const URL_PATTERN = /https?:\/\/\S+/i;
 
 /**
  * 저장하기 전에 링크 칸을 서버와 같은 기준으로 본다(스펙 I-1) — 시안처럼 누르기 전에 칸 아래에 알리려고.
