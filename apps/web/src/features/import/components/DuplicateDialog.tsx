@@ -31,8 +31,17 @@ const VIEW_LINK_CLASS =
 export function DuplicateDialog({ item, onClose }: DuplicateDialogProps) {
   const router = useRouter();
   const detailHref = collectionItemRoute(item.itemId, 'import');
-  // 창이 쌓은 기록 칸을 먼저 걷고 옮긴다 — 남기면 상세에서 뒤로 가기를 두 번 눌러야 가져오기로 돌아온다
+  // 창이 쌓은 기록 칸을 먼저 걷고 옮긴다 — 남기면 상세에서 뒤로 가기를 두 번 눌러야 가져오기로 돌아온다.
+  // 수정 키 · 주 버튼이 아닌 클릭(새 탭 열기 등)은 이 탭이 그대로라 브라우저에 맡긴다
   const handleView = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    )
+      return;
     event.preventDefault();
     leaveModalHistory(() => router.push(detailHref));
   };

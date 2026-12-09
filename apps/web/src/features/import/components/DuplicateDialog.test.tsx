@@ -1,5 +1,5 @@
 // 잡으려는 실패: [보러가기]가 다른 저장물이나 가져오기에서 온 것을 모르는 주소(조회 기록 · 뒤로 가기가 컬렉션 기준)로 가는 것,
-// [보러가기]가 창이 쌓은 기록 칸을 남긴 채 옮겨 상세에서 뒤로 가기를 두 번 눌러야 하는 것, [닫기]를 눌러도 팝업이 닫히지 않는 것, 제목이 없을 때 빈 줄을 보이는 것
+// [보러가기]가 창이 쌓은 기록 칸을 남긴 채 옮겨 상세에서 뒤로 가기를 두 번 눌러야 하는 것, 수정 키 클릭(새 탭 열기)까지 막고 이 탭을 옮기는 것, [닫기]를 눌러도 팝업이 닫히지 않는 것, 제목이 없을 때 빈 줄을 보이는 것
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -67,6 +67,19 @@ describe('DuplicateDialog', () => {
     );
     // 칸이 뒤로 가기로 걷히며 팝업도 닫힌다
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it('[보러가기]를 수정 키와 함께 누르면 브라우저에 맡긴다 — 이 탭은 옮기지 않고 창도 그대로다', async () => {
+    const onClose = vi.fn();
+    render(<DuplicateDialog item={card} onClose={onClose} />);
+
+    const user = userEvent.setup();
+    await user.keyboard('{Control>}');
+    await user.click(screen.getByRole('link', { name: '보러가기' }));
+    await user.keyboard('{/Control}');
+
+    expect(push).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it('[닫기]를 누르면 닫는다', async () => {
