@@ -96,7 +96,11 @@ export function CollectionItemDetailContent({
           onConsentRequired={onConsentRequired}
           onNotify={onNotify}
         />
-        <CollectionItemReclassify item={item} />
+        <CollectionItemReclassify
+          item={item}
+          consentWithdrawn={consentWithdrawn}
+          onConsentRequired={onConsentRequired}
+        />
       </div>
       <Cta safeArea data-bottom-bar className="sticky bottom-0 mt-auto">
         <CollectionOriginalLink

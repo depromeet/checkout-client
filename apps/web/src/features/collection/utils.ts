@@ -346,7 +346,7 @@ export function detailRetryButton(item: ItemDetail): DetailRetryButton | null {
   return DETAIL_RETRY_BUTTON[item.retry];
 }
 
-/** [다시 정리하기] 오른쪽 남은 횟수 (시안 Retry Action Remaining, I-4 `retry`) */
+/** [다시 정리하기] · [다시 분류하기] 오른쪽 남은 횟수 (시안 Retry Action Remaining, I-4 `retry` · `reclassify`) */
 export function retryRemainingLabel(retry: ItemDailyLimit) {
   return `오늘 ${Math.max(retry.limit - retry.used, 0)}회 남음`;
 }
@@ -359,7 +359,7 @@ export function isDetailInProgress(item: ItemDetail) {
 // ── 상세 재분류 안내 ───────────────────────────────────────
 
 /** 재분류 칸의 버튼 — `loading` 분류 중(비활성), `disabled` 누를 수 없는 [다시 분류하기] */
-export type ReclassifyButton = 'loading' | 'disabled';
+export type ReclassifyButton = 'loading' | 'disabled' | 'enabled';
 
 export interface ReclassifyNotice {
   /** 첫 줄은 굵게, 둘째 줄은 이유 · 다음 할 일 */
@@ -370,16 +370,22 @@ export interface ReclassifyNotice {
 const RECLASSIFY_INTRO = '메모를 바탕으로 카테고리를 분류할 수 있어요.';
 
 /**
- * 상세의 재분류 칸 (시안 "재분류 진행 중" · "재분류 결과 · 카테고리 못 찾음" · "재분류 · 하루 5회 소진", spec S-3 `reclassify` 표).
- * 문구는 시안과 PRD 4-1 화면 상태를 따른다. 누를 수 있는 [다시 분류하기](`AVAILABLE`)는 재분류 요청(S-9)과 함께 붙여, 지금은 안내만 보인다.
+ * 상세의 재분류 칸 (시안 "재분류 진행 중" · "재분류 결과 · 카테고리 못 찾음" · "재분류 결과 · 오류" · "재분류 · 하루 5회 소진" ·
+ * "정리 실패 · 메모를 저장한 뒤 자동 분류", spec S-3 `reclassify` 표). 문구는 시안을 따른다(PRD 4-1 과 다른 두 곳은 시안 우선, 아래 주석). `AVAILABLE` 이면 누를 수 있는 [다시 분류하기](재분류 요청 S-9)를 보인다.
  * 보여 줄 것이 없으면(`HIDDEN` 이고 분류 결과도 없음) null
  */
 export function reclassifyNotice(item: ItemDetail): ReclassifyNotice | null {
   if (item.reclassify === 'IN_PROGRESS') {
-    // 정리 실패 저장물은 메모 자동 분류 중이고 버튼이 없다 (spec S-3)
-    return item.processStatus === 'FAILED'
-      ? { lines: ['메모를 바탕으로 카테고리를 분류하고 있어요.'], button: null }
-      : { lines: [RECLASSIFY_INTRO], button: 'loading' };
+    // 정리 실패 저장물은 메모 자동 분류 중이다 — 시안(2982:47152)대로 "분류 중" 버튼을 둔다.
+    // ⚠️ 시안 우선: 스펙 S-3 · PRD 4-1 은 버튼 없이 문구만이다(12/10 팀 결정으로 시안을 따름)
+    return {
+      lines: [
+        item.processStatus === 'FAILED'
+          ? '메모를 바탕으로 카테고리를 분류하고 있어요.'
+          : RECLASSIFY_INTRO,
+      ],
+      button: 'loading',
+    };
   }
   const button =
     item.reclassify === 'HIDDEN' ? null : RECLASSIFY_BUTTON[item.reclassify];
@@ -392,8 +398,13 @@ export function reclassifyNotice(item: ItemDetail): ReclassifyNotice | null {
       button,
     };
   }
-  // 오류(기타로 둠) · 못 찾음(재료 없이 미분류) 모두 같은 안내 (PRD 4-1 '자동 분류 오류' 12/8 확정, spec S-3)
-  if (item.reclassifyResult !== null) {
+  // 오류(기타로 둠)는 시안 "재분류 결과 · 오류"(2982:35592) 문구를 따른다.
+  // ⚠️ 시안 우선: PRD 4-1 '자동 분류 오류'(12/8)는 못 찾음과 같은 안내로 합쳤다(12/10 팀 결정으로 시안을 따름)
+  if (item.reclassifyResult === 'ERROR') {
+    return { lines: ['분류 중 문제가 발생했어요.'], button };
+  }
+  // 못 찾음(재료 없이 미분류) — 시안 "재분류 결과 · 카테고리 못 찾음"(2978:34988)
+  if (item.reclassifyResult === 'NOT_FOUND') {
     return {
       lines: ['자동으로 분류하지 못했어요.', '카테고리를 직접 선택해 주세요.'],
       button,
@@ -413,7 +424,7 @@ const RECLASSIFY_BUTTON: Record<ReclassifyShownState, ReclassifyButton | null> =
     NOT_READY: 'disabled',
     MEMO_NOT_CHANGED: 'disabled',
     LIMIT_REACHED: 'disabled',
-    AVAILABLE: null,
+    AVAILABLE: 'enabled',
   };
 
 const RECLASSIFY_LINE: Record<

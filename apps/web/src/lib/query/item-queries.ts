@@ -40,7 +40,7 @@ export const itemQueries = {
 
 export function setItemLimit(
   queryClient: QueryClient,
-  key: 'save' | 'retry',
+  key: 'save' | 'retry' | 'reclassify',
   limit: ItemDailyLimit,
 ) {
   queryClient.setQueryData<ImportLimits>(importKeys.limits, (data) =>
