@@ -21,6 +21,9 @@ import { useBottomNavigationValue } from '@/components/bottom-navigation/BottomN
 import type { IconProps } from '@/components/icons/SvgIcon';
 import { cn } from '@/lib/cn';
 
+/** 손가락으로 쓰는 기기 — 입력 중 하단 탭 숨김(`AppBottomNav` 의 `pointer-coarse:`)과 같은 기준 */
+const COARSE_POINTER = '(pointer: coarse)';
+
 export interface BottomNavItemProps extends Omit<
   ComponentProps<typeof Link>,
   'href'
@@ -43,10 +46,10 @@ export function BottomNavItem({
 }: BottomNavItemProps) {
   const isSelected = useBottomNavigationValue() === href;
 
-  // 길게 누르면 Android(Chrome · 인앱)는 "새 탭에서 열기" 메뉴를 띄운다 — 앱 탭처럼 막는다.
-  // iOS 의 링크 미리보기는 globals.css 의 -webkit-touch-callout 이 막는다
+  // 길게 누르면 Android(Chrome · 인앱)는 "새 탭에서 열기" 메뉴를 띄운다 — 손가락으로 쓰는 기기에서만 앱 탭처럼 막는다.
+  // 마우스 화면의 오른쪽 클릭 메뉴(새 탭에서 열기 · 링크 복사)는 그대로 둔다. iOS 의 링크 미리보기는 globals.css 의 -webkit-touch-callout 이 막는다
   const handleContextMenu = (event: MouseEvent<HTMLAnchorElement>) => {
-    event.preventDefault();
+    if (window.matchMedia(COARSE_POINTER).matches) event.preventDefault();
     if (onContextMenu !== undefined) onContextMenu(event);
   };
 
