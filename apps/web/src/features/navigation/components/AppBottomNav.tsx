@@ -38,9 +38,9 @@ export function AppBottomNav({ activeTab }: AppBottomNavProps) {
       value={activeTab}
       // 토스트가 이 위에 뜬다(하단 기준선, 시안 Toast 공통 규칙)
       data-bottom-bar
-      // 손가락으로 쓰는 기기에서 글 입력칸에 포커스가 있으면(키보드가 올라온 동안) 숨긴다 —
-      // 입력칸이 키보드 바로 위에 붙고 대화 칸이 넓어진다(네이티브 앱 관례). 체크 · 라디오는 키보드가 없어 빼고, 마우스 화면은 그대로 둔다
-      className="sticky bottom-0 pointer-coarse:[body:has(:is(textarea,input:not([type=checkbox],[type=radio])):focus)_&]:hidden"
+      // 휴대폰 키보드가 열린 동안 숨긴다 — 입력칸이 키보드 바로 위에 붙고 대화 칸이 넓어진다(네이티브 앱 관례).
+      // 포커스가 아니라 키보드가 실제로 열렸는지로 본다(`KeyboardViewport`) — 키보드가 없는 화면에서 탭만 빠져 입력칸이 떨어지지 않게(#179)
+      className="sticky bottom-0 in-data-keyboard-open:hidden"
     >
       {TAB_ROUTES.map((route) => (
         <BottomNavItem key={route} href={route} icon={TAB_ITEMS[route].icon}>

@@ -21,7 +21,7 @@ import { useBottomNavigationValue } from '@/components/bottom-navigation/BottomN
 import type { IconProps } from '@/components/icons/SvgIcon';
 import { cn } from '@/lib/cn';
 
-/** 손가락으로 쓰는 기기 — 입력 중 하단 탭 숨김(`AppBottomNav` 의 `pointer-coarse:`)과 같은 기준 */
+/** 손가락으로 쓰는 기기 */
 const COARSE_POINTER = '(pointer: coarse)';
 
 export interface BottomNavItemProps extends Omit<
