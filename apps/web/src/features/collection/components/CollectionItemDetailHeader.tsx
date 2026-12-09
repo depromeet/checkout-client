@@ -26,7 +26,7 @@ export function CollectionItemDetailHeader({
   };
 
   return (
-    <header className="flex h-dimension-app-bar-height items-center px-8">
+    <header className="flex h-dimension-56 items-center px-8">
       <IconButton
         variant="ghost"
         size="medium"

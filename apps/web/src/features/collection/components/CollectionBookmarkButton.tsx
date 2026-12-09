@@ -36,7 +36,7 @@ const outlineBookmark: Record<BookmarkPlacement, ComponentType<IconProps>> = {
   header: (props) => (
     <BookmarkSimpleIcon
       {...props}
-      className={cn(props.className, 'text-text-strong')}
+      className={cn(props.className, 'text-gray-900')}
     />
   ),
 };

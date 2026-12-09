@@ -29,7 +29,7 @@ export function CollectionItemCard({
       <Link
         href={collectionItemRoute(item.itemId, source)}
         aria-label={title ? undefined : '저장물 상세'}
-        className="flex min-w-0 flex-1 items-center gap-12 py-14 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-text-strong has-[[data-image-placeholder]]:py-12"
+        className="flex min-w-0 flex-1 items-center gap-12 py-14 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gray-900 has-[[data-image-placeholder]]:py-12"
       >
         <CollectionListThumbnail
           cardType={item.cardType}

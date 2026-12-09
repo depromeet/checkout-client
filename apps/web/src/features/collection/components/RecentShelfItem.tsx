@@ -26,7 +26,7 @@ export function RecentShelfItem({ item, className }: RecentShelfItemProps) {
       aria-label={title || item.platformName ? undefined : '저장물 상세'}
       className={cn(
         className,
-        'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text-strong',
+        'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900',
       )}
     >
       {item.platformName === null ? null : (

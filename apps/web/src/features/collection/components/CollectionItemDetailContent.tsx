@@ -34,12 +34,10 @@ export function CollectionItemDetailContent({
       <div className="px-20 pt-8">{media}</div>
       <section className="px-20 pt-24 pb-16" aria-labelledby={titleId}>
         <div className="flex items-center justify-between gap-12 typo-caption-1-regular">
-          <span className="text-text-alternative">{item.platformName}</span>
+          <span className="text-gray-500">{item.platformName}</span>
           <span
             aria-live="polite"
-            className={
-              confirmed ? 'text-text-alternative' : 'text-primary-text'
-            }
+            className={confirmed ? 'text-gray-500' : 'text-primary-500'}
           >
             {confirmed ? '확인' : '미확인'}
           </span>
@@ -48,7 +46,7 @@ export function CollectionItemDetailContent({
           id={titleId}
           className={
             title
-              ? 'mt-8 typo-heading-1-bold wrap-anywhere text-text-strong'
+              ? 'mt-8 typo-heading-1-bold wrap-anywhere text-gray-900'
               : 'sr-only'
           }
         >
@@ -56,23 +54,23 @@ export function CollectionItemDetailContent({
         </h1>
         <time
           dateTime={item.savedAt}
-          className="mt-8 block typo-label-1-normal-regular text-text-alternative"
+          className="mt-8 block typo-label-1-normal-regular text-gray-500"
         >
           {formatSavedDate(item.savedAt)}에 담았어요
         </time>
         <CollectionItemDetailStatus item={item} />
       </section>
-      <div className="border-t-8 border-fill-pressed px-20 pb-24">
-        <dl className="flex h-dimension-56 items-center justify-between gap-12 border-b border-divider typo-body-2-normal-bold">
-          <dt className="shrink-0 text-text-strong">카테고리</dt>
-          <dd className="truncate typo-body-2-normal-regular text-text-alternative">
+      <div className="border-t-8 border-gray-50 px-20 pb-24">
+        <dl className="flex h-dimension-56 items-center justify-between gap-12 border-b border-gray-100 typo-body-2-normal-bold">
+          <dt className="shrink-0 text-gray-900">카테고리</dt>
+          <dd className="truncate typo-body-2-normal-regular text-gray-500">
             {item.category === null ? '미분류' : item.category.name}
           </dd>
         </dl>
         {item.memo === null ? null : (
           <div className="pt-16">
-            <h2 className="typo-body-2-normal-bold text-text-strong">메모</h2>
-            <p className="mt-12 rounded-12 border border-border px-16 py-12 typo-body-1-normal-regular wrap-anywhere whitespace-pre-wrap text-text-strong">
+            <h2 className="typo-body-2-normal-bold text-gray-900">메모</h2>
+            <p className="mt-12 rounded-12 border border-gray-150 px-16 py-12 typo-body-1-normal-regular wrap-anywhere whitespace-pre-wrap text-gray-900">
               {item.memo}
             </p>
           </div>

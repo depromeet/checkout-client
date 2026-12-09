@@ -27,7 +27,7 @@ export function CollectionItemDetailMedia({
 
   return (
     // ⚠️ C-56 예외: 시안 콘텐츠 상세 미디어 높이(192px) · 대체 그래픽 크기(206×180)
-    <div className="relative flex h-[192px] w-full items-end justify-center overflow-hidden rounded-image-radius bg-gray-0">
+    <div className="relative flex h-[192px] w-full items-end justify-center overflow-hidden rounded-12 bg-gray-0">
       {showsImage ? (
         <Image
           src={thumbnailUrl}
