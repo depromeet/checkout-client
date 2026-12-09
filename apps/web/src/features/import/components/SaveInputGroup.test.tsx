@@ -1,5 +1,5 @@
 // 잡으려는 실패: 입력이 화면 값으로 올라가지 않는 것, 오류를 엉뚱한 칸에 보이거나 보이지 않는 것,
-// 메모 글자 수를 서버와 다르게 세는 것, 메모가 200자를 넘어도 알리지 않는 것, 하루 한도를 다 써도 입력이 켜져 있는 것
+// 메모 글자 수를 서버와 다르게 세는 것, 메모가 200자를 넘겨 입력되거나 200자에 닿아도 알리지 않는 것, 하루 한도를 다 써도 입력이 켜져 있는 것
 import { useState } from 'react';
 
 import { render, screen } from '@testing-library/react';
@@ -80,12 +80,16 @@ describe('SaveInputGroup', () => {
     },
   );
 
-  it('메모가 200자를 넘으면 자르지 않고 메모 칸 아래에 알린다', () => {
-    const memo = 'a'.repeat(201);
-    render(<Harness initial={{ url: '', memo }} />);
+  it('메모는 200자에서 더 입력되지 않고, 200자에 닿으면 메모 칸 아래에 알린다', async () => {
+    render(<Harness initial={{ url: '', memo: 'a'.repeat(199) }} />);
 
     const memoField = screen.getByRole('textbox', { name: '메모' });
-    expect(memoField).toHaveValue(memo);
+    expect(memoField).toHaveAttribute('aria-invalid', 'false');
+
+    await userEvent.type(memoField, 'bc');
+    expect(memoField).toHaveValue(`${'a'.repeat(199)}b`);
+    expect(screen.getByText('200/200')).toBeInTheDocument();
+    expect(memoField).toHaveAttribute('aria-invalid', 'true');
     expect(memoField).toHaveAccessibleDescription(
       '메모는 200자까지 입력할 수 있어요.',
     );

@@ -4,14 +4,15 @@
  * 버튼을 끌지는 `isSaveDisabled` 로 화면이 정한다.
  * 값은 화면이 쥔다(C-62) — 저장에 성공하면 비우고, 실패하면 그대로 둔다(PRD 4-1). 입력을 고치면 서버 오류(`error`)를 지우는 것도 화면이다.
  * 오류는 공용 입력 칸의 `aria-invalid`(빨간 테두리) · `helper`(칸 아래 빨간 글자)로 보이고, 한도를 다 쓰면 입력을 끈다(꺼진 바탕).
- * 메모 카운터는 서버처럼 앞뒤 공백을 뺀 수(`memoLength`)를 보인다 — 200자 넘음 오류와 같은 기준이다.
+ * 메모 카운터는 서버처럼 앞뒤 공백을 뺀 수(`memoLength`)를 보인다. 메모 칸은 200자에서 더 입력되지 않고,
+ * 200자에 닿으면 칸 아래에 알린다(시안 PROCESS-02 메모 200자 초과 — 저장 버튼은 켜 둔다).
  */
 import { TextArea } from '@/components/text-area/TextArea';
 import { TextField } from '@/components/text-field/TextField';
 import type { ItemDailyLimit } from '@/features/import/api/import-card.schema';
 import type { SaveItemInput } from '@/features/import/import-api';
 import {
-  isMemoTooLong,
+  isMemoAtLimit,
   MEMO_MAX_LENGTH,
   memoLength,
   type SaveErrorKind,
@@ -49,7 +50,7 @@ export function SaveInputGroup({
   const exhausted = save !== null && saveLimitStatus(save).exhausted;
   const urlError = error === null ? undefined : URL_ERROR[error];
   const memoError =
-    isMemoTooLong(value.memo) || error === 'memoTooLong'
+    isMemoAtLimit(value.memo) || error === 'memoTooLong'
       ? MEMO_ERROR
       : undefined;
 
