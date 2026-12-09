@@ -1,5 +1,6 @@
 import { type ReactNode, useId } from 'react';
 
+import { Badge } from '@/components/badge/Badge';
 import { Cta } from '@/components/cta/Cta';
 import type { ItemDetail } from '@/features/collection/api/get-item.schema';
 import { CollectionItemDetailStatus } from '@/features/collection/components/CollectionItemDetailStatus';
@@ -35,9 +36,13 @@ export function CollectionItemDetailContent({
       <section className="px-20 pt-24 pb-16" aria-labelledby={titleId}>
         <div className="flex items-center justify-between gap-12 typo-caption-1-regular">
           <span className="text-gray-500">{item.platformName}</span>
-          {/* 미확인 저장물에만 표시한다 (INSIGHT-04) — 원문을 열면 바로 사라진다 */}
-          <span aria-live="polite" className="text-primary-500">
-            {confirmed ? null : '미확인'}
+          {/* 미확인 저장물에만 표시한다 (INSIGHT-04) — 원문을 열면 바로 사라진다. 시안 Badge Large · Tonal · Primary (3654:115812) */}
+          <span aria-live="polite">
+            {confirmed ? null : (
+              <Badge size="large" variant="tonal" color="primary">
+                미확인
+              </Badge>
+            )}
           </span>
         </div>
         <h1
@@ -54,7 +59,7 @@ export function CollectionItemDetailContent({
           dateTime={item.savedAt}
           className="mt-8 block typo-label-1-normal-regular text-gray-500"
         >
-          {formatKoreaDate(item.savedAt)}에 담았어요
+          {formatKoreaDate(item.savedAt)}에 담았어요.
         </time>
         <CollectionItemDetailStatus item={item} />
       </section>

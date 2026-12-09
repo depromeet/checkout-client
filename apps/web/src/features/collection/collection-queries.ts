@@ -27,6 +27,7 @@ import {
   type ItemPatch,
   bookmarkCountDelta,
   findBookmarked,
+  isDetailInProgress,
   isFirstBookmarkPress,
   nextBookmarkAction,
   patchDetail,
@@ -47,7 +48,7 @@ import { useSingleFlightMutation } from '@/lib/query/useSingleFlightMutation';
 /** S-2 의 `cursor`. 첫 쪽은 null */
 type ItemPageParam = string | null;
 const FIRST_PAGE: ItemPageParam = null;
-const RECLASSIFY_POLL_INTERVAL_MS = 5_000;
+const DETAIL_POLL_INTERVAL_MS = 5_000;
 
 const ALL_KEY = ['collection'] as const;
 // 목록(`items`)과 상세(`item`)는 앞부분을 다르게 둔다 — 목록만 무효화할 때 상세까지 지우지 않게
@@ -94,9 +95,10 @@ export const collectionQueries = {
     queryOptions({
       queryKey: [...DETAILS_KEY, itemId] as const,
       queryFn: ({ signal }) => getItem(itemId, signal),
+      // 재분류 중 · 다시 정리 중(카테고리 있는 정리 실패)이면 끝날 때까지 5초마다 다시 받는다 (spec 6절 저장물 상세 5 · 6)
       refetchInterval: ({ state }) =>
-        state.data !== undefined && state.data.reclassify === 'IN_PROGRESS'
-          ? RECLASSIFY_POLL_INTERVAL_MS
+        state.data !== undefined && isDetailInProgress(state.data)
+          ? DETAIL_POLL_INTERVAL_MS
           : false,
     }),
 

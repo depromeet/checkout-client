@@ -16,6 +16,7 @@ export const processStatusSchema = z.enum([
 
 /** [다시 정리하기] 버튼 상태 — 값의 뜻은 spec S-3 `retry` 표 */
 export const retryStateSchema = z.enum([
+  'IN_PROGRESS',
   'HIDDEN',
   'WAIT_NEXT_DAY',
   'LIMIT_REACHED',
