@@ -144,7 +144,7 @@ export const MoreMenu: Story = {
 
 /**
  * 시안 "저장물 삭제 확인" — COMMON-02 확인 창.
- * 잡으려는 실패: showModal 의 자동 포커스나 Tab 이동 때 취소·삭제 버튼에 검은 테두리가 생긴다.
+ * 잡으려는 실패: 모달 안에서 포커스된 취소·삭제 버튼에 시안에 없는 테두리나 밑줄이 생긴다.
  */
 export const DeleteDialog: Story = {
   play: async ({ canvasElement }) => {
@@ -162,28 +162,12 @@ export const DeleteDialog: Story = {
 
     await expect(cancel).toHaveFocus();
     for (const button of [cancel, remove]) {
+      button.focus();
       await expect(getComputedStyle(button).outlineStyle).toBe('none');
       await expect(getComputedStyle(button).borderWidth).toBe('0px');
+      await expect(getComputedStyle(button).textDecorationLine).toBe('none');
     }
-
-    // 키보드 포커스는 테두리 대신 밑줄로 구분하고, 두 버튼 모두 같은 규칙을 따른다.
-    await userEvent.tab();
-    await expect(remove).toHaveFocus();
-    await expect(getComputedStyle(remove).outlineStyle).toBe('none');
-    // userEvent 는 합성 키 입력이라 :focus-visible 판정은 브라우저마다 다르다.
-    if (remove.matches(':focus-visible')) {
-      await expect(getComputedStyle(remove).textDecorationLine).toBe(
-        'underline',
-      );
-    }
-    await userEvent.tab({ shift: true });
-    await expect(cancel).toHaveFocus();
-    await expect(getComputedStyle(cancel).outlineStyle).toBe('none');
-    if (cancel.matches(':focus-visible')) {
-      await expect(getComputedStyle(cancel).textDecorationLine).toBe(
-        'underline',
-      );
-    }
+    cancel.focus();
   },
 };
 

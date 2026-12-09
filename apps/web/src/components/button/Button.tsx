@@ -60,9 +60,9 @@ export function Button({
         BASE_CLASS,
         VARIANT_CLASS[variant],
         SIZE_CLASS[size],
-        // 텍스트형 버튼은 모달 자동 포커스에도 테두리 없이, 키보드 포커스는 밑줄로 구분한다(C-43).
+        // ⚠️ C-43 예외: RN WebView 시안에 맞춰 텍스트형 버튼은 포커스 장식 없이 표시한다(#193).
         variant === 'text' || variant === 'negative'
-          ? 'outline-none focus-visible:underline'
+          ? 'outline-none'
           : 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900',
         className,
       )}
