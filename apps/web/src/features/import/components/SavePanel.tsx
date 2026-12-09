@@ -57,6 +57,7 @@ export function SavePanel({ onSaved, onSaveFailed }: SavePanelProps) {
   const [duplicate, setDuplicate] = useState<ImportCard | null>(null);
   const [collapsed, setCollapsed] = useState(false);
   const bodyId = useId();
+  const titleId = useId();
 
   // 저장하면 I-1 응답의 한도로 캐시가 바뀐다 — 늘 I-4 캐시 하나만 본다
   const save = limits.data === undefined ? null : limits.data.save;
@@ -95,7 +96,7 @@ export function SavePanel({ onSaved, onSaveFailed }: SavePanelProps) {
 
   return (
     <section
-      aria-labelledby="save-panel-title"
+      aria-labelledby={titleId}
       className="rounded-t-12 bg-white shadow-spread-medium"
     >
       <SheetHandle
@@ -106,10 +107,7 @@ export function SavePanel({ onSaved, onSaveFailed }: SavePanelProps) {
       {/* 접으면 손잡이만 남긴다 — 숨긴 칸은 키보드 · 화면 낭독기도 닿지 않는다 */}
       <div id={bodyId} hidden={collapsed}>
         <div className="flex h-56 items-center px-20">
-          <h2
-            id="save-panel-title"
-            className="flex-1 typo-heading-2-bold text-gray-900"
-          >
+          <h2 id={titleId} className="flex-1 typo-heading-2-bold text-gray-900">
             새로운 링크 담기
           </h2>
           {limitStatus !== null && (
