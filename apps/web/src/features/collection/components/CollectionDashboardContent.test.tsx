@@ -29,7 +29,7 @@ const card = (itemId: number, title: string) => ({
 
 function summary(input: Partial<z.input<typeof getItemSummarySchema>>) {
   return getItemSummarySchema.parse({
-    unconfirmed: { count: 0, lastSavedAt: null, thumbnailUrls: [] },
+    unconfirmed: { count: 0, lastSavedAt: null, thumbnailUrl: null },
     total: { count: 0 },
     bookmarked: { count: 0 },
     recent: [],
@@ -55,7 +55,7 @@ describe('CollectionDashboardContent', () => {
   it('현황 카드는 개수를 보여 주고 누르면 각 목록으로 간다', () => {
     renderContent(
       summary({
-        unconfirmed: { count: 12, lastSavedAt: null, thumbnailUrls: [] },
+        unconfirmed: { count: 12, lastSavedAt: null, thumbnailUrl: null },
         total: { count: 48 },
         bookmarked: { count: 8 },
       }),
@@ -171,7 +171,7 @@ describe('CollectionDashboardContent', () => {
             count: 3,
             // 서버는 UTC 로 준다 — 한국 시간 12/7 15:00
             lastSavedAt: '2026-12-07T06:00:00Z',
-            thumbnailUrls: [],
+            thumbnailUrl: null,
           },
           total: { count: 3 },
         }),
@@ -191,7 +191,7 @@ describe('CollectionDashboardContent', () => {
         unconfirmed: {
           count: 2,
           lastSavedAt: null,
-          thumbnailUrls: [null, 'https://img.example.com/2.png'],
+          thumbnailUrl: 'https://img.example.com/2.png',
         },
         total: { count: 2 },
       }),

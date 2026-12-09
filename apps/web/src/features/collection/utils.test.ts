@@ -216,7 +216,7 @@ describe('shiftListCount', () => {
 
 describe('findBookmarked', () => {
   const summary = getItemSummarySchema.parse({
-    unconfirmed: { count: 0, lastSavedAt: null, thumbnailUrls: [] },
+    unconfirmed: { count: 0, lastSavedAt: null, thumbnailUrl: null },
     total: { count: 1 },
     bookmarked: { count: 1 },
     recent: [{ ...cardInput, bookmarked: true }],
@@ -331,22 +331,15 @@ const addLink = (slot: ShelfSlot) =>
   slot.kind === 'filler' ? slot.addLink : 'none';
 
 describe('unconfirmedThumbnail', () => {
-  it('최근 것부터 보고 썸네일이 있는 첫 저장물을 고른다', () => {
-    expect(unconfirmedThumbnail([null, 'https://img.example.com/2.png'])).toBe(
-      'https://img.example.com/2.png',
+  it('서버가 고른 썸네일 주소를 그대로 쓴다', () => {
+    expect(unconfirmedThumbnail('https://img.example.com/1.png')).toBe(
+      'https://img.example.com/1.png',
     );
-    expect(
-      unconfirmedThumbnail([
-        'https://img.example.com/1.png',
-        'https://img.example.com/2.png',
-      ]),
-    ).toBe('https://img.example.com/1.png');
   });
 
-  it('쓸 수 있는 썸네일이 없으면 빈 폴더를 그리도록 null 이다', () => {
-    expect(unconfirmedThumbnail([])).toBeNull();
-    expect(unconfirmedThumbnail([null, null])).toBeNull();
-    expect(unconfirmedThumbnail(['javascript:alert(1)'])).toBeNull();
+  it('썸네일이 없거나 안전하지 않은 주소면 빈 폴더를 그리도록 null 이다', () => {
+    expect(unconfirmedThumbnail(null)).toBeNull();
+    expect(unconfirmedThumbnail('javascript:alert(1)')).toBeNull();
   });
 });
 

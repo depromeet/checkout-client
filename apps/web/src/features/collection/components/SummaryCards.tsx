@@ -79,7 +79,7 @@ export function SummaryCards({ summary, now }: SummaryCardsProps) {
           </span>
         )}
         <UnconfirmedFolder
-          thumbnailUrls={unconfirmed.thumbnailUrls}
+          thumbnailUrl={unconfirmed.thumbnailUrl}
           className="absolute bottom-20 left-1/2 -translate-x-1/2"
         />
       </Link>

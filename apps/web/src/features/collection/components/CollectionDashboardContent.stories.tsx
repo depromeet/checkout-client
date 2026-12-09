@@ -85,7 +85,7 @@ const meta = {
       unconfirmed: {
         count: 12,
         lastSavedAt: YESTERDAY,
-        thumbnailUrls: [null, null],
+        thumbnailUrl: null,
       },
       total: { count: 48 },
       bookmarked: { count: 8 },
@@ -107,7 +107,7 @@ export const TwoItems: Story = {
       unconfirmed: {
         count: 2,
         lastSavedAt: YESTERDAY,
-        thumbnailUrls: [null, null],
+        thumbnailUrl: null,
       },
       total: { count: 2 },
       bookmarked: { count: 0 },
@@ -123,7 +123,7 @@ export const TwoItems: Story = {
 export const CardCases: Story = {
   args: {
     summary: getItemSummarySchema.parse({
-      unconfirmed: { count: 4, lastSavedAt: null, thumbnailUrls: [] },
+      unconfirmed: { count: 4, lastSavedAt: null, thumbnailUrl: null },
       total: { count: 4 },
       bookmarked: { count: 0 },
       recent: [
@@ -164,7 +164,7 @@ export const CardCases: Story = {
 export const Empty: Story = {
   args: {
     summary: getItemSummarySchema.parse({
-      unconfirmed: { count: 0, lastSavedAt: null, thumbnailUrls: [] },
+      unconfirmed: { count: 0, lastSavedAt: null, thumbnailUrl: null },
       total: { count: 0 },
       bookmarked: { count: 0 },
       recent: [],

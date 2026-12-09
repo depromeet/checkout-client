@@ -11,8 +11,8 @@ export const getItemSummarySchema = z.object({
     count: z.number().int().nonnegative(),
     /** 미확인 저장물 중 가장 최근에 저장한 시각. 미확인이 없으면 null */
     lastSavedAt: z.iso.datetime().nullable(),
-    /** 가장 최근 미확인 저장물 2개의 썸네일, 최근 것부터. 이미지가 없는 자리는 null, 미확인이 2개보다 적으면 그 개수만 */
-    thumbnailUrls: z.array(z.string().nullable()).max(2),
+    /** 썸네일이 있는 미확인 저장물 중 가장 최근 1개의 썸네일 — 미확인 전체에서 찾는다. 없으면(미확인 0개 포함) null */
+    thumbnailUrl: z.string().nullable(),
   }),
   /** 전체 개수. 0 이면 0개 화면을 그린다 */
   total: countSchema,
