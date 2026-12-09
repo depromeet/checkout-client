@@ -97,10 +97,11 @@ export function ChatMessageList({
     if (scroll) scroll.scrollTop = scroll.scrollHeight;
   };
 
+  // 지난 보내지 못한 질문은 붙을 메시지가 있어야 그려진다 — 다른 기기에서 새 대화를 시작해 대화가 비면 맨 앞(afterId null)에 붙은 것만 남는다
   const isEmpty =
     messages.length === 0 &&
     unsentQuestion === null &&
-    pastUnsentQuestions.length === 0;
+    !pastUnsentQuestions.some((past) => past.afterId === null);
   // 보내지 못한 질문이 마지막 메시지 뒤에 있으면 그 답변은 마지막이 아니다 — 답변의 [다시 시도하기]를 숨긴다 (CHAT-06)
   const hasUnsentAtEnd =
     unsentQuestion !== null ||
