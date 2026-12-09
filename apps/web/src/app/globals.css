@@ -1,0 +1,179 @@
+@import 'tailwindcss';
+/* 디자인 토큰(색 · 간격 · 반경 · 그림자 · 글자) — Figma 에서 만든 생성 파일 */
+@import '../styles/tokens/tokens.css';
+
+@theme inline {
+  --font-sans: 'Pretendard Variable', Pretendard, sans-serif;
+  --font-mono: var(--font-geist-mono);
+}
+
+/*
+ * 시안 `Scrollbar`(🧩 Components) — 두께 4 · 썸 `gray/200` · 끝 `radius/full`. 스크롤되는 요소에 `scrollbar` 클래스로 건다.
+ * 썸 길이 64 는 브라우저가 내용 길이로 정해 고정할 수 없다. 휴대폰 웹뷰는 시스템 스크롤바(겹쳐 보였다 사라짐)를 그대로 쓴다.
+ * Chrome · Safari 는 `::-webkit-scrollbar`, 그것이 없는 브라우저(Firefox)는 표준 속성으로 — Chrome 은 표준 속성이 있으면 앞의 것을 무시해 나눠 쓴다.
+ */
+@utility scrollbar {
+  &::-webkit-scrollbar {
+    width: 4px;
+    height: 4px;
+  }
+  &::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  &::-webkit-scrollbar-thumb {
+    border-radius: var(--radius-full);
+    background: var(--color-gray-200);
+  }
+  @supports not selector(::-webkit-scrollbar) {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-gray-200) transparent;
+  }
+}
+
+/*
+  로그인 진입 모션 — 디자인 파트가 준 최종안의 키프레임 · 길이 · 이징을 그대로 옮긴 것(`LoginIntro`).
+  요소마다 다른 시작 시간과 좌표는 `features/auth/login-intro.ts` 표에 있다.
+*/
+@theme {
+  --animate-login-roof: login-drop-20 0.5s cubic-bezier(0.33, 1, 0.68, 1) both;
+  --animate-login-body: login-fade 0.4s cubic-bezier(0.33, 1, 0.68, 1) both;
+  --animate-login-shelf: login-wipe 0.45s cubic-bezier(0.65, 0, 0.35, 1) both;
+  --animate-login-fold: login-drop-14 0.45s cubic-bezier(0.25, 1, 0.5, 1) both;
+  --animate-login-card: login-pop 0.45s both;
+  --animate-login-logo: login-rise-10 0.6s cubic-bezier(0.25, 1, 0.5, 1) both;
+
+  @keyframes login-fade {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  @keyframes login-drop-20 {
+    from {
+      opacity: 0;
+      transform: translateY(-20px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes login-drop-14 {
+    from {
+      opacity: 0;
+      transform: translateY(-14px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes login-rise-10 {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes login-wipe {
+    from {
+      clip-path: inset(0 100% 0 0 round 4px);
+    }
+    to {
+      clip-path: inset(0 0 0 0 round 4px);
+    }
+  }
+  @keyframes login-pop {
+    0% {
+      transform: translateY(30px);
+      animation-timing-function: cubic-bezier(0.3, 0, 0.4, 1);
+    }
+    55% {
+      transform: translateY(-7px);
+      animation-timing-function: cubic-bezier(0.4, 0, 0.6, 1);
+    }
+    78% {
+      transform: translateY(2px);
+      animation-timing-function: cubic-bezier(0.4, 0, 0.6, 1);
+    }
+    100% {
+      transform: none;
+    }
+  }
+}
+
+/*
+  채팅 첫 진입 모션 — 디자인 파트가 준 최종안(checkout-chat-intro-motion.css · checkout-chat-empty-motion.css)의 키프레임 · 길이 · 이징을 그대로 옮긴 것.
+  요소마다 다른 시작 시간은 쓰는 쪽(`ChatGreeting` · `ChatNoSavedItems` · `EmptyFolder`)이 `animation-delay` 로 준다. 동작 줄이기면 쓰는 쪽이 `motion-reduce:animate-none`.
+*/
+@theme {
+  --animate-chat-rise: chat-rise-10 0.6s cubic-bezier(0.25, 1, 0.5, 1) both;
+  --animate-chat-rise-fast: chat-rise-10 0.5s cubic-bezier(0.25, 1, 0.5, 1) both;
+  --animate-chat-shelf: chat-wipe 0.5s cubic-bezier(0.65, 0, 0.35, 1) both;
+  --animate-chat-folder: chat-drop-14 0.5s cubic-bezier(0.25, 1, 0.5, 1) both;
+  --animate-chat-folder-thud: chat-thud 0.3s cubic-bezier(0.33, 1, 0.68, 1);
+  --animate-chat-card: chat-card-drop 0.7s both;
+
+  @keyframes chat-rise-10 {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes chat-drop-14 {
+    from {
+      opacity: 0;
+      transform: translateY(-14px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes chat-wipe {
+    from {
+      clip-path: inset(0 100% 0 0 round 3px);
+    }
+    to {
+      clip-path: inset(0 0 0 0 round 3px);
+    }
+  }
+  /* 카드가 위에서 폴더 안으로 떨어진다 — 4px 지나쳤다가 제자리 */
+  @keyframes chat-card-drop {
+    0% {
+      opacity: 0;
+      transform: translateY(-26px);
+      animation-timing-function: cubic-bezier(0.45, 0, 0.8, 0.6);
+    }
+    15% {
+      opacity: 1;
+    }
+    65% {
+      transform: translateY(4px);
+      animation-timing-function: cubic-bezier(0.33, 1, 0.68, 1);
+    }
+    100% {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  /* 카드가 들어가는 순간 폴더가 2px 눌린다 */
+  @keyframes chat-thud {
+    0%,
+    100% {
+      transform: none;
+    }
+    40% {
+      transform: translateY(2px);
+    }
+  }
+}

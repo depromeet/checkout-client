@@ -1,0 +1,493 @@
+import type { InfiniteData } from '@tanstack/react-query';
+
+import type { ItemCard } from '@/features/collection/api/collection-item.schema';
+import type { ItemSummary } from '@/features/collection/api/get-item-summary.schema';
+import type {
+  FailReason,
+  ItemDetail,
+} from '@/features/collection/api/get-item.schema';
+import type { ItemPage } from '@/features/collection/api/get-items.schema';
+import type { ViewEntryPath } from '@/features/collection/api/view-item.schema';
+import {
+  type KoreaDay,
+  koreaCalendarDaysBetween,
+  toKoreaDay,
+} from '@/lib/korea-date';
+import { type CollectionItemSource, ROUTES } from '@/lib/routes';
+import { isSafeUrl } from '@/lib/safe-url';
+
+/**
+ * S-2 목록 캐시 — 이어 불러오기 쪽들. 쪽 번호(`pageParams`)는 읽지 않아
+ * 조회 팩토리의 키가 다는 타입(`InfiniteData<ItemPage>`)과 그대로 맞춘다
+ */
+export type ItemListData = InfiniteData<ItemPage>;
+
+// ── 캐시 고치기 ───────────────────────────────────────
+
+/** 카드와 상세가 같이 가진 값 중 저장으로 바뀌는 것 */
+export type ItemPatch = Partial<
+  Pick<ItemCard, 'bookmarked' | 'confirmed' | 'memo'>
+>;
+
+function patchCards<T extends ItemCard>(
+  cards: T[],
+  itemId: number,
+  patch: ItemPatch,
+) {
+  return cards.map((card) =>
+    card.itemId === itemId ? { ...card, ...patch } : card,
+  );
+}
+
+export function patchDetail(detail: ItemDetail, patch: ItemPatch): ItemDetail {
+  return { ...detail, ...patch };
+}
+
+/** 최근 저장한 정보 카드 중 이 저장물을 고친다 */
+export function patchSummaryItem(
+  summary: ItemSummary,
+  itemId: number,
+  patch: ItemPatch,
+): ItemSummary {
+  return { ...summary, recent: patchCards(summary.recent, itemId, patch) };
+}
+
+/** 목록의 모든 쪽에서 이 저장물을 고친다 */
+export function patchListItem(
+  data: ItemListData,
+  itemId: number,
+  patch: ItemPatch,
+): ItemListData {
+  return {
+    ...data,
+    pages: data.pages.map((page) => ({
+      ...page,
+      items: patchCards(page.items, itemId, patch),
+    })),
+  };
+}
+
+/** 목록의 모든 쪽에서 이 저장물을 뺀다 */
+export function removeListItem(
+  data: ItemListData,
+  itemId: number,
+): ItemListData {
+  return {
+    ...data,
+    pages: data.pages.map((page) => ({
+      ...page,
+      items: page.items.filter((card) => card.itemId !== itemId),
+    })),
+  };
+}
+
+/** 항목을 본 목록의 개수만 바로 맞춘다. 아직 받지 않은 쪽은 서버 조회로 맞춘다. */
+export function removeListItemAndCount(data: ItemListData, itemId: number) {
+  const hasItem = data.pages.some((page) =>
+    page.items.some((item) => item.itemId === itemId),
+  );
+  return hasItem ? shiftListCount(removeListItem(data, itemId), -1) : data;
+}
+
+/**
+ * 캐시에 보이는 이 저장물의 북마크 상태. 상세를 먼저 믿고, 없으면 최근 저장한 정보 · 목록 카드에서 찾는다.
+ * 어디에도 없으면 null
+ */
+export function findBookmarked(
+  itemId: number,
+  detail: ItemDetail | undefined,
+  summary: ItemSummary | undefined,
+  lists: ItemListData[],
+) {
+  if (detail !== undefined) return detail.bookmarked;
+  const cards = [
+    ...(summary === undefined ? [] : summary.recent),
+    ...lists.flatMap((data) => data.pages.flatMap((page) => page.items)),
+  ];
+  const card = cards.find((item) => item.itemId === itemId);
+  return card === undefined ? null : card.bookmarked;
+}
+
+/**
+ * 북마크를 `next` 로 바꿀 때 북마크 개수가 움직일 양. 캐시가 이미 그 상태면 0 —
+ * 되돌릴 때도 같은 값을 써서, 연달아 누른 뒤 되돌려도 개수가 두 번 움직이지 않는다
+ */
+export function bookmarkCountDelta(current: boolean | null, next: boolean) {
+  if (current === next) return 0;
+  return next ? 1 : -1;
+}
+
+export function shiftSummaryBookmarkCount(
+  summary: ItemSummary,
+  delta: number,
+): ItemSummary {
+  return {
+    ...summary,
+    bookmarked: { count: summary.bookmarked.count + delta },
+  };
+}
+
+/** 목록의 전체 개수를 움직인다. 개수는 첫 쪽에만 있다 (S-2) */
+export function shiftListCount(
+  data: ItemListData,
+  delta: number,
+): ItemListData {
+  const [first, ...rest] = data.pages;
+  if (first === undefined || first.count === null) return data;
+  return {
+    ...data,
+    pages: [{ ...first, count: first.count + delta }, ...rest],
+  };
+}
+
+// ── 북마크 연달아 누르기 ──────────────────────────────
+// 요청 줄은 따로 들지 않고 뮤테이션 캐시에서 읽는다 (C-27). 여기는 읽은 목록으로 할 일만 정한다
+
+/** 누를 때 남기는 기록 — 그 요청의 `onMutate` context */
+export interface BookmarkPress {
+  /** 결과를 기다리는 요청 없이 누른 요청 — 줄의 첫 요청 */
+  first: boolean;
+  /** 누르기 직전 캐시의 북마크 상태. 캐시 어디에도 없던 저장물이면 null */
+  before: boolean | null;
+}
+
+/** 같은 저장물의 북마크 요청 하나. 뮤테이션 캐시에서 누른 순서대로 읽는다 */
+export interface BookmarkRequest {
+  /** 보낸 값 — 켜기 true · 끄기 false */
+  bookmarked: boolean;
+  status: 'pending' | 'success' | 'error';
+  /** 누를 때 남긴 기록. `onMutate` 가 아직 끝나지 않았으면 null */
+  press: BookmarkPress | null;
+}
+
+/**
+ * 캐시에 할 일. 줄이 비는 때(마지막 결과)만 `none` 이 아니다.
+ * `settle` — 최종 상태가 정해졌다. 북마크 목록은 이때 한 번만 정리한다(꺼짐이면 빼고, 켜짐이면 다시 받는다).
+ * 앞 결과마다 정리하면 뒤 요청이 아직 안 끝나 캐시와 서버가 다른 때에 목록을 고치게 된다.
+ * `revert` 가 true 면 마지막 요청이 실패한 것이라, 정리 전에 카드 값 · 개수를 `bookmarked` 로 되돌린다
+ */
+export type BookmarkAction =
+  | { type: 'none' }
+  | { type: 'settle'; bookmarked: boolean; revert: boolean }
+  | { type: 'refetch' };
+
+/** 지금 누른 요청이 줄의 첫 요청인가 — 누른 요청 자신은 이미 pending 으로 들어 있다 */
+export function isFirstBookmarkPress(requests: BookmarkRequest[]) {
+  return requests.filter((request) => request.status === 'pending').length <= 1;
+}
+
+/**
+ * 결과를 받은 요청에 대해 캐시에 할 일을 정한다.
+ * 같은 저장물의 요청은 앞 응답을 받은 뒤 보내므로(`scope`), 결과를 받은 요청 앞은 모두 끝났다.
+ * 뮤테이션 캐시는 콜백을 다 돌린 뒤에 상태를 바꾸므로, 결과를 받은 요청 자신은 아직 pending 이다 —
+ * 그래서 목록에서 맨 앞 pending 이 결과를 받은 요청이다 (C-44)
+ *
+ * 실패해도 뒤 요청이 남아 있으면 되돌리지 않는다 — 그 결과가 최종 상태다.
+ * 마지막 요청이 실패하면 서버가 마지막으로 확인해 준 상태로 되돌린다. 다시 받기로 맞추지 않는 것은
+ * 오프라인이면 그것도 실패해 화면이 틀린 채 남아서다. 되돌릴 값을 모를 때만 다시 받는다
+ */
+export function nextBookmarkAction(
+  requests: BookmarkRequest[],
+  succeeded: boolean,
+): BookmarkAction {
+  const index = requests.findIndex((request) => request.status === 'pending');
+  const current = requests.at(index);
+  if (index === -1 || current === undefined) return { type: 'refetch' };
+
+  const later = requests.slice(index + 1);
+  if (later.some((request) => request.status === 'pending')) {
+    return { type: 'none' };
+  }
+  if (succeeded) {
+    return { type: 'settle', bookmarked: current.bookmarked, revert: false };
+  }
+
+  const confirmed = confirmedBefore(requests.slice(0, index + 1));
+  if (confirmed === null) return { type: 'refetch' };
+  return { type: 'settle', bookmarked: confirmed, revert: true };
+}
+
+/**
+ * 마지막 요청 앞에서 서버가 마지막으로 확인해 준 북마크 상태.
+ * 앞 요청의 성공 값을 거슬러 찾고, 없으면 줄의 첫 요청을 누르기 직전 값. 모르면 null
+ */
+function confirmedBefore(requests: BookmarkRequest[]) {
+  const latestFirst = [...requests].reverse();
+  for (const [offset, request] of latestFirst.entries()) {
+    if (offset > 0 && request.status === 'success') return request.bookmarked;
+    if (request.press === null) return null;
+    if (request.press.first) return request.press.before;
+  }
+  return null;
+}
+
+// ── 컬렉션 탭 (대시보드) ──────────────────────────────
+
+/** 최근 담아둔 정보 진열 칸 수. 모양과 자리는 고정이다 (INSIGHT-03) */
+export const SHELF_SLOT_COUNT = 4;
+
+/**
+ * 대체 그래픽의 + 링크.
+ * `none` + 없음 · `link` + 를 얹고 가져오기 탭으로 가는 링크 ·
+ * `pointerOnly` 같은 링크지만 화면 낭독기와 Tab 순서에서는 뺀다 — 같은 이름 링크가 여러 번 들리지 않게
+ */
+export type ShelfAddLink = 'none' | 'link' | 'pointerOnly';
+
+/** 진열 칸 하나 — 저장물이거나, 남는 칸의 대체 그래픽 */
+export type ShelfSlot =
+  | { kind: 'item'; item: ItemCard }
+  | { kind: 'filler'; position: number; addLink: ShelfAddLink };
+
+/**
+ * 최근 저장순 저장물로 진열 칸 4개를 채운다. 모자라는 칸은 대체 그래픽이다.
+ * 대체 그래픽은 개수에 세지 않고 상세로 가지 않는다 (PRD 4-3 최근 저장한 정보 진열).
+ * + 는 저장물이 0개면 모든 칸에, 1개 이상이면 다음에 채워질 빈 칸 하나에만 붙는다 (디자인 답변 12/8).
+ * 화면 낭독기 · Tab 으로 닿는 + 링크는 다음에 채워질 칸 하나뿐이다 — 0개일 때 나머지 + 칸은 `pointerOnly`
+ */
+export function fillShelfSlots(recent: ItemCard[]): ShelfSlot[] {
+  return Array.from({ length: SHELF_SLOT_COUNT }, (_, position) => {
+    const item = recent.at(position);
+    return item === undefined
+      ? {
+          kind: 'filler',
+          position,
+          addLink: shelfAddLink(position, recent.length),
+        }
+      : { kind: 'item', item };
+  });
+}
+
+function shelfAddLink(position: number, itemCount: number): ShelfAddLink {
+  if (position === itemCount) return 'link';
+  return itemCount === 0 ? 'pointerOnly' : 'none';
+}
+
+/**
+ * 미확인 카드 폴더에 넣을 썸네일 — 미확인 저장물 중 썸네일이 있는 최근 1개 (디자인 답변, PRD 2개 → 1개).
+ * 서버는 최근 미확인 2개의 썸네일을 최근 것부터 주고 이미지가 없는 자리는 null 이라, 앞에서부터 쓸 수 있는 첫 주소를 고른다.
+ * 없으면 null — 빈 폴더(NOT CHECKOUT)를 그린다.
+ * 최근 2개 모두 썸네일이 없으면 그보다 앞서 저장한 미확인 저장물에 썸네일이 있어도 null 이다(서버가 2개만 준다)
+ */
+export function unconfirmedThumbnail(thumbnailUrls: (string | null)[]) {
+  const url = thumbnailUrls.find(
+    (thumbnailUrl): thumbnailUrl is string =>
+      thumbnailUrl !== null && isSafeUrl(thumbnailUrl),
+  );
+  return url === undefined ? null : url;
+}
+
+/** 진열 칸 저장물의 제목 줄. `isPlaceholder` 면 저장물 값이 아닌 기본 문구라 흐리게 보인다 */
+export interface ShelfItemTitle {
+  text: string;
+  isPlaceholder: boolean;
+}
+
+/**
+ * 진열 칸 저장물의 제목 줄 (시안 "Collection Case별 Card").
+ * A · B 는 제목, C 는 메모를 따옴표로 감싼다. 메모 없는 C 는 "{플랫폼}에서 담은 링크" 기본 문구다(디자인 답변).
+ * 보여 줄 값이 없으면(제목 없는 A · B, 플랫폼 이름도 없는 C) null
+ */
+export function shelfItemTitle(item: ItemCard): ShelfItemTitle | null {
+  if (item.cardType !== 'C') {
+    return item.title === null
+      ? null
+      : { text: item.title, isPlaceholder: false };
+  }
+  if (item.memo !== null) {
+    return { text: `“${item.memo}”`, isPlaceholder: false };
+  }
+  return item.platformName === null
+    ? null
+    : { text: `${item.platformName}에서 담은 링크`, isPlaceholder: true };
+}
+
+/**
+ * 썸네일을 칸에 넣는 방법 (시안 "Collection Case별 Card" A / Blur · A / Crop, 디자인 답변).
+ * `blur` — 가로형: 같은 이미지를 흐리게 깔고 원본 비율 그대로 가운데.
+ * `crop` — 정사각형 · 세로형: 가운데를 기준으로 잘라 채운다.
+ */
+export type ThumbnailFit = 'blur' | 'crop';
+
+export function thumbnailFit(width: number, height: number): ThumbnailFit {
+  return width > height ? 'blur' : 'crop';
+}
+
+const DAYS_PER_WEEK = 7;
+const MONTHS_PER_YEAR = 12;
+
+/** 한국 날짜로 센 지난 달 수. 저장일의 일자가 더 짧은 달에 없으면 그 달의 마지막 날에 한 달이 찬다. */
+function completedCalendarMonths(from: KoreaDay, to: KoreaDay) {
+  const months =
+    (to.year - from.year) * MONTHS_PER_YEAR + to.month - from.month;
+  // `to.month` 는 1~12 라 0부터 세는 Date.UTC 에는 다음 달이다 — 그 달의 0일 = 이번 달 마지막 날
+  const lastDayOfMonth = new Date(Date.UTC(to.year, to.month, 0)).getUTCDate();
+  const anniversaryDay = Math.min(from.day, lastDayOfMonth);
+  return months - (to.day < anniversaryDay ? 1 : 0);
+}
+
+/** 한국 자정 기준(결정 기록 0017)으로 7일까지는 일, 그 뒤는 주·월·년 단위로 표시한다. */
+export function savedAgoLabel(savedAt: string, now: Date) {
+  const days = koreaCalendarDaysBetween(savedAt, now);
+  if (days <= 0) return '오늘 저장';
+  if (days <= DAYS_PER_WEEK) return `${days}일 전 저장`;
+
+  const months = completedCalendarMonths(toKoreaDay(savedAt), toKoreaDay(now));
+  if (months >= MONTHS_PER_YEAR) {
+    return `${Math.floor(months / MONTHS_PER_YEAR)}년 전 저장`;
+  }
+  if (months >= 1) return `${months}개월 전 저장`;
+  return `${Math.floor(days / DAYS_PER_WEEK)}주 전 저장`;
+}
+
+// ── 상세 정리 상태 안내 ───────────────────────────────────────
+
+const FAILURE_DESCRIPTION: Record<FailReason, string> = {
+  TEMPORARY:
+    '일시적인 오류로 정보를 가져오지 못했어요. 저장한 링크와 메모는 그대로 남아 있어요',
+  ACCESS_DENIED: '공개되지 않은 페이지의 정보는 가져올 수 없어요',
+  DAILY_LIMIT: '오늘의 정리 한도를 초과했어요',
+};
+
+const PROCESS_LABEL: Record<ItemDetail['processStatus'], string | null> = {
+  PENDING: '정리 전',
+  PROCESSING: '정리 중',
+  FAILED: '정리 실패',
+  DONE: null,
+};
+
+/** 상세 정리 상태 칸의 굵은 상태 이름과 실패 안내. 없으면 null */
+export interface ProcessNotice {
+  process: string | null;
+  failDescription: string | null;
+}
+
+/**
+ * 상세의 정리 상태 안내 (PRD 4-1 화면 상태 · 정리 실패 표).
+ * 정리 실패여도 카테고리가 있으면(메모로 분류됐거나 직접 골라 컬렉션에 들어감) 실패 안내 대신
+ * "원문 정보를 가져오지 못했어요. …" 하나만 보인다 (PRD 4-1 '정리 실패 · 카테고리 있음' 12/8 확정, spec S-3)
+ */
+export function processNotice(item: ItemDetail): ProcessNotice {
+  if (item.processStatus === 'FAILED' && item.category !== null) {
+    return {
+      process: null,
+      failDescription:
+        '원문 정보를 가져오지 못했어요. 링크와 추가된 정보는 그대로 볼 수 있어요.',
+    };
+  }
+  return {
+    process: PROCESS_LABEL[item.processStatus],
+    failDescription:
+      item.failReason === null ? null : FAILURE_DESCRIPTION[item.failReason],
+  };
+}
+
+// ── 상세 재분류 안내 ───────────────────────────────────────
+
+/** 재분류 칸의 버튼 — `loading` 분류 중(비활성), `disabled` 누를 수 없는 [다시 분류하기] */
+export type ReclassifyButton = 'loading' | 'disabled';
+
+export interface ReclassifyNotice {
+  /** 첫 줄은 굵게, 둘째 줄은 이유 · 다음 할 일 */
+  lines: [string] | [string, string];
+  button: ReclassifyButton | null;
+}
+
+const RECLASSIFY_INTRO = '메모를 바탕으로 카테고리를 분류할 수 있어요.';
+
+/**
+ * 상세의 재분류 칸 (시안 "재분류 진행 중" · "재분류 결과 · 카테고리 못 찾음" · "재분류 · 하루 5회 소진", spec S-3 `reclassify` 표).
+ * 문구는 시안과 PRD 4-1 화면 상태를 따른다. 누를 수 있는 [다시 분류하기](`AVAILABLE`)는 재분류 요청(S-9)과 함께 붙여, 지금은 안내만 보인다.
+ * 보여 줄 것이 없으면(`HIDDEN` 이고 분류 결과도 없음) null
+ */
+export function reclassifyNotice(item: ItemDetail): ReclassifyNotice | null {
+  if (item.reclassify === 'IN_PROGRESS') {
+    // 정리 실패 저장물은 메모 자동 분류 중이고 버튼이 없다 (spec S-3)
+    return item.processStatus === 'FAILED'
+      ? { lines: ['메모를 바탕으로 카테고리를 분류하고 있어요.'], button: null }
+      : { lines: [RECLASSIFY_INTRO], button: 'loading' };
+  }
+  const button =
+    item.reclassify === 'HIDDEN' ? null : RECLASSIFY_BUTTON[item.reclassify];
+  if (item.reclassify === 'LIMIT_REACHED') {
+    return {
+      lines: [
+        '오늘 다시 분류할 수 있는 횟수를 모두 사용했어요.',
+        '내일 다시 시도할 수 있어요.',
+      ],
+      button,
+    };
+  }
+  // 오류(기타로 둠) · 못 찾음(재료 없이 미분류) 모두 같은 안내 (PRD 4-1 '자동 분류 오류' 12/8 확정, spec S-3)
+  if (item.reclassifyResult !== null) {
+    return {
+      lines: ['자동으로 분류하지 못했어요.', '카테고리를 직접 선택해 주세요.'],
+      button,
+    };
+  }
+  if (item.reclassify === 'HIDDEN') return null;
+  return { lines: [RECLASSIFY_LINE[item.reclassify]], button };
+}
+
+type ReclassifyShownState = Exclude<
+  ItemDetail['reclassify'],
+  'HIDDEN' | 'IN_PROGRESS'
+>;
+
+const RECLASSIFY_BUTTON: Record<ReclassifyShownState, ReclassifyButton | null> =
+  {
+    NOT_READY: 'disabled',
+    MEMO_NOT_CHANGED: 'disabled',
+    LIMIT_REACHED: 'disabled',
+    AVAILABLE: null,
+  };
+
+const RECLASSIFY_LINE: Record<
+  Exclude<ReclassifyShownState, 'LIMIT_REACHED'>,
+  string
+> = {
+  // PRD 4-1 문구 그대로 — 마침표 없음
+  NOT_READY: '정리가 완료된 후 다시 분류할 수 있어요',
+  MEMO_NOT_CHANGED: '메모를 수정하면 다시 분류할 수 있어요.',
+  AVAILABLE: RECLASSIFY_INTRO,
+};
+
+// ── 상세 진입 ─────────────────────────────────────────
+
+/** 상세 주소의 저장물 번호. 앞에 0 없는 양의 정수만 받고, 아니면 null(없는 화면) */
+export function parseItemId(segment: string) {
+  if (!/^[1-9]\d*$/.test(segment)) return null;
+  const itemId = Number(segment);
+  return Number.isSafeInteger(itemId) ? itemId : null;
+}
+
+/** 들어온 화면마다 돌아갈 곳과 S-11 조회 기록 값 */
+const COLLECTION_ITEM_NAVIGATION = {
+  dashboard: { backHref: ROUTES.collection, entryPath: 'DASHBOARD' },
+  all: { backHref: ROUTES.collectionAll, entryPath: 'COLLECTION' },
+  unconfirmed: {
+    backHref: ROUTES.collectionUnconfirmed,
+    entryPath: 'COLLECTION',
+  },
+  bookmarked: {
+    backHref: ROUTES.collectionBookmarked,
+    entryPath: 'COLLECTION',
+  },
+  import: { backHref: ROUTES.import, entryPath: 'IMPORT_DETAIL' },
+} as const satisfies Record<
+  CollectionItemSource,
+  { backHref: string; entryPath: ViewEntryPath }
+>;
+
+/** 주소의 진입 값은 등록된 화면으로만 돌아갈 수 있게 확인한다 */
+export function collectionItemNavigation(
+  source: string | string[] | undefined,
+) {
+  const match = Object.entries(COLLECTION_ITEM_NAVIGATION).find(
+    ([key]) => key === source,
+  );
+  return match === undefined ? COLLECTION_ITEM_NAVIGATION.all : match[1];
+}
+
+export type CollectionItemNavigation = ReturnType<
+  typeof collectionItemNavigation
+>;

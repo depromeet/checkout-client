@@ -1,0 +1,79 @@
+---
+paths:
+  - 'apps/web/**'
+---
+
+# 웹 (apps/web)
+
+`docs/code-standards.md` 에서 웹 몫을 한 줄씩 뽑은 색인이다. 번호는 장부 번호다. **이유와 코드 예시는 장부의 그 번호에 있다** — 판단이 애매하면 장부를 연다.
+옆 파일의 모양을 따르되, 옆 파일이 아래 기준과 다르면 기준을 따른다.
+
+## Next 16 · cacheComponents
+
+- API 가 학습한 Next 와 다르다. `apps/web/node_modules/next/dist/docs/` 의 해당 문서를 먼저 읽는다.
+- 요청마다 달라지는 데이터(캐시하지 않은 fetch, `cookies()` · `headers()` · `searchParams`)는 `<Suspense>` 안에서 읽는다.
+- 캐시할 것은 `'use cache'` 로 표시한다. 사용자별 데이터는 캐시하지 않는다. 일반 `'use cache'` 안에서 `cookies()` · `headers()` 를 직접 부르지 않는다.
+- 화면을 숨겼다 다시 보여 줄 때 상태가 유지된다(Activity). 숨겨질 때 정리가 필요한 효과는 정리 함수를 둔다.
+
+## 배치
+
+- 기능 코드는 `src/features/<도메인>/` 안에 먼저 둔다. 두 기능 이상이 실제로 같이 쓰면 `src/lib` · `src/components` 로 올린다. 시안의 공용 컴포넌트 · 아이콘은 처음부터 `src/components/` — 시안 세트마다 폴더(`button/Button.tsx`), 아이콘은 `icons/` (C-06).
+- `page.tsx` · `layout.tsx` 는 조합만 한다. 상태·핸들러는 기능 컴포넌트로 (C-14).
+- 순수 함수는 기능 폴더의 `utils.ts` 하나에 모은다. 새로 만들기 전에 있는 것을 찾는다 (C-07 · C-08).
+- 날짜 · 날 수 · 자정은 한국 시간으로, `@/lib/korea-date` 로만 만든다 — `getDate` · `getMonth` · `setHours` 로 기기 날짜를 읽지 않는다 (C-64).
+- 경로 문자열은 상수 한 곳에서 꺼낸다. 경로·쿼리 키·응답 필드를 바꾸면 쓰는 곳을 같은 PR 에서 함께 고친다 (C-11).
+- 뜻이 있는 값은 이름 붙은 상수(`UPPER_SNAKE_CASE`)나 유니온으로 (C-54 · C-38).
+- 폴더·파일은 kebab-case, 컴포넌트 파일은 컴포넌트 이름(`ItemCard.tsx`), 훅 파일은 훅 이름(`useItems.ts`) (C-38).
+- 의존성을 새로 더하면 `docs/decisions/` 에 결정 기록을 같이 남긴다 (C-41).
+
+## 컴포넌트
+
+- 컴포넌트는 파일당 하나, 파일 이름과 같게. 내보내지 않는 하위 컴포넌트도 별도 파일로. 스토리 파일(`*.stories.tsx`)은 CSF 대로 스토리 여러 개 (C-13).
+- 따로 바뀌는 일이 섞였거나 · 다른 곳에서도 쓰거나 · 일부에서만 쓰는 상태가 있을 때만 나눈다. 길이 · 시험 편의 · 조회와 그리기 떼기는 나눌 이유가 아니다. boolean props 가 늘면 조합으로 (C-55).
+- 컴포넌트 안에서 `queryKey` · `queryFn` · `mutationFn` 을 새로 쓰지 않고 기능 폴더의 것을 직접 부른다. 시험하려고 props 만 받는 안쪽 컴포넌트를 만들지 않는다 (C-16).
+- 조회 컴포넌트는 `useSuspenseQuery` 로 성공 화면만 그리고 `return` 은 하나. 빈 상태 · 뮤테이션 상태는 틀 안에서 가른다. 입력이 생겨야 시작하는 조회 · 폴링만 `useQuery` (C-17).
+- 로딩 · 에러 경계(`QueryBoundary`)는 따로 실패해도 나머지를 쓸 수 있는 영역마다 부르는 쪽이 둔다. 틀(제목 · 탭)은 경계 밖, 페이지 전체를 감싸지 않는다. 예외로 레이아웃의 화면 입구는 실패만 받는 `QueryErrorBoundary` 로 페이지 전체를 감싼다 (C-63).
+- `useEffect` 는 외부 이벤트·타이머·서드파티·포커스/스크롤에만. 폼 처음 값은 `defaultValues` 로. 그리는 중에 이동 · `window` 읽기 · 저장소 쓰기를 하지 않는다. 사용자 동작에 따른 일은 핸들러에서, 의존성 규칙은 끄지 않는다. 배열은 직접 바꾸지 않고 복사본으로. 폴링 응답마다 할 일(다른 캐시 고치기 · 알림)은 쿼리 캐시 구독 콜백에서, 두 번 돌아도 결과가 같게 (C-18).
+- 중첩 삼항 대신 변수나 `Record` 매핑. `&&` 앞에는 boolean 만 — `count > 0 &&` (C-19). 메모이제이션은 필요할 때만, 쓰면 이유 주석 (C-20).
+- 핸들러는 `handle` + 동사(+ 명사), 이벤트 props 는 `on` + 동사, Props 타입은 `<컴포넌트>Props`. 핸들러는 한 줄이면 그 자리에, 두 줄·비동기면 함수로. Next 파일 · 스토리 파일(`export default meta`) 밖은 named export (C-21).
+- 창은 부모가 연다 — 대상이 있으면 `useState<T | null>` 로 대상이 있을 때만 그리고, 대상이 없는 확인 창은 `useState(false)` 를 `open` 으로. 닫기는 `onOpenChange` (C-22).
+
+## 공용 컴포넌트 (`src/components/`)
+
+- 시안 컴포넌트 세트 하나 = 코드 컴포넌트 하나. 시안 변형 속성은 같은 이름의 유니온 props, 상태 속성은 HTML · ARIA 상태로. 변형 props 기본값은 시안의 기본 변형 (C-57).
+- HTML 요소 하나를 감싸면 `ComponentProps<'요소'>` 를 받아 펼친다. 아이콘만 있는 버튼은 `aria-label` 필수 (C-58).
+- 내용 · 본문은 `children`, 아이콘은 `icon`(`ComponentType`), 아이콘이 아닌 앞뒤 꾸밈만 `leading` · `trailing`, 다른 자리는 자리 이름 슬롯 (C-59). `className` 은 자리 잡기만, `cn(컴포넌트, className)` (C-60).
+- 칸이 여럿인 컴포넌트는 부모가 `value` 를 쥐고 칸은 별도 파일 — 점 표기 금지 (C-61). 값을 바꾸면 `value` · `onValueChange` (C-62).
+- 칸 컴포넌트 · 테스트 · 스토리(`*.stories.tsx`)는 세트 폴더 안에, `index.ts` 없이 파일까지 가져온다. 테스트는 동작이 있는 컴포넌트만 — 모양은 Storybook 스토리로, 시안 변형 하나 = 스토리 하나 · 시안 문구 (C-47 · 결정 기록 0009 · 0010).
+
+## 서버 데이터 (React Query)
+
+- 쿼리 키와 조회는 `<기능>Queries` 의 `queryOptions` 팩토리 하나로, 무효화도 그 키로. 키에 `null` 대신 `skipToken`, `queryFn` 은 값만 돌려준다(폴링 결과로 다른 캐시를 고치는 일은 C-18 의 캐시 구독). 이어 불러오는 목록은 `infiniteQueryOptions` + `useSuspenseInfiniteQuery` (C-23).
+- 서버를 바꾸는 요청은 `useMutation`, 진행 · 실패는 `isPending` · `isError` 로(`useState` 복사 금지). 무효화는 뮤테이션 훅의 `onSuccess`, 창 닫기 · 토스트 · 이동은 부르는 쪽 `mutate(vars, { onSuccess })`. 연속 요청만 `mutateAsync` + `try/catch` (C-24).
+- 저장 실패는 화면에 닿는다 — 토스트·배너·`isError` 중 하나 (C-25).
+- 전역 스토어를 들이지 않는다. 서버 값은 React Query, 화면 값은 `useState` · URL · Context. 모듈 전역 변수에 상태를 두지 않는다 — 진행 중 뮤테이션은 `useMutationState`(콜백 안에서는 `getMutationCache().findAll`), 보내는 순서는 `scope`, 남은 요청을 보고 정할 일은 뮤테이션 캐시에서 센다 (C-27).
+- 응답 타입은 Zod 스키마에서 `z.infer` 로, 스키마는 `features/<도메인>/api/` 에 엔드포인트당 파일 하나 (C-51).
+- 서버 API 는 `@/lib/api` 의 `api.get(path, schema, { signal })` 로만 — `fetch` 직접 금지 (C-52).
+- 서버 호출은 `<기능>-api.ts`, 조회 팩토리 · 뮤테이션 훅은 `<기능>-queries.ts`, 스키마는 `api/*.schema.ts`. 조회만 감싸는 훅은 만들지 않는다 (C-26). 서버에서 미리 받지 않고 경계 안은 브라우저에서만 그린다 (C-63).
+- 권한 분기는 서버 값을 믿고 `canXxx()` 순수 함수 + 테스트로 (C-28).
+- 외부 링크는 `rel="noopener noreferrer"`, 저장한 URL 은 `http(s):` 만, 사용자 글을 HTML 로 실행하지 않는다 (C-53).
+
+## 스타일
+
+- Tailwind. 조건부 클래스는 `cn()` (`@/lib/cn`) 으로 합친다 (C-30). 클래스 순서는 Prettier 가 정렬한다.
+- 색 · 간격 · 반경 · 그림자 · 글자 · 크기는 시안 이름 그대로인 토큰 클래스로(`p-16` · `bg-gray-50` · `typo-body-1-normal-bold` · `size-dimension-24`). 임의값 · `var(--…)` 직접 참조 금지, `tokens.css` 는 생성 파일. 없는 토큰 클래스(`min-h-dimension-*`)는 오류 없이 무시되니 처음 쓰는 이름은 `tokens.css` 에서 확인 (C-56).
+
+## 접근성
+
+- 누르는 것은 `<button type="button">` · `<Link>`. `<div onClick>` 금지, 아이콘만 있는 버튼은 `aria-label`. 이동은 `<Link>`, 동작만 `<button>` (C-42, 앞부분은 린트가 막음).
+- `outline-none` 을 쓰면 `focus-visible:` 표시를 대신 준다. 글자 대비 4.5:1 이상 — 시안 색이 못 미치면 색을 바꾸지 않고 디자인 파트에 알림. 입력 칸은 `<label>` 과 연결, 바뀌는 안내는 `aria-live` (C-43).
+
+## 테스트
+
+- 층은 "무엇이 깨질 수 있나"로 — 로직·분기는 `utils.ts` 단위, 상태별 그리기·누르기는 컴포넌트 테스트(조회는 캐시에 `setQueryData` 로 심고 뮤테이션 훅만 `vi.mock`, 안쪽 컴포넌트를 나누지 않음), 실제 API 와 맞물리는 정상 흐름은 진짜 서버 확인, 진짜 시스템에서만 깨지는 것만 E2E. 쿼리 훅 자체는 테스트하지 않는다. 연타 · 실패 순서로 갈리는 것은 상태 + 사건 순수 함수로 단위에서 재현하고, 순서 보장은 라이브러리에 맡기되 그 전제를 주석으로 (C-44 · C-37).
+- 소스 옆 `*.test.ts(x)`, E2E 만 `e2e/` (C-33). 새 테스트 파일 첫 주석에 `// 잡으려는 실패:` — 여럿이면 나열, `it` 하나는 실패 하나 (C-34).
+- 버그엔 실패하고 리팩터엔 살아남는 테스트만. 권한·금액 분기는 소스를 깨뜨려 실패 확인 (C-46). 꼭 쓸 것·생략할 것 (C-47).
+- 흉내는 기본 없음 — `vi.mock` 은 뮤테이션 훅(불렀나 · 상태에 따른 그리기)에만, 조회는 캐시에 심는다, 네트워크 층(`fetch`)은 서버 API 가 아직 없을 때만 (C-35). 응답 모양 테스트 데이터는 그 스키마로 `parse` 해서 만든다 (C-45).
+- E2E 는 우리 서버 응답을 흉내 내지 않는다. 외부 경계(결제·메일·외부 로그인·시간)만 (C-37).
+- 리팩터 전에 지금 동작을 테스트로 묶는다 (C-48). 실행 출력에 경고·에러 0 (C-49).
+- 셀렉터는 `getByRole` · 이름이 먼저 (C-36).

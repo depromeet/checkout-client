@@ -1,0 +1,71 @@
+'use client';
+
+/**
+ * 질문 입력창 — 시안 `Chat Input` Glass=True (CHAT-02 · CHAT-04, 시안 2798:19777 · 3015:24454). 안쪽 위아래 16 · 좌우 20.
+ * 모양 · 여러 줄 · 500자 안내(Mini Toast)는 공용 `ChatInput` 이 그린다. 여기는 값과 보내기만 쥔다.
+ * 꺼진 동안(답변을 기다림 · 저장물 0개 · 외부 AI 전송 동의 철회)은 입력과 보내기를 모두 막는다. 칸 안 문구는 부르는 쪽이 상태에 맞춰 넘긴다.
+ * 입력창 위 안내(`notice`, 동의 철회)는 입력창과 사이 16 (시안 3009:21700 `Chat/Composer`).
+ * Enter 는 보내고 Shift+Enter 는 줄을 바꾼다. 한글 조합 중의 Enter 는 글자를 확정하는 키라 보내지 않는다.
+ */
+import { type KeyboardEvent, type ReactNode, useState } from 'react';
+
+import { ChatInput } from '@/components/chat-input/ChatInput';
+import { CHAT_COPY } from '@/features/chat/chat-copy';
+import { isSendableQuestion } from '@/features/chat/utils';
+
+interface ChatComposerProps {
+  disabled: boolean;
+  /** 칸 안 문구 — 화면 낭독기가 읽는 칸 이름도 같다 */
+  placeholder: string;
+  /** 입력창 위 안내 */
+  notice?: ReactNode;
+  /** 보내기가 막히면 부르는 쪽이 `restoreQuestion` 으로 쓴 글을 입력창에 되돌린다 */
+  onSend: (question: string, restoreQuestion: () => void) => void;
+}
+
+export function ChatComposer({
+  disabled,
+  placeholder,
+  notice,
+  onSend,
+}: ChatComposerProps) {
+  const [value, setValue] = useState('');
+
+  const handleSend = () => {
+    if (disabled || !isSendableQuestion(value)) return;
+    const question = value;
+    // 앞뒤 공백은 보내기 훅(useSendQuestion)이 뺀다. 되돌릴 때 그사이 새로 쓴 글이 있으면 덮지 않는다
+    onSend(question, () =>
+      setValue((current) => (current === '' ? question : current)),
+    );
+    setValue('');
+  };
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (
+      event.key !== 'Enter' ||
+      event.shiftKey ||
+      event.nativeEvent.isComposing
+    )
+      return;
+    event.preventDefault();
+    handleSend();
+  };
+
+  return (
+    <div className="flex flex-col gap-16 px-20 py-16">
+      {notice}
+      <ChatInput
+        glass
+        value={value}
+        onChange={(event) => setValue(event.target.value)}
+        onKeyDown={handleKeyDown}
+        onSend={handleSend}
+        disabled={disabled}
+        placeholder={placeholder}
+        aria-label={placeholder}
+        sendLabel={CHAT_COPY.sendLabel}
+      />
+    </div>
+  );
+}

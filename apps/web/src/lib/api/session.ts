@@ -1,0 +1,90 @@
+import { z } from 'zod';
+
+import { clearAccessToken, setAccessToken } from '@/lib/api/access-token';
+import { ApiError } from '@/lib/api/api-error';
+import { AUTH_ROUTES, toLoginPath } from '@/lib/api/session-routes';
+
+/** `/auth/refresh` 성공 응답. 리프레시 토큰은 httpOnly 쿠키라 본문에 없다 */
+export const refreshResultSchema = z.object({
+  data: z.object({ accessToken: z.string().min(1) }),
+});
+
+export type RefreshResult = z.infer<typeof refreshResultSchema>;
+
+// 재발급 · 로그아웃이 응답 없이 멈추면 그동안 401 을 받은 요청이 모두 기다린다 — API 클라이언트 기본값과 같게 끊는다
+const SESSION_REQUEST_TIMEOUT_MS = 10_000;
+
+// 동시에 여러 요청이 401 을 받아도 재발급은 한 번만 한다 — 리프레시 토큰은 쓸 때마다 바뀌어서,
+// 같은 토큰으로 두 번 부르면 늦은 쪽은 이미 폐기된 토큰을 보낸다.
+// 모듈 전역이지만 C-27 예외다 — 화면 · 서버 상태가 아니라 브라우저 탭 하나의 재발급 요청이고, 뮤테이션이 아닌 API 클라이언트 안에서 부른다
+let refreshing: Promise<string | null> | null = null;
+
+/**
+ * 리프레시 쿠키로 새 액세스 토큰을 받아 저장한다. 로그인이 끝났으면(쿠키 없음 · 만료 · 폐기) null.
+ * 응답을 못 받는 등 로그인 여부를 모르는 실패는 ApiError 로 던진다 — 그때 로그아웃시키지 않는다.
+ * 재발급은 `/auth/refresh`(같은 출처의 Next 라우트)라 서버 API 클라이언트를 거치지 않는다.
+ */
+export function refreshAccessToken(): Promise<string | null> {
+  refreshing ??= requestRefresh().finally(() => {
+    refreshing = null;
+  });
+  return refreshing;
+}
+
+async function requestRefresh(): Promise<string | null> {
+  const url = AUTH_ROUTES.refresh;
+  let response: Response;
+  try {
+    // 서버 API 가 아니라 우리 Next 라우트라 api 클라이언트(C-52)를 쓰지 않는다
+    response = await fetch(url, {
+      method: 'POST',
+      signal: AbortSignal.timeout(SESSION_REQUEST_TIMEOUT_MS),
+    });
+  } catch (error) {
+    throw ApiError.fromNetwork(error, url);
+  }
+  const body: unknown = await response.json().catch(() => null);
+  if (response.status === 401) {
+    clearAccessToken();
+    return null;
+  }
+  if (!response.ok) throw ApiError.fromResponse(response.status, body, url);
+  const parsed = refreshResultSchema.safeParse(body);
+  if (!parsed.success)
+    throw ApiError.fromValidation(parsed.error, url, response.status);
+  setAccessToken(parsed.data.data.accessToken);
+  return parsed.data.data.accessToken;
+}
+
+/** 로그인이 끝났다 — 남은 토큰을 지우고 로그인 화면으로 보낸다. 로그인 뒤 지금 보던 곳으로 돌아온다 */
+export function expireSession() {
+  clearAccessToken();
+  const { pathname, search } = window.location;
+  window.location.assign(toLoginPath(`${pathname}${search}`));
+}
+
+/**
+ * 이 기기의 로그인을 지운다 — 리프레시 쿠키를 지우고(서버에도 알림) 액세스 토큰을 지운다. 화면은 옮기지 않는다.
+ * 실패하면 ApiError 를 던진다. 액세스 토큰은 실패해도 지운다.
+ */
+export async function clearSession() {
+  const url = AUTH_ROUTES.logout;
+  try {
+    // 서버 API 가 아니라 우리 Next 라우트라 api 클라이언트(C-52)를 쓰지 않는다
+    const response = await fetch(url, {
+      method: 'POST',
+      signal: AbortSignal.timeout(SESSION_REQUEST_TIMEOUT_MS),
+    });
+    if (!response.ok)
+      throw ApiError.fromResponse(
+        response.status,
+        await response.json().catch(() => null),
+        url,
+      );
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    throw ApiError.fromNetwork(error, url);
+  } finally {
+    clearAccessToken();
+  }
+}

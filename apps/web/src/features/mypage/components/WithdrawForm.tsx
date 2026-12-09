@@ -1,0 +1,67 @@
+'use client';
+
+/**
+ * 회원 탈퇴 사유 → 확인 → 완료 · 실패. 시트의 [탈퇴하기]는 탈퇴(A-8)를 요청하고, 결과로 완료 · 실패 화면을 가른다.
+ * 실패 [다시 시도하기]는 같은 사유로 바로 다시 요청하고, [취소]는 마이페이지로 간다(PRD COMMON-04).
+ * 단계는 요청 상태와 시트로 정한다(`toWithdrawStep`). 보내는 동안은 시트를 닫지 않는다 — 버튼과 같이 Esc 도 막는다.
+ * 사유 · 시트는 `WithdrawReasonForm`, 완료는 `WithdrawDone`(뒤로가기 없는 머리까지), 실패는 `WithdrawResult` 가 그린다.
+ */
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
+
+import type { WithdrawalReason } from '@/features/member/api/withdraw-member.schema';
+import { useWithdrawMember } from '@/features/member/member-queries';
+import { WithdrawDone } from '@/features/mypage/components/WithdrawDone';
+import { WithdrawReasonForm } from '@/features/mypage/components/WithdrawReasonForm';
+import { WithdrawResult } from '@/features/mypage/components/WithdrawResult';
+import { toWithdrawStep } from '@/features/mypage/utils';
+import { BackPageHeader } from '@/features/navigation/components/BackPageHeader';
+import { ROUTES } from '@/lib/routes';
+
+export function WithdrawForm() {
+  const router = useRouter();
+  const withdraw = useWithdrawMember();
+  const [isConfirmOpen, setIsConfirmOpen] = useState(false);
+  const step = toWithdrawStep(withdraw.status, isConfirmOpen);
+
+  const handleConfirmOpenChange = (open: boolean) => {
+    if (!open && withdraw.isPending) return;
+    setIsConfirmOpen(open);
+  };
+
+  const handleWithdraw = (reasons: readonly WithdrawalReason[]) => {
+    const closeConfirm = () => setIsConfirmOpen(false);
+    withdraw.mutate(reasons, {
+      onSuccess: closeConfirm,
+      onError: closeConfirm,
+    });
+  };
+
+  // 실패 화면은 요청을 한 번 보낸 뒤에만 보이므로 지난 사유가 있다
+  const handleRetry = () => {
+    if (withdraw.variables !== undefined) handleWithdraw(withdraw.variables);
+  };
+
+  return step === 'done' ? (
+    <WithdrawDone />
+  ) : (
+    <>
+      <BackPageHeader>회원탈퇴</BackPageHeader>
+      {step === 'failed' ? (
+        <WithdrawResult
+          variant="failed"
+          isRetrying={withdraw.isPending}
+          onCancel={() => router.push(ROUTES.mypage)}
+          onRetry={handleRetry}
+        />
+      ) : (
+        <WithdrawReasonForm
+          isConfirmOpen={isConfirmOpen}
+          onConfirmOpenChange={handleConfirmOpenChange}
+          isWithdrawing={withdraw.isPending}
+          onWithdraw={handleWithdraw}
+        />
+      )}
+    </>
+  );
+}

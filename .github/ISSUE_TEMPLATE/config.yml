@@ -1,0 +1,2 @@
+# 기능은 feat, 버그는 fix, 리팩터링·문서·설정·테스트는 task 양식. 어느 것도 맞지 않으면 빈 이슈로
+blank_issues_enabled: true

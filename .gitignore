@@ -1,0 +1,43 @@
+# 의존성
+node_modules/
+
+# Turborepo
+.turbo/
+
+# 빌드 산출물
+dist/
+build/
+out/
+.next/
+
+# 환경 변수 — 예시 파일만 커밋한다
+.env
+.env.*
+!.env.example
+
+# 로그
+*.log
+
+# OS · IDE
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# 테스트 결과 (Vitest · Playwright)
+.vitest/
+playwright-report/
+test-results/
+**/e2e/.results/
+
+# Storybook 빌드 결과
+storybook-static/
+
+# TypeScript
+*.tsbuildinfo
+
+# Vercel
+.vercel
+
+# Claude 리뷰가 CI 에서 만드는 임시 파일
+.claude-review/

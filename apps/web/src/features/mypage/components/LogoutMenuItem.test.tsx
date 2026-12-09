@@ -1,0 +1,145 @@
+// 잡으려는 실패: 로그아웃 확인 창의 안내 문구가 창 설명으로 읽히지 않는 것, [로그아웃]이 이 기기 로그인을 지우지 않거나
+// 끝나도 로그인 화면으로 가지 않는 것, 옮기는 사이 다시 눌리는 것, 실패했는데 창 안에 알리지 않거나 로그인 화면으로 가는 것, 취소가 로그아웃하는 것,
+// 보내는 중 Esc 로 닫은 뒤 도착한 실패가 다음에 연 창에 처음부터 떠 있는 것.
+// 우리 로그아웃 라우트(/auth/logout) 요청과 화면 이동만 바꿔치기한다 — 로그아웃을 어디서 부르든(세션 함수 · 뮤테이션 훅) 같은 동작을 본다
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { LogoutMenuItem } from '@/features/mypage/components/LogoutMenuItem';
+import { getAccessToken, setAccessToken } from '@/lib/api/access-token';
+
+const fetchMock = vi.fn<typeof fetch>();
+const assignMock = vi.fn();
+
+function renderItem() {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <LogoutMenuItem />
+    </QueryClientProvider>,
+  );
+}
+
+async function openAndLogout(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole('button', { name: '로그아웃' }));
+  const dialog = screen.getByRole('dialog', { name: '로그아웃할까요?' });
+  await user.click(within(dialog).getByRole('button', { name: '로그아웃' }));
+  return dialog;
+}
+
+// jsdom 은 dialog 의 showModal · close 가 없다 — open 속성만 바꾸는 흉내로 채운다(공용 Dialog 테스트와 같음)
+beforeEach(() => {
+  HTMLDialogElement.prototype.showModal = vi.fn(function (
+    this: HTMLDialogElement,
+  ) {
+    this.open = true;
+  });
+  HTMLDialogElement.prototype.close = vi.fn(function (this: HTMLDialogElement) {
+    this.open = false;
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  vi.stubGlobal('location', { ...window.location, assign: assignMock });
+  setAccessToken('token');
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  fetchMock.mockReset();
+  assignMock.mockReset();
+  window.localStorage.clear();
+});
+
+describe('LogoutMenuItem', () => {
+  it('확인 창의 안내 문구가 창 설명으로 읽힌다', async () => {
+    const user = userEvent.setup();
+    renderItem();
+
+    await user.click(screen.getByRole('button', { name: '로그아웃' }));
+
+    expect(
+      screen.getByRole('dialog', { name: '로그아웃할까요?' }),
+    ).toHaveAccessibleDescription(
+      '다시 로그인하면 저장한 정보와 대화를 그대로 볼 수 있어요.',
+    );
+  });
+
+  it('[로그아웃]은 이 기기 로그인을 지우고 로그인 화면으로 간다 — 옮기는 사이 버튼은 잠긴다', async () => {
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
+    const user = userEvent.setup();
+    renderItem();
+
+    const dialog = await openAndLogout(user);
+
+    await vi.waitFor(() => expect(assignMock).toHaveBeenCalledWith('/login'));
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/auth/logout',
+      expect.objectContaining({ method: 'POST' }),
+    );
+    expect(getAccessToken()).toBeNull();
+    for (const name of ['취소', '로그아웃'])
+      expect(within(dialog).getByRole('button', { name })).toBeDisabled();
+  });
+
+  it('실패하면 로그인 화면으로 가지 않고 창 안에 알린다 — 다시 누를 수 있다', async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ code: 'X', message: '실패했어요.' }), {
+        status: 502,
+      }),
+    );
+    const user = userEvent.setup();
+    renderItem();
+
+    const dialog = await openAndLogout(user);
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      '실패했어요.',
+    );
+    expect(assignMock).not.toHaveBeenCalled();
+    expect(
+      within(dialog).getByRole('button', { name: '로그아웃' }),
+    ).toBeEnabled();
+  });
+
+  it('[취소]는 로그아웃하지 않고 창을 닫는다', async () => {
+    const user = userEvent.setup();
+    renderItem();
+
+    await user.click(screen.getByRole('button', { name: '로그아웃' }));
+    await user.click(screen.getByRole('button', { name: '취소' }));
+
+    expect(
+      screen.queryByRole('dialog', { name: '로그아웃할까요?' }),
+    ).not.toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('보내는 중 Esc 로 닫은 뒤 실패가 와도, 다시 연 창에는 지난 실패 문구가 없다', async () => {
+    let failLogout = (_response: Response) => {};
+    fetchMock.mockReturnValueOnce(
+      new Promise((resolve) => {
+        failLogout = resolve;
+      }),
+    );
+    const user = userEvent.setup();
+    renderItem();
+
+    const dialog = await openAndLogout(user);
+    // Esc 는 dialog 의 cancel 이벤트로 온다
+    fireEvent(dialog, new Event('cancel', { cancelable: true }));
+    failLogout(
+      new Response(JSON.stringify({ code: 'X', message: '실패했어요.' }), {
+        status: 502,
+      }),
+    );
+    await vi.waitFor(() => expect(getAccessToken()).toBeNull());
+
+    await user.click(screen.getByRole('button', { name: '로그아웃' }));
+
+    expect(
+      within(
+        screen.getByRole('dialog', { name: '로그아웃할까요?' }),
+      ).queryByRole('alert'),
+    ).not.toBeInTheDocument();
+  });
+});

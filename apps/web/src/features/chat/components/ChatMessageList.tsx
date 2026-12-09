@@ -1,0 +1,218 @@
+'use client';
+
+/**
+ * 대화 — 오래된 것부터 위에서 아래로, 늘 최신(맨 아래)을 보여 준다 (CHAT-07, 서버 스펙 6절).
+ * 맨 위에 닿으면 앞의 메시지를 더 받고, 받은 만큼 스크롤을 내려 보던 자리를 지킨다.
+ * 위로 올려 읽는 중에 답변이 도착하면 끌어내리지 않고 입력창 위 가운데에 ↓ 버튼(`ChatFab` + `arrow-down`)을 띄운다 (시안 3275:125395).
+ * 가정: 누르면 맨 아래로 가고, 맨 아래에 닿으면 버튼이 사라진다 — 시안 라벨은 "위로 올려 읽는 중에 답변이 도착하면"까지만 있다.
+ * 시안 `Content`(2798:19739): 위 72(⋯ 버튼이 떠 있는 띠 자리) · 좌우 20 · 아래 16 · 말 사이 24.
+ */
+import {
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
+
+import { Button } from '@/components/button/Button';
+import { ChatFab } from '@/components/chat-fab/ChatFab';
+import { ArrowDownIcon } from '@/components/icons/ArrowDownIcon';
+import type { ChatMessage } from '@/features/chat/api/chat-message.schema';
+import { CHAT_COPY } from '@/features/chat/chat-copy';
+import { BotBubble } from '@/features/chat/components/BotBubble';
+import { BotMessage } from '@/features/chat/components/BotMessage';
+import { UserMessage } from '@/features/chat/components/UserMessage';
+import {
+  canRetryAnswer,
+  isNearBottom,
+  shouldFollowTail,
+} from '@/features/chat/utils';
+
+interface OlderMessages {
+  hasMore: boolean;
+  isFetching: boolean;
+  /** 앞 메시지 받기가 실패했나 — 맨 위가 보이는 채로는 다시 부르지 않고, 맨 위를 벗어났다 다시 닿을 때만 다시 받는다 */
+  failed: boolean;
+  onLoad: () => void;
+}
+
+interface ChatMessageListProps {
+  messages: readonly ChatMessage[];
+  /** 마지막 답변 아래에 정리 중 안내를 붙일까 — `shouldShowProcessingNotice` */
+  showProcessingNotice: boolean;
+  /**
+   * 응답을 못 받았고 서버에도 없던 질문 — 실패 안내와 [다시 시도하기]로 다시 보낸다 (서버 스펙 C-2).
+   * 다시 보내는 중(`resending`)에는 질문만 남긴다 — 처음 보낼 때처럼 안내 · 버튼 없이
+   */
+  unsentQuestion: { content: string; resending: boolean } | null;
+  older: OlderMessages;
+  onRetry: (messageId: number) => void;
+  onResend: (question: string) => void;
+  /** 대화가 비었을 때 그릴 것 */
+  empty: ReactNode;
+}
+
+export function ChatMessageList({
+  messages,
+  showProcessingNotice,
+  unsentQuestion,
+  older,
+  onRetry,
+  onResend,
+  empty,
+}: ChatMessageListProps) {
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const topRef = useRef<HTMLDivElement>(null);
+  /** 앞 메시지를 받기 직전의 전체 높이 — 받은 뒤 늘어난 만큼 스크롤을 내린다 */
+  const heightBeforeOlderRef = useRef<number | null>(null);
+  /** 끝이 바뀌기 직전에 맨 아래였나 · 그때 마지막 메시지 — 따라 내려갈지 정할 때 읽는다(그리기에 쓰지 않아 ref) */
+  const wasAtBottomRef = useRef(true);
+  const previousLastIdRef = useRef<number | null>(null);
+
+  const last = messages.at(-1);
+  const [first] = messages;
+  const firstId = first === undefined ? null : first.id;
+  const lastId = last === undefined ? null : last.id;
+  // 새 말이 붙거나 마지막 답변의 상태가 바뀌면 끝이 바뀐 것이다
+  const tailKey = `${lastId ?? ''}:${last === undefined ? '' : last.status}:${unsentQuestion === null ? '' : unsentQuestion.content}`;
+  const { hasMore, isFetching, failed, onLoad } = older;
+  const [isAtBottom, setIsAtBottom] = useState(true);
+  // 맨 아래에서 마지막으로 본 끝 — 지금 끝과 다르고 맨 아래가 아니면 ↓ 버튼을 띄운다
+  const [seenTailKey, setSeenTailKey] = useState(tailKey);
+  const hasNewBelow = !isAtBottom && seenTailKey !== tailKey;
+
+  const scrollToBottom = () => {
+    const scroll = scrollRef.current;
+    if (scroll) scroll.scrollTop = scroll.scrollHeight;
+  };
+
+  const isEmpty = messages.length === 0 && unsentQuestion === null;
+
+  // 끝이 바뀌면 맨 아래였거나 새 질문을 보냈을 때만 따라 내려간다. 스크롤은 화면(DOM) 일이라 효과에서 한다 (C-18)
+  // 빈 대화(첫 진입 화면)는 위에서부터 보여야 해 따라가지 않는다
+  useEffect(() => {
+    const follow = shouldFollowTail({
+      wasAtBottom: wasAtBottomRef.current,
+      previousLastId: previousLastIdRef.current,
+      lastId,
+    });
+    previousLastIdRef.current = lastId;
+    const scroll = scrollRef.current;
+    if (follow && !isEmpty && scroll) scroll.scrollTop = scroll.scrollHeight;
+  }, [tailKey, lastId, isEmpty]);
+
+  // 스크롤할 때마다 맨 아래인지 적고, 맨 아래면 지금 끝을 본 것으로 친다 — 따라 내려간 스크롤도 여기로 와서 버튼이 안 뜬다
+  const handleScroll = () => {
+    const scroll = scrollRef.current;
+    if (scroll === null) return;
+    const atBottom = isNearBottom(scroll);
+    wasAtBottomRef.current = atBottom;
+    setIsAtBottom(atBottom);
+    if (atBottom) setSeenTailKey(tailKey);
+  };
+
+  // 앞 메시지가 위에 붙은 뒤, 그리기 전에 보던 자리로 맞춘다
+  useLayoutEffect(() => {
+    const scroll = scrollRef.current;
+    const before = heightBeforeOlderRef.current;
+    if (!scroll || before === null) return;
+    scroll.scrollTop += scroll.scrollHeight - before;
+    heightBeforeOlderRef.current = null;
+  }, [firstId]);
+
+  // 앞 메시지 받기가 끝났는데 첫 메시지가 그대로면(실패 · 취소) 재 둔 높이를 버린다 — 남기면 나중에 첫 메시지가
+  // 바뀔 때(새 대화) 그 높이로 스크롤을 옮겨 버린다. 받아 와 첫 메시지가 바뀐 경우는 위 효과가 먼저 돌아 이미 비어 있다
+  useEffect(() => {
+    if (!isFetching) heightBeforeOlderRef.current = null;
+  }, [isFetching]);
+
+  // 맨 위가 보이면 앞 메시지를 더 받는다 — 브라우저 관찰자라 효과에서 한다 (C-18)
+  // 실패한 뒤에는 관찰을 다시 걸 때 바로 오는 "보임"을 넘긴다 — 맨 위가 보이는 채로 다시 부르면 실패와 재요청이 끝없이 이어진다.
+  // 맨 위를 벗어났다가 다시 닿으면(사용자가 다시 올림) 그때 한 번 더 받는다
+  useEffect(() => {
+    const scroll = scrollRef.current;
+    const top = topRef.current;
+    if (!scroll || !top || !hasMore || isFetching) return;
+    let armed = !failed;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry === undefined) return;
+        if (!entry.isIntersecting) {
+          armed = true;
+          return;
+        }
+        if (!armed) return;
+        heightBeforeOlderRef.current = scroll.scrollHeight;
+        onLoad();
+      },
+      { root: scroll },
+    );
+    observer.observe(top);
+    return () => observer.disconnect();
+  }, [hasMore, isFetching, failed, onLoad]);
+
+  return (
+    <div className="relative flex min-h-0 flex-1 flex-col">
+      <div
+        ref={scrollRef}
+        onScroll={handleScroll}
+        className="min-h-0 flex-1 overflow-y-auto"
+      >
+        <div ref={topRef} aria-hidden />
+        {isEmpty ? (
+          empty
+        ) : (
+          <ol className="flex flex-col gap-24 px-20 pt-72 pb-16">
+            {messages.map((message) => (
+              <li key={message.id}>
+                {message.role === 'USER' ? (
+                  <UserMessage content={message.content} />
+                ) : (
+                  <BotMessage
+                    message={message}
+                    canRetry={canRetryAnswer(message, messages)}
+                    showProcessingNotice={
+                      showProcessingNotice && message.id === lastId
+                    }
+                    onRetry={onRetry}
+                  />
+                )}
+              </li>
+            ))}
+            {unsentQuestion !== null && (
+              <li className="flex flex-col gap-24">
+                <UserMessage content={unsentQuestion.content} />
+                {!unsentQuestion.resending && (
+                  <BotBubble>
+                    <div className="flex flex-col items-start gap-8">
+                      <p className="typo-body-1-normal-medium text-gray-900">
+                        {CHAT_COPY.answerFailed}
+                      </p>
+                      <Button
+                        variant="outlined"
+                        size="small"
+                        onClick={() => onResend(unsentQuestion.content)}
+                      >
+                        {CHAT_COPY.retry}
+                      </Button>
+                    </div>
+                  </BotBubble>
+                )}
+              </li>
+            )}
+          </ol>
+        )}
+      </div>
+      {/* 시안은 입력창 위 12 가운데 — 대화 칸 아래 끝에서 4 아래(입력창 칸의 위 안쪽 16 - 12)에 띄운다 */}
+      {hasNewBelow && (
+        <ChatFab
+          icon={ArrowDownIcon}
+          aria-label={CHAT_COPY.scrollToLatest}
+          onClick={scrollToBottom}
+          className="absolute -bottom-4 left-1/2 z-10 -translate-x-1/2"
+        />
+      )}
+    </div>
+  );
+}
