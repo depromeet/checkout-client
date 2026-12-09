@@ -10,10 +10,21 @@ function getSnapshot() {
 }
 
 function subscribe(onMinuteChange: () => void) {
-  const timer = window.setInterval(onMinuteChange, MINUTE_MS);
+  let timer: number;
+  // 다음 분 경계까지 기다렸다가 다시 잡는다 — 연 시각부터 60초마다 돌면 분이 바뀐 뒤 최대 1분 가까이 늦는다
+  const schedule = () => {
+    timer = window.setTimeout(
+      () => {
+        onMinuteChange();
+        schedule();
+      },
+      MINUTE_MS - (Date.now() % MINUTE_MS),
+    );
+  };
+  schedule();
   document.addEventListener('visibilitychange', onMinuteChange);
   return () => {
-    window.clearInterval(timer);
+    window.clearTimeout(timer);
     document.removeEventListener('visibilitychange', onMinuteChange);
   };
 }
