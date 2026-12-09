@@ -381,6 +381,64 @@ describe('실패 (CHAT-06)', () => {
     expect(screen.queryByText(CHAT_COPY.greetingAsk)).not.toBeInTheDocument();
   });
 
+  /** 보내지 못한 질문의 [다시 시도하기]가 `error` 로 끝나게 한다 — 실패는 요청이 끝난 뒤에 온다 */
+  const resendFailsWith = (error: Error) => {
+    mutations.send = mutationDouble({
+      isError: true,
+      error: new QuestionNotSentError('회의록 템플릿', new Error('끊김')),
+    });
+    mutations.send.mutate.mockImplementation(
+      (_: string, options: { onError: (error: Error) => void }) => {
+        mutations.send = mutationDouble({ isError: true, error });
+        queueMicrotask(() => options.onError(error));
+      },
+    );
+  };
+
+  it('다시 보내기를 서버가 막으면(결과를 아는 실패) 질문은 보내지 못한 질문으로 남고 토스트는 없다', async () => {
+    resendFailsWith(
+      new ApiError({
+        kind: 'http',
+        message: '지금은 보낼 수 없어요.',
+        url: '/chats/current/messages',
+        status: 409,
+        code: 'ANSWER_GENERATING',
+      }),
+    );
+    const { user } = renderScreen();
+
+    await user.click(screen.getByRole('button', { name: CHAT_COPY.retry }));
+
+    await waitFor(() =>
+      expect(screen.getByText(CHAT_COPY.answerFailed)).toBeInTheDocument(),
+    );
+    expect(screen.getByText('회의록 템플릿')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: CHAT_COPY.retry }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(CHAT_COPY.tryAgainLater)).not.toBeInTheDocument();
+  });
+
+  it('다시 보내기가 결과를 모르는 실패로 끝나면 저장됐을 수 있어 보내지 못한 질문으로 남기지 않고 토스트로 알린다', async () => {
+    resendFailsWith(
+      new ApiError({
+        kind: 'network',
+        message: '연결이 끊겼어요.',
+        url: '/chats/current/messages',
+        status: null,
+        code: null,
+      }),
+    );
+    const { user } = renderScreen();
+
+    await user.click(screen.getByRole('button', { name: CHAT_COPY.retry }));
+
+    await waitFor(() =>
+      expect(screen.getByText(CHAT_COPY.tryAgainLater)).toBeInTheDocument(),
+    );
+    expect(screen.queryByText('회의록 템플릿')).not.toBeInTheDocument();
+  });
+
   it('결과를 대화에 그릴 수 없는 실패는 입력창 위 토스트로 알린다', () => {
     mutations.retry = mutationDouble({ isError: true });
     renderScreen();

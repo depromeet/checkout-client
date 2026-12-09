@@ -66,10 +66,12 @@ export function ChatScreen() {
   const isConsentWithdrawn = isAiConsentWithdrawn(me);
   const [consentDialog, setConsentDialog] = useState<ConsentDialog>(null);
 
-  // [다시 시도하기]로 다시 보내는 질문 — 보내는 동안은 실패가 지워져, 이것으로 같은 자리에 질문을 남긴다
-  const [resendingQuestion, setResendingQuestion] = useState<string | null>(
-    null,
-  );
+  // [다시 시도하기]로 다시 보낸 질문 — 보내는 동안은 실패가 지워져 이것으로 같은 자리에 질문을 남기고,
+  // 서버가 막아 결과를 아는 실패(403 · 409 등)로 끝나면 보내지 못한 질문으로 계속 보인다(failed). 다음 동작을 시작하면 비운다
+  const [resend, setResend] = useState<{
+    question: string;
+    failed: boolean;
+  } | null>(null);
   const notSentQuestion =
     sendQuestion.error instanceof QuestionNotSentError
       ? sendQuestion.error.content
@@ -77,9 +79,13 @@ export function ChatScreen() {
   const unsentQuestion =
     notSentQuestion !== null
       ? { content: notSentQuestion, resending: false }
-      : sendQuestion.isPending && resendingQuestion !== null
-        ? { content: resendingQuestion, resending: true }
-        : null;
+      : resend === null
+        ? null
+        : resend.failed
+          ? { content: resend.question, resending: false }
+          : sendQuestion.isPending
+            ? { content: resend.question, resending: true }
+            : null;
   const isBusy =
     sendQuestion.isPending || retryAnswer.isPending || startNewChat.isPending;
   // 동의가 없어 막힌 실패(403)가 철회 때문이면(내 정보를 다시 받아 확인) 토스트 대신 철회 안내가 알린다. 필수 약관 동의가 남은 경우면 토스트를 그대로 띄운다
@@ -89,7 +95,7 @@ export function ChatScreen() {
       isConsentRequiredError(retryAnswer.error));
   const hasActionError =
     !isBlockedByWithdrawal &&
-    ((sendQuestion.isError && notSentQuestion === null) ||
+    ((sendQuestion.isError && unsentQuestion === null) ||
       retryAnswer.isError ||
       startNewChat.isError ||
       chat.isFetchNextPageError);
@@ -119,7 +125,7 @@ export function ChatScreen() {
   // 저장 안 된 게 확인된 질문은 "보내지 못한 질문"으로 대화에 남는다
   const handleSend = (question: string, restoreQuestion: () => void) => {
     clearActionErrors();
-    setResendingQuestion(null);
+    setResend(null);
     sendQuestion.mutate(question, {
       onError: (error) => {
         refetchMeOnConsentBlock(error);
@@ -132,13 +138,21 @@ export function ChatScreen() {
     });
   };
 
+  // 결과를 모르는 실패는 저장됐을 수 있어 남기지 않는다 — 대화를 다시 받아 저장됐으면 서버 대화로 보인다 (보내기와 같은 규칙)
   const handleResend = (question: string) => {
     if (blockIfWithdrawn()) return;
     clearActionErrors();
-    setResendingQuestion(question);
+    setResend({ question, failed: false });
     sendQuestion.mutate(question, {
-      onError: refetchMeOnConsentBlock,
-      onSettled: () => setResendingQuestion(null),
+      onSuccess: () => setResend(null),
+      onError: (error) => {
+        refetchMeOnConsentBlock(error);
+        setResend(
+          error instanceof QuestionNotSentError || isUnknownOutcome(error)
+            ? null
+            : { question, failed: true },
+        );
+      },
     });
   };
 
@@ -157,6 +171,7 @@ export function ChatScreen() {
 
   const handleStartNewChat = () => {
     clearActionErrors();
+    setResend(null);
     startNewChat.mutate();
   };
 
