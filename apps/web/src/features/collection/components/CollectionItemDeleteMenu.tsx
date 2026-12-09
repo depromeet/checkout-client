@@ -12,6 +12,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { Button } from '@/components/button/Button';
 import { Dialog } from '@/components/dialog/Dialog';
+import { leaveModalHistory } from '@/components/dialog/useModalDialog';
 import { IconButton } from '@/components/icon-button/IconButton';
 import { DotsThreeIcon } from '@/components/icons/DotsThreeIcon';
 import { Menu } from '@/components/menu/Menu';
@@ -57,7 +58,8 @@ export function CollectionItemDeleteMenu({
 
   const handleDelete = () => {
     deleteItem(undefined, {
-      onSuccess: () => router.replace(backHref),
+      // 창이 쌓은 기록 칸을 먼저 걷어야 돌아간 화면에서 뒤로 가기가 지운 상세로 가지 않는다
+      onSuccess: () => leaveModalHistory(() => router.replace(backHref)),
       onError: () => setIsDialogOpen(false),
     });
   };
