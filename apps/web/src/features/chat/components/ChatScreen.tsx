@@ -161,9 +161,10 @@ export function ChatScreen() {
         showProcessingNotice={shouldShowProcessingNotice(latest, messages)}
         unsentQuestion={unsentQuestion}
         older={{
-          // 앞 메시지를 못 받았으면 맨 위가 보여도 다시 부르지 않는다 — 멈추지 않으면 실패와 재요청이 끝없이 이어진다. 실패는 토스트로 알린다
-          hasMore: chat.hasNextPage && !chat.isFetchNextPageError,
+          // 앞 메시지를 못 받았으면 맨 위를 벗어났다 다시 닿을 때만 다시 받는다(목록이 가른다). 실패는 토스트로 알리고, 다시 받아 성공하면 토스트도 내려간다
+          hasMore: chat.hasNextPage,
           isFetching: chat.isFetchingNextPage,
+          failed: chat.isFetchNextPageError,
           onLoad: chat.fetchNextPage,
         }}
         onRetry={handleRetry}

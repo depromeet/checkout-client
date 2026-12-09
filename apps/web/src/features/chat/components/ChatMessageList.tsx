@@ -32,6 +32,8 @@ import {
 interface OlderMessages {
   hasMore: boolean;
   isFetching: boolean;
+  /** 앞 메시지 받기가 실패했나 — 맨 위가 보이는 채로는 다시 부르지 않고, 맨 위를 벗어났다 다시 닿을 때만 다시 받는다 */
+  failed: boolean;
   onLoad: () => void;
 }
 
@@ -71,7 +73,7 @@ export function ChatMessageList({
   const lastId = last === undefined ? null : last.id;
   // 새 말이 붙거나 마지막 답변의 상태가 바뀌면 끝이 바뀐 것이다
   const tailKey = `${lastId ?? ''}:${last === undefined ? '' : last.status}:${unsentQuestion ?? ''}`;
-  const { hasMore, isFetching, onLoad } = older;
+  const { hasMore, isFetching, failed, onLoad } = older;
   const [isAtBottom, setIsAtBottom] = useState(true);
   // 맨 아래에서 마지막으로 본 끝 — 지금 끝과 다르고 맨 아래가 아니면 ↓ 버튼을 띄운다
   const [seenTailKey, setSeenTailKey] = useState(tailKey);
@@ -123,13 +125,21 @@ export function ChatMessageList({
   }, [isFetching]);
 
   // 맨 위가 보이면 앞 메시지를 더 받는다 — 브라우저 관찰자라 효과에서 한다 (C-18)
+  // 실패한 뒤에는 관찰을 다시 걸 때 바로 오는 "보임"을 넘긴다 — 맨 위가 보이는 채로 다시 부르면 실패와 재요청이 끝없이 이어진다.
+  // 맨 위를 벗어났다가 다시 닿으면(사용자가 다시 올림) 그때 한 번 더 받는다
   useEffect(() => {
     const scroll = scrollRef.current;
     const top = topRef.current;
     if (!scroll || !top || !hasMore || isFetching) return;
+    let armed = !failed;
     const observer = new IntersectionObserver(
       ([entry]) => {
-        if (entry === undefined || !entry.isIntersecting) return;
+        if (entry === undefined) return;
+        if (!entry.isIntersecting) {
+          armed = true;
+          return;
+        }
+        if (!armed) return;
         heightBeforeOlderRef.current = scroll.scrollHeight;
         onLoad();
       },
@@ -137,7 +147,7 @@ export function ChatMessageList({
     );
     observer.observe(top);
     return () => observer.disconnect();
-  }, [hasMore, isFetching, onLoad]);
+  }, [hasMore, isFetching, failed, onLoad]);
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
