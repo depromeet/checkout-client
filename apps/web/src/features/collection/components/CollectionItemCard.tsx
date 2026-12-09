@@ -35,7 +35,7 @@ export function CollectionItemCard({
           cardType={item.cardType}
           thumbnailUrl={item.thumbnailUrl}
         />
-        <span className="flex min-w-0 flex-1 flex-col gap-6">
+        <span className="flex min-w-0 flex-1 flex-col gap-8">
           {title ? (
             <span className="line-clamp-2 min-h-40 typo-label-1-normal-bold wrap-anywhere whitespace-pre-line text-gray-900">
               {title}

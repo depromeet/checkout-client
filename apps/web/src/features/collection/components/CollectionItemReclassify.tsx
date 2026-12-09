@@ -21,7 +21,7 @@ export function CollectionItemReclassify({
   return (
     <div
       role="status"
-      className="mt-16 flex flex-col gap-12 rounded-12 bg-gray-50 px-16 py-12"
+      className="mt-16 flex flex-col gap-12 rounded-12 bg-gray-0 px-16 py-12"
     >
       <p className="flex flex-col gap-4 text-gray-600">
         <span className="typo-label-2-bold">{title}</span>
@@ -34,7 +34,7 @@ export function CollectionItemReclassify({
         <button
           type="button"
           disabled
-          className="flex h-dimension-48 items-center gap-4 rounded-12 border border-gray-150 bg-white px-16 typo-label-1-normal-bold text-gray-200 data-[loading]:text-gray-700"
+          className="flex h-dimension-48 items-center gap-4 rounded-12 border border-gray-100 bg-white px-16 typo-label-1-normal-bold text-gray-200 data-[loading]:text-gray-700"
           data-loading={notice.button === 'loading' ? '' : undefined}
         >
           {notice.button === 'loading' ? (

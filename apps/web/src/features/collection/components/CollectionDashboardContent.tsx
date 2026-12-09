@@ -27,7 +27,7 @@ export function CollectionDashboardContent() {
       {isEmpty ? <CollectionDashboardEmpty /> : null}
       <Link
         href={moveLink.href}
-        className="flex items-center justify-center gap-4 pt-20 pb-24 typo-label-1-normal-medium text-gray-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900"
+        className="flex items-center justify-center gap-4 pt-20 pb-24 typo-label-1-normal-medium text-gray-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900"
       >
         {moveLink.label}
         <CaretRightIcon className="size-dimension-16" />

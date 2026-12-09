@@ -13,7 +13,7 @@ import { ROUTES } from '@/lib/routes';
 export function CollectionHeader() {
   return (
     <header className="flex flex-col gap-10 pb-20">
-      <div className="flex items-center justify-between px-20 pt-8">
+      <div className="flex items-center justify-between pt-8 pr-16 pl-20">
         {/* ⚠️ C-56 예외: Collection (1) Header 로고 글자 상자 높이(38px) */}
         <h1 className="flex h-[38px] items-center">
           <Image src={wordmark} alt="Collection" width={168} height={24} />
@@ -21,9 +21,9 @@ export function CollectionHeader() {
         <Link
           href={ROUTES.mypage}
           aria-label="마이페이지"
-          className="text-gray-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900"
+          className="flex size-dimension-40 shrink-0 items-center justify-center rounded-10 text-gray-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900"
         >
-          <UserIcon className="size-dimension-24" />
+          <UserIcon className="size-dimension-20" />
         </Link>
       </div>
       <p className="px-20 typo-label-1-normal-regular text-gray-500">

@@ -80,7 +80,7 @@ export function CollectionList({ filter }: CollectionListProps) {
       ) : (
         <section aria-labelledby={titleId} className="pt-16">
           <div className="mb-4 flex items-center justify-between gap-12">
-            <h2 id={titleId} className="typo-label-1-normal-bold text-gray-900">
+            <h2 id={titleId} className="typo-label-1-normal-bold text-gray-700">
               {count === null ? title : `${title} ${count}개`}
             </h2>
             <span className="typo-label-2-regular text-gray-500">
