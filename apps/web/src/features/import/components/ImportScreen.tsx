@@ -6,6 +6,7 @@
  * 가져오기 탭을 보는 동안 정리 전 · 정리 중 카드를 5초마다 확인하고, 끝난 카드가 있으면 정리 완료 토스트를 띄운다(PRD IMPORT-03, 스펙 6절).
  * 카드 하나하나의 상태 변화는 화면 낭독기에 따로 알리지 않는다 — 5초마다 바뀌어 시끄럽다. 끝난 것은 정리 완료 토스트(`role="status"`)가 알린다(C-43).
  * 탭 이름 옆 개수("전체 7")는 I-2 의 `counts` 로 그리고, 5초 확인(I-5)을 받을 때마다 그 값으로 바꾼다(스펙 6절 정리 상태 목록 3번).
+ * 토스트 아이콘은 시안대로 바꿔 끼운다 — 저장 실패 `Icon/warning-circle`, 정리 완료 `Icon/check-circle`(3901:21792 · 2787:18052).
  * 토스트는 저장 실패 3초 · 정리 완료 8초 떠 있고, 마우스를 올려 두거나 키보드 초점이 안에 있는 동안은 사라지지 않는다 — [컬렉션에서 보기]를 누를 틈을 준다.
  * 외부 AI 전송 동의를 철회한 동안(PRD COMMON-03, 시안 `IMPORT-04 · 정리 목록 - 동의 철회`)은 목록 맨 위에 안내 줄과 [다시 동의하기]를 두고,
  * [링크 담기] · [다시 정리]는 숨기지 않은 채 누르면 API 를 부르지 않고 안내 창을 띄운다(스펙 6절 동의를 철회한 동안).
@@ -16,6 +17,8 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 
+import { CheckCircleIcon } from '@/components/icons/CheckCircleIcon';
+import { WarningCircleIcon } from '@/components/icons/WarningCircleIcon';
 import { QueryBoundary } from '@/components/query-boundary/QueryBoundary';
 import { Tab } from '@/components/tab/Tab';
 import { TabItem } from '@/components/tab/TabItem';
@@ -182,11 +185,11 @@ export function ImportScreen() {
             className="absolute inset-x-20 bottom-full mb-24"
           >
             {toast === 'saveFailed' ? (
-              <Toast status="negative">
+              <Toast status="negative" icon={WarningCircleIcon}>
                 링크를 저장하지 못했어요. 다시 시도해주세요.
               </Toast>
             ) : (
-              <Toast status="positive">
+              <Toast status="positive" icon={CheckCircleIcon}>
                 <span className="flex items-center justify-between gap-8">
                   정리가 완료됐어요.
                   {/* 이동이라 Snackbar 의 액션 버튼 대신 링크로 둔다(C-42) */}

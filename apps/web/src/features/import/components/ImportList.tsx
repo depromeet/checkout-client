@@ -6,8 +6,6 @@
  * 처음 받는 중 · 받지 못함은 부르는 쪽의 `QueryBoundary` 가 그린다(C-63). 다음 쪽을 받지 못하면 목록 아래에 같은 안내를 둔다.
  * 미분류 목록에는 위에 안내 한 줄을 둔다(시안). 비었으면 목록마다 다른 빈 안내를 보인다.
  * 외부 AI 전송 동의를 철회한 동안 [다시 정리]는 다시 정리하지 않고 `onConsentRequired` 로 알린다(PRD COMMON-03). 모르고 보냈다가 403 이 와도 같다.
- * ⚠️ 임시:
- * - 빈 안내 아이콘은 시안의 굵은 체크가 공용 아이콘에 없어 `Icon/check` 로 그린다
  */
 import { useEffect, useRef } from 'react';
 
@@ -16,7 +14,7 @@ import {
   useSuspenseQuery,
 } from '@tanstack/react-query';
 
-import { CheckIcon } from '@/components/icons/CheckIcon';
+import { CheckCircleIcon } from '@/components/icons/CheckCircleIcon';
 import { InfoIcon } from '@/components/icons/InfoIcon';
 import type { ImportFilter } from '@/features/import/api/get-import-items.schema';
 import { ImportCard } from '@/features/import/components/ImportCard';
@@ -115,13 +113,12 @@ export function ImportList({ filter, onConsentRequired }: ImportListProps) {
         </div>
       )}
       {isEmpty ? (
-        <div className="flex flex-col items-center gap-12 py-40 text-center">
-          <span className="flex size-dimension-48 items-center justify-center rounded-full bg-white">
-            <CheckIcon className="size-dimension-20 text-gray-900" />
-          </span>
-          <div className="flex flex-col gap-4">
-            <p className="typo-body-1-normal-bold text-gray-900">{title}</p>
-            <p className="typo-caption-1-regular text-gray-400">
+        // 시안 `Empty State/Collection`(2912:19754 · 2912:19829)
+        <div className="flex flex-col items-center gap-12 px-20 py-48 text-center">
+          <CheckCircleIcon className="size-dimension-28 text-gray-900" />
+          <div className="flex flex-col gap-8">
+            <p className="typo-heading-2-bold text-gray-900">{title}</p>
+            <p className="typo-body-2-normal-regular text-gray-500">
               {description}
             </p>
           </div>
