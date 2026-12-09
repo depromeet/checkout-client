@@ -67,16 +67,18 @@ export function CollectionItemDetailContent({
         <CollectionItemDetailStatus item={item} embedFailed={embedFailed} />
       </section>
       <div className="border-t-8 border-gray-50 px-20 pb-24">
-        <dl className="flex h-dimension-56 items-center justify-between gap-12 border-b border-gray-100 typo-body-2-normal-bold">
+        <dl className="flex h-dimension-56 items-center justify-between gap-12 border-b border-gray-100 typo-body-2-reading-bold">
           <dt className="shrink-0 text-gray-900">카테고리</dt>
-          <dd className="truncate typo-body-2-normal-regular text-gray-500">
+          <dd className="truncate typo-body-2-reading-regular text-gray-500">
             {item.category === null ? '미분류' : item.category.name}
           </dd>
         </dl>
         {item.memo === null ? null : (
           <div className="pt-16">
-            <h2 className="typo-body-2-normal-bold text-gray-900">메모</h2>
-            <p className="mt-12 rounded-12 border border-gray-150 px-16 py-12 typo-body-1-normal-regular wrap-anywhere whitespace-pre-wrap text-gray-900">
+            <h2 className="px-2 typo-body-2-reading-bold text-gray-900">
+              메모
+            </h2>
+            <p className="mt-10 rounded-12 border border-gray-150 px-16 py-12 typo-body-1-normal-regular wrap-anywhere whitespace-pre-wrap text-gray-900">
               {item.memo}
             </p>
           </div>

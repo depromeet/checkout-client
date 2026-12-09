@@ -13,7 +13,7 @@ export function CollectionLoadError({ onRetry }: CollectionLoadErrorProps) {
   return (
     <div
       role="alert"
-      className="flex flex-col items-center gap-8 px-32 py-48 text-center"
+      className="flex flex-col items-center gap-12 px-32 py-48 text-center"
     >
       <span className="flex size-dimension-64 items-center justify-center rounded-full bg-gray-50 text-gray-900">
         <WarningCircleIcon className="size-dimension-28" />
@@ -29,7 +29,7 @@ export function CollectionLoadError({ onRetry }: CollectionLoadErrorProps) {
       <button
         type="button"
         onClick={onRetry}
-        className="mt-8 flex h-dimension-48 items-center gap-6 rounded-12 bg-gray-800 px-20 typo-label-1-normal-bold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900"
+        className="flex h-dimension-48 items-center gap-6 rounded-12 bg-gray-800 px-20 typo-label-1-normal-bold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900"
       >
         <RefreshIcon className="size-dimension-18" />
         다시 불러오기
