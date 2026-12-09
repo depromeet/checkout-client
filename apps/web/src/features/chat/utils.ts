@@ -112,26 +112,6 @@ export function shouldShowProcessingNotice(
   );
 }
 
-// ── 외부 AI 전송 동의 ────────────────────────────────
-
-/**
- * 외부 AI 전송 동의를 철회한 상태인가 — 가입을 마친 회원(`termsAgreementRequired` 거짓)에서 `aiTransferAgreed` 가 거짓이면 철회다
- * (서버 채팅 스펙 0절 · 인증 A-5). 철회 동안 질문 · 다시 묻기를 막는다 (PRD COMMON-03)
- */
-export function isAiConsentWithdrawn(me: {
-  termsAgreementRequired: boolean;
-  aiTransferAgreed: boolean;
-}) {
-  return !me.termsAgreementRequired && !me.aiTransferAgreed;
-}
-
-/** 질문 보내기(C-2) · 다시 묻기(C-4)가 동의가 없어 막힌 실패(403). 철회 전용 코드는 없어 필수 약관 동의가 남은 경우와 같다 */
-export function isConsentRequiredError(error: unknown) {
-  return (
-    error instanceof ApiError && error.code === 'AUTH_TERMS_AGREEMENT_REQUIRED'
-  );
-}
-
 // ── 보내기 · 다시 부르기 ─────────────────────────────
 
 /** 서버가 질문을 저장했는지 응답만으로는 모르는 실패 — 연결 끊김 · 시간 초과 · 서버 오류. 이때만 C-1 로 저장 여부를 확인한다 */

@@ -30,20 +30,22 @@ import { ChatComposer } from '@/features/chat/components/ChatComposer';
 import { ChatMenu } from '@/features/chat/components/ChatMenu';
 import { ChatMessageList } from '@/features/chat/components/ChatMessageList';
 import { ChatWelcome } from '@/features/chat/components/ChatWelcome';
-import { ConsentRequiredDialog } from '@/features/chat/components/ConsentRequiredDialog';
-import { ConsentWithdrawnNotice } from '@/features/chat/components/ConsentWithdrawnNotice';
 import {
   canSendQuestion,
   canStartNewChat,
   findGeneratingMessage,
-  isAiConsentWithdrawn,
-  isConsentRequiredError,
   isUnknownOutcome,
   shouldShowProcessingNotice,
   toChatView,
 } from '@/features/chat/utils';
 import { AiReagreeDialog } from '@/features/consent/components/AiReagreeDialog';
+import { ConsentRequiredDialog } from '@/features/consent/components/ConsentRequiredDialog';
+import { ConsentWithdrawnNotice } from '@/features/consent/components/ConsentWithdrawnNotice';
 import { memberQueries } from '@/features/member/member-queries';
+import {
+  isAiConsentWithdrawn,
+  isConsentRequiredError,
+} from '@/features/member/utils';
 
 type ConsentDialog = 'required' | 'reagree' | null;
 
@@ -220,7 +222,9 @@ export function ChatScreen() {
           isConsentWithdrawn && (
             <ConsentWithdrawnNotice
               onReagree={() => setConsentDialog('reagree')}
-            />
+            >
+              {CHAT_COPY.consentWithdrawnNotice}
+            </ConsentWithdrawnNotice>
           )
         }
         onSend={handleSend}
