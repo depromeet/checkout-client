@@ -19,6 +19,7 @@ import { ImportCard } from '@/features/import/components/ImportCard';
 import { ImportListLoading } from '@/features/import/components/ImportListLoading';
 import { ImportLoadError } from '@/features/import/components/ImportLoadError';
 import { importQueries, useRetryItem } from '@/features/import/import-queries';
+import { useCurrentMinute } from '@/features/import/useCurrentMinute';
 
 interface EmptyCopy {
   title: string;
@@ -44,13 +45,13 @@ interface ImportListProps {
 export function ImportList({ filter }: ImportListProps) {
   const {
     data,
-    dataUpdatedAt,
     hasNextPage,
     isFetchingNextPage,
     isFetchNextPageError,
     fetchNextPage,
   } = useSuspenseInfiniteQuery(importQueries.items(filter));
   const retryItem = useRetryItem();
+  const now = useCurrentMinute();
   const endRef = useRef<HTMLDivElement>(null);
   const cards = data.pages.flatMap((page) => page.items);
   // 다음 쪽이 남았으면 비어 보여도 빈 안내를 띄우지 않는다
@@ -102,9 +103,9 @@ export function ImportList({ filter }: ImportListProps) {
             <li key={card.itemId}>
               <ImportCard
                 card={card}
-                // 지금 시각 대신 목록을 받은 시각으로 센다 — 5초 확인이 캐시를 고칠 때마다 함께 바뀐다.
-                // 그리는 중에 지금 시각을 읽으면 미리 그리기가 막힌다(Next cacheComponents)
-                now={dataUpdatedAt}
+                // 1분마다 갱신되는 지금 시각으로 센다 — 확인할 카드가 없어도 "N분 전"이 멈추지 않는다.
+                // 경계(QueryBoundary) 안이라 브라우저에서만 그려져 미리 그리기에 걸리지 않는다(C-63)
+                now={now}
                 onRetry={() => retryItem.mutate(card.itemId)}
               />
             </li>
