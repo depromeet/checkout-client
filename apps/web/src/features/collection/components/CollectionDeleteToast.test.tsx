@@ -53,14 +53,14 @@ describe('CollectionDeleteToast', () => {
     expect(screen.getByRole('status')).toHaveTextContent('정보를 삭제했어요.');
   });
 
-  it('실패하면 "삭제에 실패했어요" 를 띄운다', async () => {
+  it('실패하면 "삭제에 실패했어요." 를 띄운다', async () => {
     const client = renderToast();
 
     await runMutation(client, deleteMutationKey(7), () =>
       Promise.reject(apiError(500)),
     );
 
-    expect(screen.getByRole('status')).toHaveTextContent('삭제에 실패했어요');
+    expect(screen.getByRole('status')).toHaveTextContent('삭제에 실패했어요.');
   });
 
   it('이미 없는 저장물(404) · 다른 뮤테이션의 결과는 알리지 않는다', async () => {

@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * 저장물 상세 오른쪽 위 ⋯ 더보기 — 메뉴의 [삭제하기]를 누르면 삭제 확인 창이 열린다 (PRD COMMON-02).
+ * 저장물 상세 오른쪽 위 ⋯ 더보기 — 메뉴의 [저장물 삭제](디자인 답변 — 메뉴 이름 통일)를 누르면 삭제 확인 창이 열린다 (PRD COMMON-02).
  * 메뉴는 시안 "⋯ 더보기 메뉴 열림"(4028:21344) — ⋯ 버튼 기준 오른쪽 아래, 사이 4.
  * 창은 시안 "저장물 삭제 확인"(제목 · 설명 왼쪽, 오른쪽에 [취소] Text · [삭제] Negative)을 공용 `Dialog` 로 그린다.
  * 지우면 상세에 들어오기 전 화면으로 돌아간다. 실패하면 창을 닫는다 — 결과 토스트는 화면을 옮겨도 남도록 `CollectionDeleteToast` 가 띄운다.
@@ -87,7 +87,7 @@ export function CollectionItemDeleteMenu({
             autoFocus
             onClick={handleChooseDelete}
           >
-            삭제하기
+            저장물 삭제
           </MenuItem>
         </Menu>
       )}

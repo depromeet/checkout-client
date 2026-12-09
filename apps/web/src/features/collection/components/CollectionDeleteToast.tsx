@@ -1,14 +1,14 @@
 'use client';
 
 /**
- * 저장물 삭제(S-10) 결과 토스트 — 끝나면 "정보를 삭제했어요." (PRD COMMON-02), 실패하면 "삭제에 실패했어요" (디자인 답변).
+ * 저장물 삭제(S-10) 결과 토스트 — 끝나면 "정보를 삭제했어요." (PRD COMMON-02), 실패하면 "삭제에 실패했어요." (디자인 답변). 문장형 안내라 마침표를 붙인다(디자인 답변).
  * 지운 뒤 상세에서 앞 화면(현황 · 목록 · 가져오기)으로 옮겨 가므로, 화면이 바뀌어도 남는 루트 레이아웃에 둔다.
  * 뮤테이션 캐시를 구독해 결과를 받는다 — 상세가 사라져도 결과는 여기서 받는다 (C-18 캐시 구독).
  * 이미 없는 저장물(404)은 실패로 알리지 않는다 — 상세가 없는 저장물로 정리하고 돌아간다(`CollectionItemDetail`).
  * 시안 Toast 공통 규칙(2981:22855): 하단 기준선(화면 아래에 고정된 요소 중 가장 위 요소의 윗변)에서 16 위,
  * 고정 요소가 없으면 안전 영역 위 16. 1.5초 보이고, 등장 220ms ease-out(아래 12 → 0 · 투명 → 불투명) · 퇴장 160ms ease-in(→ 투명).
  * 고정 요소는 `data-bottom-bar` 를 단다 — 하단 탭, 상세 [원문 보기] 칸.
- * ⚠️ 임시 문구: "삭제에 실패했어요" 는 시안 · PRD 에 없어 디자인 파트와 정한 임시 문구다
+ * ⚠️ 임시 문구: "삭제에 실패했어요." 는 시안 · PRD 에 없어 디자인 파트와 정한 임시 문구다
  */
 import { useEffect, useState } from 'react';
 
@@ -34,7 +34,7 @@ const TOAST: Record<
   { status: 'positive' | 'negative'; message: string }
 > = {
   deleted: { status: 'positive', message: '정보를 삭제했어요.' },
-  failed: { status: 'negative', message: '삭제에 실패했어요' },
+  failed: { status: 'negative', message: '삭제에 실패했어요.' },
 };
 
 interface ShownToast {
