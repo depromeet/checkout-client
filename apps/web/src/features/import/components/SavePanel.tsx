@@ -17,9 +17,9 @@ import { useId, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 
 import { Button } from '@/components/button/Button';
+import { LoadingIndicator } from '@/components/loading-indicator/LoadingIndicator';
 import type { ImportCard } from '@/features/import/api/import-card.schema';
 import { DuplicateDialog } from '@/features/import/components/DuplicateDialog';
-import { LoadingIndicator } from '@/features/import/components/LoadingIndicator';
 import { SaveInputGroup } from '@/features/import/components/SaveInputGroup';
 import { SheetHandle } from '@/features/import/components/SheetHandle';
 import type { SaveItemInput } from '@/features/import/import-api';
