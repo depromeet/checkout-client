@@ -3,7 +3,7 @@
 /**
  * 저장물 상세 오른쪽 위 ⋯ 더보기 — 메뉴의 [저장물 삭제](디자인 답변 — 메뉴 이름 통일)를 누르면 삭제 확인 창이 열린다 (PRD COMMON-02).
  * 메뉴는 시안 "⋯ 더보기 메뉴 열림"(4028:21344) — ⋯ 버튼 기준 오른쪽 아래, 사이 4.
- * 창은 시안 "저장물 삭제 확인"(제목 · 설명 왼쪽, 오른쪽에 [취소] Text · [삭제] Negative)을 공용 `Dialog` 로 그린다.
+ * 창은 시안 "저장물 삭제 확인"(제목 · 설명 왼쪽, 오른쪽에 [취소] Text · [삭제] Negative)을 공용 `Dialog` Tone=Negative · Type=Double 로 그린다.
  * 지우면 상세에 들어오기 전 화면으로 돌아간다. 실패하면 창을 닫는다 — 결과 토스트는 화면을 옮겨도 남도록 `CollectionDeleteToast` 가 띄운다.
  * 404(이미 없는 저장물)는 상세가 없는 저장물로 정리하고 돌아간다(`CollectionItemDetail`)
  */
@@ -94,10 +94,11 @@ export function CollectionItemDeleteMenu({
       <Dialog
         open={isDialogOpen}
         onOpenChange={setIsDialogOpen}
+        tone="negative"
+        variant="double"
         title="이 정보를 삭제할까요?"
         actions={
-          // 시안은 버튼 둘이 글자 폭 그대로 오른쪽에 붙는다 — 공용 Double 은 반씩 늘려, Single 칸 하나에 오른쪽 정렬로 담는다
-          <div className="flex justify-end gap-8">
+          <>
             <Button
               variant="text"
               size="medium"
@@ -114,7 +115,7 @@ export function CollectionItemDeleteMenu({
             >
               삭제
             </Button>
-          </div>
+          </>
         }
       >
         삭제하면 컬렉션에서 다시 찾을 수 없어요.
