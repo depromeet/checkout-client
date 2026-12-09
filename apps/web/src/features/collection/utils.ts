@@ -470,6 +470,13 @@ const RECLASSIFY_LINE: Record<
 
 // ── 상세 진입 ─────────────────────────────────────────
 
+/** 상세 주소의 저장물 번호. 앞에 0 없는 양의 정수만 받고, 아니면 null(없는 화면) */
+export function parseItemId(segment: string) {
+  if (!/^[1-9]\d*$/.test(segment)) return null;
+  const itemId = Number(segment);
+  return Number.isSafeInteger(itemId) ? itemId : null;
+}
+
 /** 들어온 화면마다 돌아갈 곳과 S-11 조회 기록 값 */
 const COLLECTION_ITEM_NAVIGATION = {
   dashboard: { backHref: ROUTES.collection, entryPath: 'DASHBOARD' },

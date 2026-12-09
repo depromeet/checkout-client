@@ -5,7 +5,8 @@
 // 진열대 + 가 다음에 채워질 칸이 아닌 곳에 붙는 것,
 // 상세 재분류 칸이 서버 상태와 다른 안내 · 버튼을 보이는 것,
 // 컬렉션에 들어간 정리 실패 저장물에 정리 실패 안내가 남는 것,
-// 저장물 상세에서 진입한 화면으로 돌아가지 못하거나 외부 주소로 이동하는 것
+// 저장물 상세에서 진입한 화면으로 돌아가지 못하거나 외부 주소로 이동하는 것,
+// 상세 주소의 잘못된 저장물 번호로 서버를 부르는 것
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 
@@ -24,6 +25,7 @@ import {
   findBookmarked,
   isFirstBookmarkPress,
   nextBookmarkAction,
+  parseItemId,
   processNotice,
   reclassifyNotice,
   savedAgoLabel,
@@ -602,6 +604,19 @@ describe('collectionItemNavigation', () => {
         backHref: ROUTES.collectionAll,
         entryPath: 'COLLECTION',
       });
+    },
+  );
+});
+
+describe('parseItemId', () => {
+  it('양의 정수 번호를 숫자로 바꾼다', () => {
+    expect(parseItemId('42')).toBe(42);
+  });
+
+  it.each(['0', '007', '-1', '1.5', '1e3', 'abc', '', '9007199254740993'])(
+    '저장물 번호가 아니면 null 이다 (%s)',
+    (segment) => {
+      expect(parseItemId(segment)).toBeNull();
     },
   );
 });

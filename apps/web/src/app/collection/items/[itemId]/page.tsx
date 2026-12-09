@@ -2,7 +2,10 @@ import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 
 import { CollectionItemDetailScreen } from '@/features/collection/components/CollectionItemDetailScreen';
-import { collectionItemNavigation } from '@/features/collection/utils';
+import {
+  collectionItemNavigation,
+  parseItemId,
+} from '@/features/collection/utils';
 
 type DetailPageProps = PageProps<'/collection/items/[itemId]'>;
 
@@ -22,8 +25,8 @@ async function CollectionItemDetailRoute({
     params,
     searchParams,
   ]);
-  const itemId = Number(segment);
-  if (!/^[1-9]\d*$/.test(segment) || !Number.isSafeInteger(itemId)) notFound();
+  const itemId = parseItemId(segment);
+  if (itemId === null) notFound();
 
   const navigation = collectionItemNavigation(from);
   return (
