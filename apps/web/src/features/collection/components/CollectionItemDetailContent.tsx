@@ -80,7 +80,7 @@ export function CollectionItemDetailContent({
         )}
         <CollectionItemReclassify item={item} />
       </div>
-      <Cta safeArea className="sticky bottom-0 mt-auto">
+      <Cta safeArea data-bottom-bar className="sticky bottom-0 mt-auto">
         <CollectionOriginalLink
           url={item.originalUrl}
           onOpen={onOpenOriginal}

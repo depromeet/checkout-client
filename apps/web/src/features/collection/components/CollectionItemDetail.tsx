@@ -7,11 +7,13 @@ import { useMutationState, useSuspenseQuery } from '@tanstack/react-query';
 import {
   bookmarkMutationKey,
   collectionQueries,
+  deleteMutationKey,
   useOpenCollectionOriginal,
   useRecordItemView,
 } from '@/features/collection/collection-queries';
 import { CollectionBookmarkButton } from '@/features/collection/components/CollectionBookmarkButton';
 import { CollectionBookmarkToast } from '@/features/collection/components/CollectionBookmarkToast';
+import { CollectionItemDeleteMenu } from '@/features/collection/components/CollectionItemDeleteMenu';
 import { CollectionItemDetailContent } from '@/features/collection/components/CollectionItemDetailContent';
 import { CollectionItemDetailMedia } from '@/features/collection/components/CollectionItemDetailMedia';
 import { CollectionMissingItem } from '@/features/collection/components/CollectionMissingItem';
@@ -38,9 +40,16 @@ export function CollectionItemDetail({
     filters: { mutationKey: bookmarkMutationKey(itemId), exact: true },
     select: ({ state }) => state.error,
   }).at(-1);
-  const isMissing = [detail.error, original.error, bookmarkError].some(
-    isMissingItem,
-  );
+  const deleteError = useMutationState({
+    filters: { mutationKey: deleteMutationKey(itemId), exact: true },
+    select: ({ state }) => state.error,
+  }).at(-1);
+  const isMissing = [
+    detail.error,
+    original.error,
+    bookmarkError,
+    deleteError,
+  ].some(isMissingItem);
 
   useEffect(() => {
     if (isMissing) return;
@@ -55,12 +64,13 @@ export function CollectionItemDetail({
     <CollectionMissingItem itemId={itemId} backHref={backHref} />
   ) : (
     <>
-      <div className="absolute top-8 right-12">
+      <div className="absolute top-8 right-8 flex">
         <CollectionBookmarkButton
           itemId={itemId}
           bookmarked={detail.data.bookmarked}
           placement="header"
         />
+        <CollectionItemDeleteMenu itemId={itemId} backHref={backHref} />
       </div>
       <CollectionItemDetailContent
         item={detail.data}

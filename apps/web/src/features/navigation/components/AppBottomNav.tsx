@@ -36,6 +36,8 @@ export function AppBottomNav({ activeTab }: AppBottomNavProps) {
     <BottomNavigation
       aria-label="하단 탭"
       value={activeTab}
+      // 토스트가 이 위에 뜬다(하단 기준선, 시안 Toast 공통 규칙)
+      data-bottom-bar
       className="sticky bottom-0"
     >
       {TAB_ROUTES.map((route) => (
