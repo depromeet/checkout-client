@@ -19,7 +19,6 @@ import {
   cardStatusRow,
   failNotice,
   formatRequestedAgo,
-  formatSavedDate,
   isSaveDisabled,
   LIMIT_RESET_DELAY_MS,
   memoLength,
@@ -448,17 +447,5 @@ describe('urlInputError', () => {
     expect(atLimit).toHaveLength(URL_MAX_LENGTH);
     expect(urlInputError(`메모 ${atLimit} 끝`)).toBeNull();
     expect(urlInputError(`${atLimit}a`)).toBe('urlTooLong');
-  });
-});
-
-describe('formatSavedDate', () => {
-  it('점으로 나눈 연 · 월 · 일이고 한 자리는 0을 붙인다', () => {
-    expect(formatSavedDate('2026-11-30T03:00:00Z')).toBe('2026.11.30');
-    expect(formatSavedDate('2026-01-05T03:00:00Z')).toBe('2026.01.05');
-  });
-
-  it('한국 시간으로 날짜를 센다 — UTC 로는 전날이어도 한국 자정을 넘었으면 다음 날이다', () => {
-    expect(formatSavedDate('2026-11-29T15:00:00Z')).toBe('2026.11.30');
-    expect(formatSavedDate('2026-11-29T14:59:59Z')).toBe('2026.11.29');
   });
 });

@@ -9,7 +9,7 @@
 import { Button } from '@/components/button/Button';
 import { Dialog } from '@/components/dialog/Dialog';
 import type { ImportCard } from '@/features/import/api/import-card.schema';
-import { formatSavedDate } from '@/features/import/utils';
+import { formatKoreaDate } from '@/lib/korea-date';
 
 interface DuplicateDialogProps {
   item: ImportCard;
@@ -17,7 +17,7 @@ interface DuplicateDialogProps {
 }
 
 export function DuplicateDialog({ item, onClose }: DuplicateDialogProps) {
-  const meta = [item.platformName, formatSavedDate(item.savedAt)]
+  const meta = [item.platformName, formatKoreaDate(item.savedAt)]
     .filter((part) => part !== null)
     .join(' · ');
 

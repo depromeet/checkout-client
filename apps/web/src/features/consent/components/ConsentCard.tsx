@@ -10,7 +10,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 
 import { Badge } from '@/components/badge/Badge';
-import { formatDate } from '@/features/member/utils';
+import { formatKoreaDate } from '@/lib/korea-date';
 import { ROUTES } from '@/lib/routes';
 
 export type ConsentStatus = 'agreed' | 'withdrawn';
@@ -42,7 +42,7 @@ export function ConsentCard({ status, agreedAt }: ConsentCardProps) {
     },
     ...(agreedAt === null
       ? []
-      : [{ label: '동의한 날', value: formatDate(agreedAt) }]),
+      : [{ label: '동의한 날', value: formatKoreaDate(agreedAt) }]),
     { label: '보내는 정보', value: '링크 내용 · 메모 · 질문' },
     { label: '보내는 곳', value: 'Anthropic(Claude) · Google(Gemini)' },
   ];
