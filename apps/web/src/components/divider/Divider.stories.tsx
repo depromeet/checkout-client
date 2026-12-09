@@ -11,8 +11,8 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** 시안 Variant=Thick — 마이페이지 구역 사이 굵은 띠 */
-export const Thick: Story = { args: { variant: 'thick' } };
-
-/** 시안 Variant=Normal — 목록 사이 1px 선 */
+/** 시안 Variant=Normal, Type=Horizontal — 목록 사이 1px 선 */
 export const Normal: Story = { args: { variant: 'normal' } };
+
+/** 시안 Variant=Thick, Type=Horizontal — 구역 사이 8px 띠 */
+export const Thick: Story = { args: { variant: 'thick' } };

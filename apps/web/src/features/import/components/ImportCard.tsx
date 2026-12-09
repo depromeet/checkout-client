@@ -3,7 +3,7 @@
  * 위쪽은 플랫폼 이름 · 정리 시작 시점과 제목(없으면 링크), 오른쪽에 상태 칩(공용 `Badge` Small · Tonal).
  * 카드 바탕 흰색 · 모서리 12 · 안쪽 12 · 간격 8, 위쪽 줄 `Caption 1/Regular` gray-400, 제목 `Label 1 Normal/Bold` gray-900.
  * 아래 줄(시안 `Status Row`)은 구분선 · 위 6 · 간격 8, 문구 `Caption 1/Regular` gray-500 — 무엇을 보일지는 `cardStatusRow`.
- * [다시 정리]는 공용 `TextAction` 이다. 누를 수 없을 때는 버튼을 끈다(`disabled`).
+ * [다시 정리하기]는 공용 `TextAction`(Size=S, 시안 문구 그대로)이다. 누를 수 없을 때는 버튼을 끈다(`disabled`).
  */
 import type { ComponentProps } from 'react';
 
@@ -32,7 +32,7 @@ interface ImportCardProps {
   card: ImportCardData;
   /** 정리 시작 시점("3분 전")을 셀 지금 시각 — 화면이 넘긴다 */
   now: number;
-  /** [다시 정리]를 누르면 — 화면이 I-3 을 부른다 */
+  /** [다시 정리하기]를 누르면 — 화면이 I-3 을 부른다 */
   onRetry: () => void;
 }
 
@@ -72,7 +72,7 @@ export function ImportCard({ card, now, onRetry }: ImportCardProps) {
           </p>
           {row.kind === 'failed' && row.retry !== 'hidden' && (
             <TextAction disabled={row.retry === 'disabled'} onClick={onRetry}>
-              다시 정리
+              다시 정리하기
             </TextAction>
           )}
         </div>

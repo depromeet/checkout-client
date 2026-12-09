@@ -86,9 +86,9 @@ export function ImportScreen() {
           <ImportList filter={filter} />
         </QueryBoundary>
       </div>
-      {/* 하단 탭 바로 위에 붙인다 — 하단 탭 높이(줄 51 + 위 선 1 + 아래 안전 영역, `BottomNavigation`)만큼 띄운다.
+      {/* 하단 탭 바로 위에 붙인다 — 하단 탭 높이(줄 53 + 위 선 1 + 아래 안전 영역, `BottomNavigation`)만큼 띄운다.
           ⚠️ C-56 예외: 하단 탭 높이 토큰(`bottom-nav/height` 56)이 실제 그림과 달라 같은 값을 그대로 쓴다 — 하단 탭 높이를 바꾸면 여기도 바꾼다 */}
-      <div className="sticky bottom-[calc(52px+env(safe-area-inset-bottom))]">
+      <div className="sticky bottom-[calc(54px+env(safe-area-inset-bottom))]">
         {toast === 'saveFailed' && (
           <Toast
             status="negative"

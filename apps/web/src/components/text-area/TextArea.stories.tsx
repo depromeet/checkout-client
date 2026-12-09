@@ -5,7 +5,7 @@ import { TextArea } from '@/components/text-area/TextArea';
 
 // 글자 · 최대 수는 시안 그대로 — 카운터 "0/200" · 채운 글 "입력한 내용이 여러 줄로 들어가요."
 const FILLED_TEXT =
-  '입력한 내용이 여러 줄로 들어가요.\n줄이 길어지면 영역 안에서 이어져요.';
+  '입력한 내용이 여러 줄로 들어가요.\n줄이 길어지면 영역이 계속 늘어나요.\n이렇게요.';
 
 const BASE_ARGS = {
   label: '레이블',

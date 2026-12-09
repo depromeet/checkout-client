@@ -1,6 +1,6 @@
 // 잡으려는 실패: 카드가 상태와 다른 칩을 보이는 것, 제목이 없을 때 빈 줄을 보이는 것,
 // 플랫폼 이름이 없을 때 앞에 구분점만 남는 것, 아래 줄에 상태와 다른 안내를 보이는 것,
-// [다시 정리]가 원문 접근 제한에 보이거나 다시 정리할 수 없을 때 눌리는 것
+// [다시 정리하기]가 원문 접근 제한에 보이거나 다시 정리할 수 없을 때 눌리는 것
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -119,7 +119,7 @@ describe('ImportCard', () => {
     ).toBeInTheDocument();
   });
 
-  it('다시 정리할 수 있는 실패 카드에서 [다시 정리]를 누르면 알린다', async () => {
+  it('다시 정리할 수 있는 실패 카드에서 [다시 정리하기]를 누르면 알린다', async () => {
     const onRetry = vi.fn();
     render(
       <ImportCard
@@ -137,11 +137,13 @@ describe('ImportCard', () => {
     expect(
       screen.getByText('일시적인 오류로 정리하지 못했어요.'),
     ).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: '다시 정리' }));
+    await userEvent.click(
+      screen.getByRole('button', { name: '다시 정리하기' }),
+    );
     expect(onRetry).toHaveBeenCalledOnce();
   });
 
-  it('다시 정리할 수 없으면 [다시 정리]가 꺼져 있다', async () => {
+  it('다시 정리할 수 없으면 [다시 정리하기]가 꺼져 있다', async () => {
     const onRetry = vi.fn();
     render(
       <ImportCard
@@ -156,13 +158,13 @@ describe('ImportCard', () => {
       />,
     );
 
-    const retry = screen.getByRole('button', { name: '다시 정리' });
+    const retry = screen.getByRole('button', { name: '다시 정리하기' });
     expect(retry).toBeDisabled();
     await userEvent.click(retry);
     expect(onRetry).not.toHaveBeenCalled();
   });
 
-  it('원문 접근 제한에는 [다시 정리]가 없다', () => {
+  it('원문 접근 제한에는 [다시 정리하기]가 없다', () => {
     render(
       <ImportCard
         card={{ ...card, chip: 'FAILED', failReason: 'ACCESS_DENIED' }}
@@ -173,7 +175,7 @@ describe('ImportCard', () => {
 
     expect(screen.getByText('원문에 접근할 수 없어요.')).toBeInTheDocument();
     expect(
-      screen.queryByRole('button', { name: '다시 정리' }),
+      screen.queryByRole('button', { name: '다시 정리하기' }),
     ).not.toBeInTheDocument();
   });
 

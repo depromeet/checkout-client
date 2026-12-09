@@ -246,9 +246,20 @@ export function memoLength(memo: string): number {
   return memo.trim().length;
 }
 
-/** 메모가 200자를 넘었나 — 입력을 자르지 않고 바로 알린다 (PRD 4-1 '메모가 200자를 넘음') */
+/**
+ * 메모가 200자를 넘었나 — 입력 칸이 200자에서 막아 직접 입력으로는 넘지 않는다.
+ * 화면이 값을 넣어 줄 때(저장 실패 뒤 되살림 등)를 위해 [링크 담기]는 이 기준으로 끈다
+ */
 export function isMemoTooLong(memo: string): boolean {
   return memoLength(memo) > MEMO_MAX_LENGTH;
+}
+
+/**
+ * 메모 칸이 200자에 닿았나 — 더 입력되지 않으니 칸 아래에 알린다(시안 PROCESS-02 메모 200자 초과: Error · "200/200").
+ * 입력 칸이 막는 기준과 같게 앞뒤 공백까지 센다
+ */
+export function isMemoAtLimit(memo: string): boolean {
+  return memo.length >= MEMO_MAX_LENGTH;
 }
 
 /** 링크로 보는 길이 상한 — 스펙 I-1 `ITEM_URL_TOO_LONG` */
