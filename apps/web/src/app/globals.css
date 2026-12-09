@@ -106,3 +106,74 @@
     }
   }
 }
+
+/*
+  채팅 첫 진입 모션 — 디자인 파트가 준 최종안(checkout-chat-intro-motion.css · checkout-chat-empty-motion.css)의 키프레임 · 길이 · 이징을 그대로 옮긴 것.
+  요소마다 다른 시작 시간은 쓰는 쪽(`ChatGreeting` · `ChatNoSavedItems` · `EmptyFolder`)이 `animation-delay` 로 준다. 동작 줄이기면 쓰는 쪽이 `motion-reduce:animate-none`.
+*/
+@theme {
+  --animate-chat-rise: chat-rise-10 0.6s cubic-bezier(0.25, 1, 0.5, 1) both;
+  --animate-chat-rise-fast: chat-rise-10 0.5s cubic-bezier(0.25, 1, 0.5, 1) both;
+  --animate-chat-shelf: chat-wipe 0.5s cubic-bezier(0.65, 0, 0.35, 1) both;
+  --animate-chat-folder: chat-drop-14 0.5s cubic-bezier(0.25, 1, 0.5, 1) both;
+  --animate-chat-folder-thud: chat-thud 0.3s cubic-bezier(0.33, 1, 0.68, 1);
+  --animate-chat-card: chat-card-drop 0.7s both;
+
+  @keyframes chat-rise-10 {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes chat-drop-14 {
+    from {
+      opacity: 0;
+      transform: translateY(-14px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes chat-wipe {
+    from {
+      clip-path: inset(0 100% 0 0 round 3px);
+    }
+    to {
+      clip-path: inset(0 0 0 0 round 3px);
+    }
+  }
+  /* 카드가 위에서 폴더 안으로 떨어진다 — 4px 지나쳤다가 제자리 */
+  @keyframes chat-card-drop {
+    0% {
+      opacity: 0;
+      transform: translateY(-26px);
+      animation-timing-function: cubic-bezier(0.45, 0, 0.8, 0.6);
+    }
+    15% {
+      opacity: 1;
+    }
+    65% {
+      transform: translateY(4px);
+      animation-timing-function: cubic-bezier(0.33, 1, 0.68, 1);
+    }
+    100% {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  /* 카드가 들어가는 순간 폴더가 2px 눌린다 */
+  @keyframes chat-thud {
+    0%,
+    100% {
+      transform: none;
+    }
+    40% {
+      transform: translateY(2px);
+    }
+  }
+}

@@ -78,6 +78,9 @@ export const chatQueries = {
         const [oldest] = page.messages;
         return page.hasMore && oldest !== undefined ? oldest.id : null;
       },
+      // 저장물이 0개 → 있음으로 바뀌는 일은 다른 탭(가져오기)에서 일어난다 — 앱 기본 1분을 따르면 첫 링크를 담고 돌아와도
+      // 0개 화면과 꺼진 보내기가 남는다(CHAT-05). 탭에 들어올 때마다 서버 값으로 맞춘다. 받는 동안은 받아 둔 대화를 그대로 보인다
+      staleTime: 0,
     }),
   /**
    * C-3 답변 하나 다시 불러오기. 만드는 중인 답변의 id 를 넘기면 끝날 때까지 다시 부른다.
@@ -111,14 +114,18 @@ export const chatQueries = {
 
 // ── 대화 캐시 ─────────────────────────────────────────
 
-function replaceMessage(queryClient: QueryClient, result: MessageResult) {
-  queryClient.setQueryData(chatQueries.current().queryKey, (data) =>
-    replaceMessageIn(data, result),
-  );
+// 받은 결과를 대화에 넣기 전에 진행 중인 대화 받기를 취소한다 — 탭에 들어오며 시작한 받기(staleTime 0)가
+// 결과를 넣은 뒤에 도착하면 그 옛 응답이 방금 보낸 질문 · 만드는 중인 답변을 지워 기다리기가 멈춘다
+async function replaceMessage(queryClient: QueryClient, result: MessageResult) {
+  const { queryKey } = chatQueries.current();
+  await queryClient.cancelQueries({ queryKey });
+  queryClient.setQueryData(queryKey, (data) => replaceMessageIn(data, result));
 }
 
-function appendSent(queryClient: QueryClient, result: SendMessageResult) {
-  queryClient.setQueryData(chatQueries.current().queryKey, (data) =>
+async function appendSent(queryClient: QueryClient, result: SendMessageResult) {
+  const { queryKey } = chatQueries.current();
+  await queryClient.cancelQueries({ queryKey });
+  queryClient.setQueryData(queryKey, (data) =>
     appendSentMessages(data, result),
   );
 }
@@ -163,7 +170,8 @@ export function useApplyPolledAnswer(messageId: number | null) {
       const state = queryClient.getQueryState(queryKey);
       if (state === undefined) return;
       const action = settledAnswerPollAction(state, ANSWER_POLL_MAX_ATTEMPTS);
-      if (action.kind === 'replace') replaceMessage(queryClient, action.result);
+      if (action.kind === 'replace')
+        void replaceMessage(queryClient, action.result);
       else if (action.kind === 'refetchChat') void refetchChat(queryClient);
     });
   }, [queryClient, messageId]);
@@ -233,8 +241,9 @@ export function useSendQuestion() {
     mutationKey: chatMutationKeys.sendQuestion,
     mutationFn: (content: string, { client }) =>
       sendQuestionWithRecovery(client, content),
-    onSuccess: (outcome) => {
-      if (outcome.kind === 'sent') appendSent(queryClient, outcome.result);
+    onSuccess: async (outcome) => {
+      if (outcome.kind === 'sent')
+        await appendSent(queryClient, outcome.result);
     },
     // 서버가 막았으면(만드는 중 · 저장물 0개 · 동의 필요) 화면이 모르는 상태가 있다 — 다시 받아 맞춘다.
     // QuestionNotSentError 는 방금 확인해 대화가 이미 최신이다. 실패 안내는 화면이 mutation 의 error 로 그린다

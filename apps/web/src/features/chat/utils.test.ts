@@ -20,6 +20,7 @@ import {
   flattenMessages,
   hasPollAttemptsLeft,
   hasQuestionAfter,
+  isNearBottom,
   isSendableQuestion,
   isUnknownOutcome,
   MAX_QUESTION_LENGTH,
@@ -27,9 +28,11 @@ import {
   pollAttempts,
   replaceMessageIn,
   settledAnswerPollAction,
+  shouldFollowTail,
   shouldPollAnswer,
   shouldShowProcessingNotice,
   splitReferences,
+  toChatView,
 } from '@/features/chat/utils';
 import { ApiError } from '@/lib/api/api-error';
 
@@ -97,6 +100,57 @@ const failed = buildMessage({
   failCode: 'ERROR',
   retryable: true,
   content: '',
+});
+
+describe('대화 스크롤', () => {
+  it('맨 아래에서 24 안이면 맨 아래로 본다', () => {
+    expect(
+      isNearBottom({ scrollTop: 476, scrollHeight: 1000, clientHeight: 500 }),
+    ).toBe(true);
+    expect(
+      isNearBottom({ scrollTop: 475, scrollHeight: 1000, clientHeight: 500 }),
+    ).toBe(false);
+  });
+
+  it('맨 아래에 있었으면 따라 내려간다', () => {
+    expect(
+      shouldFollowTail({ wasAtBottom: true, previousLastId: 2, lastId: 2 }),
+    ).toBe(true);
+  });
+
+  it('위로 올려 읽는 중에 같은 답변이 도착하면 따라가지 않는다 — ↓ 버튼', () => {
+    expect(
+      shouldFollowTail({ wasAtBottom: false, previousLastId: 2, lastId: 2 }),
+    ).toBe(false);
+  });
+
+  it('위로 올려 읽는 중이어도 새 질문을 보내 마지막 메시지가 바뀌면 따라간다', () => {
+    expect(
+      shouldFollowTail({ wasAtBottom: false, previousLastId: 2, lastId: 4 }),
+    ).toBe(true);
+  });
+});
+
+describe('toChatView', () => {
+  it('한도 · 저장물 값은 첫 쪽(가장 최근)에서, 메시지는 오래된 쪽부터 편다', () => {
+    const older = buildPage({
+      dailyLimit: buildLimit(1),
+      messages: [question],
+    });
+    const latest = buildPage({
+      dailyLimit: buildLimit(3),
+      messages: [generating],
+    });
+
+    expect(toChatView(buildChat([latest, older]))).toEqual({
+      latest,
+      messages: [question, generating],
+    });
+  });
+
+  it('첫 쪽이 없으면 조회 실패로 던진다 — 빈 대화로 그리지 않는다', () => {
+    expect(() => toChatView(buildChat([]))).toThrow();
+  });
 });
 
 describe('parseAnswerContent', () => {

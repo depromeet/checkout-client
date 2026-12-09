@@ -31,6 +31,25 @@ export function flattenMessages(pages: readonly CurrentChatPage[]) {
   return pages.toReversed().flatMap((page) => page.messages);
 }
 
+/** 화면이 그리는 대화 — 첫 쪽(가장 최근)과 그릴 순서로 편 메시지 */
+export interface ChatView {
+  /** 한도 · 저장물 · 정리 중 값은 늘 첫 쪽이 최신이다 */
+  latest: CurrentChatPage;
+  messages: ChatMessage[];
+}
+
+/** 받은 대화(C-1 여러 쪽)를 화면 값으로 바꾼다 — 채팅 화면이 대화 조회의 `select` 로 쓴다 */
+export function toChatView({
+  pages,
+}: {
+  pages: readonly CurrentChatPage[];
+}): ChatView {
+  const [latest] = pages;
+  // 이어 불러오는 조회는 첫 쪽을 받아야 성공한다 — 없으면 조회가 잘못된 것이라 경계가 실패로 그린다
+  if (latest === undefined) throw new Error('대화의 첫 쪽이 없다');
+  return { latest, messages: flattenMessages(pages) };
+}
+
 /** 마지막 메시지의 id — 대화가 비었으면 null */
 export function lastMessageId(messages: readonly ChatMessage[]) {
   const last = messages.at(-1);
@@ -90,6 +109,26 @@ export function shouldShowProcessingNotice(
     last !== undefined &&
     last.role === 'ASSISTANT' &&
     last.status === 'DONE'
+  );
+}
+
+// ── 외부 AI 전송 동의 ────────────────────────────────
+
+/**
+ * 외부 AI 전송 동의를 철회한 상태인가 — 가입을 마친 회원(`termsAgreementRequired` 거짓)에서 `aiTransferAgreed` 가 거짓이면 철회다
+ * (서버 채팅 스펙 0절 · 인증 A-5). 철회 동안 질문 · 다시 묻기를 막는다 (PRD COMMON-03)
+ */
+export function isAiConsentWithdrawn(me: {
+  termsAgreementRequired: boolean;
+  aiTransferAgreed: boolean;
+}) {
+  return !me.termsAgreementRequired && !me.aiTransferAgreed;
+}
+
+/** 질문 보내기(C-2) · 다시 묻기(C-4)가 동의가 없어 막힌 실패(403). 철회 전용 코드는 없어 필수 약관 동의가 남은 경우와 같다 */
+export function isConsentRequiredError(error: unknown) {
+  return (
+    error instanceof ApiError && error.code === 'AUTH_TERMS_AGREEMENT_REQUIRED'
   );
 }
 
@@ -194,6 +233,37 @@ export function shouldPollAnswer(
   const isFinished =
     state.data !== undefined && state.data.message.status !== 'GENERATING';
   return !isFinished && hasPollAttemptsLeft(pollAttempts(state), maxAttempts);
+}
+
+// ── 대화 스크롤 ───────────────────────────────────────
+
+/** 맨 아래에서 이만큼 안이면 맨 아래에 있는 것으로 본다 — 끝 몇 px 차이로 따라 내려가지 않는 일을 막는다 (시안에 값이 없어 정한 값) */
+export const NEAR_BOTTOM_PX = 24;
+
+/** 스크롤 칸이 맨 아래 근처인가 */
+export function isNearBottom({
+  scrollTop,
+  scrollHeight,
+  clientHeight,
+}: Pick<HTMLElement, 'scrollTop' | 'scrollHeight' | 'clientHeight'>) {
+  return scrollHeight - scrollTop - clientHeight <= NEAR_BOTTOM_PX;
+}
+
+/**
+ * 대화 끝이 바뀌었을 때 맨 아래로 따라 내려갈까 (시안 3275:125395 "위로 올려 읽는 중에 답변이 도착하면").
+ * 맨 아래에 있었으면 따라가고, 새 질문을 보내 마지막 메시지가 바뀌었으면(보낸 사람은 자기 질문을 봐야 한다) 늘 따라간다.
+ * 위로 올려 읽는 중에 같은 답변이 도착 · 실패로 바뀐 것뿐이면 따라가지 않는다 — 화면은 ↓ 버튼을 띄운다.
+ */
+export function shouldFollowTail({
+  wasAtBottom,
+  previousLastId,
+  lastId,
+}: {
+  wasAtBottom: boolean;
+  previousLastId: number | null;
+  lastId: number | null;
+}) {
+  return wasAtBottom || previousLastId !== lastId;
 }
 
 // ── 대화 캐시 고치기 ─────────────────────────────────

@@ -6,12 +6,17 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { getCurrentChatSchema } from '@/features/chat/api/get-current-chat.schema';
+import { CHAT_API } from '@/features/chat/chat-api';
 import {
+  chatQueries,
   useOpenOriginal,
   useRetryAnswer,
   useSendQuestion,
   useStartNewChat,
 } from '@/features/chat/chat-queries';
+import { flattenMessages } from '@/features/chat/utils';
+import { makeQueryClient } from '@/lib/query/get-query-client';
 
 const fetchMock = vi.fn<typeof fetch>();
 let answerAll: () => void = () => {};
@@ -28,8 +33,10 @@ function holdResponses() {
   };
 }
 
-function renderWithClient<T>(useHook: () => T) {
-  const queryClient = new QueryClient();
+function renderWithClient<T>(
+  useHook: () => T,
+  queryClient = new QueryClient(),
+) {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
   );
@@ -114,5 +121,96 @@ describe('채팅 변경 요청', () => {
     });
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+  });
+});
+
+// 잡으려는 실패: 탭에 들어오며 시작한 대화 받기(staleTime 0)가 질문을 보낸 뒤에 도착해, 그 옛 응답이 방금 보낸 질문과
+// 만드는 중인 답변을 지운다 — 그러면 기다리기도 멈춰 답변이 안 보인다. 진짜 서버로는 순서를 맞춰 만들 수 없어
+// 위와 같이 fetch 만 흉내 내고(C-35) 쿼리 훅 · 캐시는 진짜를 쓴다. 응답은 서버 봉투에 담아 진짜 응답 스키마를 거친다
+function buildMessage(overrides: Record<string, unknown>) {
+  return {
+    id: 1,
+    role: 'USER',
+    status: 'DONE',
+    content: '회의록 템플릿',
+    failCode: null,
+    retryable: false,
+    createdAt: '2026-12-12T03:00:00Z',
+    references: [],
+    ...overrides,
+  };
+}
+
+const dailyLimit = { used: 5, limit: 30, resetAt: '2026-12-12T15:00:00Z' };
+
+// 질문을 보내기 전의 대화 — 탭에 들어오며 받기 시작한 응답도 이 모양이다
+const before = {
+  chatId: 7,
+  hasSavedItems: true,
+  hasProcessingItems: false,
+  dailyLimit,
+  messages: [],
+  hasMore: false,
+};
+
+const sent = {
+  chatId: 7,
+  question: buildMessage({ id: 1 }),
+  answer: buildMessage({
+    id: 2,
+    role: 'ASSISTANT',
+    status: 'GENERATING',
+    content: '',
+  }),
+  dailyLimit: { ...dailyLimit, used: 6 },
+  hasProcessingItems: false,
+};
+
+function respond(data: unknown, status = 200) {
+  return new Response(JSON.stringify({ data }), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
+}
+
+describe('질문 보내기 (C-2)', () => {
+  it('진행 중인 대화 받기가 보낸 뒤에 도착해도 보낸 질문과 만드는 중인 답변이 남는다', async () => {
+    const queryClient = makeQueryClient();
+    const { queryKey } = chatQueries.current();
+    queryClient.setQueryData(queryKey, {
+      pages: [getCurrentChatSchema.parse(before)],
+      pageParams: [null],
+    });
+    // 탭에 들어오며 시작한 받기 — 질문을 보낸 뒤에야 옛 응답으로 끝난다
+    let finishStaleFetch: () => void = () => {};
+    fetchMock.mockImplementation((input, init) => {
+      const { pathname } = new URL(String(input));
+      if (
+        pathname.endsWith(CHAT_API.messages) &&
+        init !== undefined &&
+        init.method === 'POST'
+      )
+        return Promise.resolve(respond(sent, 201));
+      return new Promise((resolve) => {
+        finishStaleFetch = () => resolve(respond(before));
+      });
+    });
+    // 팩토리 옵션(조회 함수 · staleTime 0)으로 시작해야 실제로 받는다 — setQueryData 로 만든 쿼리에는 조회 함수가 없다
+    void queryClient.prefetchInfiniteQuery(chatQueries.current());
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
+
+    const { result } = renderWithClient(() => useSendQuestion(), queryClient);
+    act(() => result.current.mutate('회의록 템플릿'));
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+    await act(async () => finishStaleFetch());
+
+    const data = queryClient.getQueryData(queryKey);
+    expect(data).toBeDefined();
+    expect(
+      flattenMessages(data === undefined ? [] : data.pages).map(
+        (message) => message.id,
+      ),
+    ).toEqual([1, 2]);
   });
 });

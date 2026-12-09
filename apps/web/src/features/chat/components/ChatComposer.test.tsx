@@ -1,0 +1,83 @@
+// 잡으려는 실패: Enter 가 줄바꿈과 보내기를 거꾸로 한다 · 한글 조합 중 Enter 로 반쯤 쓴 글이 나간다 ·
+// 공백뿐인 글이나 꺼진 동안 보내진다 · 보낸 뒤 글이 남는다. 모양 · 여러 줄 · 500자 안내는 공용 ChatInput 시험이 본다
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+
+import { CHAT_COPY } from '@/features/chat/chat-copy';
+import { ChatComposer } from '@/features/chat/components/ChatComposer';
+
+const field = () =>
+  screen.getByRole('textbox', { name: CHAT_COPY.placeholder });
+
+function renderComposer({ disabled = false } = {}) {
+  const onSend =
+    vi.fn<(question: string, restoreQuestion: () => void) => void>();
+  const user = userEvent.setup();
+  render(
+    <ChatComposer
+      disabled={disabled}
+      placeholder={CHAT_COPY.placeholder}
+      onSend={onSend}
+    />,
+  );
+  return { user, onSend };
+}
+
+describe('보내기', () => {
+  it('Enter 는 보내고 입력창을 비운다 · Shift+Enter 는 줄을 바꾼다', async () => {
+    const { user, onSend } = renderComposer();
+    await user.type(field(), '회의록');
+    await user.keyboard('{Shift>}{Enter}{/Shift}템플릿');
+    expect(onSend).not.toHaveBeenCalled();
+
+    await user.keyboard('{Enter}');
+    expect(onSend).toHaveBeenCalledWith('회의록\n템플릿', expect.any(Function));
+    expect(field()).toHaveValue('');
+  });
+
+  it('보내기 버튼으로도 보낸다', async () => {
+    const { user, onSend } = renderComposer();
+    await user.type(field(), '회의록');
+    await user.click(screen.getByRole('button', { name: CHAT_COPY.sendLabel }));
+
+    expect(onSend).toHaveBeenCalledWith('회의록', expect.any(Function));
+  });
+
+  it('한글 조합 중의 Enter 는 보내지 않는다', async () => {
+    const { user, onSend } = renderComposer();
+    await user.type(field(), '회의');
+    fireEvent.keyDown(field(), { key: 'Enter', isComposing: true });
+
+    expect(onSend).not.toHaveBeenCalled();
+  });
+
+  it('공백뿐인 글은 보내지 않는다', async () => {
+    const { user, onSend } = renderComposer();
+    await user.type(field(), '   ');
+    await user.keyboard('{Enter}');
+
+    expect(onSend).not.toHaveBeenCalled();
+  });
+
+  it('보내기가 막혀 부르는 쪽이 되돌리면 쓴 글이 입력창에 돌아온다', async () => {
+    const { user, onSend } = renderComposer();
+    // 실패는 요청이 끝난 뒤에 온다
+    onSend.mockImplementation((_, restoreQuestion) =>
+      queueMicrotask(restoreQuestion),
+    );
+    await user.type(field(), '회의록');
+    await user.keyboard('{Enter}');
+
+    await waitFor(() => expect(field()).toHaveValue('회의록'));
+  });
+
+  it('꺼진 동안은 입력과 보내기를 모두 막는다', () => {
+    renderComposer({ disabled: true });
+
+    expect(field()).toBeDisabled();
+    expect(
+      screen.getByRole('button', { name: CHAT_COPY.sendLabel }),
+    ).toBeDisabled();
+  });
+});
