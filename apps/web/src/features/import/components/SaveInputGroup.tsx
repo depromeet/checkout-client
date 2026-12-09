@@ -30,8 +30,13 @@ interface SaveInputGroupProps {
   onValueChange: (value: SaveItemInput) => void;
   /** 마지막 저장의 실패(`toSaveErrorKind`). 입력 칸 아래에 보일 것만 고른다, 없으면 null */
   error: SaveErrorKind | null;
-  /** 오늘 저장 한도 (I-4 `save` · I-1 `saveLimit`) */
-  save: ItemDailyLimit;
+  /**
+   * 오늘 저장 한도 (I-4 `save` · I-1 `saveLimit`). 아직 받지 못했으면 null — 입력은 켜 둔다.
+   * 한도를 넘겼는지는 서버가 저장할 때 다시 판정한다(429)
+   */
+  save: ItemDailyLimit | null;
+  /** 링크 칸을 볼 때 — 칸에서 벗어나거나 붙여넣었을 때 부른다. 볼지 · 무엇을 보일지는 화면이 정한다 */
+  onUrlCheck: () => void;
 }
 
 export function SaveInputGroup({
@@ -39,8 +44,9 @@ export function SaveInputGroup({
   onValueChange,
   error,
   save,
+  onUrlCheck,
 }: SaveInputGroupProps) {
-  const { exhausted } = saveLimitStatus(save);
+  const exhausted = save !== null && saveLimitStatus(save).exhausted;
   const urlError = error === null ? undefined : URL_ERROR[error];
   const memoError =
     isMemoTooLong(value.memo) || error === 'memoTooLong'
@@ -49,7 +55,7 @@ export function SaveInputGroup({
 
   return (
     <div className="flex flex-col gap-8">
-      {exhausted && (
+      {save !== null && exhausted && (
         <p className="typo-label-1-normal-medium text-gray-500">
           {`하루에 ${save.limit}개까지 담아둘 수 있어요. 내일 다시 담아주세요.`}
         </p>
@@ -61,6 +67,8 @@ export function SaveInputGroup({
         onChange={(event) =>
           onValueChange({ ...value, url: event.target.value })
         }
+        onBlur={onUrlCheck}
+        onPaste={onUrlCheck}
         disabled={exhausted}
         aria-invalid={urlError !== undefined}
         helper={urlError}

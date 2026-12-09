@@ -5,7 +5,8 @@
 // 정리 시작 시점을 경계(1분 · 1시간 · 하루)에서 잘못 내리는 것, 원문 접근 제한에 [다시 정리]를 보이거나 다시 정리할 수 없는 카드에서 누를 수 있게 하는 것,
 // 카드 아래 줄에서 재분류 문구보다 링크만 안내를 먼저 보이는 것,
 // 남은 저장 횟수의 강조 · 끄기 경계(4 → 3, 1 → 0)를 어긋나게 잡는 것,
-// 메모 글자 수를 서버와 다르게 세거나 [링크 담기]를 켜 둘 때 켜는 것
+// 메모 글자 수를 서버와 다르게 세거나 [링크 담기]를 켜 둘 때 켜는 것,
+// 글이 섞인 링크를 잘못된 링크로 막거나 http(s) 가 없는 글을 통과시키는 것, 2,048자 경계를 어긋나게 잡는 것
 import { describe, expect, it } from 'vitest';
 
 import { getImportItemsSchema } from '@/features/import/api/get-import-items.schema';
@@ -18,6 +19,7 @@ import {
   cardStatusRow,
   failNotice,
   formatRequestedAgo,
+  formatSavedDate,
   isSaveDisabled,
   LIMIT_RESET_DELAY_MS,
   memoLength,
@@ -29,6 +31,8 @@ import {
   saveLimitStatus,
   statusChanges,
   toSaveErrorKind,
+  URL_MAX_LENGTH,
+  urlInputError,
 } from '@/features/import/utils';
 import { ApiError } from '@/lib/api/api-error';
 
@@ -409,5 +413,52 @@ describe('isSaveDisabled', () => {
 
   it('하루 한도를 다 썼으면 끈다', () => {
     expect(isSaveDisabled(url, '', true)).toBe(true);
+  });
+});
+
+describe('urlInputError', () => {
+  it('http · https 로 시작하는 링크면 통과시킨다', () => {
+    expect(urlInputError('https://brunch.co.kr/@example/123')).toBeNull();
+    expect(urlInputError('http://example.com')).toBeNull();
+  });
+
+  it('대문자로 시작해도 통과시킨다 — iOS 키보드가 첫 글자를 대문자로 바꾼다', () => {
+    expect(urlInputError('Https://example.com')).toBeNull();
+  });
+
+  it('글이 섞여 있어도 링크가 있으면 통과시킨다 — 서버가 링크만 뽑는다', () => {
+    expect(
+      urlInputError('이거 나중에 보기 https://youtu.be/abc123?t=90'),
+    ).toBeNull();
+  });
+
+  it('비었으면 보지 않는다', () => {
+    expect(urlInputError('')).toBeNull();
+    expect(urlInputError('   ')).toBeNull();
+  });
+
+  it('http(s):// 로 시작하는 주소가 없으면 잘못된 링크다', () => {
+    expect(urlInputError('http??')).toBe('invalidUrl');
+    expect(urlInputError('brunch.co.kr/@example')).toBe('invalidUrl');
+    expect(urlInputError('https://')).toBe('invalidUrl');
+  });
+
+  it('뽑은 링크가 2,048자를 넘으면 너무 긴 링크다 — 앞뒤 글은 세지 않는다', () => {
+    const atLimit = `https://a.com/${'a'.repeat(URL_MAX_LENGTH - 14)}`;
+    expect(atLimit).toHaveLength(URL_MAX_LENGTH);
+    expect(urlInputError(`메모 ${atLimit} 끝`)).toBeNull();
+    expect(urlInputError(`${atLimit}a`)).toBe('urlTooLong');
+  });
+});
+
+describe('formatSavedDate', () => {
+  it('점으로 나눈 연 · 월 · 일이고 한 자리는 0을 붙인다', () => {
+    expect(formatSavedDate('2026-11-30T03:00:00Z')).toBe('2026.11.30');
+    expect(formatSavedDate('2026-01-05T03:00:00Z')).toBe('2026.01.05');
+  });
+
+  it('한국 시간으로 날짜를 센다 — UTC 로는 전날이어도 한국 자정을 넘었으면 다음 날이다', () => {
+    expect(formatSavedDate('2026-11-29T15:00:00Z')).toBe('2026.11.30');
+    expect(formatSavedDate('2026-11-29T14:59:59Z')).toBe('2026.11.29');
   });
 });

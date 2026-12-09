@@ -1,0 +1,31 @@
+'use client';
+
+/**
+ * 가져오기 탭을 보는 동안 정리 전 · 정리 중 카드를 5초마다 확인하고(스펙 I-5), 끝난 카드가 있으면 `onCompleted` 로 알린다 — 화면이 정리 완료 토스트를 띄운다.
+ * 확인은 전체 목록의 카드로 한다 — 미분류 탭을 보고 있어도 이어진다. 목록을 그리는 쪽(`ImportList`)과 같은 캐시를 읽기만 하고, 받기 전 · 실패면 확인할 카드가 없다(C-17 예외 — 폴링 입력).
+ * 화면에 그리는 것은 없다. 부르는 쪽이 `QueryBoundary` 안에 둬 브라우저에서만 돈다(C-63) —
+ * 상태 확인 쿼리의 처음 값 시각(`Date.now()`)을 서버에서 미리 그릴 때 읽으면 Next(cacheComponents)가 막는다.
+ */
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+
+import {
+  importQueries,
+  useApplyImportStatus,
+} from '@/features/import/import-queries';
+import { pollingItemIds } from '@/features/import/utils';
+
+interface ImportStatusWatcherProps {
+  /** 이번 확인으로 정리가 끝난 카드가 있을 때 */
+  onCompleted: () => void;
+}
+
+export function ImportStatusWatcher({ onCompleted }: ImportStatusWatcherProps) {
+  const allItems = useInfiniteQuery(importQueries.items('ALL'));
+  const pollingIds =
+    allItems.data === undefined
+      ? []
+      : pollingItemIds(allItems.data.pages.flatMap((page) => page.items));
+  useQuery(importQueries.status(pollingIds));
+  useApplyImportStatus(onCompleted);
+  return null;
+}
