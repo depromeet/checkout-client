@@ -17,7 +17,7 @@ export function CollectionItemDetailScreen({
   navigation,
 }: CollectionItemDetailScreenProps) {
   return (
-    <div className="relative pb-32">
+    <div className="relative flex flex-1 flex-col">
       <CollectionItemDetailHeader backHref={navigation.backHref} />
       <CollectionQueryBoundary
         renderError={({ error, retry }) =>

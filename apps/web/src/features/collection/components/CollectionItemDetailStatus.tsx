@@ -23,14 +23,6 @@ function getProcessStatus(item: ItemDetail) {
   }
 }
 
-function getReclassifyStatus(item: ItemDetail) {
-  if (item.reclassify === 'IN_PROGRESS') return '분류 중';
-  // 오류(기타로 둠) · 못 찾음(재료 없이 미분류) 모두 같은 안내 (PRD 4-1 '자동 분류 오류' 12/8 확정, spec S-3)
-  if (item.reclassifyResult !== null)
-    return '자동으로 분류하지 못했어요. 카테고리를 직접 선택해 주세요.';
-  return null;
-}
-
 interface CollectionItemDetailStatusProps {
   item: ItemDetail;
 }
@@ -39,15 +31,14 @@ export function CollectionItemDetailStatus({
   item,
 }: CollectionItemDetailStatusProps) {
   const process = getProcessStatus(item);
-  const reclassify = getReclassifyStatus(item);
   const failDescription =
     item.failReason === null ? null : FAILURE_DESCRIPTION[item.failReason];
 
-  if (process === null && !item.linkOnly && reclassify === null) return null;
+  if (process === null && !item.linkOnly) return null;
 
   return (
     <div
-      className="mt-12 flex flex-col gap-4 rounded-12 bg-fill-pressed px-16 py-12"
+      className="mt-16 flex flex-col gap-4 rounded-12 bg-fill-pressed px-16 py-12"
       role="status"
     >
       {process === null ? null : (
@@ -70,9 +61,6 @@ export function CollectionItemDetailStatus({
           ) : null}
         </>
       ) : null}
-      {reclassify === null ? null : (
-        <p className="typo-label-2-regular text-text-neutral">{reclassify}</p>
-      )}
     </div>
   );
 }

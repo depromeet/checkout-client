@@ -350,3 +350,72 @@ export function savedAgoLabel(savedAt: string, now: Date) {
   if (months >= 1) return `${months}개월 전 저장`;
   return `${Math.floor(days / DAYS_PER_WEEK)}주 전 저장`;
 }
+
+// ── 상세 재분류 안내 ───────────────────────────────────────
+
+/** 재분류 칸의 버튼 — `loading` 분류 중(비활성), `disabled` 누를 수 없는 [다시 분류하기] */
+export type ReclassifyButton = 'loading' | 'disabled';
+
+export interface ReclassifyNotice {
+  /** 첫 줄은 굵게, 둘째 줄은 이유 · 다음 할 일 */
+  lines: [string] | [string, string];
+  button: ReclassifyButton | null;
+}
+
+const RECLASSIFY_INTRO = '메모를 바탕으로 카테고리를 분류할 수 있어요.';
+
+/**
+ * 상세의 재분류 칸 (시안 "재분류 진행 중" · "재분류 결과 · 카테고리 못 찾음" · "재분류 · 하루 5회 소진", spec S-3 `reclassify` 표).
+ * 문구는 시안과 PRD 4-1 화면 상태를 따른다. 누를 수 있는 [다시 분류하기](`AVAILABLE`)는 재분류 요청(S-9)과 함께 붙여, 지금은 안내만 보인다.
+ * 보여 줄 것이 없으면(`HIDDEN` 이고 분류 결과도 없음) null
+ */
+export function reclassifyNotice(item: ItemDetail): ReclassifyNotice | null {
+  if (item.reclassify === 'IN_PROGRESS') {
+    // 정리 실패 저장물은 메모 자동 분류 중이고 버튼이 없다 (spec S-3)
+    return item.processStatus === 'FAILED'
+      ? { lines: ['메모를 바탕으로 카테고리를 분류하고 있어요.'], button: null }
+      : { lines: [RECLASSIFY_INTRO], button: 'loading' };
+  }
+  const button =
+    item.reclassify === 'HIDDEN' ? null : RECLASSIFY_BUTTON[item.reclassify];
+  if (item.reclassify === 'LIMIT_REACHED') {
+    return {
+      lines: [
+        '오늘 다시 분류할 수 있는 횟수를 모두 사용했어요.',
+        '내일 다시 시도할 수 있어요.',
+      ],
+      button,
+    };
+  }
+  // 오류(기타로 둠) · 못 찾음(재료 없이 미분류) 모두 같은 안내 (PRD 4-1 '자동 분류 오류' 12/8 확정, spec S-3)
+  if (item.reclassifyResult !== null) {
+    return {
+      lines: ['자동으로 분류하지 못했어요.', '카테고리를 직접 선택해 주세요.'],
+      button,
+    };
+  }
+  if (item.reclassify === 'HIDDEN') return null;
+  return { lines: [RECLASSIFY_LINE[item.reclassify]], button };
+}
+
+type ReclassifyShownState = Exclude<
+  ItemDetail['reclassify'],
+  'HIDDEN' | 'IN_PROGRESS'
+>;
+
+const RECLASSIFY_BUTTON: Record<ReclassifyShownState, ReclassifyButton | null> =
+  {
+    NOT_READY: 'disabled',
+    MEMO_NOT_CHANGED: 'disabled',
+    LIMIT_REACHED: 'disabled',
+    AVAILABLE: null,
+  };
+
+const RECLASSIFY_LINE: Record<
+  Exclude<ReclassifyShownState, 'LIMIT_REACHED'>,
+  string
+> = {
+  NOT_READY: '정리가 완료된 후 다시 분류할 수 있어요.',
+  MEMO_NOT_CHANGED: '메모를 수정하면 다시 분류할 수 있어요.',
+  AVAILABLE: RECLASSIFY_INTRO,
+};

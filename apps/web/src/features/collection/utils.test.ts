@@ -2,7 +2,8 @@
 // 최근 담아둔 정보의 칸 수·순서와 자정 기준 저장 시점을 확인한다.
 // 썸네일 비율에 따라 흐린 배경(blur)과 자르기(crop)를 잘못 고르는 것, 메모 없는 C 카드의 제목 줄이 비는 것,
 // 미확인 카드 폴더에 썸네일 없는 자리나 쓸 수 없는 주소를 넣는 것,
-// 진열대 + 가 다음에 채워질 칸이 아닌 곳에 붙는 것
+// 진열대 + 가 다음에 채워질 칸이 아닌 곳에 붙는 것,
+// 상세 재분류 칸이 서버 상태와 다른 안내 · 버튼을 보이는 것
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 
@@ -20,6 +21,7 @@ import {
   findBookmarked,
   isFirstBookmarkPress,
   nextBookmarkAction,
+  reclassifyNotice,
   savedAgoLabel,
   shelfItemTitle,
   shiftListCount,
@@ -417,5 +419,108 @@ describe('savedAgoLabel', () => {
 
   it('지금보다 뒤인 시각은 오늘로 본다', () => {
     expect(savedAgoLabel(at(2026, 11, 8, 1, 0), now)).toBe('오늘 저장');
+  });
+});
+
+describe('reclassifyNotice', () => {
+  const detail = (patch: Partial<z.input<typeof getItemSchema>>) =>
+    getItemSchema.parse({
+      itemId: 1,
+      title: null,
+      thumbnailUrl: null,
+      platform: 'OTHER',
+      platformName: 'Instagram',
+      savedAt: '2026-12-12T03:00:00Z',
+      originalUrl: 'https://www.instagram.com/p/abc',
+      confirmed: false,
+      bookmarked: false,
+      memo: '주말에 갈 곳',
+      category: null,
+      processStatus: 'DONE',
+      failReason: null,
+      retry: 'HIDDEN',
+      linkOnly: true,
+      reclassify: 'HIDDEN',
+      reclassifyResult: null,
+      ...patch,
+    } satisfies z.input<typeof getItemSchema>);
+
+  it('재분류 중이면 분류 중 버튼을, 정리 실패 저장물이면 버튼 없이 분류 중 안내를 보인다', () => {
+    expect(reclassifyNotice(detail({ reclassify: 'IN_PROGRESS' }))).toEqual({
+      lines: ['메모를 바탕으로 카테고리를 분류할 수 있어요.'],
+      button: 'loading',
+    });
+    expect(
+      reclassifyNotice(
+        detail({
+          reclassify: 'IN_PROGRESS',
+          processStatus: 'FAILED',
+          failReason: 'TEMPORARY',
+          linkOnly: false,
+        }),
+      ),
+    ).toEqual({
+      lines: ['메모를 바탕으로 카테고리를 분류하고 있어요.'],
+      button: null,
+    });
+  });
+
+  it('자동 분류 결과가 못 찾음 · 오류면 직접 고르라고 안내하고 버튼은 서버 상태를 따른다', () => {
+    const lines = [
+      '자동으로 분류하지 못했어요.',
+      '카테고리를 직접 선택해 주세요.',
+    ];
+    expect(
+      reclassifyNotice(
+        detail({
+          reclassify: 'MEMO_NOT_CHANGED',
+          reclassifyResult: 'NOT_FOUND',
+        }),
+      ),
+    ).toEqual({ lines, button: 'disabled' });
+    expect(
+      reclassifyNotice(
+        detail({ reclassify: 'HIDDEN', reclassifyResult: 'ERROR' }),
+      ),
+    ).toEqual({ lines, button: null });
+  });
+
+  it('오늘 다섯 번을 다 쓰면 결과보다 한도 안내를 먼저 보이고 버튼은 비활성이다', () => {
+    expect(
+      reclassifyNotice(
+        detail({ reclassify: 'LIMIT_REACHED', reclassifyResult: 'NOT_FOUND' }),
+      ),
+    ).toEqual({
+      lines: [
+        '오늘 다시 분류할 수 있는 횟수를 모두 사용했어요.',
+        '내일 다시 시도할 수 있어요.',
+      ],
+      button: 'disabled',
+    });
+  });
+
+  it('메모를 고치지 않았거나 정리 전이면 이유와 비활성 버튼, 누를 수 있으면 안내만 보인다', () => {
+    expect(
+      reclassifyNotice(detail({ reclassify: 'MEMO_NOT_CHANGED' })),
+    ).toEqual({
+      lines: ['메모를 수정하면 다시 분류할 수 있어요.'],
+      button: 'disabled',
+    });
+    expect(
+      reclassifyNotice(
+        detail({ reclassify: 'NOT_READY', processStatus: 'PROCESSING' }),
+      ),
+    ).toEqual({
+      lines: ['정리가 완료된 후 다시 분류할 수 있어요.'],
+      button: 'disabled',
+    });
+    expect(reclassifyNotice(detail({ reclassify: 'AVAILABLE' }))).toEqual({
+      lines: ['메모를 바탕으로 카테고리를 분류할 수 있어요.'],
+      button: null,
+    });
+  });
+
+  it('재분류 버튼이 없고 분류 결과도 없으면 칸을 그리지 않는다', () => {
+    expect(reclassifyNotice(detail({}))).toBeNull();
   });
 });

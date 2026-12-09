@@ -61,6 +61,7 @@ export function CollectionItemCard({
       <CollectionBookmarkButton
         itemId={item.itemId}
         bookmarked={item.bookmarked}
+        placement="card"
       />
     </div>
   );

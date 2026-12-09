@@ -54,10 +54,11 @@ export function CollectionItemDetail({
     <CollectionMissingItem itemId={itemId} backHref={backHref} />
   ) : (
     <>
-      <div className="absolute top-8 right-8">
+      <div className="absolute top-8 right-12">
         <CollectionBookmarkButton
           itemId={itemId}
           bookmarked={detail.data.bookmarked}
+          placement="header"
         />
       </div>
       <CollectionItemDetailContent
