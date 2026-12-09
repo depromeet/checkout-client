@@ -45,9 +45,7 @@ export function RecentShelf({ recent }: RecentShelfProps) {
         <h2 id={titleId} className="typo-heading-2-bold text-gray-900">
           최근 담아둔 정보
         </h2>
-        <span className="typo-label-2-regular text-gray-500">
-          최근 담은 순
-        </span>
+        <span className="typo-label-2-regular text-gray-500">최근 담은 순</span>
       </div>
       {/* ⚠️ C-56 예외: 진열대 아래 여백(36px) · 간판과 선반 사이(21px) */}
       <div className="flex flex-col rounded-12 bg-gray-0 px-12 pb-[36px]">
