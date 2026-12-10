@@ -125,14 +125,11 @@ describe('SaveInputGroup', () => {
     );
   });
 
-  it('하루 한도를 다 쓰면 안내를 보이고 두 칸을 끈다', () => {
+  it('하루 한도를 다 쓰면 안내 줄 없이 두 칸을 끈다', () => {
     render(<Harness used={20} />);
 
-    expect(
-      screen.getByText(
-        '하루에 20개까지 담아둘 수 있어요. 내일 다시 담아주세요.',
-      ),
-    ).toBeInTheDocument();
+    // 시안(2782:17243)에 없는 안내 줄을 두지 않는다(#226)
+    expect(screen.queryByText(/하루에 20개까지/)).not.toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: '링크' })).toBeDisabled();
     expect(screen.getByRole('textbox', { name: '메모' })).toBeDisabled();
   });
