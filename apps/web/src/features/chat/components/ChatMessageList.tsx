@@ -31,6 +31,8 @@ import {
 } from '@/features/chat/utils';
 import type { ChatMessage } from '@/lib/api/chat-message.schema';
 
+const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
+
 interface OlderMessages {
   hasMore: boolean;
   isFetching: boolean;
@@ -94,9 +96,15 @@ export function ChatMessageList({
   const { hasMore, isFetching, failed, onLoad } = older;
   const [isAtBottom, setIsAtBottom] = useState(true);
 
+  // ↓ 버튼만 맨 아래까지 부드럽게 내려간다(QA) — 새 답변 따라가기 · 앞 메시지 받은 뒤 자리 지키기는 바로 옮긴다.
+  // 동작 줄이기면 바로 옮긴다
   const scrollToBottom = () => {
     const scroll = scrollRef.current;
-    if (scroll) scroll.scrollTop = scroll.scrollHeight;
+    if (scroll === null) return;
+    scroll.scrollTo({
+      top: scroll.scrollHeight,
+      behavior: window.matchMedia(REDUCED_MOTION).matches ? 'auto' : 'smooth',
+    });
   };
 
   // 지난 보내지 못한 질문은 붙을 메시지가 있어야 그려진다 — 다른 기기에서 새 대화를 시작해 대화가 비면 맨 앞(afterId null)에 붙은 것만 남는다
