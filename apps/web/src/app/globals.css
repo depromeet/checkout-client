@@ -199,6 +199,18 @@ html[data-keyboard-open] dialog:modal {
   --animate-chat-folder: chat-drop-14 0.5s cubic-bezier(0.25, 1, 0.5, 1) both;
   --animate-chat-folder-thud: chat-thud 0.3s cubic-bezier(0.33, 1, 0.68, 1);
   --animate-chat-card: chat-card-drop 0.7s both;
+  /* 답변 로딩 문구 쉬머 — 시안 AI Response 인터랙션(3310:33861): 왼쪽 → 오른쪽, 1.8초, linear, 무한 반복 */
+  --animate-chat-shimmer: chat-shimmer 1.8s linear infinite;
+
+  /* 빛(그라데이션 가운데)이 글자 왼쪽 끝에서 오른쪽 끝으로 지나간다 — 배경 폭이 글자의 2배라 위치 100% → 0% */
+  @keyframes chat-shimmer {
+    from {
+      background-position: 100% 0;
+    }
+    to {
+      background-position: 0% 0;
+    }
+  }
 
   @keyframes chat-rise-10 {
     from {
