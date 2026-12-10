@@ -1,7 +1,8 @@
 // 잡으려는 실패: 키보드가 없는 화면(데스크톱 크롬의 휴대폰 흉내)에서 글 칸 포커스만으로 하단 탭이 숨는 것,
 // 키보드가 열렸는데 표시가 안 붙거나 닫힌 뒤에도 남는 것, 키보드 위 보이는 영역을 채팅이 따라가지 못하는 것,
 // 글 칸 포커스 중 두 손가락 확대를 키보드로 보는 것, 마우스 기기(데스크톱)에서 창 높이를 줄인 것을 키보드로 보는 것,
-// 앱 칸이 붙고 풀릴 때 보던 자리가 맨 위로 튀거나 입력칸이 보이는 영역 밖에 남는 것(#220)
+// 앱 칸이 붙고 풀릴 때 보던 자리가 맨 위로 튀거나 입력칸이 보이는 영역 밖에 남는 것(#220),
+// 키보드가 떠 있는데 버튼에 포커스가 가는 순간(Android Chrome) 표시를 떼 화면이 바뀌어 그 버튼이 눌리지 않는 것(#258)
 import { act, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -111,6 +112,23 @@ describe('KeyboardViewport', () => {
 
     act(() => viewport.resizeTo(FULL_HEIGHT));
 
+    expect(root).not.toHaveAttribute('data-keyboard-open');
+  });
+
+  it('열린 채 포커스가 버튼으로 옮겨가도 키보드가 내려가기 전까지는 열림 표시를 둔다', () => {
+    const field = renderWithField();
+    const button = document.createElement('button');
+    document.body.append(button);
+    act(() => {
+      field.focus();
+      viewport.resizeTo(FULL_HEIGHT - KEYBOARD_HEIGHT);
+    });
+
+    // Android Chrome 은 누른 버튼에 포커스를 준다 — 이 순간 표시를 떼면 화면이 바뀌어 click 이 다른 요소에 떨어진다
+    act(() => button.focus());
+    expect(root).toHaveAttribute('data-keyboard-open');
+
+    act(() => viewport.resizeTo(FULL_HEIGHT));
     expect(root).not.toHaveAttribute('data-keyboard-open');
   });
 

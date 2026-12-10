@@ -32,7 +32,9 @@ describe('isKeyboardOpen', () => {
     expect(
       isKeyboardOpen({
         textEntryFocused: true,
+        wasOpen: false,
         viewportHeight: FULL - 336,
+        previousHeight: FULL - 336,
         fullHeight: FULL,
       }),
     ).toBe(true);
@@ -42,7 +44,9 @@ describe('isKeyboardOpen', () => {
     expect(
       isKeyboardOpen({
         textEntryFocused: true,
+        wasOpen: false,
         viewportHeight: FULL,
+        previousHeight: FULL,
         fullHeight: FULL,
       }),
     ).toBe(false);
@@ -52,17 +56,57 @@ describe('isKeyboardOpen', () => {
     expect(
       isKeyboardOpen({
         textEntryFocused: true,
+        wasOpen: false,
         viewportHeight: FULL - (KEYBOARD_MIN_HEIGHT - 1),
+        previousHeight: FULL - (KEYBOARD_MIN_HEIGHT - 1),
         fullHeight: FULL,
       }),
     ).toBe(false);
   });
 
-  it('글 칸 포커스가 없으면 높이가 줄어도 닫힘', () => {
+  it('열린 뒤 포커스가 글 칸을 떠나도(버튼을 누름) 높이가 줄어 있는 동안은 열림', () => {
     expect(
       isKeyboardOpen({
         textEntryFocused: false,
+        wasOpen: true,
         viewportHeight: FULL - 336,
+        previousHeight: FULL - 336,
+        fullHeight: FULL,
+      }),
+    ).toBe(true);
+  });
+
+  it('열린 뒤 글 칸을 떠나 높이가 돌아오면 닫힘', () => {
+    expect(
+      isKeyboardOpen({
+        textEntryFocused: false,
+        wasOpen: true,
+        viewportHeight: FULL,
+        previousHeight: FULL - 336,
+        fullHeight: FULL,
+      }),
+    ).toBe(false);
+  });
+
+  it('글 칸을 떠난 뒤 높이가 조금이라도 커지면 닫힘 — 키보드 없던 높이가 실제보다 크게 남았어도(화면 돌림)', () => {
+    expect(
+      isKeyboardOpen({
+        textEntryFocused: false,
+        wasOpen: true,
+        viewportHeight: 390,
+        previousHeight: 220,
+        fullHeight: FULL,
+      }),
+    ).toBe(false);
+  });
+
+  it('열리기 전에 글 칸 포커스가 없으면 높이가 줄어도 닫힘', () => {
+    expect(
+      isKeyboardOpen({
+        textEntryFocused: false,
+        wasOpen: false,
+        viewportHeight: FULL - 336,
+        previousHeight: FULL - 336,
         fullHeight: FULL,
       }),
     ).toBe(false);
