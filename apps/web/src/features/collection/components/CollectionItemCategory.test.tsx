@@ -1,6 +1,6 @@
 // 잡으려는 실패: 카테고리 줄을 눌러도 고르기 시트가 열리지 않는 것, 고른 카테고리가 아닌 값을 보내거나 같은 값을 다시 보내는 것,
 // 미분류에서 아무것도 고르지 않고 [확인]이 눌리는 것, 실패를 알리지 않는 것,
-// 동의를 철회한 동안 시트가 열리거나 안내 창을 띄우지 않는 것, 모르고 보낸 고르기가 동의 403 으로 막혀도 안내 창을 띄우지 않는 것.
+// 동의를 철회한 동안 › 가 보이거나 줄이 눌리는 것(시안대로 숨김), 모르고 보낸 고르기가 동의 403 으로 막혀도 안내 창을 띄우지 않는 것.
 // 카테고리 목록은 캐시에 심고 고르기 뮤테이션 훅만 흉내 낸다 (C-35)
 import { QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
@@ -178,13 +178,13 @@ describe('CollectionItemCategory', () => {
     });
   });
 
-  it('동의를 철회한 동안은 시트를 열지 않고 안내 창을 띄운다', async () => {
+  it('동의를 철회한 동안은 › 없이 글자만 보이고 누를 수 없다(시안 3177:30605)', () => {
     renderCategory({}, true);
 
-    await userEvent.click(screen.getByRole('button', { name: /카테고리/ }));
-
-    expect(onConsentRequired).toHaveBeenCalledOnce();
-    expect(HTMLDialogElement.prototype.showModal).not.toHaveBeenCalled();
+    expect(
+      screen.queryByRole('button', { name: /카테고리/ }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText('디자인·아이디어')).toBeInTheDocument();
   });
 
   it('모르고 보낸 고르기가 동의 403 으로 막히면 실패 알림 대신 안내 창을 띄운다', async () => {
