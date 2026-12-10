@@ -150,8 +150,9 @@ export function ImportScreen() {
           }}
         />
       </QueryBoundary>
-      {/* 제목과 탭은 목록을 내려도 위에 남긴다. 목록 카드(`relative`)가 뒤에 그려져 덮지 않게 위로 올린다 */}
-      <div className="sticky top-0 z-10 bg-white">
+      {/* 제목과 탭은 목록을 내려도 위에 남긴다. 목록 카드(`relative`)가 뒤에 그려져 덮지 않게 위로 올린다.
+          키보드가 열린 동안은 붙이지 않는다 — 키보드 위 좁은 칸에서 아래 링크 담기 영역의 제목을 덮는다(#220) */}
+      <div className="sticky top-0 z-10 bg-white in-data-keyboard-open:static">
         <h1 className="px-20 py-16 typo-title-3-bold text-gray-900">
           정리 현황
         </h1>
@@ -189,8 +190,9 @@ export function ImportScreen() {
         </QueryBoundary>
       </div>
       {/* 하단 탭 바로 위에 붙인다 — 하단 탭 높이(줄 53 + 위 선 1 + 아래 안전 영역, `BottomNavigation`)만큼 띄운다.
+          키보드가 열린 동안은 하단 탭이 숨어 키보드 바로 위에 붙인다(#220).
           ⚠️ C-56 예외: 하단 탭 높이 토큰(`bottom-nav/height` 56)이 실제 그림과 달라 같은 값을 그대로 쓴다 — 하단 탭 높이를 바꾸면 여기도 바꾼다 */}
-      <div className="sticky bottom-[calc(54px+env(safe-area-inset-bottom))]">
+      <div className="sticky bottom-[calc(54px+env(safe-area-inset-bottom))] in-data-keyboard-open:bottom-0">
         {toast !== null && (
           <div
             ref={holdToast}

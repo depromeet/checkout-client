@@ -102,7 +102,12 @@ export function CollectionItemDetailContent({
           onConsentRequired={onConsentRequired}
         />
       </div>
-      <Cta safeArea data-bottom-bar className="sticky bottom-0 mt-auto">
+      {/* 키보드가 열린 동안(메모 쓰기)은 하단 탭처럼 숨긴다 — 키보드 위 좁은 칸을 [원문 보기]가 덮지 않게(#220) */}
+      <Cta
+        safeArea
+        data-bottom-bar
+        className="sticky bottom-0 mt-auto in-data-keyboard-open:hidden"
+      >
         <CollectionOriginalLink
           url={item.originalUrl}
           onOpen={onOpenOriginal}
