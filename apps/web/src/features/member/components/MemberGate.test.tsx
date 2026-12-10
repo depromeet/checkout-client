@@ -97,7 +97,7 @@ describe('MemberGate', () => {
     renderGate(null);
 
     expect(screen.getByText('안쪽 화면')).not.toBeVisible();
-    expect(screen.getByRole('status', { name: '불러오는 중' })).toBeVisible();
+    expect(screen.getByRole('status')).toHaveTextContent('불러오는 중');
     expect(redirect).not.toHaveBeenCalled();
   });
 

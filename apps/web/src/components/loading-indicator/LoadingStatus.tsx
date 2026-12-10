@@ -8,14 +8,12 @@ import { LoadingIndicator } from '@/components/loading-indicator/LoadingIndicato
  */
 export function LoadingStatus() {
   return (
-    // 낭독 문구는 화면 글자(sr-only)가 아니라 이름으로 단다 — 글자로 그리면 첫 화면이 한글 글꼴을 일찍 받아
-    // 느린 망에서 JS 와 대역을 나눠 써 상세가 늦게 떴다(#180, 미리보기 측정)
-    <div
-      role="status"
-      aria-label="불러오는 중"
-      className="flex flex-1 items-center justify-center"
-    >
+    <div role="status" className="flex flex-1 items-center justify-center">
       <LoadingIndicator size={24} />
+      {/* 낭독 문구는 상태 영역 안의 글자로 둔다 — 상태 영역은 안의 글을 읽어 알린다(이름만 달면 알리지 않는 낭독기가 있다).
+          ⚠️ C-56 예외: 이 글자만 시스템 글꼴로 그린다 — 기본 글꼴(Pretendard)로 그리면 첫 화면이 한글 글꼴(83KB)을 JS 보다 먼저 받아
+          느린 망에서 상세가 0.8초 늦게 떴다(#180, PR 미리보기 측정). 시스템 글꼴 토큰이 없어 값을 그대로 쓴다 */}
+      <span className="sr-only font-[system-ui]">불러오는 중</span>
     </div>
   );
 }
