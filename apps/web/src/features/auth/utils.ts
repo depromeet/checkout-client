@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 
 import {
   LOGIN_INTRO_SCENE,
+  type LoginIntroFit,
   type LoginIntroPart,
 } from '@/features/auth/login-intro';
 import { ApiError } from '@/lib/api/api-error';
@@ -98,30 +99,27 @@ export function toKakaoLoginPath(next: string): string {
 
 const percent = (value: number, total: number) => `${(value / total) * 100}%`;
 
-/** 진입 모션 장면 — 폭은 시안 393 까지 늘고, 높이는 그래픽 띠 비율(393:394)로 따라간다 */
+/** 진입 모션 장면 — 폭은 시안 393 까지 늘고, 높이는 Figma 그래픽 묶음 비율(393:309)로 따라간다 */
 export const LOGIN_INTRO_SCENE_STYLE: CSSProperties = {
   maxWidth: `${LOGIN_INTRO_SCENE.width}px`,
   aspectRatio: `${LOGIN_INTRO_SCENE.width} / ${LOGIN_INTRO_SCENE.height}`,
 };
 
-/** 그래픽을 0.9배로 줄이는 기준점 — 시안의 (197, 388) 을 장면 비율로 */
-export const LOGIN_INTRO_ORIGIN_STYLE: CSSProperties = {
-  transformOrigin: `${percent(LOGIN_INTRO_SCENE.originX, LOGIN_INTRO_SCENE.width)} ${percent(LOGIN_INTRO_SCENE.originY - LOGIN_INTRO_SCENE.top, LOGIN_INTRO_SCENE.height)}`,
-};
-
 /**
- * 시안 좌표(1x)를 장면 크기의 비율로 바꿔 부품 자리와 시작 시간을 준다.
+ * 모션 HTML 좌표(1x)를 맞춤(`fit`)으로 Figma 정지 화면 자리로 옮긴 뒤 장면 크기의 비율로 바꿔 부품 자리와 시작 시간을 준다.
  * 비율로 두면 장면이 393 보다 좁아져도 그래픽이 같은 모양으로 줄어든다.
  */
-export function toLoginIntroStyle({
-  box,
-  delay,
-}: LoginIntroPart): CSSProperties {
+export function toLoginIntroStyle(
+  { box, delay }: LoginIntroPart,
+  { scale, from, to }: LoginIntroFit,
+): CSSProperties {
+  const x = to.x + (box.x - from.x) * scale;
+  const y = to.y + (box.y - from.y) * scale;
   return {
-    left: percent(box.x, LOGIN_INTRO_SCENE.width),
-    top: percent(box.y - LOGIN_INTRO_SCENE.top, LOGIN_INTRO_SCENE.height),
-    width: percent(box.w, LOGIN_INTRO_SCENE.width),
-    height: percent(box.h, LOGIN_INTRO_SCENE.height),
+    left: percent(x, LOGIN_INTRO_SCENE.width),
+    top: percent(y - LOGIN_INTRO_SCENE.top, LOGIN_INTRO_SCENE.height),
+    width: percent(box.w * scale, LOGIN_INTRO_SCENE.width),
+    height: percent(box.h * scale, LOGIN_INTRO_SCENE.height),
     animationDelay: `${delay}s`,
   };
 }
