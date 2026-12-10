@@ -183,6 +183,10 @@
   height: --value(--dimension-*);
 }
 
+@utility min-h-dimension-* {
+  min-height: --value(--dimension-*);
+}
+
 @utility border-width-* {
   border-width: --value(--border-width-*);
 }

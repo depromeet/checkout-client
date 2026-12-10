@@ -5,8 +5,9 @@
  * State 는 props 가 아니라 브라우저 상태로: Pressed → `active:`(바탕 `gray/0`), Disabled → `disabled`(글자 · 꺾쇠 `gray/200`). 링크는 꺼지지 않는다.
  * 글자는 children(C-59). 시안 설명의 "앞 아이콘 · 보조 설명" 은 그려진 변형이 없어 `leading` · `description` 슬롯만 두고,
  * "값 텍스트 · 구분선" 은 아직 두지 않았다.
- * 쓰는 토큰: 좌우 `spacing/20` · 위아래 `spacing/12` · 사이 `spacing/12` · 글자 줄 사이 `spacing/2`,
- * 바탕 `white` · 글자 `gray/900` + `Body 1 Normal/Regular` · 꺾쇠 `gray/200`.
+ * 쓰는 토큰: 좌우 `spacing/20` · 위아래 `spacing/12` · 사이 `spacing/12` · 글자 줄 사이 `spacing/2` · 줄 높이 최소 `dimension/56`,
+ * 바탕 `white` · 글자 `gray/900` + `Body 1 Normal/Medium` · 꺾쇠 `gray/200`.
+ * 시안 변형은 모두 높이 56 이다 — 여백(12 + 글자 줄 24 + 12)만으로는 48 이라 최소 높이로 맞춘다(보조 설명이 있으면 그만큼 늘어난다).
  */
 import Link from 'next/link';
 import type { ComponentProps, ReactNode } from 'react';
@@ -45,7 +46,7 @@ export type ListCellProps =
   ListCellLinkProps | ListCellButtonProps | ListCellSwitchProps;
 
 const BASE_CLASS =
-  'group flex w-full items-center gap-12 bg-white px-20 py-12 text-left typo-body-1-normal-regular text-gray-900 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gray-900';
+  'group flex w-full items-center gap-12 bg-white min-h-dimension-56 px-20 py-12 text-left typo-body-1-normal-medium text-gray-900 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gray-900';
 
 interface ListCellContentProps extends ListCellSlots {
   children: ReactNode;
