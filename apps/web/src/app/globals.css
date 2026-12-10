@@ -59,13 +59,21 @@ html[data-keyboard-open] [data-app-shell] {
   top: var(--visual-viewport-top);
   height: var(--visual-viewport-height);
   min-height: 0;
-  /* 키보드가 열리면 보이는 영역이 화면보다 작아, 스크롤할 것 없는 곳(머리 · 입력칸 둘레)을 끌면 브라우저가 보이는 영역째 움직인다.
-     overflow: hidden 으로는 막히지 않아 그 끌기를 받지 않는다. 대화 목록 · 입력칸은 각자 스크롤 칸이라 그 안 스크롤은 그대로다(#219) */
-  touch-action: none;
 }
 html[data-keyboard-open]:not([data-fits-viewport]) [data-app-shell] {
   overflow-y: auto;
   overscroll-behavior: none;
+}
+/* 키보드가 열린 동안 손으로 끌어 움직이지 않는 화면 — 채팅과 가져오기(data-keyboard-locks-scroll).
+   보이는 영역이 화면보다 작아, 스크롤할 것 없는 곳을 끌면 브라우저가 보이는 영역째 움직이고(#219),
+   가져오기는 키보드 위 좁은 칸에서 뒤 목록이 끌려 어색했다. 입력칸을 보이게 맞추는 이동(KeyboardViewport)은 스크립트라 그대로 되고,
+   대화 목록 · 입력칸 · 메모 칸은 각자 스크롤 칸이라 그 안 스크롤도 그대로다. 상세는 위 내용을 끌어 봐야 해 넣지 않는다 */
+html[data-keyboard-open][data-fits-viewport] [data-app-shell],
+html[data-keyboard-open] [data-app-shell]:has([data-keyboard-locks-scroll]) {
+  touch-action: none;
+}
+html[data-keyboard-open] [data-app-shell]:has([data-keyboard-locks-scroll]) {
+  overflow-y: hidden;
 }
 html[data-keyboard-open] dialog:modal {
   top: var(--visual-viewport-top);

@@ -139,7 +139,8 @@ export function ImportScreen() {
   };
 
   return (
-    <div className="flex flex-1 flex-col">
+    // 키보드가 열린 동안 뒤 목록을 멈춘다(globals.css) — 보이는 칸이 좁아 목록이 끌려도 볼 것이 없고, 링크를 쓰는 중이다
+    <div data-keyboard-locks-scroll className="flex flex-1 flex-col">
       {/* 5초 상태 확인 — 그리는 것이 없어 로딩 자리도 비운다. 경계 안이라 브라우저에서만 돈다 */}
       <QueryBoundary fallback={null}>
         <ImportStatusWatcher
