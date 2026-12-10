@@ -185,7 +185,8 @@ export function ChatMessageList({
       <div
         ref={scrollRef}
         onScroll={handleScroll}
-        className="min-h-0 flex-1 overflow-y-auto"
+        // 목록 끝에서 더 끌어도 튕기거나 바깥이 같이 끌리지 않게 — 전역은 페이지 · 창에만 건다(globals.css, #185)
+        className="min-h-0 flex-1 overflow-y-auto overscroll-none"
       >
         <div ref={topRef} aria-hidden />
         {isEmpty ? (
