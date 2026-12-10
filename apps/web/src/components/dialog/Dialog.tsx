@@ -9,6 +9,7 @@
  *   버튼 색은 `actions` 에 넣는 `Button` 의 variant 로 고른다 —
  *   Default 는 Primary(Double 은 Secondary · Primary, Vertical 은 Primary · Text), Negative 는 Negative(+ Text)
  *   Negative 의 Single · Double 은 버튼을 늘리지 않고 글자 폭으로 둔다 — Left 는 오른쪽에 붙이고, Center 는 Single 만 가운데(Double 은 반반)
+ * 제목이 있는 창은 열 때 제목에 포커스를 둔다. Tab 으로 첫 조작 요소에 이동한다.
  * 시안 "타이틀/설명 on-off" 는 `title` · 본문(`children`, 시안 "설명")을 넣지 않으면 꺼진다. 제목이 없으면 창 이름을 `aria-label` 로 준다.
  * 본문은 창 설명(`aria-describedby`)으로 읽힌다. 시안 "콘텐츠 Slot on-off" 는 그려진 변형이 없어 자리 이름 슬롯 `content` 만 둔다 —
  * 글 칸과 버튼 칸 사이에 놓는다(C-59 — 본문은 `children`, 자리가 정해진 것만 슬롯).
@@ -89,6 +90,15 @@ function actionsClass(
   return VARIANT_CLASS[variant];
 }
 
+// React 의 autoFocus 는 제목에 적용되지 않는다. 네이티브 showModal() 이 읽을 속성을 단다.
+function setTitleAutofocus(heading: HTMLHeadingElement | null) {
+  if (!heading) return;
+  heading.autofocus = true;
+  return () => {
+    heading.autofocus = false;
+  };
+}
+
 export function Dialog({
   open,
   onOpenChange,
@@ -128,7 +138,12 @@ export function Dialog({
         {(hasTitle || hasDescription) && (
           <div className={cn('flex flex-col gap-8', ALIGN_CLASS[align])}>
             {hasTitle && (
-              <h2 id={titleId} className="typo-headline-1-bold text-gray-900">
+              <h2
+                id={titleId}
+                ref={setTitleAutofocus}
+                tabIndex={-1}
+                className="typo-headline-1-bold text-gray-900 outline-none"
+              >
                 {title}
               </h2>
             )}

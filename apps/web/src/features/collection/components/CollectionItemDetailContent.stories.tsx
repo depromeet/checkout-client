@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { fn, userEvent, within } from 'storybook/test';
+import { expect, fn, userEvent, within } from 'storybook/test';
 
 import { getCategoriesSchema } from '@/features/collection/api/get-categories.schema';
 import { collectionQueries } from '@/features/collection/collection-queries';
@@ -142,7 +142,10 @@ export const MoreMenu: Story = {
   },
 };
 
-/** 시안 "저장물 삭제 확인" — COMMON-02 확인 창 */
+/**
+ * 시안 "저장물 삭제 확인" — COMMON-02 확인 창.
+ * 잡으려는 실패: 열자마자 버튼에 테두리가 생기거나 키보드로 이동한 버튼에 포커스 표시가 없다.
+ */
 export const DeleteDialog: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -150,6 +153,36 @@ export const DeleteDialog: Story = {
     await userEvent.click(
       canvas.getByRole('menuitem', { name: '저장물 삭제' }),
     );
+
+    const dialog = await canvas.findByRole('dialog', {
+      name: '이 정보를 삭제할까요?',
+    });
+    const cancel = within(dialog).getByRole('button', { name: '취소' });
+    const remove = within(dialog).getByRole('button', { name: '삭제' });
+
+    await expect(within(dialog).getByRole('heading')).toHaveFocus();
+    for (const button of [cancel, remove]) {
+      await expect(getComputedStyle(button).outlineStyle).toBe('none');
+    }
+
+    await userEvent.tab();
+    await expect(cancel).toHaveFocus();
+    await expect(getComputedStyle(cancel).outlineStyle).not.toBe('none');
+
+    await userEvent.tab();
+    await expect(remove).toHaveFocus();
+    await expect(getComputedStyle(remove).outlineStyle).not.toBe('none');
+
+    await userEvent.tab({ shift: true });
+    await expect(cancel).toHaveFocus();
+    await userEvent.click(cancel);
+    await expect(dialog).not.toHaveAttribute('open');
+
+    await userEvent.click(canvas.getByRole('button', { name: '더보기' }));
+    await userEvent.click(
+      canvas.getByRole('menuitem', { name: '저장물 삭제' }),
+    );
+    await expect(within(dialog).getByRole('heading')).toHaveFocus();
   },
 };
 

@@ -194,7 +194,7 @@ function DialogExample() {
 
 /**
  * 실제 브라우저에서 본다 — jsdom 은 showModal 을 흉내로만 한다:
- * 열면 진짜 모달(`:modal`, 바깥 못 누름)로 뜨고 포커스가 안으로, 취소로 닫으면 포커스가 연 버튼으로 돌아온다.
+ * 열면 진짜 모달(`:modal`, 바깥 못 누름)로 뜨고 제목이 먼저 포커스된다. 취소로 닫으면 포커스가 연 버튼으로 돌아온다.
  * Esc 는 여기서 못 본다 — 스크립트가 만든 키 입력에는 브라우저가 cancel 을 보내지 않는다. Esc → onOpenChange 는 Dialog.test 가 본다.
  */
 export const OpenAndClose: Story = {
@@ -208,9 +208,15 @@ export const OpenAndClose: Story = {
       name: BASE.title,
     });
     await expect(dialog.matches(':modal')).toBe(true);
-    await expect(dialog.contains(document.activeElement)).toBe(true);
+    await expect(within(dialog).getByRole('heading')).toHaveFocus();
+    const cancel = within(dialog).getByRole('button', { name: '취소' });
+    await expect(getComputedStyle(cancel).outlineStyle).toBe('none');
 
-    await userEvent.click(within(dialog).getByRole('button', { name: '취소' }));
+    await userEvent.tab();
+    await expect(cancel).toHaveFocus();
+    await expect(getComputedStyle(cancel).outlineStyle).not.toBe('none');
+
+    await userEvent.click(cancel);
     await waitFor(() => expect(dialog).not.toHaveAttribute('open'));
     await expect(opener).toHaveFocus();
   },
