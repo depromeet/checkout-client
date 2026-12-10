@@ -10,7 +10,7 @@ import { useRouter } from 'next/navigation';
 
 import { IconButton } from '@/components/icon-button/IconButton';
 import { CaretLeftIcon } from '@/components/icons/CaretLeftIcon';
-import { leaveItemDetail } from '@/features/collection/utils';
+import { goBackOrReplace } from '@/lib/history';
 
 interface CollectionItemDetailHeaderProps {
   backHref: string;
@@ -28,7 +28,7 @@ export function CollectionItemDetailHeader({
         size="medium"
         icon={CaretLeftIcon}
         aria-label="뒤로 가기"
-        onClick={() => leaveItemDetail(router, backHref)}
+        onClick={() => goBackOrReplace(router, backHref)}
       />
     </header>
   );
