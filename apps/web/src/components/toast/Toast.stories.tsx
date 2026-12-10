@@ -87,3 +87,14 @@ export const SnackbarPositive: Story = {
 export const SnackbarNegative: Story = {
   args: { ...BASE_ARGS, ...SNACKBAR_ARGS, status: 'negative' },
 };
+
+/** 화면 시안 메모 삭제(4005:22089) — Type=Snackbar, Status=Default 에서 아이콘 칸을 끔 */
+export const SnackbarWithoutIcon: Story = {
+  args: {
+    ...BASE_ARGS,
+    ...SNACKBAR_ARGS,
+    status: 'default',
+    icon: null,
+    children: '메모를 삭제했어요.',
+  },
+};
