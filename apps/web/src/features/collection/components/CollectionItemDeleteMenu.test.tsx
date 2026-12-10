@@ -1,5 +1,5 @@
 // 잡으려는 실패: ⋯ 메뉴의 [저장물 삭제]가 확인 창을 열지 않는 것, [취소]가 지우는 것,
-// 지웠는데 앞 화면으로 돌아가지 않거나 창이 쌓은 기록 칸을 남긴 채 돌아가는 것, 보내는 중 · 옮기는 사이 버튼이 다시 눌리는 것,
+// 지웠는데 앞 화면으로 돌아가지 않거나 창이 쌓은 기록 칸을 남긴 채 돌아가는 것, 앞 기록이 있는데 목록을 바꿔 끼워 기록에 두 번 남기는 것, 보내는 중 · 옮기는 사이 버튼이 다시 눌리는 것,
 // 삭제가 실패했는데 창이 남아 토스트를 가리는 것
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -7,10 +7,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CollectionItemDeleteMenu } from '@/features/collection/components/CollectionItemDeleteMenu';
 
+const back = vi.fn();
 const replace = vi.fn();
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ replace }),
+  useRouter: () => ({ back, replace }),
 }));
+
+/** 이 탭에 같은 사이트의 앞 기록이 있는지 — 브라우저 Navigation API 흉내 */
+function stubCanGoBack(canGoBack: boolean) {
+  Object.defineProperty(window, 'navigation', {
+    value: { canGoBack },
+    configurable: true,
+  });
+}
 
 interface DeleteState {
   isPending: boolean;
@@ -61,7 +70,9 @@ afterEach(() => {
     error: null,
   });
   deleteItem.mockReset();
+  back.mockReset();
   replace.mockReset();
+  Reflect.deleteProperty(window, 'navigation');
 });
 
 describe('CollectionItemDeleteMenu', () => {
@@ -87,7 +98,8 @@ describe('CollectionItemDeleteMenu', () => {
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });
 
-  it('[삭제]는 지우고, 끝나면 상세에 들어오기 전 화면으로 돌아간다', async () => {
+  it('[삭제]는 지우고, 끝나면 뒤로 가서 상세에 들어오기 전 화면으로 돌아간다 — 목록을 바꿔 끼워 기록에 두 번 남기지 않게', async () => {
+    stubCanGoBack(true);
     deleteItem.mockImplementation((_, { onSuccess }) => onSuccess());
     const user = userEvent.setup();
     renderMenu();
@@ -97,10 +109,24 @@ describe('CollectionItemDeleteMenu', () => {
 
     expect(deleteItem).toHaveBeenCalledOnce();
     // 창이 쌓은 기록 칸이 걷힌 뒤(비동기 뒤로 가기) 돌아간다
-    await vi.waitFor(() => expect(replace).toHaveBeenCalledWith(BACK_HREF));
+    await vi.waitFor(() => expect(back).toHaveBeenCalledOnce());
+    expect(replace).not.toHaveBeenCalled();
     expect(window.history.state).not.toEqual(
       expect.objectContaining({ modalDialog: true }),
     );
+  });
+
+  it('앞 기록이 없으면(주소로 바로 들어옴) 지운 뒤 진입 화면으로 바꿔 끼운다', async () => {
+    stubCanGoBack(false);
+    deleteItem.mockImplementation((_, { onSuccess }) => onSuccess());
+    const user = userEvent.setup();
+    renderMenu();
+
+    const dialog = await openDialog(user);
+    await user.click(within(dialog).getByRole('button', { name: '삭제' }));
+
+    await vi.waitFor(() => expect(replace).toHaveBeenCalledWith(BACK_HREF));
+    expect(back).not.toHaveBeenCalled();
   });
 
   it('[취소]는 지우지 않고 창을 닫는다', async () => {
@@ -144,6 +170,7 @@ describe('CollectionItemDeleteMenu', () => {
     expect(
       screen.queryByRole('dialog', { name: '이 정보를 삭제할까요?' }),
     ).not.toBeInTheDocument();
+    expect(back).not.toHaveBeenCalled();
     expect(replace).not.toHaveBeenCalled();
   });
 });
