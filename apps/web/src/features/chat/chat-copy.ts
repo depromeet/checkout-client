@@ -35,6 +35,9 @@ export const CHAT_COPY = {
   consentWithdrawnNotice:
     '외부 AI 전송 동의를 철회해서 지금은 질문할 수 없어요. 나눈 대화는 그대로 볼 수 있어요.',
   consentWithdrawnPlaceholder: '동의하면 물어볼 수 있어요',
+  /** 대화가 있는데 저장물이 0개 — 입력창 위 안내 (디자인 답변 12/10, 동의 철회 안내와 같은 상자) */
+  noSavedItemsNotice:
+    '담아둔 정보가 없어서 지금은 질문할 수 없어요. 정보를 담으면 다시 물어볼 수 있어요.',
   // ⚠️ 시안에 없는 문구 — 화면 낭독기 이름(보이지 않음)과, 실패 안내가 시안에 없는 곳(대화 불러오기 · 새 대화 · 결과 모름)에 쓴 앞 문구 일부
   moreLabel: '더보기',
   scrollToLatest: '최신 메시지',

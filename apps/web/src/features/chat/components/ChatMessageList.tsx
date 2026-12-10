@@ -6,6 +6,8 @@
  * 위로 올려 읽는 중에는 입력창 위 가운데에 ↓ 버튼(`ChatFab` + `arrow-down`)을 띄운다 — 시안 "이전 대화 있음(위로 올림)"(3275:125395)대로 새 답변이 없어도 보인다(12/10 결정).
  * 답변이 도착해도 끌어내리지 않는다. 누르면 맨 아래로 가고, 맨 아래에 닿으면 버튼이 사라진다.
  * 시안 `Content`(2798:19739): 위 72(⋯ 버튼이 떠 있는 띠 자리) · 좌우 20 · 아래 16 · 말 사이 24.
+ * 입력 묶음(`footer`)은 스크롤 칸 아래에 붙어 떠 있고, 대화가 그 뒤로 흐리게 비쳐 지나간다(시안 3275:125395).
+ * 스크롤 칸 안에 두어 맨 아래로 내리면 마지막 말이 입력 묶음 위에서 끝난다.
  */
 import {
   Fragment,
@@ -60,6 +62,8 @@ interface ChatMessageListProps {
   onResend: (question: string) => void;
   /** 대화가 비었을 때 그릴 것 */
   empty: ReactNode;
+  /** 스크롤 칸 아래에 떠 있는 입력 묶음 — 대화가 그 뒤로 지나간다 */
+  footer: ReactNode;
 }
 
 export function ChatMessageList({
@@ -71,6 +75,7 @@ export function ChatMessageList({
   onRetry,
   onResend,
   empty,
+  footer,
 }: ChatMessageListProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const topRef = useRef<HTMLDivElement>(null);
@@ -182,13 +187,14 @@ export function ChatMessageList({
         ref={scrollRef}
         onScroll={handleScroll}
         // 목록 끝에서 더 끌어도 튕기거나 바깥이 같이 끌리지 않게 — 전역은 페이지 · 창에만 건다(globals.css, #185)
-        className="min-h-0 flex-1 overflow-y-auto overscroll-none"
+        // 안쪽을 칸 높이 이상으로 세워, 대화가 짧아도 입력 묶음이 맨 아래에 붙는다
+        className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-none"
       >
         <div ref={topRef} aria-hidden />
         {isEmpty ? (
-          empty
+          <div className="flex-1">{empty}</div>
         ) : (
-          <ol className="flex flex-col gap-24 px-20 pt-72 pb-16">
+          <ol className="flex flex-1 flex-col gap-24 px-20 pt-72 pb-16">
             {renderPastUnsent(null)}
             {messages.map((message) => (
               <Fragment key={message.id}>
@@ -222,16 +228,19 @@ export function ChatMessageList({
             )}
           </ol>
         )}
+        <div className="sticky bottom-0 z-10">
+          {/* 시안은 입력창 위 12 가운데 — 입력 묶음 위 끝에서 4 아래(입력창 칸의 위 안쪽 16 - 12)에 띄운다 */}
+          {!isAtBottom && !isEmpty && (
+            <ChatFab
+              icon={ArrowDownIcon}
+              aria-label={CHAT_COPY.scrollToLatest}
+              onClick={scrollToBottom}
+              className="absolute bottom-full left-1/2 -translate-x-1/2 translate-y-4"
+            />
+          )}
+          {footer}
+        </div>
       </div>
-      {/* 시안은 입력창 위 12 가운데 — 대화 칸 아래 끝에서 4 아래(입력창 칸의 위 안쪽 16 - 12)에 띄운다 */}
-      {!isAtBottom && !isEmpty && (
-        <ChatFab
-          icon={ArrowDownIcon}
-          aria-label={CHAT_COPY.scrollToLatest}
-          onClick={scrollToBottom}
-          className="absolute -bottom-4 left-1/2 z-10 -translate-x-1/2"
-        />
-      )}
     </div>
   );
 }

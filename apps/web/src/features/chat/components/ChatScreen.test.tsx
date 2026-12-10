@@ -283,6 +283,67 @@ describe('첫 진입 (CHAT-05)', () => {
       screen.getByRole('button', { name: '링크 담기' }),
     ).toBeInTheDocument();
   });
+
+  it('대화가 비었으면 입력창 위 저장물 0개 안내는 없다 — 첫 진입 화면이 알린다', () => {
+    renderScreen({ latest: { hasSavedItems: false } });
+    expect(
+      screen.queryByText(CHAT_COPY.noSavedItemsNotice),
+    ).not.toBeInTheDocument();
+  });
+});
+
+describe('대화가 있는데 저장물이 0개 (디자인 답변 12/10)', () => {
+  const conversation = [question, buildMessage()];
+
+  it('이전 대화는 보이고, 입력창 위에 질문할 수 없는 이유와 [첫 링크 담기]가 있으며 보내기만 막는다', async () => {
+    const { user } = renderScreen({
+      messages: conversation,
+      latest: { hasSavedItems: false },
+    });
+    expect(screen.getByText('찾았어요.')).toBeInTheDocument();
+    expect(screen.getByText(CHAT_COPY.noSavedItemsNotice)).toBeInTheDocument();
+
+    await user.type(input(), '회의록 템플릿');
+    expect(sendButton()).toBeDisabled();
+  });
+
+  it('[첫 링크 담기]를 누르면 채팅 위에 담기 시트가 뜬다', async () => {
+    const { user } = renderScreen({
+      messages: conversation,
+      latest: { hasSavedItems: false },
+    });
+
+    await user.click(
+      screen.getByRole('button', { name: CHAT_COPY.addFirstLink }),
+    );
+
+    expect(
+      screen.getByRole('dialog', {
+        name: new RegExp(CHAT_COPY.firstLinkSheetTitle),
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it('동의를 철회했으면 철회 안내만 보인다', () => {
+    renderScreen({
+      messages: conversation,
+      latest: { hasSavedItems: false },
+      me: { aiTransferAgreed: false },
+    });
+    expect(
+      screen.getByText(CHAT_COPY.consentWithdrawnNotice),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(CHAT_COPY.noSavedItemsNotice),
+    ).not.toBeInTheDocument();
+  });
+
+  it('저장물이 있으면 안내가 없다', () => {
+    renderScreen({ messages: conversation });
+    expect(
+      screen.queryByText(CHAT_COPY.noSavedItemsNotice),
+    ).not.toBeInTheDocument();
+  });
 });
 
 describe('답변 (CHAT-02 · CHAT-06)', () => {
