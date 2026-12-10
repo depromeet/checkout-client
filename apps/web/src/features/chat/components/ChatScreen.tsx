@@ -6,6 +6,7 @@
  * 결과를 아는 실패는 대화 안에 그리고(실패 답변 · 보내지 못한 질문), 그 밖의 실패는 입력창 위 토스트로 알린다 (C-25).
  * 외부 AI 전송 동의를 철회했으면(내 정보 A-5) 이전 대화만 보이고 입력창은 꺼지며, 입력창 위 안내의 [다시 동의하기]는 이 화면에서 다시 동의 창을 띄운다.
  * 막은 버튼([다시 시도하기])은 숨기지 않고 누르면 안내 창을 띄운다 (PRD COMMON-03, 서버 채팅 스펙 6절 "동의를 철회한 동안").
+ * 대화가 있는데 저장물이 0개면 입력창 위에 질문할 수 없는 이유와 [첫 링크 담기]를 둔다 (디자인 답변 12/10).
  * 토스트 · 입력 묶음은 대화 목록 아래에 떠 있어 대화가 그 뒤로 지나간다 (시안 3275:125395).
  */
 import { useEffect, useState } from 'react';
@@ -33,6 +34,7 @@ import {
   ChatMessageList,
   type PastUnsentQuestion,
 } from '@/features/chat/components/ChatMessageList';
+import { ChatNoSavedItemsNotice } from '@/features/chat/components/ChatNoSavedItemsNotice';
 import { ChatWelcome } from '@/features/chat/components/ChatWelcome';
 import {
   canSendQuestion,
@@ -257,6 +259,24 @@ export function ChatScreen() {
     });
   };
 
+  // 입력창 위 안내 — 동의 철회가 먼저다(입력까지 막힘). 대화가 비었으면 저장물 0개 안내는 첫 진입 화면이 맡는다 (CHAT-05)
+  const composerNotice = () => {
+    if (isConsentWithdrawn)
+      return (
+        <ConsentWithdrawnNotice onReagree={() => setConsentDialog('reagree')}>
+          {CHAT_COPY.consentWithdrawnNotice}
+        </ConsentWithdrawnNotice>
+      );
+    if (!latest.hasSavedItems && messages.length > 0)
+      return (
+        <ChatNoSavedItemsNotice
+          onFirstLinkSaved={() => setIsFirstLinkSaved(true)}
+          onConsentRequired={() => setConsentDialog('required')}
+        />
+      );
+    return null;
+  };
+
   return (
     <div className="relative flex min-h-0 flex-[1_1_0px] flex-col bg-white">
       {/* 시안 72 띠(3015:29594): 흰 80% → 투명 그라데이션 위에 ⋯ 버튼이 떠 있다(위아래 12 · 좌우 20). 대화가 그 밑으로 지나가 띠는 누르기를 막지 않는다 */}
@@ -312,15 +332,7 @@ export function ChatScreen() {
                   ? CHAT_COPY.consentWithdrawnPlaceholder
                   : CHAT_COPY.placeholder
               }
-              notice={
-                isConsentWithdrawn && (
-                  <ConsentWithdrawnNotice
-                    onReagree={() => setConsentDialog('reagree')}
-                  >
-                    {CHAT_COPY.consentWithdrawnNotice}
-                  </ConsentWithdrawnNotice>
-                )
-              }
+              notice={composerNotice()}
               onSend={handleSend}
             />
           </>
