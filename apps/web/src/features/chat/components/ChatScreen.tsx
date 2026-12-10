@@ -52,6 +52,7 @@ import {
   isAiConsentWithdrawn,
   isConsentRequiredError,
 } from '@/features/member/utils';
+import { useFitsViewport } from '@/features/navigation/useFitsViewport';
 import { useCloseOnHide } from '@/lib/useCloseOnHide';
 
 type ConsentDialog = 'required' | 'reagree' | null;
@@ -70,6 +71,8 @@ export function ChatScreen() {
   const pollingId = generating === null ? null : generating.id;
   useQuery(chatQueries.message(pollingId));
   useApplyPolledAnswer(pollingId);
+  // 안에서 스크롤하는 화면 — 키보드가 열리면 앱 칸이 키보드 위 보이는 영역에 붙는다(#179)
+  useFitsViewport();
   const sendQuestion = useSendQuestion();
   const retryAnswer = useRetryAnswer();
   const startNewChat = useStartNewChat();

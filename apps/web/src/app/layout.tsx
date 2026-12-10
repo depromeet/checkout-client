@@ -9,6 +9,7 @@ import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 import { Providers } from '@/app/providers';
 import { CollectionDeleteToast } from '@/features/collection/components/CollectionDeleteToast';
 import { CurrentTabBottomNav } from '@/features/navigation/components/CurrentTabBottomNav';
+import { KeyboardViewport } from '@/features/navigation/components/KeyboardViewport';
 import { getGtmId } from '@/lib/env';
 import '@/app/globals.css';
 
@@ -31,6 +32,7 @@ export const viewport: Viewport = {
 // ⚠️ 임시 — 칸 최대 폭(max-w-md = 448)과 양옆 색(gray-100)은 시안에 없는 값이라 디자인에 물어 바꾼다.
 // 하단 탭은 여기 두어 탭을 옮겨도 다시 그려지지 않고, 탭 첫 화면에서만 보인다(`CurrentTabBottomNav`).
 // 지금 주소를 읽으므로 Suspense 로 감싼다 — 아래에 동적 주소(/collection/[id] 등)가 생겨도 미리 그리기가 멈추지 않게.
+// 휴대폰 키보드가 열리면 하단 탭을 숨기고 채팅을 키보드 위에 붙인다(`KeyboardViewport` · globals.css 의 `data-app-shell`).
 // GTM 은 운영 배포에서만 싣는다(`getGtmId`). GA4 는 코드가 아니라 GTM 안에서 연결한다(결정 기록 0014).
 export default function RootLayout({ children }: LayoutProps<'/'>) {
   const gtmId = getGtmId();
@@ -40,7 +42,10 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
       <body className="font-sans antialiased">
         <Providers>
           <div className="min-h-dvh bg-gray-100">
-            <div className="mx-auto flex min-h-dvh max-w-md flex-col bg-white">
+            <div
+              data-app-shell
+              className="mx-auto flex min-h-dvh max-w-md flex-col bg-white"
+            >
               {children}
               <Suspense>
                 <CurrentTabBottomNav />
@@ -49,6 +54,7 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
               <CollectionDeleteToast />
             </div>
           </div>
+          <KeyboardViewport />
         </Providers>
       </body>
       {gtmId !== null && <GoogleTagManager gtmId={gtmId} />}
