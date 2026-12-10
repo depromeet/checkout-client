@@ -48,11 +48,14 @@ interface DialogBaseProps {
 interface DialogWithTitleProps extends DialogBaseProps {
   /** 제목 — 창 이름이 된다 */
   title: ReactNode;
+  /** 열 때 제목을 먼저 읽고 다음 Tab 으로 첫 버튼에 들어간다. */
+  initialFocus?: 'title';
   'aria-label'?: undefined;
 }
 
 interface DialogWithoutTitleProps extends DialogBaseProps {
   title?: undefined;
+  initialFocus?: undefined;
   /** 제목이 없을 때 화면 낭독기가 읽을 창 이름 */
   'aria-label': string;
 }
@@ -89,6 +92,15 @@ function actionsClass(
   return VARIANT_CLASS[variant];
 }
 
+// React 의 autoFocus 는 제목에 적용되지 않는다. 네이티브 showModal() 이 읽을 속성을 단다.
+function setTitleAutofocus(heading: HTMLHeadingElement | null) {
+  if (!heading) return;
+  heading.autofocus = true;
+  return () => {
+    heading.autofocus = false;
+  };
+}
+
 export function Dialog({
   open,
   onOpenChange,
@@ -96,6 +108,7 @@ export function Dialog({
   variant = 'single',
   align = 'left',
   title,
+  initialFocus,
   'aria-label': ariaLabel,
   children,
   content,
@@ -107,6 +120,7 @@ export function Dialog({
   const descriptionId = useId();
   const hasTitle = title !== undefined;
   const hasDescription = children !== undefined;
+  const focusTitle = initialFocus === 'title';
 
   return (
     <dialog
@@ -128,7 +142,15 @@ export function Dialog({
         {(hasTitle || hasDescription) && (
           <div className={cn('flex flex-col gap-8', ALIGN_CLASS[align])}>
             {hasTitle && (
-              <h2 id={titleId} className="typo-headline-1-bold text-gray-900">
+              <h2
+                id={titleId}
+                ref={focusTitle ? setTitleAutofocus : undefined}
+                tabIndex={focusTitle ? -1 : undefined}
+                className={cn(
+                  'typo-headline-1-bold text-gray-900',
+                  focusTitle && 'outline-none',
+                )}
+              >
                 {title}
               </h2>
             )}

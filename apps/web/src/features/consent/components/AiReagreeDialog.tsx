@@ -29,6 +29,7 @@ export function AiReagreeDialog({ open, onOpenChange }: AiReagreeDialogProps) {
     <Dialog
       open={open}
       onOpenChange={handleOpenChange}
+      initialFocus="title"
       tone="negative"
       variant="double"
       title={AI_REAGREE_COPY.title}

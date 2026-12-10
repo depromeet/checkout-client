@@ -144,7 +144,7 @@ export const MoreMenu: Story = {
 
 /**
  * 시안 "저장물 삭제 확인" — COMMON-02 확인 창.
- * 잡으려는 실패: 모달 안에서 포커스된 취소·삭제 버튼에 시안에 없는 테두리나 밑줄이 생긴다.
+ * 잡으려는 실패: 열자마자 버튼에 테두리가 생기거나 키보드로 이동한 버튼에 포커스 표시가 없다.
  */
 export const DeleteDialog: Story = {
   play: async ({ canvasElement }) => {
@@ -160,14 +160,29 @@ export const DeleteDialog: Story = {
     const cancel = within(dialog).getByRole('button', { name: '취소' });
     const remove = within(dialog).getByRole('button', { name: '삭제' });
 
-    await expect(cancel).toHaveFocus();
+    await expect(within(dialog).getByRole('heading')).toHaveFocus();
     for (const button of [cancel, remove]) {
-      button.focus();
       await expect(getComputedStyle(button).outlineStyle).toBe('none');
-      await expect(getComputedStyle(button).borderWidth).toBe('0px');
-      await expect(getComputedStyle(button).textDecorationLine).toBe('none');
     }
-    cancel.focus();
+
+    await userEvent.tab();
+    await expect(cancel).toHaveFocus();
+    await expect(getComputedStyle(cancel).outlineStyle).not.toBe('none');
+
+    await userEvent.tab();
+    await expect(remove).toHaveFocus();
+    await expect(getComputedStyle(remove).outlineStyle).not.toBe('none');
+
+    await userEvent.tab({ shift: true });
+    await expect(cancel).toHaveFocus();
+    await userEvent.click(cancel);
+    await expect(dialog).not.toHaveAttribute('open');
+
+    await userEvent.click(canvas.getByRole('button', { name: '더보기' }));
+    await userEvent.click(
+      canvas.getByRole('menuitem', { name: '저장물 삭제' }),
+    );
+    await expect(within(dialog).getByRole('heading')).toHaveFocus();
   },
 };
 

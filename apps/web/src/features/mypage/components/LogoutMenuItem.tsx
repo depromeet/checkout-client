@@ -41,6 +41,7 @@ export function LogoutMenuItem() {
       <Dialog
         open={isOpen}
         onOpenChange={handleOpenChange}
+        initialFocus="title"
         tone="negative"
         variant="double"
         title="로그아웃할까요?"

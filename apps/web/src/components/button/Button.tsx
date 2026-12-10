@@ -23,7 +23,8 @@ export interface ButtonProps extends ComponentProps<'button'> {
   size?: ButtonSize;
 }
 
-const BASE_CLASS = 'inline-flex shrink-0 items-center justify-center';
+const BASE_CLASS =
+  'inline-flex shrink-0 items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900';
 
 // 꺼진 버튼에는 눌림 색이 들지 않게 `enabled:active:` 로 건다
 const VARIANT_CLASS: Record<ButtonVariant, string> = {
@@ -60,10 +61,6 @@ export function Button({
         BASE_CLASS,
         VARIANT_CLASS[variant],
         SIZE_CLASS[size],
-        // ⚠️ C-43 예외: RN WebView 시안에 맞춰 텍스트형 버튼은 포커스 장식 없이 표시한다(#193).
-        variant === 'text' || variant === 'negative'
-          ? 'outline-none'
-          : 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900',
         className,
       )}
       {...props}

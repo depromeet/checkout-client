@@ -25,6 +25,7 @@ export function ConsentRequiredDialog({
     <Dialog
       open={open}
       onOpenChange={onOpenChange}
+      initialFocus="title"
       tone="negative"
       variant="double"
       title={CONSENT_REQUIRED_COPY.title}

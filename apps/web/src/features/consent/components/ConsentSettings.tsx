@@ -107,6 +107,7 @@ export function ConsentSettings() {
       <Dialog
         open={isDialogOpen}
         onOpenChange={handleDialogOpenChange}
+        initialFocus="title"
         tone="negative"
         variant="double"
         title={action.dialogTitle}
