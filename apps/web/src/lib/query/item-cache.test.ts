@@ -54,6 +54,7 @@ it('삭제한 저장물은 목록에서 빼고, 열린 상세는 다시 받지 �
         requestedAt: savedAt,
         memoNeeded: false,
         reclassifying: false,
+        inCollection: false,
       },
     ],
     counts: { all: 1, unclassified: 1 },

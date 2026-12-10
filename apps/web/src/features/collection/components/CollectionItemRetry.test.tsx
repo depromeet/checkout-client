@@ -75,6 +75,7 @@ const retryResult = retryItemSchema.parse({
     savedAt: '2026-12-12T03:00:00Z',
     memoNeeded: false,
     reclassifying: false,
+    inCollection: false,
   },
   retryLimit: { used: 2, limit: 5, resetAt: RESET_AT },
 });

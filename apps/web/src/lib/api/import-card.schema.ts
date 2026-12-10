@@ -31,6 +31,12 @@ export const importCardSchema = z.object({
   memoNeeded: z.boolean(),
   /** 참이면 재분류 중 — chip 은 PROCESSING 이고 "카테고리 분류 중"이 메모 안내보다 먼저다 */
   reclassifying: z.boolean(),
+  /**
+   * 참이면 컬렉션에 들어가 있다 — 정리가 끝난 미분류도 참이다(재분류 중이라 chip 이 PROCESSING 이어도 같다).
+   * 이미 저장한 링크 팝업의 [보러가기]가 이것으로 상세와 가져오기 목록을 가른다(스펙 I-1).
+   * 스펙이 "참이면 … 이다"로 늘 참 · 거짓 둘 중 하나로 정의하고 서버 DTO 도 `Boolean`(null 아님)이라 nullable 로 두지 않는다
+   */
+  inCollection: z.boolean(),
 });
 
 /** 하루 한도. 저장 20, 다시 정리 5, 재분류 5 */

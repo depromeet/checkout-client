@@ -25,6 +25,7 @@ const card = importCardSchema.parse({
   retryable: false,
   memoNeeded: false,
   reclassifying: false,
+  inCollection: false,
   requestedAt: REQUESTED_AT,
   savedAt: REQUESTED_AT,
 });
