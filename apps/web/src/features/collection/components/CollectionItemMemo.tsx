@@ -28,7 +28,7 @@ import { useRefetchMeOnConsentBlock } from '@/features/member/member-queries';
 import { isConsentRequiredError } from '@/features/member/utils';
 import type { ItemDetail } from '@/lib/api/get-item.schema';
 
-const MEMO_PLACEHOLDER = '내용을 입력해주세요';
+const MEMO_PLACEHOLDER = '내용을 입력해주세요.';
 const MEMO_LIMIT_ERROR = `메모는 ${MEMO_MAX_LENGTH}자까지 입력할 수 있어요.`;
 const MEMO_DELETED = '메모를 삭제했어요.';
 const MEMO_SAVE_FAILED = '메모를 저장하지 못했어요.';

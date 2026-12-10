@@ -276,8 +276,9 @@ export const ORIGINAL_UNAVAILABLE_NOTICE = {
  * 하루 한도 초과는 실패한 날(`WAIT_NEXT_DAY`)에만 "내일 다시 시도할 수 있어요." 를 붙인다 — `failedNotice`
  */
 const FAILED_NOTICE: Record<FailReason, DetailNotice> = {
+  // 상세 시안(2942:22063)은 가져오기 카드(`features/import` TEMPORARY)와 문구가 다르다
   TEMPORARY: {
-    title: '일시적인 오류로 정리하지 못했어요.',
+    title: '일시적인 오류로 정보를 가져오지 못했어요.',
     description: KEPT_LINK_AND_MEMO,
   },
   ACCESS_DENIED: ORIGINAL_UNAVAILABLE_NOTICE,
@@ -304,7 +305,7 @@ function failedNotice(item: ItemDetail): DetailNotice {
  * 상세의 정리 상태 칸 (PRD 4-1 화면 상태, spec S-3). 보여 줄 것이 없으면(정리 완료) null.
  * - 정리 실패: 원인 문구, 카테고리가 있으면 원인 대신 원문 정보 안내 (`failedNotice`)
  * - 정리 전 · 정리 중: 상태 이름만 — 두 상태의 상세를 어떻게 보일지는 OQ-47 · 진입 여부 논의 중이라 그대로 둔다
- * - 링크만 저장된 자료: 시안(2942:21871) 문구, 메모가 없으면 챗봇 안내를 더한다.
+ * - 링크만 저장된 자료: 시안(2982:44035 · 3177:30689) 문구, 메모가 없으면 챗봇 안내를 더한다.
  *   게시물 임베드를 불러오지 못했으면 설명 자리에 메모 안내 대신 실패 줄(시안 2982:44870). 인스타그램 · X 는
  *   서버가 원문을 받지 않아 정리가 끝나면 늘 링크만 저장된 자료다 — 다른 상태에서는 그 상태 안내를 따른다
  */
@@ -323,7 +324,9 @@ export function detailNotice(
   return {
     title: '링크만 담아둔 정보예요.',
     description:
-      item.memo === null ? '메모를 입력해야 챗봇으로 찾을 수 있어요.' : null,
+      item.memo === null
+        ? '메모를 남기면 챗봇에서 이 정보를 찾을 수 있어요.'
+        : null,
   };
 }
 

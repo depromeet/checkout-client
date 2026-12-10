@@ -583,7 +583,7 @@ describe('detailNotice', () => {
     {
       failReason: 'TEMPORARY',
       retry: 'AVAILABLE',
-      title: '일시적인 오류로 정리하지 못했어요.',
+      title: '일시적인 오류로 정보를 가져오지 못했어요.',
       description: '저장한 링크와 메모는 그대로 남아 있어요.',
     },
     {
@@ -636,7 +636,7 @@ describe('detailNotice', () => {
     } as const;
     expect(detailNotice(detail({ ...linkOnly, memo: null }))).toEqual({
       title: '링크만 담아둔 정보예요.',
-      description: '메모를 입력해야 챗봇으로 찾을 수 있어요.',
+      description: '메모를 남기면 챗봇에서 이 정보를 찾을 수 있어요.',
     });
     expect(detailNotice(detail(linkOnly))).toEqual({
       title: '링크만 담아둔 정보예요.',
@@ -667,7 +667,7 @@ describe('detailNotice', () => {
     });
     expect(detailNotice(instagram, { embedFailed: false })).toEqual({
       title: '링크만 담아둔 정보예요.',
-      description: '메모를 입력해야 챗봇으로 찾을 수 있어요.',
+      description: '메모를 남기면 챗봇에서 이 정보를 찾을 수 있어요.',
     });
   });
 });
