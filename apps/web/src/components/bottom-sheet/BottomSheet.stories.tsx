@@ -84,7 +84,10 @@ export const OpenAndClose: Story = {
       name: '바텀시트 타이틀',
     });
     await expect(sheet.matches(':modal')).toBe(true);
-    await expect(sheet.contains(document.activeElement)).toBe(true);
+    // 첫 포커스는 시트 자체 — 헤더 [닫기]에 가면 사파리가 탭으로 열어도 포커스 테두리를 그린다
+    await expect(document.activeElement).toBe(sheet);
+    // 아래에서 올라오는 모션이 끝난 자리를 잰다
+    await Promise.all(sheet.getAnimations().map((motion) => motion.finished));
     const { bottom } = sheet.getBoundingClientRect();
     await expect(Math.round(bottom)).toBe(window.innerHeight);
 
