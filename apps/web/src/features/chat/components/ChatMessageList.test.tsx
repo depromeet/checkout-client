@@ -46,6 +46,7 @@ function renderList(older: { failed: boolean; onLoad: () => void }) {
     onRetry: () => {},
     onResend: () => {},
     empty: null,
+    footer: null,
   };
   const view = render(
     <ChatMessageList
@@ -104,6 +105,7 @@ describe('빈 대화', () => {
         onRetry={() => {}}
         onResend={() => {}}
         empty={<p>첫 진입 안내</p>}
+        footer={null}
       />,
     );
 

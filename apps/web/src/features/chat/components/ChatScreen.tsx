@@ -6,6 +6,7 @@
  * 결과를 아는 실패는 대화 안에 그리고(실패 답변 · 보내지 못한 질문), 그 밖의 실패는 입력창 위 토스트로 알린다 (C-25).
  * 외부 AI 전송 동의를 철회했으면(내 정보 A-5) 이전 대화만 보이고 입력창은 꺼지며, 입력창 위 안내의 [다시 동의하기]는 이 화면에서 다시 동의 창을 띄운다.
  * 막은 버튼([다시 시도하기])은 숨기지 않고 누르면 안내 창을 띄운다 (PRD COMMON-03, 서버 채팅 스펙 6절 "동의를 철회한 동안").
+ * 토스트 · 입력 묶음은 대화 목록 아래에 떠 있어 대화가 그 뒤로 지나간다 (시안 3275:125395).
  */
 import { useEffect, useState } from 'react';
 
@@ -289,37 +290,41 @@ export function ChatScreen() {
             onConsentRequired={() => setConsentDialog('required')}
           />
         }
-      />
-      {hasActionError && (
-        <Toast status="negative" className="mx-20">
-          {CHAT_COPY.tryAgainLater}
-        </Toast>
-      )}
-      {isFirstLinkSaved && !hasActionError && (
-        // 시안 3425:8963 — Positive 에 `Icon/check-circle` 로 바꿔 끼운다(세트 기본은 `Icon/info`)
-        <Toast status="positive" icon={CheckCircleIcon} className="mx-20">
-          {CHAT_COPY.firstLinkSaved}
-        </Toast>
-      )}
-      {/* 답변을 기다리거나 동의를 철회했으면 입력까지 막고, 저장물이 0개면 보내기만 막는다 (CHAT-05) */}
-      <ChatComposer
-        disabled={isBusy || isConsentWithdrawn || generating !== null}
-        sendDisabled={!canSendQuestion(latest, messages)}
-        placeholder={
-          isConsentWithdrawn
-            ? CHAT_COPY.consentWithdrawnPlaceholder
-            : CHAT_COPY.placeholder
+        footer={
+          <>
+            {hasActionError && (
+              <Toast status="negative" className="mx-20">
+                {CHAT_COPY.tryAgainLater}
+              </Toast>
+            )}
+            {isFirstLinkSaved && !hasActionError && (
+              // 시안 3425:8963 — Positive 에 `Icon/check-circle` 로 바꿔 끼운다(세트 기본은 `Icon/info`)
+              <Toast status="positive" icon={CheckCircleIcon} className="mx-20">
+                {CHAT_COPY.firstLinkSaved}
+              </Toast>
+            )}
+            {/* 답변을 기다리거나 동의를 철회했으면 입력까지 막고, 저장물이 0개면 보내기만 막는다 (CHAT-05) */}
+            <ChatComposer
+              disabled={isBusy || isConsentWithdrawn || generating !== null}
+              sendDisabled={!canSendQuestion(latest, messages)}
+              placeholder={
+                isConsentWithdrawn
+                  ? CHAT_COPY.consentWithdrawnPlaceholder
+                  : CHAT_COPY.placeholder
+              }
+              notice={
+                isConsentWithdrawn && (
+                  <ConsentWithdrawnNotice
+                    onReagree={() => setConsentDialog('reagree')}
+                  >
+                    {CHAT_COPY.consentWithdrawnNotice}
+                  </ConsentWithdrawnNotice>
+                )
+              }
+              onSend={handleSend}
+            />
+          </>
         }
-        notice={
-          isConsentWithdrawn && (
-            <ConsentWithdrawnNotice
-              onReagree={() => setConsentDialog('reagree')}
-            >
-              {CHAT_COPY.consentWithdrawnNotice}
-            </ConsentWithdrawnNotice>
-          )
-        }
-        onSend={handleSend}
       />
       <ConsentRequiredDialog
         open={consentDialog === 'required'}
