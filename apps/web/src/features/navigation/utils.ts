@@ -33,21 +33,32 @@ export function isTextEntry(element: Element | null): boolean {
 interface KeyboardState {
   /** 지금 포커스가 글 칸에 있나 */
   textEntryFocused: boolean;
+  /** 바로 전에 열림으로 봤나 */
+  wasOpen: boolean;
   /** 지금 화면에 보이는 높이(`visualViewport.height` × 확대 배율) */
   viewportHeight: number;
+  /** 바로 전에 잰 보이는 높이 */
+  previousHeight: number;
   /** 키보드 없이 보이던 높이 — 글 칸 포커스 전에 잰 값 */
   fullHeight: number;
 }
 
 /**
- * 휴대폰 키보드가 열렸나 — 글 칸에 포커스가 있고, 보이는 높이가 키보드만큼 줄었을 때만.
+ * 휴대폰 키보드가 열렸나 — 글 칸에 포커스가 있고, 보이는 높이가 키보드만큼 줄었을 때 연다.
  * 포커스만 보면 키보드가 없는 화면(데스크톱 크롬의 휴대폰 흉내)이나 키보드를 내린 채 포커스가 남은 때(Android 뒤로 키)도 열렸다고 잘못 본다.
+ * 연 뒤 포커스가 글 칸을 떠나도 보이는 높이가 커지기 전(키보드가 내려가기 전)까지는 열림이다 — Android Chrome 은 누른 버튼에 포커스를 주는데,
+ * 그 순간 닫힘으로 보면 키보드가 아직 떠 있는데 화면 배치가 바뀌어 버튼의 click 이 다른 요소에 떨어진다(#258).
+ * 높이가 커지면 바로 닫는다 — 키보드 없던 높이(fullHeight)가 실제보다 크게 남은 때(키보드를 연 채 화면을 돌림)에도 표시가 남지 않게.
  * 창 높이(innerHeight)와 비교하지 않는다 — iOS · Android Chrome 은 키보드가 창을 줄이지 않지만, Android 앱 웹뷰는 창까지 줄인다
  */
 export function isKeyboardOpen({
   textEntryFocused,
+  wasOpen,
   viewportHeight,
+  previousHeight,
   fullHeight,
 }: KeyboardState): boolean {
-  return textEntryFocused && fullHeight - viewportHeight >= KEYBOARD_MIN_HEIGHT;
+  const shrunk = fullHeight - viewportHeight >= KEYBOARD_MIN_HEIGHT;
+  if (textEntryFocused) return shrunk;
+  return wasOpen && viewportHeight <= previousHeight && shrunk;
 }

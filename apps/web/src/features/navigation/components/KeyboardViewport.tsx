@@ -4,7 +4,7 @@
  * 휴대폰 키보드가 열렸는지를 `<html data-keyboard-open>` 으로, 키보드 위 보이는 영역을 CSS 변수로 알린다(#179).
  * 하단 탭은 이 표시로 숨고(`AppBottomNav`), 앱 칸 · 창은 보이는 영역에 붙는다(globals.css).
  * 문서로 스크롤하던 화면은 붙는 동안 앱 칸 안에서 스크롤한다 — 열고 닫을 때 스크롤 위치를 문서 ↔ 앱 칸으로 옮겨 뒤 화면이 튀지 않게 한다(#220).
- * 판단은 `isKeyboardOpen` — 포커스만이 아니라 보이는 높이(`visualViewport`)가 실제로 줄었는지 본다.
+ * 판단은 `isKeyboardOpen` — 포커스만이 아니라 보이는 높이(`visualViewport`)가 실제로 줄었는지 본다. 닫힘도 포커스가 아니라 높이가 다시 커질 때다(#258).
  * 그리는 것은 없다. 루트 레이아웃에 한 번 둔다.
  */
 import { useEffect } from 'react';
@@ -23,6 +23,8 @@ export function KeyboardViewport() {
     const screenHeight = () => viewport.height * viewport.scale;
     // 키보드 없이 보이던 높이 — 글 칸에 포커스가 없을 때마다 다시 잰다(화면 돌리기 · 주소창 접힘)
     let fullHeight = screenHeight();
+    // 바로 전에 잰 보이는 높이 — 글 칸을 떠난 뒤 키보드가 내려가는지(높이가 커지는지) 본다
+    let previousHeight = fullHeight;
     let frame = 0;
 
     const update = () => {
@@ -31,9 +33,12 @@ export function KeyboardViewport() {
         isTextEntry(document.activeElement) &&
         window.matchMedia(COARSE_POINTER).matches;
       const viewportHeight = screenHeight();
-      fullHeight = textEntryFocused
-        ? Math.max(fullHeight, viewportHeight)
-        : viewportHeight;
+      const wasOpen = root.hasAttribute('data-keyboard-open');
+      // 열린 동안(포커스가 버튼으로 옮겨가도)은 키보드 없던 높이를 지킨다 — 다시 재면 줄어든 높이가 기준이 되어 바로 닫힘으로 본다
+      fullHeight =
+        textEntryFocused || wasOpen
+          ? Math.max(fullHeight, viewportHeight)
+          : viewportHeight;
       // 붙일 자리를 먼저 알린다 — 표시가 먼저 붙으면 한 번은 옛 높이로 그려진다
       root.style.setProperty(
         '--visual-viewport-top',
@@ -45,10 +50,13 @@ export function KeyboardViewport() {
       );
       const open = isKeyboardOpen({
         textEntryFocused,
+        wasOpen,
         viewportHeight,
+        previousHeight,
         fullHeight,
       });
-      if (open === root.hasAttribute('data-keyboard-open')) return;
+      previousHeight = viewportHeight;
+      if (open === wasOpen) return;
       const shell = document.querySelector('[data-app-shell]');
       if (open) {
         // 앱 칸이 붙으면 문서 스크롤이 0 으로 돌아간다 — 보던 자리를 앱 칸 스크롤로 옮기고, 입력칸이 보이게 한다
