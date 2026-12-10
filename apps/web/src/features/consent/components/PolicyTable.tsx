@@ -2,26 +2,24 @@
  * 약관 본문의 표 — 시안 `Policy Table`(개인정보 처리방침 2 · 3 · 6 · 7 · 10).
  * 위 선 `gray/100`, 머리 줄은 `gray/0` 바탕 · 아래 선, 줄마다 아래 선. 칸은 위아래 10 · 좌우 8,
  * 머리 칸 `Label 1 Normal/Bold` · 칸 `Label 1 Normal/Regular`, 글은 모두 `gray/800`.
- * 열 폭은 시안대로 앞 칸들은 표마다 고정 폭, 마지막 칸은 남는 폭을 모두 쓴다(`table-fixed` + `<col>`).
+ * 열 폭은 시안 앞 칸들의 폭(px)을 시안 표 폭에 대한 비율로 쓰고, 마지막 칸은 남는 폭을 모두 쓴다(`table-fixed` + `<col>`).
+ * 시안은 393 폭(표 353)만 그려, 고정 px 로 두면 좁은 폭(320, 표 280)에서 마지막 칸이 두 글자 폭이 됐다(#230). 비율이면 393 은 시안 그대로, 좁으면 모든 칸이 함께 준다.
  * 이메일 주소처럼 띄어쓰기 없는 긴 글이 열을 넓혀 화면 밖으로 밀지 않게 칸 안 어디서든 줄을 바꾼다(`wrap-anywhere`).
  */
 import type { PolicyColumnWidth } from '@/features/consent/documents';
 import { cn } from '@/lib/cn';
 
-// ⚠️ C-56 예외: 시안 `Policy Table` 칸 폭(2869:41450 표 다섯 개의 머리 칸)은 변수가 붙어 있지 않고, 64 말고는 같은 크기 토큰이 없어 시안 값 그대로 쓴다 — 토큰이 생기면 바꾼다
-const COLUMN_WIDTH_CLASS: Record<PolicyColumnWidth, string> = {
-  64: 'w-dimension-64',
-  76: 'w-[76px]',
-  90: 'w-[90px]',
-  91: 'w-[91px]',
-  96: 'w-[96px]',
-  103: 'w-[103px]',
-  128: 'w-[128px]',
-};
+// 시안 `Policy Table`(2869:41450)의 표 폭 — 화면 393 에서 양옆 20 을 뺀 폭. 칸 폭(px)을 이 폭에 대한 비율로 바꾼다
+const DESIGN_TABLE_WIDTH = 353;
+
+/** 시안 칸 폭(px) → 표 폭에 대한 비율 */
+function toColumnWidth(width: PolicyColumnWidth) {
+  return `${(width / DESIGN_TABLE_WIDTH) * 100}%`;
+}
 
 interface PolicyTableProps {
   columns: readonly string[];
-  /** 앞 칸들의 시안 고정 폭 — 마지막 칸은 남는 폭 */
+  /** 앞 칸들의 시안 폭(px) — 표 폭에 대한 비율로 쓴다. 마지막 칸은 남는 폭 */
   fixedColumnWidths: readonly PolicyColumnWidth[];
   rows: readonly (readonly string[])[];
   /** 자리 (C-60) */
@@ -45,9 +43,9 @@ export function PolicyTable({
         {columns.map((column, index) => (
           <col
             key={column}
-            className={
+            style={
               index < fixedColumnWidths.length
-                ? COLUMN_WIDTH_CLASS[fixedColumnWidths[index]]
+                ? { width: toColumnWidth(fixedColumnWidths[index]) }
                 : undefined
             }
           />
