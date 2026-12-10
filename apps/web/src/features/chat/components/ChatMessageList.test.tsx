@@ -191,6 +191,7 @@ describe('↓(최신 메시지) 버튼', () => {
           onRetry={() => {}}
           onResend={() => {}}
           empty={null}
+          footer={null}
           older={{
             hasMore: false,
             isFetching: false,
