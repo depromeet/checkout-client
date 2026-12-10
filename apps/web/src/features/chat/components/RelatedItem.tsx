@@ -42,7 +42,7 @@ export function RelatedItem({ reference, onOpen }: RelatedItemProps) {
           </Badge>
         )}
         <span className="truncate typo-body-1-normal-medium text-gray-900">
-          {reference.title}
+          {reference.title ?? reference.originalUrl}
         </span>
       </span>
       <SavedDate savedAt={reference.savedAt} />

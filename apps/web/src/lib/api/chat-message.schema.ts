@@ -13,7 +13,11 @@ export const failCodeSchema = z.enum(['ERROR', 'LIMIT_EXCEEDED']);
 const savedItemReferenceSchema = z.object({
   savedItemId: z.number(),
   deleted: z.literal(false),
-  title: z.string(),
+  /**
+   * 목록에 보이는 제목 — 메모만 있으면 메모 글. 제목 없이 오는 저장물도 있다(정리 실패 뒤 메모로 분류된 저장물, 12/10 dev).
+   * 스펙엔 삭제된 저장물만 null 이라 서버 파트에 알렸다(#181). 없으면 가져오기 카드처럼 원문 주소를 보인다
+   */
+  title: z.string().nullable(),
   savedAt: z.iso.datetime(),
   /** 바로 열 수 있는 주소 — 유튜브 시작 시점이 있으면 서버가 붙여 준다 (서버 답변 12/2 5번) */
   originalUrl: z.string(),
