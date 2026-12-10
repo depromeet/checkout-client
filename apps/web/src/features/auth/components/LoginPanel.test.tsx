@@ -24,9 +24,10 @@ describe('LoginPanel', () => {
 
     render(<LoginPanel />);
 
-    expect(
-      screen.getByRole('link', { name: '카카오로 시작하기' }),
-    ).toHaveAttribute('href', '/auth/kakao/login?next=%2Fitems%3Ftab%3D1');
+    expect(screen.getByRole('link', { name: '카카오 로그인' })).toHaveAttribute(
+      'href',
+      '/auth/kakao/login?next=%2Fitems%3Ftab%3D1',
+    );
   });
 
   it('로그인이 실패해 돌아오면 서버 문구로 알린다', () => {
@@ -52,7 +53,7 @@ describe('LoginPanel', () => {
   it('로그인을 누르면 남아 있던 액세스 토큰을 지운다', async () => {
     setAccessToken('previous-account');
     render(<LoginPanel />);
-    const link = screen.getByRole('link', { name: '카카오로 시작하기' });
+    const link = screen.getByRole('link', { name: '카카오 로그인' });
     // jsdom 은 페이지 이동을 못 해 경고를 낸다 — 누른 뒤의 이동만 막는다
     link.addEventListener('click', (event) => event.preventDefault());
 

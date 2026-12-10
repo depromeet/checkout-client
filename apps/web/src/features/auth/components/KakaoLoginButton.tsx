@@ -2,6 +2,7 @@
  * 카카오 로그인 버튼 — 시안 로그인 화면(`3015:120202`)의 `Social Login / Property 1=Kakao`.
  * 이 화면에서만 쓰는 브랜드 버튼이고 인증 라우트로 가는 링크(`<a>`)라 공용 `Button`(`<button>` 만, 노랑 변형 없음)을 쓰지 않는다.
  * 크기는 시안대로 높이 56 · 모서리 12 · 좌우 40 · 칸 사이 8, 글자는 Body 1 Normal/Bold · gray/900.
+ * 문구는 시안 "카카오 로그인" — PRD COMMON-01 의 12/3 "카카오로 시작하기" 뒤에 나온 시안을 따른다(12/10, 기획에 PRD 수정 요청).
  * 글자 앞 말풍선(16×16 · gray/900)은 시안 버튼 안에 바로 그린 벡터라 디자인 시스템 `Icon/` 세트(`components/icons`)가 아니다 —
  * 이 버튼에서만 쓰여 같은 폴더 `KakaoBubble` 에 둔다(C-06 · C-13).
  */
@@ -39,7 +40,7 @@ export function KakaoLoginButton({
       {...props}
     >
       <KakaoBubble />
-      카카오로 시작하기
+      카카오 로그인
     </a>
   );
 }
