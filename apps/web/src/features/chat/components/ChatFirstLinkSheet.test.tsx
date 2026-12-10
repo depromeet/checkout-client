@@ -13,6 +13,11 @@ import { memberQueries } from '@/features/member/member-queries';
 import { getImportLimitsSchema } from '@/lib/api/get-import-limits.schema';
 import { itemQueries } from '@/lib/query/item-queries';
 
+// 이미 담은 링크 팝업(DuplicateDialog)이 [보러가기]로 옮길 라우터를 쥔다 — 이 시험은 옮기지 않는다
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn() }),
+}));
+
 const RESET_AT = '2026-12-13T00:00:00+09:00';
 
 const limits = getImportLimitsSchema.parse({

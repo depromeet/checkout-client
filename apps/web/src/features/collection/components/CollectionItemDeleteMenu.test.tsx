@@ -1,5 +1,5 @@
 // 잡으려는 실패: ⋯ 메뉴의 [저장물 삭제]가 확인 창을 열지 않는 것, [취소]가 지우는 것,
-// 지웠는데 앞 화면으로 돌아가지 않는 것, 보내는 중 · 옮기는 사이 버튼이 다시 눌리는 것,
+// 지웠는데 앞 화면으로 돌아가지 않거나 창이 쌓은 기록 칸을 남긴 채 돌아가는 것, 보내는 중 · 옮기는 사이 버튼이 다시 눌리는 것,
 // 삭제가 실패했는데 창이 남아 토스트를 가리는 것
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -96,7 +96,11 @@ describe('CollectionItemDeleteMenu', () => {
     await user.click(within(dialog).getByRole('button', { name: '삭제' }));
 
     expect(deleteItem).toHaveBeenCalledOnce();
-    expect(replace).toHaveBeenCalledWith(BACK_HREF);
+    // 창이 쌓은 기록 칸이 걷힌 뒤(비동기 뒤로 가기) 돌아간다
+    await vi.waitFor(() => expect(replace).toHaveBeenCalledWith(BACK_HREF));
+    expect(window.history.state).not.toEqual(
+      expect.objectContaining({ modalDialog: true }),
+    );
   });
 
   it('[취소]는 지우지 않고 창을 닫는다', async () => {

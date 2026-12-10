@@ -8,10 +8,13 @@
  * 부모가 대상(`item`)이 있을 때만 그린다(C-22).
  */
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import type { MouseEvent } from 'react';
 
 import { Badge } from '@/components/badge/Badge';
 import { Button } from '@/components/button/Button';
 import { Dialog } from '@/components/dialog/Dialog';
+import { leaveModalHistory } from '@/components/dialog/useModalDialog';
 import type { ImportCard } from '@/lib/api/import-card.schema';
 import { formatKoreaDate } from '@/lib/korea-date';
 import { collectionItemRoute } from '@/lib/routes';
@@ -26,6 +29,22 @@ const VIEW_LINK_CLASS =
   'inline-flex h-dimension-48 items-center justify-center gap-4 rounded-10 bg-primary-500 px-16 typo-body-2-normal-bold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900 active:bg-primary-600';
 
 export function DuplicateDialog({ item, onClose }: DuplicateDialogProps) {
+  const router = useRouter();
+  const detailHref = collectionItemRoute(item.itemId, 'import');
+  // 창이 쌓은 기록 칸을 먼저 걷고 옮긴다 — 남기면 상세에서 뒤로 가기를 두 번 눌러야 가져오기로 돌아온다.
+  // 수정 키 · 주 버튼이 아닌 클릭(새 탭 열기 등)은 이 탭이 그대로라 브라우저에 맡긴다
+  const handleView = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    )
+      return;
+    event.preventDefault();
+    leaveModalHistory(() => router.push(detailHref));
+  };
   const badges = [item.platformName, formatKoreaDate(item.savedAt)].filter(
     (badge) => badge !== null,
   );
@@ -56,8 +75,9 @@ export function DuplicateDialog({ item, onClose }: DuplicateDialogProps) {
             닫기
           </Button>
           <Link
-            href={collectionItemRoute(item.itemId, 'import')}
+            href={detailHref}
             className={VIEW_LINK_CLASS}
+            onClick={handleView}
           >
             보러가기
           </Link>
