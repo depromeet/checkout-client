@@ -28,7 +28,7 @@ export const Info: Story = {
   args: { variant: 'info' },
 };
 
-/** 글자 앞 아이콘 — 시안 Chat Input Limit 의 경고 아이콘 자리(크기는 MiniToast 가 16 으로 정한다) */
+/** 글자 앞 아이콘 — 시안 Chat Input Limit 의 경고 아이콘(`Icon/warning-circle` Fill=True, 크기 · 색은 MiniToast 가 정한다) */
 export const WithIcon: Story = {
   args: { variant: 'light', icon: WarningCircleIcon },
 };

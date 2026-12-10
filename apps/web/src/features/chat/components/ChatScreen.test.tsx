@@ -294,7 +294,7 @@ describe('답변 (CHAT-02 · CHAT-06)', () => {
     expect(input()).toBeDisabled();
   });
 
-  it('답변에 쓴 것 먼저, 그 밖은 "관련자료" 아래 · 메모 뱃지 · 삭제 · 열 수 없는 주소는 링크가 아니다', () => {
+  it('답변에 쓴 것 먼저, 그 밖은 "관련 자료" 아래 · 메모 뱃지 · 삭제 · 열 수 없는 주소는 링크가 아니다', () => {
     renderScreen({
       messages: [
         question,
@@ -331,7 +331,7 @@ describe('답변 (CHAT-02 · CHAT-06)', () => {
       expect.stringContaining('메모만'),
       expect.stringContaining('관련만'),
     ]);
-    // "관련자료" 글자는 답변에 쓴 것 뒤, 그 밖의 것 앞에 있다
+    // "관련 자료" 글자는 답변에 쓴 것 뒤, 그 밖의 것 앞에 있다
     const [, memoLink, relatedLink] = links;
     if (memoLink === undefined || relatedLink === undefined)
       throw new Error('관련 저장물 링크가 모자라다');

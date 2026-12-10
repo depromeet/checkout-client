@@ -5,7 +5,7 @@
  * - Filled — 내용(공백 아닌 글자)이 있으면 전송 버튼이 켜진다(시안 `Send Button` Default — `primary/500`)
  * - Multiline — 한 줄을 넘기면 세로 배치(전송 버튼 오른쪽 아래)로 바뀌고 모서리가 `radius/24`.
  *   4줄까지 보이고 그 이상은 입력창 안에서 스크롤한다
- * - Limit — 500자에 닿으면 입력창 위에 `MiniToast` Info "500자까지 입력할 수 있어요" 가 뜬다
+ * - Limit — 500자에 닿으면 입력창 위 가운데에 `MiniToast` Light + 경고 아이콘(`Icon/warning-circle`) "500자까지 입력할 수 있어요" 가 뜬다
  * - Disabled — `disabled`. 바탕 `gray/50`, 테두리 · 그림자 · 배경 흐림 없음(Glass 도 같다)
  * 쓸 수는 있되 보내지는 못하게 할 때(예: 채팅 저장물 0개, PRD CHAT-05)는 `sendDisabled` — 입력창은 기본 모양이고 전송 버튼만 꺼진다.
  * Glass=False 는 흰 바탕 · 흰 60% 테두리 · `Shadow/Normal/Medium`(꺼지면 테두리 · 그림자 없음),
@@ -20,6 +20,7 @@ import type { ComponentProps } from 'react';
 
 import { IconButton } from '@/components/icon-button/IconButton';
 import { PaperPlaneRightIcon } from '@/components/icons/PaperPlaneRightIcon';
+import { WarningCircleIcon } from '@/components/icons/WarningCircleIcon';
 import { MiniToast } from '@/components/mini-toast/MiniToast';
 import { cn } from '@/lib/cn';
 
@@ -79,7 +80,11 @@ export function ChatInput({
   return (
     <div className={cn('flex flex-col gap-8', className)}>
       {isAtLimit && (
-        <MiniToast variant="info" className="self-center">
+        <MiniToast
+          variant="light"
+          icon={WarningCircleIcon}
+          className="self-center"
+        >
           {LIMIT_MESSAGE}
         </MiniToast>
       )}

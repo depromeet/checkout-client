@@ -298,7 +298,7 @@ export function replaceMessageIn<P>(
 // ── 관련 저장물 ─────────────────────────────────────
 
 /**
- * 관련 저장물을 답변에 쓴 것과 "관련자료"로 나눈다. 서버가 보일 순서대로 주므로 순서는 그대로 둔다 (CHAT-02).
+ * 관련 저장물을 답변에 쓴 것과 "관련 자료"로 나눈다. 서버가 보일 순서대로 주므로 순서는 그대로 둔다 (CHAT-02).
  * 삭제된 저장물도 `cited` 는 그대로 와서 원래 자리에 남는다.
  */
 export function splitReferences(references: readonly Reference[]) {

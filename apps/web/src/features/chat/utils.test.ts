@@ -302,7 +302,7 @@ describe('질문 · 관련 저장물', () => {
     );
   });
 
-  it('관련 저장물은 순서를 지키며 답변에 쓴 것과 관련자료로 나뉜다', () => {
+  it('관련 저장물은 순서를 지키며 답변에 쓴 것과 관련 자료로 나뉜다', () => {
     const first = buildReference({ savedItemId: 1, cited: false });
     const second = buildReference({ savedItemId: 2, cited: true });
     const third = buildReference({ savedItemId: 3, cited: false });

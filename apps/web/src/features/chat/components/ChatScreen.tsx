@@ -15,6 +15,7 @@ import {
   useSuspenseQuery,
 } from '@tanstack/react-query';
 
+import { CheckCircleIcon } from '@/components/icons/CheckCircleIcon';
 import { Toast } from '@/components/toast/Toast';
 import { CHAT_COPY } from '@/features/chat/chat-copy';
 import {
@@ -295,7 +296,8 @@ export function ChatScreen() {
         </Toast>
       )}
       {isFirstLinkSaved && !hasActionError && (
-        <Toast status="positive" className="mx-20">
+        // 시안 3425:8963 — Positive 에 `Icon/check-circle` 로 바꿔 끼운다(세트 기본은 `Icon/info`)
+        <Toast status="positive" icon={CheckCircleIcon} className="mx-20">
           {CHAT_COPY.firstLinkSaved}
         </Toast>
       )}
