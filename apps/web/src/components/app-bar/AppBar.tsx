@@ -6,7 +6,8 @@
  * 버튼은 시안대로 `IconButton` Ghost · Medium(뒤로 가기 `Icon/caret-left`)을 쓰는 쪽이 넣는다. 이 컴포넌트는 라우터를 모른다.
  * 제목은 children, 화면 제목이라 `<h1>` 이다. 시안 "하단 구분선 on-off" 는 그려진 변형이 없어 아직 두지 않았다.
  * 상태 속성이 없어 State 는 없다. 쓰는 토큰: 높이 `dimension/56` · 좌우 `spacing/8` · 제목 좌우 `spacing/12`,
- * 바탕 `white` · 제목 `gray/900` + `Headline 2/Bold`(Large 는 `Title 2/Bold` · 안쪽 `spacing/8 · 20 · 16`).
+ * 바탕은 없다 — 시안 컴포넌트가 투명이라 놓인 화면 바탕(흰 · `gray/0`)을 그대로 보인다. 흰 띠가 필요한 화면은 `className` 으로 준다.
+ * 제목 `gray/900` + `Headline 2/Bold`(Large 는 `Title 2/Bold` · 안쪽 `spacing/8 · 20 · 16`).
  */
 import type { ComponentProps, ReactNode } from 'react';
 
@@ -46,7 +47,7 @@ export function AppBar({
   const isLarge = variant === 'large';
 
   return (
-    <header className={cn('bg-white', className)} {...props}>
+    <header className={className} {...props}>
       <div className="flex h-dimension-56 items-center px-8">
         <div className={cn('flex items-center', SIDE_CLASS[variant])}>
           {leading}
