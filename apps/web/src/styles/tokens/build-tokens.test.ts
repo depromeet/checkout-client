@@ -256,7 +256,7 @@ describe('buildTokensCss', () => {
     );
   });
 
-  it('dimension 은 테마 변수로 두고 간격이 아닌 크기 클래스(size- · w- · h-dimension-*)로만 쓴다', () => {
+  it('dimension 은 테마 변수로 두고 간격이 아닌 크기 클래스(size- · w- · h- · min-h-dimension-*)로만 쓴다', () => {
     const base = tokens();
     const [color, scale, status] = base.collections;
     const css = buildTokensCss({
@@ -280,6 +280,7 @@ describe('buildTokensCss', () => {
 
     expect(css).toMatch(/@theme static \{[^}]*--dimension-18: 18px;/);
     expect(css).toContain('@utility size-dimension-* {');
+    expect(css).toContain('@utility min-h-dimension-* {');
     expect(css).not.toContain('--spacing-18');
   });
 

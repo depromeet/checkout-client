@@ -54,6 +54,7 @@ const DARK_MODE = 'Dark';
 /**
  * dimension(아이콘 · 컨트롤 크기, Figma 쓰임 범위 너비·높이)은 간격(`p-*` · `gap-*`)과 섞이지 않게 크기 클래스만 만든다.
  * Tailwind 의 `w-*` · `h-*` · `size-*` 는 간격 값을 쓰므로 이름을 따로 둔다.
+ * `min-h-dimension-*` 은 내용에 따라 늘어나되 시안 최소 높이를 지켜야 하는 줄(시안 `List Cell` 56)에 쓴다.
  */
 const DIMENSION_UTILITIES = [
   '@utility size-dimension-* {',
@@ -67,6 +68,10 @@ const DIMENSION_UTILITIES = [
   '',
   '@utility h-dimension-* {',
   '  height: --value(--dimension-*);',
+  '}',
+  '',
+  '@utility min-h-dimension-* {',
+  '  min-height: --value(--dimension-*);',
   '}',
   '',
   '@utility border-width-* {',
