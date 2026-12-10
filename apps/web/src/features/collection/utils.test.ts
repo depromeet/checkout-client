@@ -22,6 +22,7 @@ import {
   bookmarkCountDelta,
   canEditItem,
   collectionItemNavigation,
+  detailTitle,
   detailNotice,
   detailRetryButton,
   embedTarget,
@@ -455,6 +456,23 @@ describe('savedAgoLabel', () => {
   });
 });
 
+describe('detailTitle', () => {
+  it('제목이 있으면 제목, 없으면 원문 주소를 쓴다(플랫폼 이름 아님, #226)', () => {
+    expect(
+      detailTitle({
+        title: '주말 브런치 맛집 정리',
+        originalUrl: 'https://a.com/x',
+      }),
+    ).toBe('주말 브런치 맛집 정리');
+    expect(detailTitle({ title: null, originalUrl: 'https://a.com/x' })).toBe(
+      'https://a.com/x',
+    );
+    expect(detailTitle({ title: '', originalUrl: 'https://a.com/x' })).toBe(
+      'https://a.com/x',
+    );
+  });
+});
+
 describe('reclassifyNotice', () => {
   const detail = (patch: Partial<z.input<typeof getItemSchema>>) =>
     getItemSchema.parse({
@@ -530,6 +548,12 @@ describe('reclassifyNotice', () => {
       ],
       button: 'disabled',
     });
+  });
+
+  it('메모가 없으면 재분류 칸을 숨긴다(시안 링크만 상세, #226)', () => {
+    expect(
+      reclassifyNotice(detail({ reclassify: 'MEMO_NOT_CHANGED', memo: null })),
+    ).toBeNull();
   });
 
   it('메모를 고치지 않았거나 정리 전이면 이유와 비활성 버튼, 누를 수 있으면 켜진 버튼을 보인다', () => {
