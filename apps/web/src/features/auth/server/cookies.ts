@@ -1,3 +1,4 @@
+import { cookies } from 'next/headers';
 import type { NextRequest, NextResponse } from 'next/server';
 
 import { z } from 'zod';
@@ -31,6 +32,14 @@ function isSecure(request: NextRequest) {
 export function readRefreshCookie(request: NextRequest): string | null {
   const cookie = request.cookies.get(REFRESH_COOKIE);
   return cookie === undefined ? null : cookie.value;
+}
+
+/**
+ * 서버 화면이 읽는다 — 로그인됨 표시가 있나(404 화면의 하단 탭, #232).
+ * 표시는 세션이 끝나도 남을 수 있어 회원인지까지는 보장하지 않는다 — 탭을 누르면 proxy · 화면 입구가 다시 가른다
+ */
+export async function hasSessionCookieNow(): Promise<boolean> {
+  return (await cookies()).get(SESSION_COOKIE) !== undefined;
 }
 
 /** proxy 가 읽는다 — 로그인됨 표시가 있나 */
