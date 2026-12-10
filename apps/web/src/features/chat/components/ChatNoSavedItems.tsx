@@ -30,35 +30,38 @@ export function ChatNoSavedItems({
   const [isSheetOpen, setIsSheetOpen] = useState(false);
 
   return (
-    <div className="flex flex-col items-center gap-40 px-20 pt-[152px] text-center">
-      {/* 바탕은 화면에 고정해 스크롤 칸 높이에 들지 않는다(ChatGreeting 과 같음) */}
-      <ChatGradientBg variant="noSavedItems" />
-      <p className="relative typo-heading-1-bold text-gray-900">
-        <span className="block animate-chat-rise [animation-delay:0.1s] motion-reduce:animate-none">
-          {TITLE_FIRST}
-        </span>
-        <span className="block animate-chat-rise [animation-delay:0.22s] motion-reduce:animate-none">
-          {TITLE_SECOND}
-        </span>
-      </p>
-      <div className="relative flex flex-col items-center gap-16">
-        <EmptyFolder />
-        <Button
-          variant="action"
-          size="medium"
-          onClick={() => setIsSheetOpen(true)}
-          className="animate-chat-rise-fast [animation-delay:1s] motion-reduce:animate-none"
-        >
-          <PlusIcon className="size-dimension-20" />
-          {CHAT_COPY.addFirstLink}
-        </Button>
+    <>
+      <div className="flex flex-col items-center gap-40 px-20 pt-[152px] text-center">
+        {/* 바탕은 화면에 고정해 스크롤 칸 높이에 들지 않는다(ChatGreeting 과 같음) */}
+        <ChatGradientBg variant="noSavedItems" />
+        <p className="relative typo-heading-1-bold text-gray-900">
+          <span className="block animate-chat-rise [animation-delay:0.1s] motion-reduce:animate-none">
+            {TITLE_FIRST}
+          </span>
+          <span className="block animate-chat-rise [animation-delay:0.22s] motion-reduce:animate-none">
+            {TITLE_SECOND}
+          </span>
+        </p>
+        <div className="relative flex flex-col items-center gap-16">
+          <EmptyFolder />
+          <Button
+            variant="action"
+            size="medium"
+            onClick={() => setIsSheetOpen(true)}
+            className="animate-chat-rise-fast [animation-delay:1s] motion-reduce:animate-none"
+          >
+            <PlusIcon className="size-dimension-20" />
+            {CHAT_COPY.addFirstLink}
+          </Button>
+        </div>
       </div>
+      {/* 시트는 가운데 정렬 칸 밖에 둔다 — 안에 두면 text-center 를 물려받아 입력칸 오류 문구가 가운데로 간다(시안은 왼쪽, #228) */}
       <ChatFirstLinkSheet
         open={isSheetOpen}
         onOpenChange={setIsSheetOpen}
         onSaved={onFirstLinkSaved}
         onConsentRequired={onConsentRequired}
       />
-    </div>
+    </>
   );
 }
