@@ -13,7 +13,7 @@
  * 시안 "타이틀/설명 on-off" 는 `title` · 본문(`children`, 시안 "설명")을 넣지 않으면 꺼진다. 제목이 없으면 창 이름을 `aria-label` 로 준다.
  * 본문은 창 설명(`aria-describedby`)으로 읽힌다. 시안 "콘텐츠 Slot on-off" 는 그려진 변형이 없어 자리 이름 슬롯 `content` 만 둔다 —
  * 글 칸과 버튼 칸 사이에 놓는다(C-59 — 본문은 `children`, 자리가 정해진 것만 슬롯).
- * 휴대폰은 화면 좌우 32(시안 375 화면에 폭 311), 넓은 화면(sm 이상)은 폭 311 을 넘지 않고 가운데. 뒤 딤은 `gray-900` 52% 에 투명도 43.
+ * 폭은 화면과 상관없이 311 고정에 가운데(디자인 시스템 Dialog 전 변형 · 393 화면 시안도 311). 311 + 좌우 32 보다 좁은 화면만 좌우 32 를 남기고 줄어든다. 뒤 딤은 `gray-900` 52% 에 투명도 43.
  * 열림은 부모가 `open` · `onOpenChange` 로 쥔다(C-22). 모달 · Esc · 포커스 가두기는 `useModalDialog`(네이티브 `<dialog>`).
  * 쓰는 토큰: 반경 `radius/12` · 바탕 `white` · 그림자 `Shadow/Spread/Medium` · 안쪽 `spacing/24 · 20`(Negative 아래 `spacing/12`) · 칸 사이 `spacing/24`(Negative `spacing/20`),
  * 글 사이 `spacing/8` · 제목 `Headline 1/Bold` `gray/900` · 설명 `Body 2 Normal/Regular` `gray/500` · 버튼 사이 `spacing/8`.
@@ -127,9 +127,8 @@ export function Dialog({
       onCancel={handleCancel}
       onClose={handleClose}
       className={cn(
-        // 휴대폰(sm 아래)은 폭에 맞춰 늘고, 그보다 넓은 화면에서만 시안 폭으로 묶는다
-        // ⚠️ C-56 예외: 최대 폭 311(시안 대화창 폭) 은 크기 토큰에 없어 시안 값 그대로 쓴다
-        'inset-x-32 mx-auto my-auto w-auto max-w-none rounded-12 bg-white shadow-spread-medium backdrop:bg-gray-900/52 backdrop:opacity-43 sm:max-w-[311px]',
+        // ⚠️ C-56 예외: 폭 311(시안 대화창 폭)과 좁은 화면 좌우 32 를 남기는 최대 폭은 크기 토큰에 없어 시안 값 그대로 쓴다
+        'inset-x-0 mx-auto my-auto w-[311px] max-w-[calc(100%-64px)] rounded-12 bg-white shadow-spread-medium backdrop:bg-gray-900/52 backdrop:opacity-43',
         className,
       )}
     >

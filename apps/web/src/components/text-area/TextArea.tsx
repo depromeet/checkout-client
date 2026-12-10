@@ -10,6 +10,7 @@
  * "내용이 있을 때만 활성"은 버튼을 넣는 쪽이 `disabled` 로 정한다. 채팅 입력은 `ChatInput` 이 따로 있다.
  * 칸 높이는 정해 두지 않고 내용을 따라 늘어난다(시안 Field Hug) — 빈 칸은 한 줄. 고정 높이면 긴 내용의 앞부분이 위로 밀려 안 보여서,
  * 입력한 내용이 전부 보이게 바꿨다. 최대 높이는 두지 않는다 — 메모가 최대 200자라 디자인에서 잡지 않았다.
+ * `resting="muted"` 는 쓸 수 있는데 포커스가 없을 때 Disabled 바탕(`gray/0`)으로 둔다 — 시안 상세의 빈 메모 칸이 이 모양이고, 포커스되면 Focused(흰 바탕)다.
  * 쓰는 토큰: 칸 `spacing/16` · `spacing/12` · `radius/12` · `field/border(-focus)` · `spacing/8`, 색은 Text Field 와 같다.
  */
 import { useId, useLayoutEffect, useRef, useState } from 'react';
@@ -26,6 +27,8 @@ type TextAreaProps = Omit<
   helper?: ReactNode;
   /** 아래 줄 오른쪽 — 시안 "전송 버튼 on-off" 자리(레이어 `Send`) */
   send?: ReactNode;
+  /** 포커스가 없을 때 바탕 — `muted` 는 Disabled 바탕(`gray/0`), 포커스되면 흰 바탕 */
+  resting?: 'default' | 'muted';
 } & (
     | {
         showCounter: true;
@@ -48,6 +51,7 @@ export function TextArea({
   label,
   helper,
   send,
+  resting = 'default',
   showCounter = false,
   maxLength,
   count,
@@ -116,7 +120,11 @@ export function TextArea({
       <div
         className={cn(
           'flex flex-col gap-8 rounded-12 px-16 py-12',
-          disabled ? 'bg-gray-0' : 'bg-white',
+          disabled
+            ? 'bg-gray-0'
+            : resting === 'muted'
+              ? 'bg-gray-0 focus-within:bg-white'
+              : 'bg-white',
           hasError
             ? 'border-width-field-border-focus border-primary-400'
             : 'border-width-field-border border-gray-150 focus-within:border-width-field-border-focus focus-within:border-gray-900',

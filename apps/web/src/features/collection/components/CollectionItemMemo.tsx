@@ -3,7 +3,7 @@
 /**
  * 상세 메모 칸 — 쓰기 · 고치기 · 지우기 (INSIGHT-05, spec S-6).
  * 시안: 메모 새로 쓰기(3663:116589 · 3663:116864) · 메모 200자 초과(4005:21932) · 메모 삭제 토스트(4005:22089).
- * - 메모가 없어도 칸을 늘 보인다. 칸 제목 오른쪽은 메모가 있으면 휴지통, 없으면 + (누르면 칸으로 옮겨 쓰기 시작).
+ * - 메모가 없어도 칸을 늘 보인다. 빈 칸은 시안대로 회색 바탕(Text Area Disabled 모양, 2942:21871)이고 포커스되면 흰 바탕이다. 칸 제목 오른쪽은 메모가 있으면 휴지통, 없으면 + (누르면 칸으로 옮겨 쓰기 시작).
  * - 칸을 벗어날 때 바뀐 것만 보낸다(사용자 결정 — 시안에 저장 버튼이 없다). 비우거나 공백만이면 지운 것과 같다.
  * - 지울 때는 확인 창 없이 지우고 스낵바 "메모를 삭제했어요." [실행취소] — 실행 취소는 지우기 전 메모로 다시 보낸다.
  * - 200자에서 더 입력되지 않고, 닿으면 칸 아래에 알린다(가져오기 저장 시트와 같은 기준 · 문구).
@@ -133,6 +133,7 @@ export function CollectionItemMemo({
         onBlur={handleBlur}
         // 동의 철회 중 읽기만 되는 칸을 누르면 안내 창 (COMMON-03 막은 버튼은 숨기지 않는다)
         onClick={consentWithdrawn ? onConsentRequired : undefined}
+        resting={hasMemo ? 'default' : 'muted'}
         aria-invalid={isMemoAtLimit(shown)}
         helper={isMemoAtLimit(shown) ? MEMO_LIMIT_ERROR : undefined}
         showCounter

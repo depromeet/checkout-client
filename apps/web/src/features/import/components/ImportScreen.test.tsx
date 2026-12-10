@@ -1,6 +1,6 @@
 // 잡으려는 실패: 탭에 서버가 준 개수를 붙이지 않거나 다른 칸의 개수를 붙이는 것,
 // 토스트가 정한 시간(저장 실패 3초)보다 빨리 · 늦게 사라지는 것, 마우스를 올려 두거나 키보드 초점이 안에 있는데도 사라지는 것,
-// 손가락으로 누른 것을 마우스처럼 붙잡아 휴대폰에서 토스트가 남는 것,
+// 손가락으로 누른 것을 마우스처럼 붙잡아 휴대폰에서 토스트가 남는 것, [컬렉션에서 보기]가 끝난 저장물이 아니라 컬렉션 첫 화면으로 가는 것,
 // 동의를 철회한 동안 정리 상태를 확인하거나 안내 줄이 없거나 [링크 담기] · [다시 정리하기]가 API 를 부르는 것, 동의 403 을 저장 실패 토스트로 보이는 것,
 // 모르고 보낸 저장 · 다시 정리가 동의 403 으로 막혀도 내 정보를 다시 받지 않아 철회 화면으로 바뀌지 않는 것
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -182,6 +182,26 @@ describe('ImportScreen', () => {
 
     expect(screen.getByRole('tab', { name: '전체 7' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: '미분류 5' })).toBeInTheDocument();
+  });
+
+  it('정리 완료 토스트의 [컬렉션에서 보기]는 이번에 끝난 저장물의 상세로 간다', async () => {
+    const queryClient = renderScreen();
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      Response.json({
+        data: { counts: null, items: [], completedItemIds: [2] },
+      }),
+    );
+
+    await act(() =>
+      queryClient.fetchQuery({
+        ...importQueries.status([2], null),
+        staleTime: 0,
+      }),
+    );
+
+    expect(
+      screen.getByRole('link', { name: '컬렉션에서 보기' }),
+    ).toHaveAttribute('href', '/collection/items/2?from=import');
   });
 
   it('저장 실패 토스트는 3초 뒤 사라진다', () => {

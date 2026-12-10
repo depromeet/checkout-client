@@ -6,7 +6,8 @@
  * 시트는 시안대로 머리줄(제목 + X)을 켜 X 로 닫는다 — 머리줄이 없으면 닫을 길이 없었다(#198).
  * 제목 "카테고리 변경"은 시안 자리가 견본 글자("바텀시트 타이틀")라 디자인에 물어 정했다(12/10).
  * 닫기 이름 "닫기"는 시안에 글자가 없어 공용 시트 쓰임새와 맞췄다.
- * 동의를 철회한 동안은 › 를 숨기지 않고 누르면 안내 창(COMMON-03). 모르고 보냈다가 403 이 와도 같다.
+ * 동의를 철회한 동안은 › 를 숨기고 글자만 보인다 — 시안 "정리 완료 · 동의 철회 후"(3177:30605)대로(12/10 결정).
+ *   PRD COMMON-03 "막은 버튼(…카테고리…)은 숨기지 않는다"와 달라 기획에 PRD 수정을 요청한다. 모르고 보냈다가 403 이 오면 안내 창을 띄운다.
  * ⚠️ 임시 문구: 실패 "카테고리를 바꾸지 못했어요." 는 시안 · PRD 에 없어 사용자가 정한 임시 문구다
  */
 import { useState } from 'react';
@@ -54,10 +55,6 @@ export function CollectionItemCategory({
   const name = item.category === null ? '미분류' : item.category.name;
 
   const handleOpen = () => {
-    if (consentWithdrawn) {
-      onConsentRequired();
-      return;
-    }
     setSelected(current);
     setIsSheetOpen(true);
   };
@@ -92,8 +89,8 @@ export function CollectionItemCategory({
     });
   };
 
-  // 정리 전 · 정리 중은 고를 수 없다(서버 409) — 글자만 보인다
-  if (!canEditItem(item))
+  // 정리 전 · 정리 중은 고를 수 없고(서버 409), 동의를 철회한 동안은 시안대로 › 를 숨긴다 — 글자만 보인다
+  if (!canEditItem(item) || consentWithdrawn)
     return (
       <dl className="flex h-dimension-56 items-center justify-between gap-12 border-b border-gray-100 typo-body-2-reading-bold">
         <dt className="shrink-0 text-gray-900">카테고리</dt>

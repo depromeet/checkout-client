@@ -24,8 +24,8 @@ import { memberQueries } from '@/features/member/member-queries';
 import { isAiConsentWithdrawn } from '@/features/member/utils';
 
 interface ImportStatusWatcherProps {
-  /** 이번 확인으로 정리가 끝난 카드가 있을 때 */
-  onCompleted: () => void;
+  /** 이번 확인으로 정리가 끝난 카드가 있을 때 — 끝난 저장물 ID */
+  onCompleted: (itemIds: number[]) => void;
 }
 
 export function ImportStatusWatcher({ onCompleted }: ImportStatusWatcherProps) {
