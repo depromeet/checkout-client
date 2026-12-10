@@ -2,10 +2,27 @@
 
 import { type SyntheticEvent, useEffect, useEffectEvent, useRef } from 'react';
 
+/** 여닫을 때의 움직임 — `BottomSheet` 가 준다. 없으면 바로 열고 닫는다(`Dialog`) */
+export interface ModalDialogMotion {
+  /** showModal 바로 뒤 */
+  enter: (dialog: HTMLDialogElement) => void;
+  /** close 하기 전 — 돌려준 모션이 끝나면 닫는다. null 이면 바로 닫는다 */
+  exit: (dialog: HTMLDialogElement) => Animation | null;
+}
+
+const NO_MOTION: ModalDialogMotion = {
+  enter: () => undefined,
+  exit: () => null,
+};
+
+/** 닫기 모션이 도는 중인 창 표시(`data-modal-closing`) */
+const CLOSING_DATA_KEY = 'modalClosing';
+
 /**
  * 네이티브 `<dialog>` 를 부모의 `open` 에 맞춰 모달로 열고 닫는다(`Dialog` · `BottomSheet` 공용).
  * 모달로 열면 브라우저가 바깥을 못 누르게 막고 포커스를 안에 가두며, Esc 는 `cancel` 로 와서 `onOpenChange(false)` 를 부른다 —
  * 실제로 닫는 일은 부모가 `open` 을 내릴 때 한다(C-22). 브라우저가 직접 닫으면 `close` 로 와서 부모에게 같이 알린다.
+ * `motion` 을 주면(`BottomSheet`) 연 뒤 여는 모션을 돌리고, 닫을 때는 닫는 모션이 끝난 뒤 `close()` 한다 — 그사이 다시 열리면 모션을 멈추고 열린 채 둔다.
  *
  * 휴대폰 뒤로 가기(Android 버튼 · 제스처, iOS 왼쪽 끝 밀기)가 페이지 대신 열린 창을 닫도록 방문 기록에 칸을 쌓는다. 기록 규칙:
  * - 칸은 열린 창 수와 상관없이 하나다. 맨 위 기록의 `history.state` 에 표시(`MODAL_HISTORY_KEY`)가 있으면 그것이 우리 칸이고,
@@ -21,17 +38,50 @@ import { type SyntheticEvent, useEffect, useEffectEvent, useRef } from 'react';
 export function useModalDialog(
   open: boolean,
   onOpenChange: (open: boolean) => void,
+  motion: ModalDialogMotion = NO_MOTION,
 ) {
   const ref = useRef<HTMLDialogElement>(null);
   // 이 창이 열려 있었는지 — 처음부터 닫힌 채 그려진 창은 칸을 걷지 않는다
   const wasOpenRef = useRef(false);
+  // 도는 중인 닫기 모션 — 그사이 다시 열리면 멈춘다
+  const exitRef = useRef<Animation | null>(null);
+  const enter = useEffectEvent(motion.enter);
+  const exit = useEffectEvent(motion.exit);
 
   // 브라우저 dialog API 와 맞추는 일이라 효과에서 한다(C-18)
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
-    if (open && !dialog.open) dialog.showModal();
-    if (!open && dialog.open) dialog.close();
+    if (open) {
+      if (exitRef.current !== null) exitRef.current.cancel();
+      exitRef.current = null;
+      delete dialog.dataset[CLOSING_DATA_KEY];
+      if (!dialog.open) {
+        dialog.showModal();
+        enter(dialog);
+      }
+      return;
+    }
+    if (!dialog.open || exitRef.current !== null) return;
+    const animation = exit(dialog);
+    if (animation === null) {
+      dialog.close();
+      return;
+    }
+    // 모션이 끝날 때까지 dialog 는 열려 있다 — 닫히는 중인 창은 칸을 넘겨받을 창으로 세지 않게 표시한다
+    dialog.dataset[CLOSING_DATA_KEY] = '';
+    exitRef.current = animation;
+    animation.finished.then(
+      () => {
+        exitRef.current = null;
+        delete dialog.dataset[CLOSING_DATA_KEY];
+        dialog.close();
+        // 끝 모습을 붙잡아 둔(fill) 모션을 지워 다음에 열 때 처음 모습에서 시작하게 한다
+        animation.cancel();
+      },
+      // 다시 열려 멈춘 것 — 할 일이 없다
+      () => undefined,
+    );
   }, [open]);
 
   const handleBack = useEffectEvent(() => onOpenChange(false));
@@ -97,7 +147,8 @@ function isModalHistoryEntry(state: unknown) {
 function releaseModalHistory() {
   // 이미 뒤로 가기로 걷혔거나, 열린 채 다른 칸이 위에 쌓였다(화면 이동) — 걷으면 그 이동이 취소된다
   if (!isModalHistoryEntry(window.history.state)) return;
-  // 같은 렌더에서 다음 창이 열렸다 — 칸을 그 창에 넘겨준다
-  if (document.querySelector('dialog[open]') !== null) return;
+  // 같은 렌더에서 다음 창이 열렸다 — 칸을 그 창에 넘겨준다(닫히는 모션 중인 창은 빼고)
+  if (document.querySelector('dialog[open]:not([data-modal-closing])') !== null)
+    return;
   window.history.back();
 }

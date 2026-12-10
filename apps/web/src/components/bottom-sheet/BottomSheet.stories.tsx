@@ -85,6 +85,8 @@ export const OpenAndClose: Story = {
     });
     await expect(sheet.matches(':modal')).toBe(true);
     await expect(sheet.contains(document.activeElement)).toBe(true);
+    // 아래에서 올라오는 모션이 끝난 자리를 잰다
+    await Promise.all(sheet.getAnimations().map((motion) => motion.finished));
     const { bottom } = sheet.getBoundingClientRect();
     await expect(Math.round(bottom)).toBe(window.innerHeight);
 
