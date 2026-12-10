@@ -8,9 +8,14 @@ import { LoadingIndicator } from '@/components/loading-indicator/LoadingIndicato
  */
 export function LoadingStatus() {
   return (
-    <div role="status" className="flex flex-1 items-center justify-center">
+    // 낭독 문구는 화면 글자(sr-only)가 아니라 이름으로 단다 — 글자로 그리면 첫 화면이 한글 글꼴을 일찍 받아
+    // 느린 망에서 JS 와 대역을 나눠 써 상세가 늦게 떴다(#180, 미리보기 측정)
+    <div
+      role="status"
+      aria-label="불러오는 중"
+      className="flex flex-1 items-center justify-center"
+    >
       <LoadingIndicator size={24} />
-      <span className="sr-only">불러오는 중</span>
     </div>
   );
 }

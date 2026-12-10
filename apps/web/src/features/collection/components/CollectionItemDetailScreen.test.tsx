@@ -29,7 +29,7 @@ describe('CollectionItemDetailScreen', () => {
       </QueryClientProvider>,
     );
 
-    expect(screen.getByRole('status')).toHaveTextContent('불러오는 중');
+    expect(screen.getByRole('status', { name: '불러오는 중' })).toBeVisible();
     expect(screen.getByRole('button', { name: '뒤로 가기' })).toBeVisible();
   });
 });
