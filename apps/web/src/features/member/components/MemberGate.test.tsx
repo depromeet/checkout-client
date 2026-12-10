@@ -1,5 +1,5 @@
 // 잡으려는 실패: 가입 동의가 남은 회원이 안쪽 화면을 보는 것, 가입 동의로 보낼 때 돌아올 곳(지금 주소)을 잃는 것, 동의를 마친 회원을 가리는 것,
-// 확인 전에 안쪽 화면이 보이거나 아예 그려지지 않는 것(서버에서도 그려 둬야 Next 가 페이지를 검증한다), 실패가 경계에 닿지 않는 것,
+// 확인 전에 안쪽 화면이 보이거나 아예 그려지지 않는 것, 확인 전에 로딩 없이 빈 화면인 것(#180)(서버에서도 그려 둬야 Next 가 페이지를 검증한다), 실패가 경계에 닿지 않는 것,
 // 지금 주소를 라우터 훅으로 읽어 동적 주소(`[itemId]`) 아래에서 빌드가 멈추는 것(#104)
 import { QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
@@ -71,6 +71,7 @@ describe('MemberGate', () => {
     renderGate(false);
 
     expect(screen.getByText('안쪽 화면')).toBeVisible();
+    expect(screen.queryByRole('status')).toBeNull();
     expect(redirect).not.toHaveBeenCalled();
   });
 
@@ -96,6 +97,7 @@ describe('MemberGate', () => {
     renderGate(null);
 
     expect(screen.getByText('안쪽 화면')).not.toBeVisible();
+    expect(screen.getByRole('status')).toHaveTextContent('불러오는 중');
     expect(redirect).not.toHaveBeenCalled();
   });
 
