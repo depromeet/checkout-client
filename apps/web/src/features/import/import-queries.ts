@@ -23,6 +23,7 @@ import {
   statusPollInterval,
   toSaveErrorKind,
   withCounts,
+  withSavedCardCount,
 } from '@/features/import/utils';
 import type { ImportFilter } from '@/lib/api/get-import-items.schema';
 import type { ImportCard } from '@/lib/api/import-card.schema';
@@ -205,6 +206,9 @@ export function useSaveItem() {
     onSuccess: (result) => {
       if (!result.alreadySaved) {
         prependCard(queryClient, result.item);
+        // 탭 개수는 상태 확인(I-5)에서만 바뀌어, 첫 응답까지 카드 1장과 "전체 0" 이 함께 보였다(#203) — 카드와 같이 올린다
+        for (const filter of IMPORT_FILTERS)
+          updateImportPages(queryClient, filter, withSavedCardCount);
         void syncSavedItemToChat(queryClient);
       }
       setItemLimit(queryClient, 'save', result.saveLimit);

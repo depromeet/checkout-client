@@ -97,6 +97,19 @@ export function withCounts(
   return pages.map((page, index) => (index === 0 ? { ...page, counts } : page));
 }
 
+/**
+ * 새로 저장해 '정리 전' 카드가 전체 목록에 붙었을 때의 탭 개수 — 전체만 하나 늘린다(미분류는 정리가 끝난 뒤에 들어간다).
+ * 다음 상태 확인(I-5)이 오면 서버 값으로 덮인다. 개수를 아직 받지 않았으면 그대로 둔다
+ */
+export function withSavedCardCount(
+  pages: readonly ImportItemsPage[],
+): ImportItemsPage[] {
+  const counts = countsOf(pages);
+  return counts === null
+    ? [...pages]
+    : withCounts(pages, { ...counts, all: counts.all + 1 });
+}
+
 /** 목록 첫 쪽의 탭 개수. 아직 받지 않았으면 null — 탭은 이름만 보인다 */
 export function countsOf(
   pages: readonly ImportItemsPage[],

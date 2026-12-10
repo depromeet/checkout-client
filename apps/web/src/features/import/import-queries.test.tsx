@@ -12,6 +12,7 @@ import {
   useApplyImportStatus,
   useSaveItem,
 } from '@/features/import/import-queries';
+import { countsOf } from '@/features/import/utils';
 import { getCurrentChatSchema } from '@/lib/api/get-current-chat.schema';
 import { getImportItemsSchema } from '@/lib/api/get-import-items.schema';
 import { getItemSummarySchema } from '@/lib/api/get-item-summary.schema';
@@ -224,6 +225,68 @@ describe('가져오기 결과를 다른 탭에 반영', () => {
     expect(client.getQueryState(queryKey)).toMatchObject({
       isInvalidated: true,
       data: { pages: [{ hasSavedItems: true }] },
+    });
+  });
+
+  describe('저장 직후 탭 개수', () => {
+    const saveLimit = { used: 1, limit: 20, resetAt: '2026-12-12T15:00:00Z' };
+
+    function seedLists(client: ReturnType<typeof makeQueryClient>) {
+      for (const filter of ['ALL', 'UNCLASSIFIED'] as const)
+        client.setQueryData(importQueries.items(filter).queryKey, {
+          pages: [
+            getImportItemsSchema.parse({
+              counts: { all: 0, unclassified: 0 },
+              items: [],
+              nextCursor: null,
+            }),
+          ],
+          pageParams: [null],
+        });
+    }
+
+    function countsIn(
+      client: ReturnType<typeof makeQueryClient>,
+      filter: 'ALL' | 'UNCLASSIFIED',
+    ) {
+      const data = client.getQueryData(importQueries.items(filter).queryKey);
+      if (data === undefined) throw new Error(`${filter} 목록 캐시가 없다`);
+      return countsOf(data.pages);
+    }
+
+    it('새 카드가 붙으면 상태 확인 전에도 두 목록의 전체 개수가 하나 늘고 미분류는 그대로다', async () => {
+      const client = makeQueryClient();
+      seedLists(client);
+      fetchMock.mockResolvedValueOnce(
+        Response.json(
+          { data: { alreadySaved: false, item: pendingCard, saveLimit } },
+          { status: 201 },
+        ),
+      );
+      const { result } = renderWithClient(useSaveItem, client);
+
+      await act(() => result.current.mutateAsync(LINK));
+
+      expect(countsIn(client, 'ALL')).toEqual({ all: 1, unclassified: 0 });
+      expect(countsIn(client, 'UNCLASSIFIED')).toEqual({
+        all: 1,
+        unclassified: 0,
+      });
+    });
+
+    it('이미 저장한 링크면 새 카드가 없어 개수가 그대로다', async () => {
+      const client = makeQueryClient();
+      seedLists(client);
+      fetchMock.mockResolvedValueOnce(
+        Response.json({
+          data: { alreadySaved: true, item: pendingCard, saveLimit },
+        }),
+      );
+      const { result } = renderWithClient(useSaveItem, client);
+
+      await act(() => result.current.mutateAsync(LINK));
+
+      expect(countsIn(client, 'ALL')).toEqual({ all: 0, unclassified: 0 });
     });
   });
 });
