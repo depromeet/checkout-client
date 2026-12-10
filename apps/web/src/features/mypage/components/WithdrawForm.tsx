@@ -76,7 +76,8 @@ export function WithdrawForm() {
     </>
   ) : (
     <>
-      <BackPageHeader>회원탈퇴</BackPageHeader>
+      {/* 앞 기록이 없으면 마이페이지로 — 들어오는 링크는 마이페이지 메뉴(`MypageMenu`)에만 있다 */}
+      <BackPageHeader backHref={ROUTES.mypage}>회원탈퇴</BackPageHeader>
       <WithdrawReasonForm
         isConfirmOpen={isConfirmOpen}
         onConfirmOpenChange={handleConfirmOpenChange}

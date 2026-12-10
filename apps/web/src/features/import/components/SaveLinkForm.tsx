@@ -7,6 +7,7 @@
  * 저장 흐름(스펙 I-1 · 6절 저장): 새로 저장하면 입력을 비우고 `onSaved` 로 알린다,
  * 이미 저장한 링크면 팝업, 입력 오류는 칸 아래, 그 밖의 실패는 `onSaveFailed` 로 알리고 입력을 그대로 둔다.
  * 외부 AI 전송 동의를 철회한 동안은 [링크 담기]를 숨기지 않고, 누르면 저장하지 않고 `onConsentRequired` 로 알린다(PRD COMMON-03).
+ * 입력 칸은 꺼진 모양으로 입력을 막고, 누르면 같은 안내를 알린다(`SaveInputGroup`) — 칸이 비면 [링크 담기]도 꺼져(시안 2912:18565) 칸이 안내 창으로 가는 길이다.
  * 철회를 다른 기기에서 해 이 화면이 모른 채 보냈다가 403 이 와도 같다 — 저장 실패 토스트 대신 안내 창.
  * 링크 형식은 칸에서 벗어나거나 붙여넣었을 때부터 보고, 그 뒤로는 고칠 때마다 다시 본다 — 치는 중에 빨갛게 하지 않으려고.
  */
@@ -71,6 +72,7 @@ export function SaveLinkForm({
   // 경계 밖이라 내 정보 캐시를 읽기만 한다(C-17 예외 · C-63). 받기 전이면 보내 보고, 막히면 서버의 403 으로 안내 창을 띄운다
   const { data: me } = useQuery(memberQueries.me());
   const refetchMeOnConsentBlock = useRefetchMeOnConsentBlock();
+  const consentWithdrawn = me !== undefined && isAiConsentWithdrawn(me);
   const [input, setInput] = useState(EMPTY_INPUT);
   const [serverError, setServerError] = useState<SaveErrorKind | null>(null);
   const [urlChecked, setUrlChecked] = useState(false);
@@ -91,7 +93,7 @@ export function SaveLinkForm({
   };
 
   const handleSave = () => {
-    if (me !== undefined && isAiConsentWithdrawn(me)) {
+    if (consentWithdrawn) {
       onConsentRequired();
       return;
     }
@@ -124,6 +126,8 @@ export function SaveLinkForm({
         error={urlError === null ? serverError : urlError}
         save={save}
         onUrlCheck={() => setUrlChecked(true)}
+        consentWithdrawn={consentWithdrawn}
+        onConsentRequired={onConsentRequired}
       />
       <Button className="w-full" disabled={disabled} onClick={handleSave}>
         {saveItem.isPending ? (

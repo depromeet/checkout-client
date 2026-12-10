@@ -1,10 +1,12 @@
 // 잡으려는 실패: 입력이 화면 값으로 올라가지 않는 것, 오류를 엉뚱한 칸에 보이거나 보이지 않는 것,
-// 메모 카운터와 입력을 막는 기준이 어긋나는 것, 메모가 200자를 넘겨 입력되거나 200자에 닿아도 알리지 않는 것, 하루 한도를 다 써도 입력이 켜져 있는 것
+// 메모 카운터와 입력을 막는 기준이 어긋나는 것, 메모가 200자를 넘겨 입력되거나 200자에 닿아도 알리지 않는 것, 하루 한도를 다 써도 입력이 켜져 있는 것,
+// 동의를 철회한 동안 칸이 켜진 모양으로 입력되거나, 칸을 눌러도 · 키보드로 쓰려 해도(한글 조합 · 붙여넣기 포함) 안내 창을 띄우지 않거나,
+// 창을 닫은 뒤 꺼진 칸에 포커스가 남는 것
 import { useState } from 'react';
 
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { SaveInputGroup } from '@/features/import/components/SaveInputGroup';
 import type { SaveItemInput } from '@/features/import/import-api';
@@ -17,6 +19,8 @@ interface HarnessProps {
   initial?: SaveItemInput;
   error?: SaveErrorKind | null;
   used?: number;
+  consentWithdrawn?: boolean;
+  onConsentRequired?: () => void;
 }
 
 /** 화면처럼 값을 쥐고 내려 준다 */
@@ -24,6 +28,8 @@ function Harness({
   initial = { url: '', memo: '' },
   error = null,
   used = 0,
+  consentWithdrawn = false,
+  onConsentRequired = () => {},
 }: HarnessProps) {
   const [value, setValue] = useState(initial);
   return (
@@ -33,6 +39,8 @@ function Harness({
       error={error}
       save={save(used)}
       onUrlCheck={() => {}}
+      consentWithdrawn={consentWithdrawn}
+      onConsentRequired={onConsentRequired}
     />
   );
 }
@@ -143,5 +151,67 @@ describe('SaveInputGroup', () => {
     expect(screen.queryByText(/하루에 20개까지/)).not.toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: '링크' })).toBeEnabled();
     expect(screen.getByRole('textbox', { name: '메모' })).toBeEnabled();
+  });
+
+  it('동의를 철회한 동안은 두 칸이 꺼진 모양으로 입력되지 않고, 누르면 안내를 알리고 포커스를 남기지 않는다', async () => {
+    const onConsentRequired = vi.fn();
+    render(<Harness consentWithdrawn onConsentRequired={onConsentRequired} />);
+
+    for (const name of ['링크', '메모']) {
+      const field = screen.getByRole('textbox', { name });
+      // 누르면 안내를 띄워야 해 disabled 가 아니다
+      expect(field).toBeEnabled();
+      expect(field).toHaveAttribute('aria-disabled', 'true');
+      await userEvent.type(field, 'https://example.com');
+      expect(field).toHaveValue('');
+      expect(field).not.toHaveFocus();
+    }
+    expect(onConsentRequired).toHaveBeenCalledTimes(2);
+  });
+
+  it('동의를 철회한 동안 키보드로 들어온 칸에서 글자나 Enter 를 누르면 안내를 알리고 포커스를 남기지 않는다', async () => {
+    const onConsentRequired = vi.fn();
+    render(<Harness consentWithdrawn onConsentRequired={onConsentRequired} />);
+
+    for (const [name, key, tabs] of [
+      ['링크', 'a', 1],
+      // 앞 칸에서 포커스가 빠져 처음부터 — 링크 칸을 지나 메모 칸으로
+      ['메모', '{Enter}', 2],
+    ] as const) {
+      const field = screen.getByRole('textbox', { name });
+      // 들어오기만 해서는 띄우지 않는다 — 창을 닫으면 포커스가 칸으로 돌아와 다시 열린다
+      for (let i = 0; i < tabs; i += 1) await userEvent.tab();
+      expect(field).toHaveFocus();
+      expect(onConsentRequired).not.toHaveBeenCalled();
+      await userEvent.keyboard(key);
+      expect(field).toHaveValue('');
+      expect(field).not.toHaveFocus();
+      expect(onConsentRequired).toHaveBeenCalledOnce();
+      onConsentRequired.mockClear();
+    }
+  });
+
+  it('동의를 철회한 동안 한글 조합 입력 · 붙여넣기 · 잘라내기도 쓰려는 것으로 알리고, 복사는 지나간다', () => {
+    const onConsentRequired = vi.fn();
+    render(<Harness consentWithdrawn onConsentRequired={onConsentRequired} />);
+    const field = screen.getByRole('textbox', { name: '메모' });
+
+    // 한글 입력기는 글자 대신 key 'Process' 를 보낸다
+    for (const init of [
+      { key: 'Process', isComposing: true },
+      { key: 'v', ctrlKey: true },
+      { key: 'x', metaKey: true },
+    ]) {
+      field.focus();
+      fireEvent.keyDown(field, init);
+      expect(field).not.toHaveFocus();
+    }
+    expect(onConsentRequired).toHaveBeenCalledTimes(3);
+
+    field.focus();
+    fireEvent.keyDown(field, { key: 'c', ctrlKey: true });
+    fireEvent.keyDown(field, { key: 'Tab' });
+    expect(field).toHaveFocus();
+    expect(onConsentRequired).toHaveBeenCalledTimes(3);
   });
 });

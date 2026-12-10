@@ -4,7 +4,7 @@
  * 저장물 상세 오른쪽 위 ⋯ 더보기 — 메뉴의 [저장물 삭제](디자인 답변 — 메뉴 이름 통일)를 누르면 삭제 확인 창이 열린다 (PRD COMMON-02).
  * 메뉴는 시안 "⋯ 더보기 메뉴 열림"(4028:21344) — ⋯ 버튼 기준 오른쪽 아래, 사이 4.
  * 창은 시안 "저장물 삭제 확인"(제목 · 설명 왼쪽, 오른쪽에 [취소] Text · [삭제] Negative)을 공용 `Dialog` Tone=Negative · Type=Double 로 그린다.
- * 지우면 상세에 들어오기 전 화면으로 돌아간다 — 앞 기록이 있으면 뒤로 가서 목록이 기록에 두 번 남지 않게 한다(`leaveItemDetail`). 실패하면 창을 닫는다 — 결과 토스트는 화면을 옮겨도 남도록 `CollectionDeleteToast` 가 띄운다.
+ * 지우면 상세에 들어오기 전 화면으로 돌아간다 — 앞 기록이 있으면 뒤로 가서 목록이 기록에 두 번 남지 않게 한다(`goBackOrReplace`). 실패하면 창을 닫는다 — 결과 토스트는 화면을 옮겨도 남도록 `CollectionDeleteToast` 가 띄운다.
  * 404(이미 없는 저장물)는 상세가 없는 저장물로 정리하고 돌아간다(`CollectionItemDetail`)
  */
 import { useRouter } from 'next/navigation';
@@ -18,7 +18,7 @@ import { DotsThreeIcon } from '@/components/icons/DotsThreeIcon';
 import { Menu } from '@/components/menu/Menu';
 import { MenuItem } from '@/components/menu/MenuItem';
 import { useDeleteItem } from '@/features/collection/collection-queries';
-import { leaveItemDetail } from '@/features/collection/utils';
+import { goBackOrReplace } from '@/lib/history';
 
 interface CollectionItemDeleteMenuProps {
   itemId: number;
@@ -61,7 +61,7 @@ export function CollectionItemDeleteMenu({
     deleteItem(undefined, {
       // 창이 쌓은 기록 칸을 먼저 걷어야 돌아간 화면에서 뒤로 가기가 지운 상세로 가지 않는다
       onSuccess: () =>
-        leaveModalHistory(() => leaveItemDetail(router, backHref)),
+        leaveModalHistory(() => goBackOrReplace(router, backHref)),
       onError: () => setIsDialogOpen(false),
     });
   };

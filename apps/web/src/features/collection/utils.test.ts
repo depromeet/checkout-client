@@ -10,9 +10,8 @@
 // 상세 주소의 잘못된 저장물 번호로 서버를 부르는 것,
 // 인스타그램 · X 프로필 · 스토리 같은 게시물이 아닌 주소를 임베드하거나 게시물 주소를 놓치는 것,
 // 정리 전 · 정리 중 저장물의 메모 · 카테고리를 고치게 하는 것, 바뀌지 않은 메모를 보내거나 비운 메모를 저장으로 보내는 것,
-// 동의를 철회해 정리가 멈춘 저장물의 상세를 보여 주는 것,
-// 상세를 떠날 때 앞 기록이 있는데 목록을 바꿔 끼워 기록에 두 번 남기거나, 앞 기록이 없는데 뒤로 가 앱 밖으로 나가는 것
-import { afterEach, describe, expect, it, vi } from 'vitest';
+// 동의를 철회해 정리가 멈춘 저장물(정리 전 · 서버가 정리 중으로 주는 것 포함)의 상세를 보여 주는 것
+import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 
 import {
@@ -29,7 +28,6 @@ import {
   findBookmarked,
   isFirstBookmarkPress,
   isStoppedByConsent,
-  leaveItemDetail,
   memoChange,
   nextBookmarkAction,
   parseItemId,
@@ -751,61 +749,6 @@ describe('collectionItemNavigation', () => {
   );
 });
 
-describe('leaveItemDetail', () => {
-  const router = { back: vi.fn(), replace: vi.fn() };
-
-  afterEach(() => {
-    Reflect.deleteProperty(window, 'navigation');
-    Reflect.deleteProperty(window.history, 'length');
-    router.back.mockReset();
-    router.replace.mockReset();
-  });
-
-  it.each([
-    { canGoBack: true, back: 1, replace: 0 },
-    { canGoBack: false, back: 0, replace: 1 },
-  ])(
-    'navigation.canGoBack 이 $canGoBack 이면 뒤로 $back 번 · 바꿔 끼우기 $replace 번',
-    ({ canGoBack, back, replace }) => {
-      Object.defineProperty(window, 'navigation', {
-        value: { canGoBack },
-        configurable: true,
-      });
-      // history.length 는 다른 사이트 기록까지 세 navigation 이 있으면 보지 않는다
-      Object.defineProperty(window.history, 'length', {
-        value: 5,
-        configurable: true,
-      });
-
-      leaveItemDetail(router, ROUTES.collectionAll);
-
-      expect(router.back).toHaveBeenCalledTimes(back);
-      expect(router.replace).toHaveBeenCalledTimes(replace);
-      if (replace > 0)
-        expect(router.replace).toHaveBeenCalledWith(ROUTES.collectionAll);
-    },
-  );
-
-  it.each([
-    { length: 2, back: 1, replace: 0 },
-    { length: 1, back: 0, replace: 1 },
-  ])(
-    'navigation 이 없는 브라우저는 history.length $length 로 판단한다',
-    ({ length, back, replace }) => {
-      expect('navigation' in window).toBe(false);
-      Object.defineProperty(window.history, 'length', {
-        value: length,
-        configurable: true,
-      });
-
-      leaveItemDetail(router, ROUTES.collectionAll);
-
-      expect(router.back).toHaveBeenCalledTimes(back);
-      expect(router.replace).toHaveBeenCalledTimes(replace);
-    },
-  );
-});
-
 describe('parseItemId', () => {
   it('양의 정수 번호를 숫자로 바꾼다', () => {
     expect(parseItemId('42')).toBe(42);
@@ -888,5 +831,14 @@ describe('isStoppedByConsent', () => {
     expect(isStoppedByConsent({ processStatus: 'PENDING' }, false)).toBe(false);
     expect(isStoppedByConsent({ processStatus: 'FAILED' }, true)).toBe(false);
     expect(isStoppedByConsent({ processStatus: 'DONE' }, true)).toBe(false);
+  });
+
+  it('철회 전에 정리 중이던 저장물을 서버가 정리 중으로 줘도 막는다 — 철회 중에는 정리가 돌지 않는다', () => {
+    expect(isStoppedByConsent({ processStatus: 'PROCESSING' }, true)).toBe(
+      true,
+    );
+    expect(isStoppedByConsent({ processStatus: 'PROCESSING' }, false)).toBe(
+      false,
+    );
   });
 });

@@ -9,6 +9,7 @@
  */
 import { type ReactNode, useEffect, useEffectEvent, useState } from 'react';
 
+import { bottomBarHeight } from '@/features/collection/utils';
 import { cn } from '@/lib/cn';
 
 const TOAST_DURATION_MS = 1500;
@@ -19,18 +20,6 @@ interface CollectionFloatingToastProps {
   /** 퇴장 모션까지 끝나면 부른다 — 부르는 쪽이 토스트를 내린다 */
   onDone: () => void;
   children: ReactNode;
-}
-
-/**
- * 화면 아래 고정 요소 중 가장 위 요소의 윗변이 화면 아래에서 떨어진 거리. 없으면 null.
- * 숨은(크기 0) 요소는 뺀다 — 입력 중 숨긴 하단 탭(`AppBottomNav`)은 윗변이 0 으로 재어진다
- */
-function bottomBarHeight() {
-  const tops = [...document.querySelectorAll('[data-bottom-bar]')]
-    .map((bar) => bar.getBoundingClientRect())
-    .filter((rect) => rect.height > 0)
-    .map((rect) => rect.top);
-  return tops.length === 0 ? null : window.innerHeight - Math.min(...tops);
 }
 
 export function CollectionFloatingToast({

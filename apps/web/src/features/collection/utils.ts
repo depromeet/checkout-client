@@ -476,14 +476,32 @@ export function memoChange(saved: string | null, draft: string): MemoChange {
 }
 
 /**
- * 동의를 철회해 정리가 멈춘 저장물 — 상세에 들어가지 못한다 (PRD COMMON-03).
- * 철회 중에는 정리 중이던 저장물도 정리 전(`PENDING`)으로 온다 (spec S-3)
+ * 동의를 철회해 정리가 멈춘 저장물 — 상세에 들어가지 못한다 (PRD COMMON-03, spec 6절 "동의를 철회한 동안" 1).
+ * 스펙은 철회 중 정리 중이던 저장물도 정리 전(`PENDING`)으로 준다고 하지만(spec S-3 `processStatus`),
+ * 실제 S-3 은 철회 전에 정리 중이던 저장물을 `PROCESSING` 으로 준다(12/10 점검 — 같은 때 가져오기 목록 칩은 `PENDING`).
+ * 철회 중에는 정리가 돌지 않아(PRD "철회 때 정리 중이던 저장물은 정리를 멈추고 '정리 전'으로 보인다") 정리 중도 멈춘 것으로 본다
  */
 export function isStoppedByConsent(
   item: Pick<ItemDetail, 'processStatus'>,
   consentWithdrawn: boolean,
 ) {
-  return consentWithdrawn && item.processStatus === 'PENDING';
+  return (
+    consentWithdrawn &&
+    (item.processStatus === 'PENDING' || item.processStatus === 'PROCESSING')
+  );
+}
+
+/**
+ * 화면 아래 고정 요소(`data-bottom-bar` — 하단 탭, 상세 [원문 보기] 칸) 중 가장 위 요소의 윗변이 화면 아래에서 떨어진 거리. 없으면 null.
+ * 토스트 자리(`CollectionFloatingToast`)와 메모 200자 안내를 가리지 않게 올리기(`CollectionItemMemo`)가 같이 쓴다. 그때의 배치를 읽는다.
+ * 숨은(크기 0) 요소는 뺀다 — 입력 중 숨긴 하단 탭(`AppBottomNav`)은 윗변이 0 으로 재어진다
+ */
+export function bottomBarHeight() {
+  const tops = [...document.querySelectorAll('[data-bottom-bar]')]
+    .map((bar) => bar.getBoundingClientRect())
+    .filter((rect) => rect.height > 0)
+    .map((rect) => rect.top);
+  return tops.length === 0 ? null : window.innerHeight - Math.min(...tops);
 }
 
 // ── 상세 진입 ─────────────────────────────────────────
@@ -521,29 +539,6 @@ export function collectionItemNavigation(
     ([key]) => key === source,
   );
   return match === undefined ? COLLECTION_ITEM_NAVIGATION.all : match[1];
-}
-
-/**
- * 이 탭에 같은 사이트의 앞 기록이 있는지 — 있으면 상세를 떠날 때 뒤로 가고, 없으면(주소로 바로 들어옴) 진입 화면으로 바꿔 끼운다.
- * `navigation.canGoBack` 은 같은 사이트 기록만 센다. 없는 브라우저(iOS 26.1 이하 등)는 `history.length` 로 본다 — 다른 사이트 기록까지 센다
- */
-function canGoBackInApp() {
-  // DOM 타입은 navigation 을 늘 있다고 보지만 iOS 26.1 이하 WebView 에는 없다
-  if (typeof window.navigation !== 'undefined')
-    return window.navigation.canGoBack;
-  return window.history.length > 1;
-}
-
-/**
- * 상세를 떠난다 — 앞 기록이 있으면 뒤로 가서 목록이 기록에 두 번 남지 않게 하고, 없으면 진입 화면으로 바꿔 끼운다.
- * 상단 [뒤로 가기] · 삭제 뒤 · 없는 저장물이 함께 쓴다
- */
-export function leaveItemDetail(
-  router: { back: () => void; replace: (href: string) => void },
-  backHref: string,
-) {
-  if (canGoBackInApp()) router.back();
-  else router.replace(backHref);
 }
 
 export type CollectionItemNavigation = ReturnType<

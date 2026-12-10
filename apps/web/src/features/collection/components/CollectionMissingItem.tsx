@@ -5,7 +5,7 @@ import { useEffect } from 'react';
 
 import { useQueryClient } from '@tanstack/react-query';
 
-import { leaveItemDetail } from '@/features/collection/utils';
+import { goBackOrReplace } from '@/lib/history';
 import { removeCollectionItem } from '@/lib/query/collection-cache';
 
 interface CollectionMissingItemProps {
@@ -25,7 +25,7 @@ export function CollectionMissingItem({
   // 한 박자 미루고 정리 함수에서 취소해 StrictMode 이중 실행에도 한 번만 떠난다(숨겼다 다시 보이면 다시 떠난다)
   useEffect(() => {
     removeCollectionItem(client, itemId);
-    const task = window.setTimeout(() => leaveItemDetail(router, backHref), 0);
+    const task = window.setTimeout(() => goBackOrReplace(router, backHref), 0);
     return () => window.clearTimeout(task);
   }, [backHref, client, itemId, router]);
 
