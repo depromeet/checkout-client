@@ -114,10 +114,11 @@ export function SavePanel({
     onDragStart: () => {
       const area = areaRef.current;
       const body = bodyRef.current;
-      if (!area || !body) return;
+      if (!area || !body) return false;
       const startHeight = beginMove(area);
       dragRef.current = { startHeight, expandedHeight: body.scrollHeight };
       area.style.height = `${startHeight}px`;
+      return true;
     },
     onDragMove: (deltaY) => {
       const area = areaRef.current;

@@ -90,9 +90,11 @@ export function BottomSheet({
   const { dragHandlers } = useSheetDrag({
     onDragStart: () => {
       const sheet = ref.current;
-      if (!sheet) return;
+      // 닫히는 중인 시트는 끌지 않는다 — 닫기 모션을 멈추면 부모는 닫았는데 시트가 열린 채 남는다
+      if (!sheet || sheet.matches('[data-modal-closing]')) return false;
       for (const animation of sheet.getAnimations()) animation.cancel();
       dragRange.current = sheet.getBoundingClientRect().height;
+      return true;
     },
     onDragMove: (deltaY) => {
       const sheet = ref.current;
