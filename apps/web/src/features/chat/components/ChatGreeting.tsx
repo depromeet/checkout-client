@@ -20,7 +20,7 @@ export function ChatGreeting() {
   return (
     // 바탕(606)은 화면에 고정해 스크롤 칸 높이에 들지 않는다 — 칸에 두면 스크롤이 생기고, 칸에서 자르면 입력창이 커질 때 잘린 줄이 보인다
     <div className="relative pt-72">
-      <ChatGradientBg />
+      <ChatGradientBg variant="greeting" />
       <div className="relative flex flex-col items-center gap-20 px-20 pt-80 text-center">
         <picture>
           <source

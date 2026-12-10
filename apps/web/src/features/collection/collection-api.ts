@@ -3,24 +3,15 @@ import {
   chooseItemCategorySchema,
   type ChooseItemCategoryResult,
 } from '@/features/collection/api/choose-item-category.schema';
-import type { CategoryCode } from '@/features/collection/api/collection-item.schema';
+import { deleteItemResponseSchema } from '@/features/collection/api/delete-item.schema';
 import {
   type CategoryList,
   getCategoriesSchema,
 } from '@/features/collection/api/get-categories.schema';
 import {
-  getItemSummarySchema,
-  type ItemSummary,
-} from '@/features/collection/api/get-item-summary.schema';
-import {
-  getItemSchema,
-  type ItemDetail,
-} from '@/features/collection/api/get-item.schema';
-import {
-  getItemsSchema,
-  type ItemFilter,
-  type ItemPage,
-} from '@/features/collection/api/get-items.schema';
+  reclassifyItemSchema,
+  type ReclassifyItemResult,
+} from '@/features/collection/api/reclassify-item.schema';
 import {
   updateItemMemoSchema,
   type UpdateItemMemoResult,
@@ -30,12 +21,22 @@ import {
   viewItemResponseSchema,
 } from '@/features/collection/api/view-item.schema';
 import { api } from '@/lib/api/client';
+import type { CategoryCode } from '@/lib/api/collection-item.schema';
+import {
+  getItemSummarySchema,
+  type ItemSummary,
+} from '@/lib/api/get-item-summary.schema';
+import { getItemSchema, type ItemDetail } from '@/lib/api/get-item.schema';
+import {
+  getItemsSchema,
+  type ItemFilter,
+  type ItemPage,
+} from '@/lib/api/get-items.schema';
 
 // 컬렉션이 부르는 서버 API — 주소를 정하고 부른 뒤 응답 스키마로 검사한 값을 돌려준다.
 // 캐시는 쿼리 훅(collection-queries.ts)이, 판단 · 계산은 utils.ts 가 한다.
 
-// 서버 `be/api-collection.md` S-1 ~ S-11. 둘은 뺀다 —
-// S-4 원문 열기는 채팅과 같이 쓰는 `@/lib/api/open-item` 에 있고, S-9 재분류는 가져오기와 걸쳐 있다
+// 서버 `be/api-collection.md` S-1 ~ S-11. S-4 원문 열기는 채팅과 같이 쓰는 `@/lib/api/open-item` 에 있다
 export const COLLECTION_API = {
   summary: '/items/summary',
   items: '/items',
@@ -43,6 +44,7 @@ export const COLLECTION_API = {
   bookmark: (itemId: number) => `/items/${itemId}/bookmark`,
   memo: (itemId: number) => `/items/${itemId}/memo`,
   category: (itemId: number) => `/items/${itemId}/category`,
+  reclassify: (itemId: number) => `/items/${itemId}/reclassify`,
   view: (itemId: number) => `/items/${itemId}/view`,
   categories: '/categories',
 } as const;
@@ -115,6 +117,16 @@ export function chooseItemCategory(
   return api.post(COLLECTION_API.category(itemId), chooseItemCategorySchema, {
     body: { category },
   });
+}
+
+/** S-9 재분류 요청 (202) — 요청 본문 없음 */
+export function reclassifyItem(itemId: number): Promise<ReclassifyItemResult> {
+  return api.post(COLLECTION_API.reclassify(itemId), reclassifyItemSchema);
+}
+
+/** S-10 저장물 삭제 (204) */
+export function deleteItem(itemId: number): Promise<null> {
+  return api.delete(COLLECTION_API.item(itemId), deleteItemResponseSchema);
 }
 
 /** S-11 조회 기록 (204) */

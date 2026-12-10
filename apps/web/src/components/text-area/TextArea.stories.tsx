@@ -5,7 +5,7 @@ import { TextArea } from '@/components/text-area/TextArea';
 
 // 글자 · 최대 수는 시안 그대로 — 카운터 "0/200" · 채운 글 "입력한 내용이 여러 줄로 들어가요."
 const FILLED_TEXT =
-  '입력한 내용이 여러 줄로 들어가요.\n줄이 길어지면 영역 안에서 이어져요.';
+  '입력한 내용이 여러 줄로 들어가요.\n줄이 길어지면 영역이 계속 늘어나요.\n이렇게요.';
 
 const BASE_ARGS = {
   label: '레이블',
@@ -61,4 +61,9 @@ export const Error: Story = {
 /** 시안 State=Disabled */
 export const Disabled: Story = {
   args: { ...BASE_ARGS, disabled: true },
+};
+
+/** 쓸 수 있는 빈 칸을 Disabled 바탕으로 — 시안 상세 빈 메모 칸(2942:21871). 포커스되면 흰 바탕 */
+export const MutedResting: Story = {
+  args: { ...BASE_ARGS, resting: 'muted' },
 };

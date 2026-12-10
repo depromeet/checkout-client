@@ -10,11 +10,19 @@
  * 꺼진 탭 글자(`gray/300`)는 시안 그대로 — 흰 바탕 대비 4.5:1 아래라 C-43 예외.
  */
 import Link from 'next/link';
-import type { ComponentProps, ComponentType, ReactNode } from 'react';
+import type {
+  ComponentProps,
+  ComponentType,
+  MouseEvent,
+  ReactNode,
+} from 'react';
 
 import { useBottomNavigationValue } from '@/components/bottom-navigation/BottomNavigation';
 import type { IconProps } from '@/components/icons/SvgIcon';
 import { cn } from '@/lib/cn';
+
+/** 손가락으로 쓰는 기기 */
+const COARSE_POINTER = '(pointer: coarse)';
 
 export interface BottomNavItemProps extends Omit<
   ComponentProps<typeof Link>,
@@ -33,15 +41,24 @@ export function BottomNavItem({
   trailing,
   className,
   children,
+  onContextMenu,
   ...props
 }: BottomNavItemProps) {
   const isSelected = useBottomNavigationValue() === href;
+
+  // 길게 누르면 Android(Chrome · 인앱)는 "새 탭에서 열기" 메뉴를 띄운다 — 손가락으로 쓰는 기기에서만 앱 탭처럼 막는다.
+  // 마우스 화면의 오른쪽 클릭 메뉴(새 탭에서 열기 · 링크 복사)는 그대로 둔다. iOS 의 링크 미리보기는 globals.css 의 -webkit-touch-callout 이 막는다
+  const handleContextMenu = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (window.matchMedia(COARSE_POINTER).matches) event.preventDefault();
+    if (onContextMenu !== undefined) onContextMenu(event);
+  };
 
   return (
     <li className="flex flex-1">
       <Link
         href={href}
         aria-current={isSelected ? 'page' : undefined}
+        onContextMenu={handleContextMenu}
         className={cn(
           'flex flex-1 flex-col items-center gap-4 pt-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gray-900',
           isSelected

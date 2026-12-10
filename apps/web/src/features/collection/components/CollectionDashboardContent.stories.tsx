@@ -2,12 +2,12 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { z } from 'zod';
 
+import { collectionQueries } from '@/features/collection/collection-queries';
+import { CollectionDashboardContent } from '@/features/collection/components/CollectionDashboardContent';
 import {
   getItemSummarySchema,
   type ItemSummary,
-} from '@/features/collection/api/get-item-summary.schema';
-import { collectionQueries } from '@/features/collection/collection-queries';
-import { CollectionDashboardContent } from '@/features/collection/components/CollectionDashboardContent';
+} from '@/lib/api/get-item-summary.schema';
 import { makeQueryClient } from '@/lib/query/get-query-client';
 
 // 시안 "01 · 컬렉션" 대시보드 프레임과 나란히 보려고 둔다 — 문구 · 개수는 시안 값
@@ -85,7 +85,7 @@ const meta = {
       unconfirmed: {
         count: 12,
         lastSavedAt: YESTERDAY,
-        thumbnailUrls: [null, null],
+        thumbnailUrl: null,
       },
       total: { count: 48 },
       bookmarked: { count: 8 },
@@ -107,7 +107,7 @@ export const TwoItems: Story = {
       unconfirmed: {
         count: 2,
         lastSavedAt: YESTERDAY,
-        thumbnailUrls: [null, null],
+        thumbnailUrl: null,
       },
       total: { count: 2 },
       bookmarked: { count: 0 },
@@ -123,7 +123,7 @@ export const TwoItems: Story = {
 export const CardCases: Story = {
   args: {
     summary: getItemSummarySchema.parse({
-      unconfirmed: { count: 4, lastSavedAt: null, thumbnailUrls: [] },
+      unconfirmed: { count: 4, lastSavedAt: null, thumbnailUrl: null },
       total: { count: 4 },
       bookmarked: { count: 0 },
       recent: [
@@ -164,7 +164,7 @@ export const CardCases: Story = {
 export const Empty: Story = {
   args: {
     summary: getItemSummarySchema.parse({
-      unconfirmed: { count: 0, lastSavedAt: null, thumbnailUrls: [] },
+      unconfirmed: { count: 0, lastSavedAt: null, thumbnailUrl: null },
       total: { count: 0 },
       bookmarked: { count: 0 },
       recent: [],

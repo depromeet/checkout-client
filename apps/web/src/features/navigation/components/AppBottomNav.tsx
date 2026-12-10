@@ -27,16 +27,20 @@ const TAB_ITEMS: Record<TabRoute, TabItem> = {
 };
 
 interface AppBottomNavProps {
-  /** 지금 탭 */
-  activeTab: TabRoute;
+  /** 지금 탭 — 어느 탭 화면도 아니면(404) null 이라 켜진 탭이 없다 */
+  activeTab: TabRoute | null;
 }
 
 export function AppBottomNav({ activeTab }: AppBottomNavProps) {
   return (
     <BottomNavigation
       aria-label="하단 탭"
-      value={activeTab}
-      className="sticky bottom-0"
+      value={activeTab === null ? '' : activeTab}
+      // 토스트가 이 위에 뜬다(하단 기준선, 시안 Toast 공통 규칙)
+      data-bottom-bar
+      // 휴대폰 키보드가 열린 동안 숨긴다 — 입력칸이 키보드 바로 위에 붙고 대화 칸이 넓어진다(네이티브 앱 관례).
+      // 포커스가 아니라 키보드가 실제로 열렸는지로 본다(`KeyboardViewport`) — 키보드가 없는 화면에서 탭만 빠져 입력칸이 떨어지지 않게(#179)
+      className="sticky bottom-0 in-data-keyboard-open:hidden"
     >
       {TAB_ROUTES.map((route) => (
         <BottomNavItem key={route} href={route} icon={TAB_ITEMS[route].icon}>

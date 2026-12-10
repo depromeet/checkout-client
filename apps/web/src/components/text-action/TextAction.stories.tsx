@@ -11,17 +11,12 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** 시안 Size=XS, State=Default — 높이 28 */
-export const XSmall: Story = {
-  args: { size: 'xsmall' },
-};
-
-/** 시안 Size=S, State=Default — 높이 32 */
+/** 시안 Size=S, State=Default — 높이 24 · Caption 1/Bold */
 export const Small: Story = {
   args: { size: 'small' },
 };
 
-/** 시안 Size=M, State=Default — 높이 40 */
+/** 시안 Size=M, State=Default — 높이 22 · Label 1 Reading/Medium */
 export const Medium: Story = {
   args: { size: 'medium' },
 };

@@ -10,6 +10,7 @@ import { useState } from 'react';
 
 import { Button } from '@/components/button/Button';
 import { Dialog } from '@/components/dialog/Dialog';
+import { leaveModalHistory } from '@/components/dialog/useModalDialog';
 import { ListCell } from '@/components/list-cell/ListCell';
 import { useLogout } from '@/features/auth/auth-queries';
 import { ROUTES } from '@/lib/routes';
@@ -29,7 +30,9 @@ export function LogoutMenuItem() {
 
   const handleLogout = () => {
     logout(undefined, {
-      onSuccess: () => window.location.assign(ROUTES.login),
+      // 창이 쌓은 기록 칸을 먼저 걷고 떠난다 — 남기면 로그인 화면에서 뒤로 가기가 같은 마이페이지 칸을 한 번 더 지난다
+      onSuccess: () =>
+        leaveModalHistory(() => window.location.assign(ROUTES.login)),
     });
   };
 
@@ -41,6 +44,7 @@ export function LogoutMenuItem() {
       <Dialog
         open={isOpen}
         onOpenChange={handleOpenChange}
+        tone="negative"
         variant="double"
         title="로그아웃할까요?"
         actions={

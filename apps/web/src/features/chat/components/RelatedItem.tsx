@@ -5,9 +5,9 @@
  */
 import { Badge } from '@/components/badge/Badge';
 import { ArrowSquareOutIcon } from '@/components/icons/ArrowSquareOutIcon';
-import type { Reference } from '@/features/chat/api/chat-message.schema';
 import { CHAT_COPY } from '@/features/chat/chat-copy';
 import { SavedDate } from '@/features/chat/components/SavedDate';
+import type { Reference } from '@/lib/api/chat-message.schema';
 import { toSafeExternalUrl } from '@/lib/safe-url';
 
 interface RelatedItemProps {
@@ -42,7 +42,7 @@ export function RelatedItem({ reference, onOpen }: RelatedItemProps) {
           </Badge>
         )}
         <span className="truncate typo-body-1-normal-medium text-gray-900">
-          {reference.title}
+          {reference.title ?? reference.originalUrl}
         </span>
       </span>
       <SavedDate savedAt={reference.savedAt} />

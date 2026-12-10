@@ -3,12 +3,6 @@
 import type { InfiniteData } from '@tanstack/react-query';
 import { describe, expect, it } from 'vitest';
 
-import type {
-  ChatMessage,
-  DailyLimit,
-  Reference,
-} from '@/features/chat/api/chat-message.schema';
-import type { CurrentChatPage } from '@/features/chat/api/get-current-chat.schema';
 import { getMessageSchema } from '@/features/chat/api/get-message.schema';
 import {
   answerPollAction,
@@ -35,6 +29,13 @@ import {
   toChatView,
 } from '@/features/chat/utils';
 import { ApiError } from '@/lib/api/api-error';
+import type {
+  ChatMessage,
+  DailyLimit,
+  Reference,
+} from '@/lib/api/chat-message.schema';
+import type { CurrentChatPage } from '@/lib/api/get-current-chat.schema';
+import { markHasSavedItems } from '@/lib/query/item-cache';
 
 type SavedReference = Extract<Reference, { deleted: false }>;
 
@@ -301,7 +302,7 @@ describe('질문 · 관련 저장물', () => {
     );
   });
 
-  it('관련 저장물은 순서를 지키며 답변에 쓴 것과 관련자료로 나뉜다', () => {
+  it('관련 저장물은 순서를 지키며 답변에 쓴 것과 관련 자료로 나뉜다', () => {
     const first = buildReference({ savedItemId: 1, cited: false });
     const second = buildReference({ savedItemId: 2, cited: true });
     const third = buildReference({ savedItemId: 3, cited: false });
@@ -568,6 +569,19 @@ describe('대화 캐시 고치기', () => {
         },
       ],
     });
+  });
+
+  it('링크를 새로 저장하면 첫 쪽이 저장물이 있는 것으로 바뀌고, 앞 쪽 · 메시지는 그대로다', () => {
+    const latest = buildPage({
+      hasSavedItems: false,
+      messages: [buildMessage({ id: 3 })],
+    });
+    const older = buildPage({ hasSavedItems: false });
+
+    expect(markHasSavedItems(buildChat([latest, older]))).toMatchObject({
+      pages: [{ hasSavedItems: true, messages: latest.messages }, older],
+    });
+    expect(markHasSavedItems(undefined)).toBeUndefined();
   });
 
   it('대화를 아직 못 받았으면 그대로 둔다', () => {

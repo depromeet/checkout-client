@@ -7,7 +7,6 @@ import { useSuspenseInfiniteQuery } from '@tanstack/react-query';
 
 import folderArt from '@/assets/collection/card-total.svg';
 import bookmarkArt from '@/assets/collection/list-bookmark-summary.svg';
-import type { ItemFilter } from '@/features/collection/api/get-items.schema';
 import { collectionQueries } from '@/features/collection/collection-queries';
 import { CollectionBookmarkToast } from '@/features/collection/components/CollectionBookmarkToast';
 import { CollectionItemCard } from '@/features/collection/components/CollectionItemCard';
@@ -16,6 +15,7 @@ import { COLLECTION_LIST_COPY } from '@/features/collection/components/Collectio
 import { CollectionListPagination } from '@/features/collection/components/CollectionListPagination';
 import { CollectionLoadError } from '@/features/collection/components/CollectionLoadError';
 import { useKoreaCalendarDay } from '@/features/collection/useKoreaCalendarDay';
+import type { ItemFilter } from '@/lib/api/get-items.schema';
 import { cn } from '@/lib/cn';
 import type { CollectionItemSource } from '@/lib/routes';
 
@@ -80,7 +80,7 @@ export function CollectionList({ filter }: CollectionListProps) {
       ) : (
         <section aria-labelledby={titleId} className="pt-16">
           <div className="mb-4 flex items-center justify-between gap-12">
-            <h2 id={titleId} className="typo-label-1-normal-bold text-gray-900">
+            <h2 id={titleId} className="typo-label-1-normal-bold text-gray-700">
               {count === null ? title : `${title} ${count}개`}
             </h2>
             <span className="typo-label-2-regular text-gray-500">

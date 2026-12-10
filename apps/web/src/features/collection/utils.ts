@@ -1,91 +1,18 @@
-import type { InfiniteData } from '@tanstack/react-query';
-
-import type { ItemCard } from '@/features/collection/api/collection-item.schema';
-import type { ItemSummary } from '@/features/collection/api/get-item-summary.schema';
-import type { ItemDetail } from '@/features/collection/api/get-item.schema';
-import type { ItemPage } from '@/features/collection/api/get-items.schema';
 import type { ViewEntryPath } from '@/features/collection/api/view-item.schema';
+import { ApiError } from '@/lib/api/api-error';
+import type { ItemCard } from '@/lib/api/collection-item.schema';
+import type { ItemSummary } from '@/lib/api/get-item-summary.schema';
+import type { ItemDetail } from '@/lib/api/get-item.schema';
+import type { ItemDailyLimit } from '@/lib/api/import-card.schema';
 import type { FailReason } from '@/lib/api/item.schema';
 import {
   type KoreaDay,
   koreaCalendarDaysBetween,
   toKoreaDay,
 } from '@/lib/korea-date';
+import type { ItemListData } from '@/lib/query/collection-cache';
 import { type CollectionItemSource, ROUTES } from '@/lib/routes';
 import { isSafeUrl } from '@/lib/safe-url';
-
-/**
- * S-2 목록 캐시 — 이어 불러오기 쪽들. 쪽 번호(`pageParams`)는 읽지 않아
- * 조회 팩토리의 키가 다는 타입(`InfiniteData<ItemPage>`)과 그대로 맞춘다
- */
-export type ItemListData = InfiniteData<ItemPage>;
-
-// ── 캐시 고치기 ───────────────────────────────────────
-
-/** 카드와 상세가 같이 가진 값 중 저장으로 바뀌는 것 */
-export type ItemPatch = Partial<
-  Pick<ItemCard, 'bookmarked' | 'confirmed' | 'memo'>
->;
-
-function patchCards<T extends ItemCard>(
-  cards: T[],
-  itemId: number,
-  patch: ItemPatch,
-) {
-  return cards.map((card) =>
-    card.itemId === itemId ? { ...card, ...patch } : card,
-  );
-}
-
-export function patchDetail(detail: ItemDetail, patch: ItemPatch): ItemDetail {
-  return { ...detail, ...patch };
-}
-
-/** 최근 저장한 정보 카드 중 이 저장물을 고친다 */
-export function patchSummaryItem(
-  summary: ItemSummary,
-  itemId: number,
-  patch: ItemPatch,
-): ItemSummary {
-  return { ...summary, recent: patchCards(summary.recent, itemId, patch) };
-}
-
-/** 목록의 모든 쪽에서 이 저장물을 고친다 */
-export function patchListItem(
-  data: ItemListData,
-  itemId: number,
-  patch: ItemPatch,
-): ItemListData {
-  return {
-    ...data,
-    pages: data.pages.map((page) => ({
-      ...page,
-      items: patchCards(page.items, itemId, patch),
-    })),
-  };
-}
-
-/** 목록의 모든 쪽에서 이 저장물을 뺀다 */
-export function removeListItem(
-  data: ItemListData,
-  itemId: number,
-): ItemListData {
-  return {
-    ...data,
-    pages: data.pages.map((page) => ({
-      ...page,
-      items: page.items.filter((card) => card.itemId !== itemId),
-    })),
-  };
-}
-
-/** 항목을 본 목록의 개수만 바로 맞춘다. 아직 받지 않은 쪽은 서버 조회로 맞춘다. */
-export function removeListItemAndCount(data: ItemListData, itemId: number) {
-  const hasItem = data.pages.some((page) =>
-    page.items.some((item) => item.itemId === itemId),
-  );
-  return hasItem ? shiftListCount(removeListItem(data, itemId), -1) : data;
-}
 
 /**
  * 캐시에 보이는 이 저장물의 북마크 상태. 상세를 먼저 믿고, 없으면 최근 저장한 정보 · 목록 카드에서 찾는다.
@@ -122,19 +49,6 @@ export function shiftSummaryBookmarkCount(
   return {
     ...summary,
     bookmarked: { count: summary.bookmarked.count + delta },
-  };
-}
-
-/** 목록의 전체 개수를 움직인다. 개수는 첫 쪽에만 있다 (S-2) */
-export function shiftListCount(
-  data: ItemListData,
-  delta: number,
-): ItemListData {
-  const [first, ...rest] = data.pages;
-  if (first === undefined || first.count === null) return data;
-  return {
-    ...data,
-    pages: [{ ...first, count: first.count + delta }, ...rest],
   };
 }
 
@@ -261,17 +175,12 @@ function shelfAddLink(position: number, itemCount: number): ShelfAddLink {
 }
 
 /**
- * 미확인 카드 폴더에 넣을 썸네일 — 미확인 저장물 중 썸네일이 있는 최근 1개 (디자인 답변, PRD 2개 → 1개).
- * 서버는 최근 미확인 2개의 썸네일을 최근 것부터 주고 이미지가 없는 자리는 null 이라, 앞에서부터 쓸 수 있는 첫 주소를 고른다.
- * 없으면 null — 빈 폴더(NOT CHECKOUT)를 그린다.
- * 최근 2개 모두 썸네일이 없으면 그보다 앞서 저장한 미확인 저장물에 썸네일이 있어도 null 이다(서버가 2개만 준다)
+ * 미확인 카드 폴더에 넣을 썸네일 (PRD INSIGHT-03 미확인 썸네일).
+ * 서버가 썸네일이 있는 미확인 저장물 중 가장 최근 1개를 미확인 전체에서 골라 준다(S-1 `thumbnailUrl`).
+ * 없거나 안전하지 않은 주소면 null — 빈 폴더(NOT CHECKOUT)를 그린다.
  */
-export function unconfirmedThumbnail(thumbnailUrls: (string | null)[]) {
-  const url = thumbnailUrls.find(
-    (thumbnailUrl): thumbnailUrl is string =>
-      thumbnailUrl !== null && isSafeUrl(thumbnailUrl),
-  );
-  return url === undefined ? null : url;
+export function unconfirmedThumbnail(thumbnailUrl: string | null) {
+  return thumbnailUrl !== null && isSafeUrl(thumbnailUrl) ? thumbnailUrl : null;
 }
 
 /** 진열 칸 저장물의 제목 줄. `isPlaceholder` 면 저장물 값이 아닌 기본 문구라 흐리게 보인다 */
@@ -339,50 +248,121 @@ export function savedAgoLabel(savedAt: string, now: Date) {
 
 // ── 상세 정리 상태 안내 ───────────────────────────────────────
 
-const FAILURE_DESCRIPTION: Record<FailReason, string> = {
-  TEMPORARY:
-    '일시적인 오류로 정보를 가져오지 못했어요. 저장한 링크와 메모는 그대로 남아 있어요',
-  ACCESS_DENIED: '공개되지 않은 페이지의 정보는 가져올 수 없어요',
-  DAILY_LIMIT: '오늘의 정리 한도를 초과했어요',
+/** 상세 정리 상태 칸(시안 Inline Alert) — 굵은 제목과 설명. 설명이 없으면 null */
+export interface DetailNotice {
+  title: string;
+  description: string | null;
+}
+
+/** 상세 정리 상태 칸을 정할 때 화면에서 생긴 값 */
+export interface DetailNoticeOptions {
+  /** 인스타그램 · X 게시물 임베드를 불러오지 못했다 */
+  embedFailed: boolean;
+}
+
+/** 시안 "링크만 저장됨 (임베드 실패)" 2982:44870 · PRD 4-1 '임베드 불러오지 못함' */
+const EMBED_FAILED = '게시물 미리보기를 불러오지 못했어요.';
+
+const KEPT_LINK_AND_MEMO = '저장한 링크와 메모는 그대로 남아 있어요.';
+
+/** 원문 접근 제한 안내 (시안 Inline Alert Cause=Restricted · 화면 "정리 실패 · 원문 접근 제한" 2947:23205) */
+export const ORIGINAL_UNAVAILABLE_NOTICE = {
+  title: '원문 정보를 가져올 수 없어요.',
+  description: KEPT_LINK_AND_MEMO,
+} as const satisfies DetailNotice;
+
+/**
+ * 정리 실패 원인별 안내 (시안 Inline Alert 세트 2981:21713 · PRD 4-1 정리 실패 표).
+ * 하루 한도 초과는 실패한 날(`WAIT_NEXT_DAY`)에만 "내일 다시 시도할 수 있어요." 를 붙인다 — `failedNotice`
+ */
+const FAILED_NOTICE: Record<FailReason, DetailNotice> = {
+  // 상세 시안(2942:22063)은 가져오기 카드(`features/import` TEMPORARY)와 문구가 다르다
+  TEMPORARY: {
+    title: '일시적인 오류로 정보를 가져오지 못했어요.',
+    description: KEPT_LINK_AND_MEMO,
+  },
+  ACCESS_DENIED: ORIGINAL_UNAVAILABLE_NOTICE,
+  // 시안 제목은 마침표가 없다 — 문장형 안내는 마침표를 붙인다(디자인 답변 12/9)
+  DAILY_LIMIT: { title: '오늘의 정리 한도를 초과했어요.', description: null },
 };
 
-const PROCESS_LABEL: Record<ItemDetail['processStatus'], string | null> = {
-  PENDING: '정리 전',
-  PROCESSING: '정리 중',
-  FAILED: '정리 실패',
-  DONE: null,
+/** 정리 실패지만 카테고리가 있어 컬렉션에 들어간 저장물 (시안 "정리 실패 · 카테고리 있음" 4056:22948) */
+const FAILED_WITH_CATEGORY_NOTICE: DetailNotice = {
+  title: '원문 정보를 가져올 수 없어요.',
+  description: '링크와 추가된 정보는 그대로 볼 수 있어요.',
 };
 
-/** 상세 정리 상태 칸의 굵은 상태 이름과 실패 안내. 없으면 null */
-export interface ProcessNotice {
-  process: string | null;
-  failDescription: string | null;
+function failedNotice(item: ItemDetail): DetailNotice {
+  if (item.category !== null) return FAILED_WITH_CATEGORY_NOTICE;
+  // 서버는 정리 실패면 원인을 준다 — 없으면 다시 시도할 수 있는 일시적 오류로 본다
+  const notice = FAILED_NOTICE[item.failReason ?? 'TEMPORARY'];
+  if (item.failReason === 'DAILY_LIMIT' && item.retry === 'WAIT_NEXT_DAY')
+    return { ...notice, description: '내일 다시 시도할 수 있어요.' };
+  return notice;
 }
 
 /**
- * 상세의 정리 상태 안내 (PRD 4-1 화면 상태 · 정리 실패 표).
- * 정리 실패여도 카테고리가 있으면(메모로 분류됐거나 직접 골라 컬렉션에 들어감) 실패 안내 대신
- * "원문 정보를 가져오지 못했어요. …" 하나만 보인다 (PRD 4-1 '정리 실패 · 카테고리 있음' 12/8 확정, spec S-3)
+ * 상세의 정리 상태 칸 (PRD 4-1 화면 상태, spec S-3). 보여 줄 것이 없으면(정리 완료) null.
+ * - 정리 실패: 원인 문구, 카테고리가 있으면 원인 대신 원문 정보 안내 (`failedNotice`)
+ * - 정리 전 · 정리 중: 상태 이름만 — 두 상태의 상세를 어떻게 보일지는 OQ-47 · 진입 여부 논의 중이라 그대로 둔다
+ * - 링크만 저장된 자료: 시안(2982:44035 · 3177:30689) 문구, 메모가 없으면 챗봇 안내를 더한다.
+ *   게시물 임베드를 불러오지 못했으면 설명 자리에 메모 안내 대신 실패 줄(시안 2982:44870). 인스타그램 · X 는
+ *   서버가 원문을 받지 않아 정리가 끝나면 늘 링크만 저장된 자료다 — 다른 상태에서는 그 상태 안내를 따른다
  */
-export function processNotice(item: ItemDetail): ProcessNotice {
-  if (item.processStatus === 'FAILED' && item.category !== null) {
-    return {
-      process: null,
-      failDescription:
-        '원문 정보를 가져오지 못했어요. 링크와 추가된 정보는 그대로 볼 수 있어요.',
-    };
-  }
+export function detailNotice(
+  item: ItemDetail,
+  { embedFailed }: DetailNoticeOptions = { embedFailed: false },
+): DetailNotice | null {
+  if (item.processStatus === 'FAILED') return failedNotice(item);
+  if (item.processStatus === 'PENDING')
+    return { title: '정리 전', description: null };
+  if (item.processStatus === 'PROCESSING')
+    return { title: '정리 중', description: null };
+  if (!item.linkOnly) return null;
+  if (embedFailed)
+    return { title: '링크만 담아둔 정보예요.', description: EMBED_FAILED };
   return {
-    process: PROCESS_LABEL[item.processStatus],
-    failDescription:
-      item.failReason === null ? null : FAILURE_DESCRIPTION[item.failReason],
+    title: '링크만 담아둔 정보예요.',
+    description:
+      item.memo === null
+        ? '메모를 남기면 챗봇에서 이 정보를 찾을 수 있어요.'
+        : null,
   };
+}
+
+/** 상세 [다시 정리하기] — `loading` 다시 정리 중(누를 수 없음), `disabled` 보이지만 누를 수 없음, `enabled` 누를 수 있음 */
+export type DetailRetryButton = 'loading' | 'disabled' | 'enabled';
+
+const DETAIL_RETRY_BUTTON: Record<
+  ItemDetail['retry'],
+  DetailRetryButton | null
+> = {
+  IN_PROGRESS: 'loading',
+  HIDDEN: null,
+  WAIT_NEXT_DAY: 'disabled',
+  LIMIT_REACHED: 'disabled',
+  AVAILABLE: 'enabled',
+};
+
+/** 상세 [다시 정리하기] 상태 (spec S-3 `retry` 표). 없으면 null */
+export function detailRetryButton(item: ItemDetail): DetailRetryButton | null {
+  return DETAIL_RETRY_BUTTON[item.retry];
+}
+
+/** [다시 정리하기] · [다시 분류하기] 오른쪽 남은 횟수 (시안 Retry Action Remaining, I-4 `retry` · `reclassify`) */
+export function retryRemainingLabel(retry: ItemDailyLimit) {
+  return `오늘 ${Math.max(retry.limit - retry.used, 0)}회 남음`;
+}
+
+/** 재분류 중이거나 카테고리 있는 정리 실패를 다시 정리하는 중 — 끝날 때까지 상세를 다시 받는다 */
+export function isDetailInProgress(item: ItemDetail) {
+  return item.reclassify === 'IN_PROGRESS' || item.retry === 'IN_PROGRESS';
 }
 
 // ── 상세 재분류 안내 ───────────────────────────────────────
 
 /** 재분류 칸의 버튼 — `loading` 분류 중(비활성), `disabled` 누를 수 없는 [다시 분류하기] */
-export type ReclassifyButton = 'loading' | 'disabled';
+export type ReclassifyButton = 'loading' | 'disabled' | 'enabled';
 
 export interface ReclassifyNotice {
   /** 첫 줄은 굵게, 둘째 줄은 이유 · 다음 할 일 */
@@ -393,16 +373,22 @@ export interface ReclassifyNotice {
 const RECLASSIFY_INTRO = '메모를 바탕으로 카테고리를 분류할 수 있어요.';
 
 /**
- * 상세의 재분류 칸 (시안 "재분류 진행 중" · "재분류 결과 · 카테고리 못 찾음" · "재분류 · 하루 5회 소진", spec S-3 `reclassify` 표).
- * 문구는 시안과 PRD 4-1 화면 상태를 따른다. 누를 수 있는 [다시 분류하기](`AVAILABLE`)는 재분류 요청(S-9)과 함께 붙여, 지금은 안내만 보인다.
+ * 상세의 재분류 칸 (시안 "재분류 진행 중" · "재분류 결과 · 카테고리 못 찾음" · "재분류 결과 · 오류" · "재분류 · 하루 5회 소진" ·
+ * "정리 실패 · 메모를 저장한 뒤 자동 분류", spec S-3 `reclassify` 표). 문구는 시안을 따른다(PRD 4-1 과 다른 두 곳은 시안 우선, 아래 주석). `AVAILABLE` 이면 누를 수 있는 [다시 분류하기](재분류 요청 S-9)를 보인다.
  * 보여 줄 것이 없으면(`HIDDEN` 이고 분류 결과도 없음) null
  */
 export function reclassifyNotice(item: ItemDetail): ReclassifyNotice | null {
   if (item.reclassify === 'IN_PROGRESS') {
-    // 정리 실패 저장물은 메모 자동 분류 중이고 버튼이 없다 (spec S-3)
-    return item.processStatus === 'FAILED'
-      ? { lines: ['메모를 바탕으로 카테고리를 분류하고 있어요.'], button: null }
-      : { lines: [RECLASSIFY_INTRO], button: 'loading' };
+    // 정리 실패 저장물은 메모 자동 분류 중이다 — 시안(2982:47152)대로 "분류 중" 버튼을 둔다.
+    // ⚠️ 시안 우선: 스펙 S-3 · PRD 4-1 은 버튼 없이 문구만이다(12/10 팀 결정으로 시안을 따름)
+    return {
+      lines: [
+        item.processStatus === 'FAILED'
+          ? '메모를 바탕으로 카테고리를 분류하고 있어요.'
+          : RECLASSIFY_INTRO,
+      ],
+      button: 'loading',
+    };
   }
   const button =
     item.reclassify === 'HIDDEN' ? null : RECLASSIFY_BUTTON[item.reclassify];
@@ -415,15 +401,31 @@ export function reclassifyNotice(item: ItemDetail): ReclassifyNotice | null {
       button,
     };
   }
-  // 오류(기타로 둠) · 못 찾음(재료 없이 미분류) 모두 같은 안내 (PRD 4-1 '자동 분류 오류' 12/8 확정, spec S-3)
-  if (item.reclassifyResult !== null) {
+  // 오류(기타로 둠)는 시안 "재분류 결과 · 오류"(2982:35592) 문구를 따른다.
+  // ⚠️ 시안 우선: PRD 4-1 '자동 분류 오류'(12/8)는 못 찾음과 같은 안내로 합쳤다(12/10 팀 결정으로 시안을 따름)
+  if (item.reclassifyResult === 'ERROR') {
+    return { lines: ['분류 중 문제가 발생했어요.'], button };
+  }
+  // 못 찾음(재료 없이 미분류) — 시안 "재분류 결과 · 카테고리 못 찾음"(2978:34988)
+  if (item.reclassifyResult === 'NOT_FOUND') {
     return {
       lines: ['자동으로 분류하지 못했어요.', '카테고리를 직접 선택해 주세요.'],
       button,
     };
   }
   if (item.reclassify === 'HIDDEN') return null;
+  // 메모가 없으면 고칠 메모도 없어 칸을 숨긴다 — 링크만 시안(2982:44647 외 4장)에 재분류 칸이 없다(#226).
+  // ⚠️ 시안 우선: 스펙 S-3 은 "메모가 없을 때도 같다"(be/api-collection.md:256) — 스펙 수정 요청
+  if (item.reclassify === 'MEMO_NOT_CHANGED' && item.memo === null) return null;
   return { lines: [RECLASSIFY_LINE[item.reclassify]], button };
+}
+
+/**
+ * 상세 큰 제목 — 제목이 없으면 원문 주소(시안 "콘텐츠 제목 또는 URL", #226).
+ * 플랫폼 이름은 바로 위 줄에 이미 있어 제목 자리에 쓰지 않는다
+ */
+export function detailTitle(item: Pick<ItemDetail, 'title' | 'originalUrl'>) {
+  return item.title || item.originalUrl;
 }
 
 type ReclassifyShownState = Exclude<
@@ -436,18 +438,82 @@ const RECLASSIFY_BUTTON: Record<ReclassifyShownState, ReclassifyButton | null> =
     NOT_READY: 'disabled',
     MEMO_NOT_CHANGED: 'disabled',
     LIMIT_REACHED: 'disabled',
-    AVAILABLE: null,
+    AVAILABLE: 'enabled',
   };
 
 const RECLASSIFY_LINE: Record<
   Exclude<ReclassifyShownState, 'LIMIT_REACHED'>,
   string
 > = {
-  // PRD 4-1 문구 그대로 — 마침표 없음
-  NOT_READY: '정리가 완료된 후 다시 분류할 수 있어요',
+  // PRD 4-1 문구에 마침표를 붙인다 — 문장형 안내는 마침표(디자인 답변 12/9)
+  NOT_READY: '정리가 완료된 후 다시 분류할 수 있어요.',
   MEMO_NOT_CHANGED: '메모를 수정하면 다시 분류할 수 있어요.',
   AVAILABLE: RECLASSIFY_INTRO,
 };
+
+// ── 상세 메모 · 카테고리 ───────────────────────────────────
+
+/**
+ * 메모 · 카테고리를 고칠 수 있나 — 정리 완료 · 정리 실패만. 정리 전 · 정리 중은 서버가 409 로 막는다 (spec S-6 · S-7, PRD 4-1 (12/9)).
+ * 동의 철회는 따로 본다 — 막아도 버튼은 숨기지 않고 안내 창을 띄운다 (COMMON-03)
+ */
+export function canEditItem(item: Pick<ItemDetail, 'processStatus'>) {
+  return item.processStatus === 'DONE' || item.processStatus === 'FAILED';
+}
+
+/** 없는 · 지운 · 다른 회원의 저장물(404) — 상세가 없는 저장물로 정리하고 돌아간다. 실패로 알리지 않는다 */
+export function isMissingItemError(error: unknown) {
+  return error instanceof ApiError && error.status === 404;
+}
+
+/** 상세에 띄우는 토스트 — 메모 · 카테고리 결과. `undo` 가 있으면 스낵바 [실행취소] */
+export interface DetailToast {
+  message: string;
+  status: 'default' | 'positive' | 'negative';
+  undo: (() => void) | null;
+}
+
+/** 메모 칸을 벗어날 때 보낼 일 — `none` 그대로, `save` 쓰기 · 고치기, `delete` 지우기 */
+export type MemoChange = 'none' | 'save' | 'delete';
+
+/**
+ * 메모 칸을 벗어날 때 보낼 일. 서버처럼 앞뒤 공백을 빼고 저장된 메모와 견준다 — 같으면 보내지 않는다.
+ * 비우거나 공백만 남기면 지운 것과 같다 (INSIGHT-05, spec S-6)
+ */
+export function memoChange(saved: string | null, draft: string): MemoChange {
+  const next = draft.trim();
+  if (next === (saved ?? '')) return 'none';
+  return next === '' ? 'delete' : 'save';
+}
+
+/**
+ * 동의를 철회해 정리가 멈춘 저장물 — 상세에 들어가지 못한다 (PRD COMMON-03, spec 6절 "동의를 철회한 동안" 1).
+ * 스펙은 철회 중 정리 중이던 저장물도 정리 전(`PENDING`)으로 준다고 하지만(spec S-3 `processStatus`),
+ * 실제 S-3 은 철회 전에 정리 중이던 저장물을 `PROCESSING` 으로 준다(12/10 점검 — 같은 때 가져오기 목록 칩은 `PENDING`).
+ * 철회 중에는 정리가 돌지 않아(PRD "철회 때 정리 중이던 저장물은 정리를 멈추고 '정리 전'으로 보인다") 정리 중도 멈춘 것으로 본다
+ */
+export function isStoppedByConsent(
+  item: Pick<ItemDetail, 'processStatus'>,
+  consentWithdrawn: boolean,
+) {
+  return (
+    consentWithdrawn &&
+    (item.processStatus === 'PENDING' || item.processStatus === 'PROCESSING')
+  );
+}
+
+/**
+ * 화면 아래 고정 요소(`data-bottom-bar` — 하단 탭, 상세 [원문 보기] 칸) 중 가장 위 요소의 윗변이 화면 아래에서 떨어진 거리. 없으면 null.
+ * 토스트 자리(`CollectionFloatingToast`)와 메모 200자 안내를 가리지 않게 올리기(`CollectionItemMemo`)가 같이 쓴다. 그때의 배치를 읽는다.
+ * 숨은(크기 0) 요소는 뺀다 — 입력 중 숨긴 하단 탭(`AppBottomNav`)은 윗변이 0 으로 재어진다
+ */
+export function bottomBarHeight() {
+  const tops = [...document.querySelectorAll('[data-bottom-bar]')]
+    .map((bar) => bar.getBoundingClientRect())
+    .filter((rect) => rect.height > 0)
+    .map((rect) => rect.top);
+  return tops.length === 0 ? null : window.innerHeight - Math.min(...tops);
+}
 
 // ── 상세 진입 ─────────────────────────────────────────
 
@@ -489,3 +555,55 @@ export function collectionItemNavigation(
 export type CollectionItemNavigation = ReturnType<
   typeof collectionItemNavigation
 >;
+
+// ── 상세 게시물 임베드 ───────────────────────────────────────
+
+export type EmbedKind = 'X' | 'INSTAGRAM';
+
+/** 임베드할 게시물 — 공식 스크립트에 넘길 값(`source`)은 X 는 게시물 번호, 인스타그램은 게시물 주소다 */
+export interface EmbedTarget {
+  kind: EmbedKind;
+  source: string;
+}
+
+const X_HOSTS = new Set([
+  'x.com',
+  'www.x.com',
+  'mobile.x.com',
+  'twitter.com',
+  'www.twitter.com',
+  'mobile.twitter.com',
+]);
+const INSTAGRAM_HOSTS = new Set(['instagram.com', 'www.instagram.com']);
+
+/** `/<아이디>/status/<번호>` · `/i/web/status/<번호>` */
+const X_POST_PATH = /^\/(?:[A-Za-z0-9_]+|i\/web)\/status\/(\d+)(?:\/|$)/;
+/** `/p/<코드>` · `/reel/<코드>`, 앞에 계정 이름이 붙은 주소도 */
+const INSTAGRAM_POST_PATH =
+  /^\/(?:[A-Za-z0-9_.]+\/)?(p|reel)\/([A-Za-z0-9_-]+)(?:\/|$)/;
+
+/**
+ * 상세 이미지 자리에 임베드할 게시물 (PRD IMPORT-05 12/5 확정). 서버가 따로 알려 주지 않아 원본 주소로 가린다.
+ * 인스타그램 공개 게시물 · 릴스와 X 공개 게시물만 — 프로필 · 타임라인 · 스토리 등 다른 주소는 null 이라 대체 이미지 그대로다
+ */
+export function embedTarget(url: string): EmbedTarget | null {
+  if (!URL.canParse(url)) return null;
+  const { protocol, hostname, pathname } = new URL(url);
+  if (protocol !== 'https:' && protocol !== 'http:') return null;
+  const host = hostname.toLowerCase();
+
+  if (X_HOSTS.has(host)) {
+    const match = X_POST_PATH.exec(pathname);
+    return match === null ? null : { kind: 'X', source: match[1] };
+  }
+  if (INSTAGRAM_HOSTS.has(host)) {
+    const match = INSTAGRAM_POST_PATH.exec(pathname);
+    return match === null
+      ? null
+      : {
+          kind: 'INSTAGRAM',
+          source: `https://www.instagram.com/${match[1]}/${match[2]}/`,
+        };
+  }
+  return null;
+}

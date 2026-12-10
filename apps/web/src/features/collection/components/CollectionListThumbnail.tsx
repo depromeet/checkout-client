@@ -5,7 +5,8 @@ import { useState } from 'react';
 
 import folderArt from '@/assets/collection/card-total.svg';
 import { ImageIcon } from '@/components/icons/ImageIcon';
-import type { ItemCardType } from '@/features/collection/api/collection-item.schema';
+import type { ItemCardType } from '@/lib/api/collection-item.schema';
+import { cn } from '@/lib/cn';
 import { isSafeUrl } from '@/lib/safe-url';
 
 interface CollectionListThumbnailProps {
@@ -31,7 +32,11 @@ export function CollectionListThumbnail({
     <span
       aria-hidden="true"
       data-image-placeholder={hasThumbnail && !showsImage ? '' : undefined}
-      className="relative flex size-[66px] shrink-0 items-center justify-center overflow-hidden rounded-12 bg-gray-50"
+      // 바탕: A 는 시안 Image Box 의 gray/100, B · C 폴더는 시안 그림이 보이는 gray/50
+      className={cn(
+        'relative flex size-[66px] shrink-0 items-center justify-center overflow-hidden rounded-12',
+        hasThumbnail ? 'bg-gray-100' : 'bg-gray-50',
+      )}
     >
       {showsImage ? (
         <Image

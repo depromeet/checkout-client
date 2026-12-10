@@ -1,10 +1,12 @@
-import type { ImportItemsPage } from '@/features/import/api/get-import-items.schema';
 import type { ImportStatus } from '@/features/import/api/get-import-status.schema';
+import { ApiError } from '@/lib/api/api-error';
+import type { ImportItemsPage } from '@/lib/api/get-import-items.schema';
 import type {
   ImportCard,
+  ImportChip,
+  ImportCounts,
   ItemDailyLimit,
-} from '@/features/import/api/import-card.schema';
-import { ApiError } from '@/lib/api/api-error';
+} from '@/lib/api/import-card.schema';
 import type { FailReason } from '@/lib/api/item.schema';
 
 /** 링크 저장(I-1) 실패를 화면 상태로 나눈 값. 안내 문구는 화면이 붙인다 */
@@ -31,6 +33,28 @@ export function toSaveErrorKind(error: unknown): SaveErrorKind {
   return SAVE_ERROR_BY_CODE.get(error.code) ?? 'unknown';
 }
 
+/**
+ * 카드를 누르면 저장물 상세로 가는가 — 정리 전 · 정리 중 카드는 가지 않는다(PRD 4-1 정리 상태 목록).
+ * [다시 정리]를 보내는 동안은 정리 중으로 보이므로 화면에 보이는 칩으로 판단한다
+ */
+export function opensDetail(chip: ImportChip | null) {
+  return chip !== 'PENDING' && chip !== 'PROCESSING';
+}
+
+/** 가져오기 탭을 보는 동안 확인할 카드를 확인하는 간격 (IMPORT-03) */
+export const STATUS_POLL_INTERVAL_MS = 5_000;
+/** 링크를 저장한 직후의 확인 간격 — 방금 담은 카드의 정리 시작을 빨리 보인다 (서버 파트 확인) */
+export const FAST_STATUS_POLL_INTERVAL_MS = 1_000;
+/** 저장한 뒤 빠르게 확인하는 시간 */
+export const FAST_STATUS_POLL_WINDOW_MS = 10_000;
+
+/** 지금 확인 간격 — 마지막 저장(`lastSavedAt`)에서 10초 안이면 1초, 아니면 5초 */
+export function statusPollInterval(lastSavedAt: number | null, now: number) {
+  return lastSavedAt !== null && now - lastSavedAt < FAST_STATUS_POLL_WINDOW_MS
+    ? FAST_STATUS_POLL_INTERVAL_MS
+    : STATUS_POLL_INTERVAL_MS;
+}
+
 /** I-5 가 한 번에 받는 ID 수 (1~50) */
 export const STATUS_IDS_MAX = 50;
 
@@ -39,10 +63,13 @@ const POLLING_CHIPS: ReadonlySet<ImportCard['chip']> = new Set([
   'PROCESSING',
 ]);
 
-/** 정리 상태를 5초마다 확인할 카드 — 정리 전 · 정리 중(재분류 중 포함)만. 정리 실패 · 칩 없음은 더 바뀌지 않는다 */
+/**
+ * 정리 상태를 5초마다 확인할 카드 — 정리 전 · 정리 중 카드와 재분류 중(`reclassifying`)인 카드 (스펙 6절 정리 상태 목록 2번).
+ * 재분류 중인 정리 실패 카드는 메모로 자동 분류하는 중이라, 카테고리가 생기면 끝난 카드로 온다. 그 밖의 정리 실패 · 칩 없음은 더 바뀌지 않는다
+ */
 export function pollingItemIds(cards: readonly ImportCard[]): number[] {
   return cards
-    .filter((card) => POLLING_CHIPS.has(card.chip))
+    .filter((card) => POLLING_CHIPS.has(card.chip) || card.reclassifying)
     .map((card) => card.itemId)
     .slice(0, STATUS_IDS_MAX);
 }
@@ -62,28 +89,33 @@ export function prependToPages(
   });
 }
 
-/** 같은 ID 의 카드를 받은 카드로 바꿔 끼운다. 목록에 없는 카드는 더하지 않는다 */
-export function replaceInPages(
+/** 탭 개수를 상태 확인(I-5)이 준 값으로 바꾼다 — 개수는 첫 쪽에만 있다 (스펙 6절 정리 상태 목록 3번) */
+export function withCounts(
   pages: readonly ImportItemsPage[],
-  cards: readonly ImportCard[],
+  counts: ImportCounts,
 ): ImportItemsPage[] {
-  const byId = new Map(cards.map((card) => [card.itemId, card]));
-  return pages.map((page) => ({
-    ...page,
-    items: page.items.map((item) => byId.get(item.itemId) ?? item),
-  }));
+  return pages.map((page, index) => (index === 0 ? { ...page, counts } : page));
 }
 
-/** 정리 · 분류가 끝난 카드를 뺀다 */
-export function removeFromPages(
+/**
+ * 새로 저장해 '정리 전' 카드가 전체 목록에 붙었을 때의 탭 개수 — 전체만 하나 늘린다(미분류는 정리가 끝난 뒤에 들어간다).
+ * 다음 상태 확인(I-5)이 오면 서버 값으로 덮인다. 개수를 아직 받지 않았으면 그대로 둔다
+ */
+export function withSavedCardCount(
   pages: readonly ImportItemsPage[],
-  itemIds: readonly number[],
 ): ImportItemsPage[] {
-  const removed = new Set(itemIds);
-  return pages.map((page) => ({
-    ...page,
-    items: page.items.filter((item) => !removed.has(item.itemId)),
-  }));
+  const counts = countsOf(pages);
+  return counts === null
+    ? [...pages]
+    : withCounts(pages, { ...counts, all: counts.all + 1 });
+}
+
+/** 목록 첫 쪽의 탭 개수. 아직 받지 않았으면 null — 탭은 이름만 보인다 */
+export function countsOf(
+  pages: readonly ImportItemsPage[],
+): ImportCounts | null {
+  const [first] = pages;
+  return first === undefined ? null : first.counts;
 }
 
 export interface StatusChanges {
@@ -116,19 +148,6 @@ export function statusChanges(
         chipById.get(card.itemId) !== null,
     ),
   };
-}
-
-// ── 한도 ─────────────────────────────────────────────
-
-/**
- * 한도가 다시 채워지는 시각(`resetAt`)이 지난 뒤 한도를 다시 받기까지 더 기다리는 시간.
- * 서버와 시계가 조금 어긋나도 채워진 뒤의 값을 받게 한다
- */
-export const LIMIT_RESET_DELAY_MS = 1_000;
-
-/** 한도가 다시 채워질 때까지 남은 시간(ms). 이미 지났으면 더 기다리는 시간만 */
-export function msUntilReset(resetAt: string, now: number): number {
-  return Math.max(Date.parse(resetAt) - now, 0) + LIMIT_RESET_DELAY_MS;
 }
 
 const MINUTE_MS = 60_000;
@@ -203,11 +222,17 @@ const MEMO_NEEDED_MESSAGE = '링크만 저장된 자료예요. 메모를 입력�
 /**
  * 카드 아래 줄에 무엇을 보일지. 재분류 중 → 정리 실패 → 링크만 저장됨 순서다 (스펙 6절 정리 상태 목록 4 · 5번).
  * 재분류 문구가 링크만 안내보다 먼저다. 정리 실패 저장물은 재분류 중이거나 링크만 저장된 것이 아니다.
+ * [다시 정리]를 보내는 동안(`retrying`)은 아래 줄 없이 '정리 중' 칩만 보인다 — 최초 정리 · 다시 정리 중은 칩만,
+ * 메모 기반 자동 분류 · 다시 분류 중은 칩과 "카테고리 분류 중"을 함께 보인다(12/10 결정).
  * 아래 줄이 없으면 `null`
  */
-export function cardStatusRow(card: ImportCard): CardStatusRow | null {
+export function cardStatusRow(
+  card: ImportCard,
+  retrying: boolean,
+): CardStatusRow | null {
   if (card.reclassifying)
     return { kind: 'reclassifying', message: RECLASSIFYING_MESSAGE };
+  if (retrying) return null;
   const notice = failNotice(card);
   if (notice !== null) return { kind: 'failed', ...notice };
   if (card.memoNeeded)
@@ -246,9 +271,20 @@ export function memoLength(memo: string): number {
   return memo.trim().length;
 }
 
-/** 메모가 200자를 넘었나 — 입력을 자르지 않고 바로 알린다 (PRD 4-1 '메모가 200자를 넘음') */
+/**
+ * 메모가 200자를 넘었나 — 입력 칸이 200자에서 막아 직접 입력으로는 넘지 않는다.
+ * 화면이 값을 넣어 줄 때(저장 실패 뒤 되살림 등)를 위해 [링크 담기]는 이 기준으로 끈다
+ */
 export function isMemoTooLong(memo: string): boolean {
   return memoLength(memo) > MEMO_MAX_LENGTH;
+}
+
+/**
+ * 메모 칸이 200자에 닿았나 — 더 입력되지 않으니 칸 아래에 알린다(시안 PROCESS-02 메모 200자 초과: Error · "200/200").
+ * 입력 칸이 막는 기준과 같게 앞뒤 공백까지 센다
+ */
+export function isMemoAtLimit(memo: string): boolean {
+  return memo.length >= MEMO_MAX_LENGTH;
 }
 
 /** 링크로 보는 길이 상한 — 스펙 I-1 `ITEM_URL_TOO_LONG` */

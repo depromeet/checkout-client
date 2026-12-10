@@ -2,6 +2,87 @@
 /* 디자인 토큰(색 · 간격 · 반경 · 그림자 · 글자) — Figma 에서 만든 생성 파일 */
 @import '../styles/tokens/tokens.css';
 
+@layer base {
+  /* 모바일에서 웹 티가 나는 기본 동작을 끈다 (#56)
+     - 누를 때 브라우저가 칠하는 반투명 표시. 상속되므로 html 한 곳에
+     - 두 번 눌러 확대. touch-action 은 상속되지 않고 안쪽 스크롤 영역에서 끊기므로 모든 요소에.
+       manipulation 은 밀기 · 두 손가락 확대는 그대로 둔다 */
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+  /* 한국어 줄바꿈 (#200) — 상속되므로 body 한 곳에
+     - 브라우저 기본은 한글을 글자 단위로 끊는다("사/람"). 띄어쓰기 자리에서만 바꾼다
+     - 그러면 띄어쓰기 없는 긴 덩어리(URL 등)가 칸을 넘칠 수 있어, 넘칠 때만 아무 데서나 끊는다.
+       anywhere 는 좁아지는 가로 칸에서 짧은 글까지 쪼개므로 break-word
+     - text-wrap: pretty 는 걸지 않는다 — 마지막 줄을 늘리려고 "할 / 수", "12월 / 12일", "(해시) / 로만" 처럼 한 덩어리를 갈랐다 */
+  body {
+    word-break: keep-all;
+    overflow-wrap: break-word;
+  }
+  *,
+  ::before,
+  ::after {
+    touch-action: manipulation;
+  }
+  /* - 스크롤 끝에서 더 끌어도 튕기거나(바운스 · Android 당겨서 새로고침) 바깥이 같이 끌려가지 않게.
+       실제로 스크롤되는 곳에만 — 페이지와 창 · 시트(모달 dialog 는 브라우저 기본이 overflow: auto). 채팅 목록은 그 컴포넌트가 건다.
+       모든 요소에 걸면 overflow: hidden 인 카드 · 썸네일 위에서 마우스 휠이 페이지로 넘어가지 않는다 (#185) */
+  html,
+  body,
+  dialog {
+    overscroll-behavior: none;
+  }
+  /* 버튼 · 하단 탭을 길게 눌러도 글자가 선택되거나 iOS 링크 미리보기가 뜨지 않게. 글과 입력칸은 그대로 */
+  button,
+  nav a {
+    -webkit-touch-callout: none;
+    user-select: none;
+  }
+  /* 창 · 시트가 열린 동안 뒤 화면이 스크롤되지 않게 (iOS 는 모달 뒤도 스크롤된다) */
+  html:has(dialog:modal) {
+    overflow: hidden;
+  }
+}
+
+/* 휴대폰 키보드가 열린 동안(KeyboardViewport) 앱 칸을 키보드 위 보이는 영역에 붙인다 (#179 · #220).
+   iOS 는 키보드가 화면 높이(dvh)를 줄이지 않고 덮어, 그대로 두면 입력칸을 보이려고 문서 전체가 올라가고 뒤 화면째 끌린다.
+   - 안에서 스크롤하는 화면(채팅 · useFitsViewport)은 칸 높이만 맞춘다
+   - 문서로 스크롤하는 화면(가져오기 · 상세)은 칸 안에서 스크롤한다 — 붙이는 순간의 스크롤 위치는 KeyboardViewport 가 옮겨 준다
+   - 창 · 시트(모달 dialog)는 보이는 영역 아래 끝에 붙는다 — 그대로 두면 키보드 밑에 놓인다
+   @layer base 밖에 둔다 — 안에 두면 앱 칸의 min-h-dvh(utilities 층)가 이겨 칸이 화면 높이 그대로 남고, 입력칸이 키보드 밑에 놓인다(#219) */
+html[data-keyboard-open] {
+  overflow: hidden;
+}
+html[data-keyboard-open] [data-app-shell] {
+  position: fixed;
+  inset-inline: 0;
+  top: var(--visual-viewport-top);
+  height: var(--visual-viewport-height);
+  min-height: 0;
+}
+html[data-keyboard-open]:not([data-fits-viewport]) [data-app-shell] {
+  overflow-y: auto;
+  overscroll-behavior: none;
+}
+/* 키보드가 열린 동안 손으로 끌어 움직이지 않는 화면 — 채팅과 가져오기(data-keyboard-locks-scroll).
+   보이는 영역이 화면보다 작아, 스크롤할 것 없는 곳을 끌면 브라우저가 보이는 영역째 움직이고(#219),
+   가져오기는 키보드 위 좁은 칸에서 뒤 목록이 끌려 어색했다. 입력칸을 보이게 맞추는 이동(KeyboardViewport)은 스크립트라 그대로 되고,
+   대화 목록 · 입력칸 · 메모 칸은 각자 스크롤 칸이라 그 안 스크롤도 그대로다. 상세는 위 내용을 끌어 봐야 해 넣지 않는다 */
+html[data-keyboard-open][data-fits-viewport] [data-app-shell],
+html[data-keyboard-open] [data-app-shell]:has([data-keyboard-locks-scroll]) {
+  touch-action: none;
+}
+html[data-keyboard-open] [data-app-shell]:has([data-keyboard-locks-scroll]) {
+  overflow-y: hidden;
+}
+html[data-keyboard-open] dialog:modal {
+  top: var(--visual-viewport-top);
+  bottom: calc(
+    100% - var(--visual-viewport-top) - var(--visual-viewport-height)
+  );
+  max-height: var(--visual-viewport-height);
+}
+
 @theme inline {
   --font-sans: 'Pretendard Variable', Pretendard, sans-serif;
   --font-mono: var(--font-geist-mono);
@@ -118,6 +199,18 @@
   --animate-chat-folder: chat-drop-14 0.5s cubic-bezier(0.25, 1, 0.5, 1) both;
   --animate-chat-folder-thud: chat-thud 0.3s cubic-bezier(0.33, 1, 0.68, 1);
   --animate-chat-card: chat-card-drop 0.7s both;
+  /* 답변 로딩 문구 쉬머 — 시안 AI Response 인터랙션(3310:33861): 왼쪽 → 오른쪽, 1.8초, linear, 무한 반복 */
+  --animate-chat-shimmer: chat-shimmer 1.8s linear infinite;
+
+  /* 빛(그라데이션 가운데)이 글자 왼쪽 끝에서 오른쪽 끝으로 지나간다 — 배경 폭이 글자의 2배라 위치 100% → 0% */
+  @keyframes chat-shimmer {
+    from {
+      background-position: 100% 0;
+    }
+    to {
+      background-position: 0% 0;
+    }
+  }
 
   @keyframes chat-rise-10 {
     from {

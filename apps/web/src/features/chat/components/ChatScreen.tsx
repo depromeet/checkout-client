@@ -6,16 +6,18 @@
  * 결과를 아는 실패는 대화 안에 그리고(실패 답변 · 보내지 못한 질문), 그 밖의 실패는 입력창 위 토스트로 알린다 (C-25).
  * 외부 AI 전송 동의를 철회했으면(내 정보 A-5) 이전 대화만 보이고 입력창은 꺼지며, 입력창 위 안내의 [다시 동의하기]는 이 화면에서 다시 동의 창을 띄운다.
  * 막은 버튼([다시 시도하기])은 숨기지 않고 누르면 안내 창을 띄운다 (PRD COMMON-03, 서버 채팅 스펙 6절 "동의를 철회한 동안").
+ * 대화가 있는데 저장물이 0개면 입력창 위에 질문할 수 없는 이유와 [첫 링크 담기]를 둔다 (디자인 답변 12/10).
+ * 토스트 · 입력 묶음은 대화 목록 아래에 떠 있어 대화가 그 뒤로 지나간다 (시안 3275:125395).
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import {
   useQuery,
-  useQueryClient,
   useSuspenseInfiniteQuery,
   useSuspenseQuery,
 } from '@tanstack/react-query';
 
+import { CheckCircleIcon } from '@/components/icons/CheckCircleIcon';
 import { Toast } from '@/components/toast/Toast';
 import { CHAT_COPY } from '@/features/chat/chat-copy';
 import {
@@ -28,24 +30,39 @@ import {
 } from '@/features/chat/chat-queries';
 import { ChatComposer } from '@/features/chat/components/ChatComposer';
 import { ChatMenu } from '@/features/chat/components/ChatMenu';
-import { ChatMessageList } from '@/features/chat/components/ChatMessageList';
+import {
+  ChatMessageList,
+  type PastUnsentQuestion,
+} from '@/features/chat/components/ChatMessageList';
+import { ChatNoSavedItemsNotice } from '@/features/chat/components/ChatNoSavedItemsNotice';
 import { ChatWelcome } from '@/features/chat/components/ChatWelcome';
-import { ConsentRequiredDialog } from '@/features/chat/components/ConsentRequiredDialog';
-import { ConsentWithdrawnNotice } from '@/features/chat/components/ConsentWithdrawnNotice';
 import {
   canSendQuestion,
   canStartNewChat,
   findGeneratingMessage,
-  isAiConsentWithdrawn,
-  isConsentRequiredError,
   isUnknownOutcome,
+  lastMessageId,
   shouldShowProcessingNotice,
   toChatView,
 } from '@/features/chat/utils';
 import { AiReagreeDialog } from '@/features/consent/components/AiReagreeDialog';
-import { memberQueries } from '@/features/member/member-queries';
+import { ConsentRequiredDialog } from '@/features/consent/components/ConsentRequiredDialog';
+import { ConsentWithdrawnNotice } from '@/features/consent/components/ConsentWithdrawnNotice';
+import {
+  memberQueries,
+  useRefetchMeOnConsentBlock,
+} from '@/features/member/member-queries';
+import {
+  isAiConsentWithdrawn,
+  isConsentRequiredError,
+} from '@/features/member/utils';
+import { useFitsViewport } from '@/features/navigation/useFitsViewport';
+import { useCloseOnHide } from '@/lib/useCloseOnHide';
 
 type ConsentDialog = 'required' | 'reagree' | null;
+
+/** 첫 링크를 담은 뒤 토스트가 떠 있는 시간 — 가져오기 탭 일반 토스트와 같다 */
+const FIRST_LINK_SAVED_TOAST_MS = 3_000;
 
 export function ChatScreen() {
   const chat = useSuspenseInfiniteQuery({
@@ -58,13 +75,26 @@ export function ChatScreen() {
   const pollingId = generating === null ? null : generating.id;
   useQuery(chatQueries.message(pollingId));
   useApplyPolledAnswer(pollingId);
+  // 안에서 스크롤하는 화면 — 키보드가 열리면 앱 칸이 키보드 위 보이는 영역에 붙는다(#179)
+  useFitsViewport();
   const sendQuestion = useSendQuestion();
   const retryAnswer = useRetryAnswer();
   const startNewChat = useStartNewChat();
-  const queryClient = useQueryClient();
   const { data: me } = useSuspenseQuery(memberQueries.me());
   const isConsentWithdrawn = isAiConsentWithdrawn(me);
   const [consentDialog, setConsentDialog] = useState<ConsentDialog>(null);
+  // [첫 링크 담기] 시트에서 새로 담은 뒤 인사 화면 위 토스트 (시안 3425:8963)
+  const [isFirstLinkSaved, setIsFirstLinkSaved] = useState(false);
+
+  // 토스트 내리기 타이머라 효과에서 한다(C-18). 떠 있는 시간은 가져오기 탭의 일반 토스트와 같다
+  useEffect(() => {
+    if (!isFirstLinkSaved) return;
+    const id = setTimeout(
+      () => setIsFirstLinkSaved(false),
+      FIRST_LINK_SAVED_TOAST_MS,
+    );
+    return () => clearTimeout(id);
+  }, [isFirstLinkSaved]);
 
   // [다시 시도하기]로 다시 보낸 질문 — 보내는 동안은 실패가 지워져 이것으로 같은 자리에 질문을 남기고,
   // 서버가 막아 결과를 아는 실패(403 · 409 등)로 끝나면 보내지 못한 질문으로 계속 보인다(failed). 다음 동작을 시작하면 비운다
@@ -72,6 +102,9 @@ export function ChatScreen() {
     question: string;
     failed: boolean;
   } | null>(null);
+  // 다음 질문이 서버에 막혀 다시 대화의 마지막이 된 앞 보내지 못한 질문 — 다시 보내기(resend)와 따로 들어,
+  // 막힌 다음 질문의 실패 토스트를 가리지 않는다. 다음 동작을 시작하면 비운다
+  const [restoredUnsent, setRestoredUnsent] = useState<string | null>(null);
   const notSentQuestion =
     sendQuestion.error instanceof QuestionNotSentError
       ? sendQuestion.error.content
@@ -86,6 +119,23 @@ export function ChatScreen() {
           : sendQuestion.isPending
             ? { content: resend.question, resending: true }
             : null;
+  const currentUnsent =
+    unsentQuestion === null && restoredUnsent !== null
+      ? { content: restoredUnsent, resending: false }
+      : unsentQuestion;
+  // 다음 질문을 보내 마지막이 아니게 된 보내지 못한 질문 — 안내는 남고 [다시 시도하기]만 사라진다 (CHAT-06).
+  // 서버에 없는 질문이라 이 화면에만 있다 — 다시 들어오면(새로고침) 지금 보내지 못한 질문과 같이 사라진다
+  const [pastUnsentQuestions, setPastUnsentQuestions] = useState<
+    readonly PastUnsentQuestion[]
+  >([]);
+  // 다른 화면에 갔다 오기 전에 이미 알린 앞 메시지 받기 실패 — 그 실패의 몇 번째 오류인지(errorUpdateCount)로 기억한다.
+  // 쿼리 오류 자체는 남겨야 목록이 다시 받을지 가른다(older.failed). 다시 받다 또 실패하면 횟수가 바뀌어 다시 알린다
+  const [closedOlderErrorCount, setClosedOlderErrorCount] = useState<
+    number | null
+  >(null);
+  const isOlderError =
+    chat.isFetchNextPageError &&
+    chat.errorUpdateCount !== closedOlderErrorCount;
   const isBusy =
     sendQuestion.isPending || retryAnswer.isPending || startNewChat.isPending;
   // 동의가 없어 막힌 실패(403)가 철회 때문이면(내 정보를 다시 받아 확인) 토스트 대신 철회 안내가 알린다. 필수 약관 동의가 남은 경우면 토스트를 그대로 띄운다
@@ -95,10 +145,11 @@ export function ChatScreen() {
       isConsentRequiredError(retryAnswer.error));
   const hasActionError =
     !isBlockedByWithdrawal &&
+    // 보내기 실패는 그 질문이 보내지 못한 질문으로 대화에 남으면(저장 안 됨 확인 · 다시 보내기 실패) 안내가 대신한다
     ((sendQuestion.isError && unsentQuestion === null) ||
       retryAnswer.isError ||
       startNewChat.isError ||
-      chat.isFetchNextPageError);
+      isOlderError);
 
   // 새 동작을 시작하면 앞 동작의 실패 토스트는 내린다
   const clearActionErrors = () => {
@@ -107,13 +158,23 @@ export function ChatScreen() {
     startNewChat.reset();
   };
 
+  // 다른 탭에 갔다 돌아오면 떠 있던 토스트는 닫혀 있다(#170). 실패로 끝난 것만 지운다 — 보내는 중인 요청을 지우면
+  // 돌아왔을 때 그 결과(보내지 못한 질문 · 실패 토스트)가 사라지고, 보내지 못한 질문은 대화에 남아야 해서 그 실패는 둔다
+  useCloseOnHide(() => {
+    setIsFirstLinkSaved(false);
+    if (chat.isFetchNextPageError)
+      setClosedOlderErrorCount(chat.errorUpdateCount);
+    if (retryAnswer.isError) retryAnswer.reset();
+    if (startNewChat.isError) startNewChat.reset();
+    if (
+      sendQuestion.isError &&
+      !(sendQuestion.error instanceof QuestionNotSentError)
+    )
+      sendQuestion.reset();
+  });
+
   // 다른 기기에서 철회해 이 화면이 아직 모르면 서버가 403 으로 막는다 — 내 정보를 다시 받아 철회 화면으로 바꾼다
-  const refetchMeOnConsentBlock = (error: Error) => {
-    if (isConsentRequiredError(error))
-      void queryClient.invalidateQueries({
-        queryKey: memberQueries.me().queryKey,
-      });
-  };
+  const refetchMeOnConsentBlock = useRefetchMeOnConsentBlock();
 
   // 철회 중이면 막은 버튼은 부르지 않고 안내 창을 띄운다
   const blockIfWithdrawn = () => {
@@ -123,18 +184,34 @@ export function ChatScreen() {
 
   // 서버가 막아 결과를 아는 실패면 쓴 글을 입력창에 되돌린다. 결과를 모르는 실패는 다시 보내면 질문이 두 번 생길 수 있어 되돌리지 않고,
   // 저장 안 된 게 확인된 질문은 "보내지 못한 질문"으로 대화에 남는다
+  // 지금 보내지 못한 질문은 대화의 마지막 메시지 뒤에 있다 — 그 자리에 안내로 남기고 새 질문을 보낸다
   const handleSend = (question: string, restoreQuestion: () => void) => {
+    const previousUnsent =
+      currentUnsent !== null && !currentUnsent.resending
+        ? currentUnsent.content
+        : null;
+    if (previousUnsent !== null)
+      setPastUnsentQuestions((past) => [
+        ...past,
+        { content: previousUnsent, afterId: lastMessageId(messages) },
+      ]);
     clearActionErrors();
     setResend(null);
-    sendQuestion.mutate(question, {
-      onError: (error) => {
-        refetchMeOnConsentBlock(error);
-        if (
-          !(error instanceof QuestionNotSentError) &&
-          !isUnknownOutcome(error)
-        )
-          restoreQuestion();
-      },
+    setRestoredUnsent(null);
+    // 끝난 뒤 처리는 프로미스로 한다 — 보내는 동안 다른 탭에 가 화면이 숨겨져도 돌아왔을 때 입력창에 글이 있다(useSingleFlightMutation)
+    const sending = sendQuestion.mutateAsyncOnce(question);
+    if (sending === undefined) return;
+    sending.catch((error: Error) => {
+      refetchMeOnConsentBlock(error);
+      if (error instanceof QuestionNotSentError || isUnknownOutcome(error))
+        return;
+      restoreQuestion();
+      // 서버가 막아 새 질문이 대화에 들어가지 않았다 — 앞 보내지 못한 질문이 다시 대화의 마지막이라 [다시 시도하기]를 되돌린다 (CHAT-06).
+      // 보내는 동안 입력창이 막혀 다른 보내기가 끼어들지 않으므로, 지난 목록 끝이 방금 옮긴 그 질문이다
+      if (previousUnsent !== null) {
+        setPastUnsentQuestions((past) => past.slice(0, -1));
+        setRestoredUnsent(previousUnsent);
+      }
     });
   };
 
@@ -142,10 +219,13 @@ export function ChatScreen() {
   const handleResend = (question: string) => {
     if (blockIfWithdrawn()) return;
     clearActionErrors();
+    setRestoredUnsent(null);
     setResend({ question, failed: false });
-    sendQuestion.mutate(question, {
-      onSuccess: () => setResend(null),
-      onError: (error) => {
+    const sending = sendQuestion.mutateAsyncOnce(question);
+    if (sending === undefined) return;
+    sending.then(
+      () => setResend(null),
+      (error: Error) => {
         refetchMeOnConsentBlock(error);
         setResend(
           error instanceof QuestionNotSentError || isUnknownOutcome(error)
@@ -153,7 +233,7 @@ export function ChatScreen() {
             : { question, failed: true },
         );
       },
-    });
+    );
   };
 
   const handleRetry = (messageId: number) => {
@@ -172,7 +252,29 @@ export function ChatScreen() {
   const handleStartNewChat = () => {
     clearActionErrors();
     setResend(null);
-    startNewChat.mutate();
+    setRestoredUnsent(null);
+    // 지난 보내지 못한 질문은 대화를 비운 뒤에만 지운다 — 새 대화가 막히면 지금 대화에 그대로 남는다
+    startNewChat.mutate(undefined, {
+      onSuccess: () => setPastUnsentQuestions([]),
+    });
+  };
+
+  // 입력창 위 안내 — 동의 철회가 먼저다(입력까지 막힘). 대화가 비었으면 저장물 0개 안내는 첫 진입 화면이 맡는다 (CHAT-05)
+  const composerNotice = () => {
+    if (isConsentWithdrawn)
+      return (
+        <ConsentWithdrawnNotice onReagree={() => setConsentDialog('reagree')}>
+          {CHAT_COPY.consentWithdrawnNotice}
+        </ConsentWithdrawnNotice>
+      );
+    if (!latest.hasSavedItems && messages.length > 0)
+      return (
+        <ChatNoSavedItemsNotice
+          onFirstLinkSaved={() => setIsFirstLinkSaved(true)}
+          onConsentRequired={() => setConsentDialog('required')}
+        />
+      );
+    return null;
   };
 
   return (
@@ -189,7 +291,8 @@ export function ChatScreen() {
       <ChatMessageList
         messages={messages}
         showProcessingNotice={shouldShowProcessingNotice(latest, messages)}
-        unsentQuestion={unsentQuestion}
+        unsentQuestion={currentUnsent}
+        pastUnsentQuestions={pastUnsentQuestions}
         older={{
           // 앞 메시지를 못 받았으면 맨 위를 벗어났다 다시 닿을 때만 다시 받는다(목록이 가른다). 실패는 토스트로 알리고, 다시 받아 성공하면 토스트도 내려간다
           hasMore: chat.hasNextPage,
@@ -200,30 +303,40 @@ export function ChatScreen() {
         onRetry={handleRetry}
         // 보내지 못한 질문의 [다시 시도하기]는 같은 질문을 다시 보낸다
         onResend={handleResend}
-        empty={<ChatWelcome hasSavedItems={latest.hasSavedItems} />}
-      />
-      {hasActionError && (
-        <Toast status="negative" className="mx-20">
-          {CHAT_COPY.tryAgainLater}
-        </Toast>
-      )}
-      <ChatComposer
-        disabled={
-          isBusy || isConsentWithdrawn || !canSendQuestion(latest, messages)
+        empty={
+          <ChatWelcome
+            hasSavedItems={latest.hasSavedItems}
+            onFirstLinkSaved={() => setIsFirstLinkSaved(true)}
+            onConsentRequired={() => setConsentDialog('required')}
+          />
         }
-        placeholder={
-          isConsentWithdrawn
-            ? CHAT_COPY.consentWithdrawnPlaceholder
-            : CHAT_COPY.placeholder
-        }
-        notice={
-          isConsentWithdrawn && (
-            <ConsentWithdrawnNotice
-              onReagree={() => setConsentDialog('reagree')}
+        footer={
+          <>
+            {hasActionError && (
+              <Toast status="negative" className="mx-20">
+                {CHAT_COPY.tryAgainLater}
+              </Toast>
+            )}
+            {isFirstLinkSaved && !hasActionError && (
+              // 시안 3425:8963 — Positive 에 `Icon/check-circle` 로 바꿔 끼운다(세트 기본은 `Icon/info`)
+              <Toast status="positive" icon={CheckCircleIcon} className="mx-20">
+                {CHAT_COPY.firstLinkSaved}
+              </Toast>
+            )}
+            {/* 답변을 기다리거나 동의를 철회했으면 입력까지 막고, 저장물이 0개면 보내기만 막는다 (CHAT-05) */}
+            <ChatComposer
+              disabled={isBusy || isConsentWithdrawn || generating !== null}
+              sendDisabled={!canSendQuestion(latest, messages)}
+              placeholder={
+                isConsentWithdrawn
+                  ? CHAT_COPY.consentWithdrawnPlaceholder
+                  : CHAT_COPY.placeholder
+              }
+              notice={composerNotice()}
+              onSend={handleSend}
             />
-          )
+          </>
         }
-        onSend={handleSend}
       />
       <ConsentRequiredDialog
         open={consentDialog === 'required'}

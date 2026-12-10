@@ -1,41 +1,52 @@
-import type { ItemDetail } from '@/features/collection/api/get-item.schema';
-import { processNotice } from '@/features/collection/utils';
+import { InlineAlert } from '@/components/inline-alert/InlineAlert';
+import { CollectionItemRetry } from '@/features/collection/components/CollectionItemRetry';
+import { detailNotice, detailRetryButton } from '@/features/collection/utils';
+import type { ItemDetail } from '@/lib/api/get-item.schema';
 
 interface CollectionItemDetailStatusProps {
   item: ItemDetail;
+  /** 인스타그램 · X 게시물 임베드를 불러오지 못했다 — 문구는 `detailNotice` 가 정한다 */
+  embedFailed: boolean;
+  /** 동의를 철회했으면 [다시 정리하기]를 누르면 안내 창 (COMMON-03) */
+  consentWithdrawn: boolean;
+  onConsentRequired: () => void;
 }
 
 /**
- * 상세의 정리 상태 안내 칸. 굵은 첫 줄 + 설명, 글자는 모두 Gray 600.
- * 링크만 저장된 자료의 문구는 시안(2942:21871)을 따른다.
+ * 상세의 정리 상태 칸 — 공용 `InlineAlert`. 문구는 `detailNotice`, 아래 [다시 정리하기]는 `detailRetryButton`.
+ * 시안: 정리 실패 일시적 오류 · 재시도 가능(2942:22063) · 5회 소진(2982:43844) · 원문 접근 제한(2947:23205) ·
+ * 정리 한도 초과 당일(2947:23273) · 카테고리 있음(4056:22948), 링크만 저장됨(2942:21871) · 임베드 실패(2982:44870).
+ * 다시 정리하면 문구와 버튼이 바뀌어 `aria-live` 로 읽힌다.
  */
 export function CollectionItemDetailStatus({
   item,
+  embedFailed,
+  consentWithdrawn,
+  onConsentRequired,
 }: CollectionItemDetailStatusProps) {
-  const { process, failDescription } = processNotice(item);
+  const notice = detailNotice(item, { embedFailed });
+  if (notice === null) return null;
 
-  if (process === null && failDescription === null && !item.linkOnly)
-    return null;
+  const retry = detailRetryButton(item);
 
   return (
-    <div
-      className="mt-16 flex flex-col gap-4 rounded-12 bg-gray-0 px-16 py-12 text-gray-600"
+    <InlineAlert
       role="status"
+      title={notice.title}
+      action={
+        retry === null ? null : (
+          <CollectionItemRetry
+            itemId={item.itemId}
+            state={retry}
+            hasCategory={item.category !== null}
+            consentWithdrawn={consentWithdrawn}
+            onConsentRequired={onConsentRequired}
+          />
+        )
+      }
+      className="mt-16"
     >
-      {process === null ? null : <p className="typo-label-2-bold">{process}</p>}
-      {failDescription === null ? null : (
-        <p className="typo-label-2-regular">{failDescription}</p>
-      )}
-      {item.linkOnly ? (
-        <>
-          <p className="typo-label-2-bold">링크만 담아둔 정보예요.</p>
-          {item.memo === null ? (
-            <p className="typo-label-2-regular">
-              메모를 입력해야 챗봇으로 찾을 수 있어요
-            </p>
-          ) : null}
-        </>
-      ) : null}
-    </div>
+      {notice.description ?? undefined}
+    </InlineAlert>
   );
 }

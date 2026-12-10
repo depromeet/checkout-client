@@ -1,9 +1,6 @@
 import { z } from 'zod';
 
-import {
-  dailyLimitSchema,
-  messageSchema,
-} from '@/features/chat/api/chat-message.schema';
+import { dailyLimitSchema, messageSchema } from '@/lib/api/chat-message.schema';
 
 // C-3 `GET /api/v1/chats/current/messages/{messageId}` — 답변 하나 다시 불러오기
 export const getMessageSchema = z.object({

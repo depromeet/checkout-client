@@ -124,7 +124,8 @@ export function SignupConsentForm() {
           <div className="flex flex-col">
             {CONSENT_ITEMS.map((item) => (
               <div key={item.key} className="flex flex-col gap-6 py-10">
-                <div className="flex h-dimension-28 items-center gap-8">
+                {/* 높이 28 은 최소 높이다 — "[필수] 외부 AI 전송 동의(…)" 는 좁은 폭에서 두 줄이라 고정하면 아래 설명과 겹친다(#214) */}
+                <div className="flex min-h-dimension-28 items-center gap-8">
                   <Checkbox
                     checked={agreed.includes(item.key)}
                     onChange={(event) =>

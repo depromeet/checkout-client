@@ -1,39 +1,53 @@
 // 잡으려는 실패: 북마크를 연달아 누르다 실패하면 화면이 서버와 다른 상태로 남거나, 북마크 개수가 틀어짐
 // 최근 담아둔 정보의 칸 수·순서와 한국 자정 기준 저장 시점을 확인한다.
 // 썸네일 비율에 따라 흐린 배경(blur)과 자르기(crop)를 잘못 고르는 것, 메모 없는 C 카드의 제목 줄이 비는 것,
+// 지운 저장물이 최근 저장한 정보에 남거나 다른 저장물이 빠지는 것,
 // 미확인 카드 폴더에 썸네일 없는 자리나 쓸 수 없는 주소를 넣는 것,
 // 진열대 + 가 다음에 채워질 칸이 아닌 곳에 붙는 것,
 // 상세 재분류 칸이 서버 상태와 다른 안내 · 버튼을 보이는 것,
 // 컬렉션에 들어간 정리 실패 저장물에 정리 실패 안내가 남는 것,
 // 저장물 상세에서 진입한 화면으로 돌아가지 못하거나 외부 주소로 이동하는 것,
-// 상세 주소의 잘못된 저장물 번호로 서버를 부르는 것
+// 상세 주소의 잘못된 저장물 번호로 서버를 부르는 것,
+// 인스타그램 · X 프로필 · 스토리 같은 게시물이 아닌 주소를 임베드하거나 게시물 주소를 놓치는 것,
+// 정리 전 · 정리 중 저장물의 메모 · 카테고리를 고치게 하는 것, 바뀌지 않은 메모를 보내거나 비운 메모를 저장으로 보내는 것,
+// 동의를 철회해 정리가 멈춘 저장물(정리 전 · 서버가 정리 중으로 주는 것 포함)의 상세를 보여 주는 것
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 
-import { itemCardSchema } from '@/features/collection/api/collection-item.schema';
-import { getItemSummarySchema } from '@/features/collection/api/get-item-summary.schema';
-import { getItemSchema } from '@/features/collection/api/get-item.schema';
-import { getItemsSchema } from '@/features/collection/api/get-items.schema';
 import {
   type BookmarkAction,
   type BookmarkRequest,
-  type ItemListData,
   type ShelfSlot,
   bookmarkCountDelta,
+  canEditItem,
   collectionItemNavigation,
+  detailTitle,
+  detailNotice,
+  detailRetryButton,
+  embedTarget,
   fillShelfSlots,
   findBookmarked,
   isFirstBookmarkPress,
+  isStoppedByConsent,
+  memoChange,
   nextBookmarkAction,
   parseItemId,
-  processNotice,
   reclassifyNotice,
+  retryRemainingLabel,
   savedAgoLabel,
   shelfItemTitle,
-  shiftListCount,
   thumbnailFit,
   unconfirmedThumbnail,
 } from '@/features/collection/utils';
+import { itemCardSchema } from '@/lib/api/collection-item.schema';
+import { getItemSummarySchema } from '@/lib/api/get-item-summary.schema';
+import { getItemSchema } from '@/lib/api/get-item.schema';
+import { getItemsSchema } from '@/lib/api/get-items.schema';
+import {
+  type ItemListData,
+  removeSummaryItem,
+  shiftListCount,
+} from '@/lib/query/collection-cache';
 import { ROUTES } from '@/lib/routes';
 
 type Step =
@@ -210,7 +224,7 @@ describe('shiftListCount', () => {
 
 describe('findBookmarked', () => {
   const summary = getItemSummarySchema.parse({
-    unconfirmed: { count: 0, lastSavedAt: null, thumbnailUrls: [] },
+    unconfirmed: { count: 0, lastSavedAt: null, thumbnailUrl: null },
     total: { count: 1 },
     bookmarked: { count: 1 },
     recent: [{ ...cardInput, bookmarked: true }],
@@ -249,6 +263,21 @@ describe('findBookmarked', () => {
 });
 
 // ── 컬렉션 탭 (대시보드) ──────────────────────────────
+
+describe('removeSummaryItem', () => {
+  it('최근 저장한 정보에서 그 저장물만 뺀다', () => {
+    const summary = getItemSummarySchema.parse({
+      unconfirmed: { count: 0, lastSavedAt: null, thumbnailUrl: null },
+      total: { count: 2 },
+      bookmarked: { count: 0 },
+      recent: [cardInput, { ...cardInput, itemId: 2 }],
+    } satisfies z.input<typeof getItemSummarySchema>);
+
+    expect(
+      removeSummaryItem(summary, 1).recent.map((item) => item.itemId),
+    ).toEqual([2]);
+  });
+});
 
 describe('fillShelfSlots', () => {
   const card = (itemId: number) =>
@@ -310,22 +339,15 @@ const addLink = (slot: ShelfSlot) =>
   slot.kind === 'filler' ? slot.addLink : 'none';
 
 describe('unconfirmedThumbnail', () => {
-  it('최근 것부터 보고 썸네일이 있는 첫 저장물을 고른다', () => {
-    expect(unconfirmedThumbnail([null, 'https://img.example.com/2.png'])).toBe(
-      'https://img.example.com/2.png',
+  it('서버가 고른 썸네일 주소를 그대로 쓴다', () => {
+    expect(unconfirmedThumbnail('https://img.example.com/1.png')).toBe(
+      'https://img.example.com/1.png',
     );
-    expect(
-      unconfirmedThumbnail([
-        'https://img.example.com/1.png',
-        'https://img.example.com/2.png',
-      ]),
-    ).toBe('https://img.example.com/1.png');
   });
 
-  it('쓸 수 있는 썸네일이 없으면 빈 폴더를 그리도록 null 이다', () => {
-    expect(unconfirmedThumbnail([])).toBeNull();
-    expect(unconfirmedThumbnail([null, null])).toBeNull();
-    expect(unconfirmedThumbnail(['javascript:alert(1)'])).toBeNull();
+  it('썸네일이 없거나 안전하지 않은 주소면 빈 폴더를 그리도록 null 이다', () => {
+    expect(unconfirmedThumbnail(null)).toBeNull();
+    expect(unconfirmedThumbnail('javascript:alert(1)')).toBeNull();
   });
 });
 
@@ -432,6 +454,23 @@ describe('savedAgoLabel', () => {
   });
 });
 
+describe('detailTitle', () => {
+  it('제목이 있으면 제목, 없으면 원문 주소를 쓴다(플랫폼 이름 아님, #226)', () => {
+    expect(
+      detailTitle({
+        title: '주말 브런치 맛집 정리',
+        originalUrl: 'https://a.com/x',
+      }),
+    ).toBe('주말 브런치 맛집 정리');
+    expect(detailTitle({ title: null, originalUrl: 'https://a.com/x' })).toBe(
+      'https://a.com/x',
+    );
+    expect(detailTitle({ title: '', originalUrl: 'https://a.com/x' })).toBe(
+      'https://a.com/x',
+    );
+  });
+});
+
 describe('reclassifyNotice', () => {
   const detail = (patch: Partial<z.input<typeof getItemSchema>>) =>
     getItemSchema.parse({
@@ -455,7 +494,7 @@ describe('reclassifyNotice', () => {
       ...patch,
     } satisfies z.input<typeof getItemSchema>);
 
-  it('재분류 중이면 분류 중 버튼을, 정리 실패 저장물이면 버튼 없이 분류 중 안내를 보인다', () => {
+  it('재분류 중이면 분류 중 버튼을, 정리 실패 저장물이면 메모로 분류 중이라는 안내와 분류 중 버튼을 보인다', () => {
     expect(reclassifyNotice(detail({ reclassify: 'IN_PROGRESS' }))).toEqual({
       lines: ['메모를 바탕으로 카테고리를 분류할 수 있어요.'],
       button: 'loading',
@@ -471,11 +510,11 @@ describe('reclassifyNotice', () => {
       ),
     ).toEqual({
       lines: ['메모를 바탕으로 카테고리를 분류하고 있어요.'],
-      button: null,
+      button: 'loading',
     });
   });
 
-  it('자동 분류 결과가 못 찾음 · 오류면 직접 고르라고 안내하고 버튼은 서버 상태를 따른다', () => {
+  it('못 찾음이면 직접 고르라고, 오류면 문제가 생겼다고 안내하고 버튼은 서버 상태를 따른다', () => {
     const lines = [
       '자동으로 분류하지 못했어요.',
       '카테고리를 직접 선택해 주세요.',
@@ -492,7 +531,7 @@ describe('reclassifyNotice', () => {
       reclassifyNotice(
         detail({ reclassify: 'HIDDEN', reclassifyResult: 'ERROR' }),
       ),
-    ).toEqual({ lines, button: null });
+    ).toEqual({ lines: ['분류 중 문제가 발생했어요.'], button: null });
   });
 
   it('오늘 다섯 번을 다 쓰면 결과보다 한도 안내를 먼저 보이고 버튼은 비활성이다', () => {
@@ -509,7 +548,13 @@ describe('reclassifyNotice', () => {
     });
   });
 
-  it('메모를 고치지 않았거나 정리 전이면 이유와 비활성 버튼, 누를 수 있으면 안내만 보인다', () => {
+  it('메모가 없으면 재분류 칸을 숨긴다(시안 링크만 상세, #226)', () => {
+    expect(
+      reclassifyNotice(detail({ reclassify: 'MEMO_NOT_CHANGED', memo: null })),
+    ).toBeNull();
+  });
+
+  it('메모를 고치지 않았거나 정리 전이면 이유와 비활성 버튼, 누를 수 있으면 켜진 버튼을 보인다', () => {
     expect(
       reclassifyNotice(detail({ reclassify: 'MEMO_NOT_CHANGED' })),
     ).toEqual({
@@ -521,12 +566,12 @@ describe('reclassifyNotice', () => {
         detail({ reclassify: 'NOT_READY', processStatus: 'PROCESSING' }),
       ),
     ).toEqual({
-      lines: ['정리가 완료된 후 다시 분류할 수 있어요'],
+      lines: ['정리가 완료된 후 다시 분류할 수 있어요.'],
       button: 'disabled',
     });
     expect(reclassifyNotice(detail({ reclassify: 'AVAILABLE' }))).toEqual({
       lines: ['메모를 바탕으로 카테고리를 분류할 수 있어요.'],
-      button: null,
+      button: 'enabled',
     });
   });
 
@@ -535,7 +580,7 @@ describe('reclassifyNotice', () => {
   });
 });
 
-describe('processNotice', () => {
+describe('detailNotice', () => {
   const detail = (patch: Partial<z.input<typeof getItemSchema>>) =>
     getItemSchema.parse({
       itemId: 1,
@@ -558,29 +603,146 @@ describe('processNotice', () => {
       ...patch,
     } satisfies z.input<typeof getItemSchema>);
 
-  it('카테고리 없는 정리 실패는 상태 이름과 실패 원인 안내를 보인다', () => {
-    expect(processNotice(detail({}))).toEqual({
-      process: '정리 실패',
-      failDescription: '공개되지 않은 페이지의 정보는 가져올 수 없어요',
+  it.each([
+    {
+      failReason: 'TEMPORARY',
+      retry: 'AVAILABLE',
+      title: '일시적인 오류로 정보를 가져오지 못했어요.',
+      description: '저장한 링크와 메모는 그대로 남아 있어요.',
+    },
+    {
+      failReason: 'ACCESS_DENIED',
+      retry: 'HIDDEN',
+      title: '원문 정보를 가져올 수 없어요.',
+      description: '저장한 링크와 메모는 그대로 남아 있어요.',
+    },
+    {
+      failReason: 'DAILY_LIMIT',
+      retry: 'WAIT_NEXT_DAY',
+      title: '오늘의 정리 한도를 초과했어요.',
+      description: '내일 다시 시도할 수 있어요.',
+    },
+  ] as const)(
+    '카테고리 없는 정리 실패는 원인 안내를 보인다 ($failReason)',
+    ({ failReason, retry, title, description }) => {
+      expect(detailNotice(detail({ failReason, retry }))).toEqual({
+        title,
+        description,
+      });
+    },
+  );
+
+  it('하루 한도로 실패한 날이 지나면 "내일 다시" 안내를 뺀다', () => {
+    expect(
+      detailNotice(detail({ failReason: 'DAILY_LIMIT', retry: 'AVAILABLE' })),
+    ).toEqual({ title: '오늘의 정리 한도를 초과했어요.', description: null });
+  });
+
+  it('카테고리가 생긴 정리 실패는 원인 대신 원문 정보 안내를 보인다', () => {
+    expect(
+      detailNotice(
+        detail({
+          failReason: 'TEMPORARY',
+          category: { code: 'DESIGN', name: '디자인·아이디어' },
+        }),
+      ),
+    ).toEqual({
+      title: '원문 정보를 가져올 수 없어요.',
+      description: '링크와 추가된 정보는 그대로 볼 수 있어요.',
     });
   });
 
-  it('카테고리가 생긴 정리 실패는 실패 안내 대신 원문 정보 안내 하나만 보인다', () => {
-    expect(
-      processNotice(
-        detail({ category: { code: 'DESIGN', name: '디자인·아이디어' } }),
-      ),
-    ).toEqual({
-      process: null,
-      failDescription:
-        '원문 정보를 가져오지 못했어요. 링크와 추가된 정보는 그대로 볼 수 있어요.',
+  it('링크만 저장된 자료는 메모가 없을 때만 챗봇 안내를 더한다', () => {
+    const linkOnly = {
+      processStatus: 'DONE',
+      failReason: null,
+      linkOnly: true,
+    } as const;
+    expect(detailNotice(detail({ ...linkOnly, memo: null }))).toEqual({
+      title: '링크만 담아둔 정보예요.',
+      description: '메모를 남기면 챗봇에서 이 정보를 찾을 수 있어요.',
+    });
+    expect(detailNotice(detail(linkOnly))).toEqual({
+      title: '링크만 담아둔 정보예요.',
+      description: null,
     });
   });
 
   it('정리가 끝났으면 안내가 없다', () => {
     expect(
-      processNotice(detail({ processStatus: 'DONE', failReason: null })),
-    ).toEqual({ process: null, failDescription: null });
+      detailNotice(detail({ processStatus: 'DONE', failReason: null })),
+    ).toBeNull();
+  });
+
+  it('게시물 임베드를 불러오지 못하면 링크만 저장됨 설명 자리에 메모 안내 대신 실패 줄을 보인다', () => {
+    const instagram = detail({
+      platform: 'OTHER',
+      platformName: '인스타그램',
+      originalUrl: 'https://www.instagram.com/p/C1a2B3c4D5e/',
+      processStatus: 'DONE',
+      failReason: null,
+      linkOnly: true,
+      memo: null,
+    });
+
+    expect(detailNotice(instagram, { embedFailed: true })).toEqual({
+      title: '링크만 담아둔 정보예요.',
+      description: '게시물 미리보기를 불러오지 못했어요.',
+    });
+    expect(detailNotice(instagram, { embedFailed: false })).toEqual({
+      title: '링크만 담아둔 정보예요.',
+      description: '메모를 남기면 챗봇에서 이 정보를 찾을 수 있어요.',
+    });
+  });
+});
+
+describe('detailRetryButton', () => {
+  it.each([
+    { retry: 'IN_PROGRESS', button: 'loading' },
+    { retry: 'HIDDEN', button: null },
+    { retry: 'WAIT_NEXT_DAY', button: 'disabled' },
+    { retry: 'LIMIT_REACHED', button: 'disabled' },
+    { retry: 'AVAILABLE', button: 'enabled' },
+  ] as const)('$retry 이면 $button', ({ retry, button }) => {
+    expect(
+      detailRetryButton(
+        getItemSchema.parse({
+          itemId: 1,
+          title: null,
+          thumbnailUrl: null,
+          platform: 'BLOG',
+          platformName: '블로그',
+          savedAt: '2026-12-12T03:00:00Z',
+          originalUrl: 'https://example.com/post',
+          confirmed: true,
+          bookmarked: false,
+          memo: null,
+          category: null,
+          processStatus: 'FAILED',
+          failReason: 'TEMPORARY',
+          retry,
+          linkOnly: false,
+          reclassify: 'HIDDEN',
+          reclassifyResult: null,
+        }),
+      ),
+    ).toBe(button);
+  });
+});
+
+describe('retryRemainingLabel', () => {
+  const resetAt = '2026-12-12T15:00:00Z';
+
+  it('오늘 남은 다시 정리 횟수를 센다', () => {
+    expect(retryRemainingLabel({ used: 1, limit: 5, resetAt })).toBe(
+      '오늘 4회 남음',
+    );
+  });
+
+  it('쓴 횟수가 한도를 넘어도 0회로 보인다', () => {
+    expect(retryRemainingLabel({ used: 6, limit: 5, resetAt })).toBe(
+      '오늘 0회 남음',
+    );
   });
 });
 
@@ -622,4 +784,85 @@ describe('parseItemId', () => {
       expect(parseItemId(segment)).toBeNull();
     },
   );
+});
+
+describe('embedTarget', () => {
+  it.each([
+    [
+      'https://x.com/checkout/status/1865432109876543210',
+      '1865432109876543210',
+    ],
+    ['https://twitter.com/checkout/status/123?s=20', '123'],
+    ['https://mobile.twitter.com/checkout/status/123/photo/1', '123'],
+    ['https://x.com/i/web/status/456', '456'],
+  ])('X 게시물 %s 는 게시물 번호로 임베드한다', (url, postId) => {
+    expect(embedTarget(url)).toEqual({ kind: 'X', source: postId });
+  });
+
+  it.each([
+    ['https://www.instagram.com/p/C1a2B3c4D5e/', 'p/C1a2B3c4D5e'],
+    ['https://instagram.com/reel/C9z8Y7x6W5v?igsh=abc', 'reel/C9z8Y7x6W5v'],
+    ['https://www.instagram.com/checkout.app/p/C1a2B3c4D5e/', 'p/C1a2B3c4D5e'],
+  ])('인스타그램 게시물 · 릴스 %s 는 게시물 주소로 임베드한다', (url, path) => {
+    expect(embedTarget(url)).toEqual({
+      kind: 'INSTAGRAM',
+      source: `https://www.instagram.com/${path}/`,
+    });
+  });
+
+  it.each([
+    'https://x.com/checkout',
+    'https://x.com/home',
+    'https://x.com/checkout/status/abc',
+    'https://www.instagram.com/checkout.app/',
+    'https://www.instagram.com/stories/checkout.app/3456789/',
+    'https://www.instagram.com/explore/tags/design/',
+    'https://example.com/p/C1a2B3c4D5e/',
+    'https://x.com.example.com/checkout/status/123',
+    'javascript:alert(1)//x.com/a/status/1',
+    '잘못된 주소',
+  ])('게시물이 아닌 주소 %s 는 임베드하지 않는다', (url) => {
+    expect(embedTarget(url)).toBeNull();
+  });
+});
+
+describe('canEditItem', () => {
+  it('정리 완료 · 정리 실패만 메모 · 카테고리를 고칠 수 있다', () => {
+    expect(canEditItem({ processStatus: 'DONE' })).toBe(true);
+    expect(canEditItem({ processStatus: 'FAILED' })).toBe(true);
+    expect(canEditItem({ processStatus: 'PENDING' })).toBe(false);
+    expect(canEditItem({ processStatus: 'PROCESSING' })).toBe(false);
+  });
+});
+
+describe('memoChange', () => {
+  it('앞뒤 공백을 빼고 저장된 메모와 같으면 보내지 않는다', () => {
+    expect(memoChange('주말에 갈 곳', '  주말에 갈 곳 ')).toBe('none');
+    expect(memoChange(null, '   ')).toBe('none');
+  });
+
+  it('바뀌었으면 저장, 비우거나 공백만 남기면 지우기', () => {
+    expect(memoChange(null, '새 메모')).toBe('save');
+    expect(memoChange('주말에 갈 곳', '주말에 갈 곳 두 군데')).toBe('save');
+    expect(memoChange('주말에 갈 곳', '')).toBe('delete');
+    expect(memoChange('주말에 갈 곳', '  ')).toBe('delete');
+  });
+});
+
+describe('isStoppedByConsent', () => {
+  it('동의를 철회한 동안 정리 전 저장물만 막는다', () => {
+    expect(isStoppedByConsent({ processStatus: 'PENDING' }, true)).toBe(true);
+    expect(isStoppedByConsent({ processStatus: 'PENDING' }, false)).toBe(false);
+    expect(isStoppedByConsent({ processStatus: 'FAILED' }, true)).toBe(false);
+    expect(isStoppedByConsent({ processStatus: 'DONE' }, true)).toBe(false);
+  });
+
+  it('철회 전에 정리 중이던 저장물을 서버가 정리 중으로 줘도 막는다 — 철회 중에는 정리가 돌지 않는다', () => {
+    expect(isStoppedByConsent({ processStatus: 'PROCESSING' }, true)).toBe(
+      true,
+    );
+    expect(isStoppedByConsent({ processStatus: 'PROCESSING' }, false)).toBe(
+      false,
+    );
+  });
 });

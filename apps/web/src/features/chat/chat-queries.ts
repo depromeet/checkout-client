@@ -32,7 +32,9 @@ import {
   settledAnswerPollAction,
   shouldPollAnswer,
 } from '@/features/chat/utils';
-import { syncOpenedCollectionItem } from '@/features/collection/collection-queries';
+import { syncOpenedCollectionItem } from '@/lib/query/collection-cache';
+import { invalidateCurrentChat } from '@/lib/query/item-cache';
+import { chatKeys } from '@/lib/query/item-cache-keys';
 import { useSingleFlightMutation } from '@/lib/query/useSingleFlightMutation';
 
 // 채팅 조회 팩토리 · 뮤테이션 훅 — 서버 호출은 chat-api.ts, 판단 · 캐시 바꾸기 규칙은 utils.ts 에 있다.
@@ -63,11 +65,11 @@ type ChatPageParam = number | null;
 const LATEST_PAGE: ChatPageParam = null;
 
 export const chatQueries = {
-  all: ['chat'] as const,
+  all: chatKeys.all,
   /** C-1 채팅 화면 불러오기. 첫 쪽이 가장 최근, `fetchNextPage` 가 더 앞의 메시지를 받는다 */
   current: () =>
     infiniteQueryOptions({
-      queryKey: [...chatQueries.all, 'current'],
+      queryKey: chatKeys.current,
       queryFn: ({
         pageParam,
         signal,
@@ -78,8 +80,8 @@ export const chatQueries = {
         const [oldest] = page.messages;
         return page.hasMore && oldest !== undefined ? oldest.id : null;
       },
-      // 저장물이 0개 → 있음으로 바뀌는 일은 다른 탭(가져오기)에서 일어난다 — 앱 기본 1분을 따르면 첫 링크를 담고 돌아와도
-      // 0개 화면과 꺼진 보내기가 남는다(CHAT-05). 탭에 들어올 때마다 서버 값으로 맞춘다. 받는 동안은 받아 둔 대화를 그대로 보인다
+      // 링크 저장은 syncSavedItemToChat 에서 갱신한다. 가져오기 화면을 떠난 뒤에도 서버에서 정리가 끝날 수 있어,
+      // 탭에 들어올 때 hasProcessingItems 를 다시 확인한다. 받는 동안은 받아 둔 대화를 그대로 보인다.
       staleTime: 0,
     }),
   /**
@@ -130,12 +132,6 @@ async function appendSent(queryClient: QueryClient, result: SendMessageResult) {
   );
 }
 
-function refetchChat(queryClient: QueryClient) {
-  return queryClient.invalidateQueries({
-    queryKey: chatQueries.current().queryKey,
-  });
-}
-
 function cachedMessages(queryClient: QueryClient) {
   const data = queryClient.getQueryData(chatQueries.current().queryKey);
   return data === undefined ? [] : flattenMessages(data.pages);
@@ -172,7 +168,8 @@ export function useApplyPolledAnswer(messageId: number | null) {
       const action = settledAnswerPollAction(state, ANSWER_POLL_MAX_ATTEMPTS);
       if (action.kind === 'replace')
         void replaceMessage(queryClient, action.result);
-      else if (action.kind === 'refetchChat') void refetchChat(queryClient);
+      else if (action.kind === 'refetchChat')
+        void invalidateCurrentChat(queryClient);
     });
   }, [queryClient, messageId]);
 }
@@ -249,17 +246,22 @@ export function useSendQuestion() {
     // QuestionNotSentError 는 방금 확인해 대화가 이미 최신이다. 실패 안내는 화면이 mutation 의 error 로 그린다
     onError: (error) => {
       if (!(error instanceof QuestionNotSentError))
-        void refetchChat(queryClient);
+        void invalidateCurrentChat(queryClient);
     },
   });
   // 연타 거르기는 보낼 본문(앞뒤 공백을 지운 값)으로 비교한다 — '안녕' 과 '안녕 ' 은 같은 질문이다
   // C-20: 감싼 mutate 도 고정한다 — 효과 의존성에 넣어도 다시 그릴 때마다 또 보내지 않게
-  const { mutate: singleFlightMutate } = mutation;
+  const { mutate: singleFlightMutate, mutateAsyncOnce: singleFlightAsync } =
+    mutation;
   const mutate = useCallback<typeof singleFlightMutate>(
     (content, options) => singleFlightMutate(content.trim(), options),
     [singleFlightMutate],
   );
-  return { ...mutation, mutate };
+  const mutateAsyncOnce = useCallback(
+    (content: string) => singleFlightAsync(content.trim()),
+    [singleFlightAsync],
+  );
+  return { ...mutation, mutate, mutateAsyncOnce };
 }
 
 /** C-4 다시 묻기. 실패한 답변 id 로 부르고, 그 답변이 같은 자리에서 GENERATING 으로 돌아간다 */
@@ -270,7 +272,7 @@ export function useRetryAnswer() {
     mutationFn: retryMessage,
     onSuccess: (result) => replaceMessage(queryClient, result),
     // 404(지금 대화의 메시지가 아님) · 409(다시 물을 수 없음)는 화면이 옛 대화를 보고 있다는 뜻이다
-    onError: () => refetchChat(queryClient),
+    onError: () => invalidateCurrentChat(queryClient),
   });
 }
 
@@ -285,10 +287,10 @@ export function useStartNewChat() {
         queryKey: chatQueries.all,
         type: 'inactive',
       });
-      await refetchChat(queryClient);
+      await invalidateCurrentChat(queryClient);
     },
     // 409(답변을 만드는 중)면 화면이 모르는 답변이 있다 — 다시 받아 맞춘다
-    onError: () => refetchChat(queryClient),
+    onError: () => invalidateCurrentChat(queryClient),
   });
 }
 

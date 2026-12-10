@@ -1,10 +1,10 @@
 import Link from 'next/link';
 
 import { Badge } from '@/components/badge/Badge';
-import type { ItemCard } from '@/features/collection/api/collection-item.schema';
 import { CollectionBookmarkButton } from '@/features/collection/components/CollectionBookmarkButton';
 import { CollectionListThumbnail } from '@/features/collection/components/CollectionListThumbnail';
 import { savedAgoLabel } from '@/features/collection/utils';
+import type { ItemCard } from '@/lib/api/collection-item.schema';
 import { type CollectionItemSource, collectionItemRoute } from '@/lib/routes';
 
 interface CollectionItemCardProps {
@@ -35,7 +35,7 @@ export function CollectionItemCard({
           cardType={item.cardType}
           thumbnailUrl={item.thumbnailUrl}
         />
-        <span className="flex min-w-0 flex-1 flex-col gap-6">
+        <span className="flex min-w-0 flex-1 flex-col gap-8">
           {title ? (
             <span className="line-clamp-2 min-h-40 typo-label-1-normal-bold wrap-anywhere whitespace-pre-line text-gray-900">
               {title}

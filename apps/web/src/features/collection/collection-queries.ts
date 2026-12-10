@@ -6,15 +6,15 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 
-import type { CategoryCode } from '@/features/collection/api/collection-item.schema';
-import type { ItemFilter } from '@/features/collection/api/get-items.schema';
 import type { ViewEntryPath } from '@/features/collection/api/view-item.schema';
 import {
   chooseItemCategory,
+  deleteItem,
   getCategories,
   getItem,
   getItems,
   getItemSummary,
+  reclassifyItem,
   recordItemView,
   setItemBookmark,
   updateItemMemo,
@@ -23,21 +23,27 @@ import {
   type BookmarkAction,
   type BookmarkPress,
   type BookmarkRequest,
-  type ItemListData,
-  type ItemPatch,
   bookmarkCountDelta,
   findBookmarked,
+  isDetailInProgress,
   isFirstBookmarkPress,
   nextBookmarkAction,
-  patchDetail,
-  patchListItem,
-  patchSummaryItem,
-  removeListItem,
-  removeListItemAndCount,
-  shiftListCount,
   shiftSummaryBookmarkCount,
 } from '@/features/collection/utils';
+import type { CategoryCode } from '@/lib/api/collection-item.schema';
+import type { ItemFilter } from '@/lib/api/get-items.schema';
 import { openItem } from '@/lib/api/open-item';
+import {
+  type ItemListData,
+  patchCollectionItem,
+  removeListItem,
+  shiftListCount,
+  syncOpenedCollectionItem,
+} from '@/lib/query/collection-cache';
+import { invalidateImportLists } from '@/lib/query/import-cache';
+import { syncDeletedItem } from '@/lib/query/item-cache';
+import { collectionKeys } from '@/lib/query/item-cache-keys';
+import { invalidateItemLimits, setItemLimit } from '@/lib/query/item-queries';
 import { useSingleFlightMutation } from '@/lib/query/useSingleFlightMutation';
 
 // 컬렉션 조회 팩토리와 뮤테이션 훅 — 서버 호출은 collection-api.ts, 판단 · 캐시 계산은 utils.ts 에 있다.
@@ -47,23 +53,18 @@ import { useSingleFlightMutation } from '@/lib/query/useSingleFlightMutation';
 /** S-2 의 `cursor`. 첫 쪽은 null */
 type ItemPageParam = string | null;
 const FIRST_PAGE: ItemPageParam = null;
-const RECLASSIFY_POLL_INTERVAL_MS = 5_000;
-
-const ALL_KEY = ['collection'] as const;
-// 목록(`items`)과 상세(`item`)는 앞부분을 다르게 둔다 — 목록만 무효화할 때 상세까지 지우지 않게
-const LISTS_KEY = [...ALL_KEY, 'items'] as const;
-const DETAILS_KEY = [...ALL_KEY, 'item'] as const;
+const DETAIL_POLL_INTERVAL_MS = 5_000;
 
 export const collectionQueries = {
   /** 컬렉션 전체 — 무효화용 */
-  all: ALL_KEY,
+  all: collectionKeys.all,
   /** 목록 셋 모두 — 무효화 · 취소용 */
-  lists: LISTS_KEY,
+  lists: collectionKeys.lists,
 
   /** S-1 현황 카드 — 미확인 · 전체 · 북마크 개수와 최근 저장한 정보 */
   summary: () =>
     queryOptions({
-      queryKey: [...ALL_KEY, 'summary'] as const,
+      queryKey: collectionKeys.summary,
       queryFn: ({ signal }) => getItemSummary(signal),
     }),
 
@@ -73,7 +74,7 @@ export const collectionQueries = {
    */
   list: (filter: ItemFilter) =>
     infiniteQueryOptions({
-      queryKey: [...LISTS_KEY, filter] as const,
+      queryKey: collectionKeys.list(filter),
       // `FIRST_PAGE` 만 보면 쪽 번호가 null 로 좁혀져, 받는 쪽 타입을 적어 둔다
       queryFn: ({
         pageParam,
@@ -92,18 +93,19 @@ export const collectionQueries = {
    */
   detail: (itemId: number) =>
     queryOptions({
-      queryKey: [...DETAILS_KEY, itemId] as const,
+      queryKey: collectionKeys.detail(itemId),
       queryFn: ({ signal }) => getItem(itemId, signal),
+      // 재분류 중 · 다시 정리 중(카테고리 있는 정리 실패)이면 끝날 때까지 5초마다 다시 받는다 (spec 6절 저장물 상세 5 · 6)
       refetchInterval: ({ state }) =>
-        state.data !== undefined && state.data.reclassify === 'IN_PROGRESS'
-          ? RECLASSIFY_POLL_INTERVAL_MS
+        state.data !== undefined && isDetailInProgress(state.data)
+          ? DETAIL_POLL_INTERVAL_MS
           : false,
     }),
 
   /** S-8 고를 수 있는 카테고리. 서버가 고정 8개를 주므로 한 번 받으면 다시 받지 않는다 */
   categories: () =>
     queryOptions({
-      queryKey: [...ALL_KEY, 'categories'] as const,
+      queryKey: [...collectionKeys.all, 'categories'] as const,
       queryFn: ({ signal }) => getCategories(signal),
       staleTime: Infinity,
     }),
@@ -117,15 +119,28 @@ export const COLLECTION_BOOKMARK_MUTATION_KEY = [
 export const bookmarkMutationKey = (itemId: number) =>
   [...COLLECTION_BOOKMARK_MUTATION_KEY, itemId] as const;
 
-/** 저장물마다 진행 중인 같은 변경을 찾아 연타를 거른다(useSingleFlightMutation) — 변수에 저장물 id 가 없어 키에 넣는다 */
-const itemMutationKeys = {
+/**
+ * 저장물마다 진행 중인 같은 변경을 찾아 연타를 거른다(useSingleFlightMutation) — 변수에 저장물 id 가 없어 키에 넣는다.
+ * 상세는 메모 · 카테고리 요청의 404 를 이 키로 찾아 없는 저장물로 정리한다
+ */
+export const itemMutationKeys = {
   updateMemo: (itemId: number) =>
     [...collectionQueries.all, 'update-memo', itemId] as const,
   chooseCategory: (itemId: number) =>
     [...collectionQueries.all, 'choose-category', itemId] as const,
   recordView: (itemId: number) =>
     [...collectionQueries.all, 'record-view', itemId] as const,
+  reclassify: (itemId: number) =>
+    [...collectionQueries.all, 'reclassify', itemId] as const,
 };
+
+/** S-10 삭제 — 삭제 토스트가 뮤테이션 캐시에서 이 키의 성공을 찾는다 */
+export const COLLECTION_DELETE_MUTATION_KEY = [
+  ...collectionQueries.all,
+  'delete',
+] as const;
+export const deleteMutationKey = (itemId: number) =>
+  [...COLLECTION_DELETE_MUTATION_KEY, itemId] as const;
 
 // ── 캐시 고치기 ───────────────────────────────────────
 // 무엇으로 바꿀지는 `utils.ts` 의 순수 함수가 정하고, 여기서는 캐시에 잇기만 한다 (C-44)
@@ -141,20 +156,6 @@ function cachedBookmarked(queryClient: QueryClient, itemId: number) {
   );
 }
 
-/** 이 저장물이 보이는 모든 캐시(상세 · 최근 저장한 정보 · 세 목록)를 같은 값으로 고친다 */
-function patchItem(queryClient: QueryClient, itemId: number, patch: ItemPatch) {
-  queryClient.setQueryData(collectionQueries.detail(itemId).queryKey, (item) =>
-    item === undefined ? item : patchDetail(item, patch),
-  );
-  queryClient.setQueryData(collectionQueries.summary().queryKey, (summary) =>
-    summary === undefined ? summary : patchSummaryItem(summary, itemId, patch),
-  );
-  queryClient.setQueriesData<ItemListData>(
-    { queryKey: collectionQueries.lists },
-    (data) => (data === undefined ? data : patchListItem(data, itemId, patch)),
-  );
-}
-
 /** 이 저장물의 북마크를 `bookmarked` 로 바꾸고 북마크 개수를 맞춘다. 캐시가 이미 그 상태면 그대로 둔다 */
 function setBookmarked(
   queryClient: QueryClient,
@@ -167,7 +168,7 @@ function setBookmarked(
   );
   if (delta === 0) return;
 
-  patchItem(queryClient, itemId, { bookmarked });
+  patchCollectionItem(queryClient, itemId, { bookmarked });
   queryClient.setQueryData(collectionQueries.summary().queryKey, (summary) =>
     summary === undefined ? summary : shiftSummaryBookmarkCount(summary, delta),
   );
@@ -295,16 +296,25 @@ export function useUpdateItemMemo(itemId: number) {
   const queryClient = useQueryClient();
   return useSingleFlightMutation({
     mutationKey: itemMutationKeys.updateMemo(itemId),
+    // 같은 저장물의 메모 요청은 누른 차례대로 보낸다 — 칸을 벗어나며 보낸 저장과 바로 누른 휴지통이 뒤바뀌어 지운 메모가 되살아나지 않게
+    scope: { id: itemMutationKeys.updateMemo(itemId).join('-') },
     mutationFn: (memo: string | null) => updateItemMemo(itemId, memo),
     onSuccess: ({ memo }) => {
-      patchItem(queryClient, itemId, { memo });
+      patchCollectionItem(queryClient, itemId, { memo });
+      // 메모를 바꾸면 서버가 재분류 버튼을 바꾸고, 정리 실패 저장물은 메모로 자동 분류를 시작한다(S-6) — 상세를 다시 받아
+      // 분류 중이면 5초 확인이 붙는다. 가져오기 정리 상태 카드도 메모 · 분류 상태를 보여 줘 다시 받는다
+      invalidateImportLists(queryClient);
+      return queryClient.invalidateQueries({
+        queryKey: collectionQueries.detail(itemId).queryKey,
+      });
     },
   });
 }
 
 /**
- * S-7 카테고리 직접 고르기. 카드에는 카테고리가 없어 상세만 고친다.
+ * S-7 카테고리 직접 고르기. 카드에는 카테고리가 없어 상세만 바로 고친다.
  * 고르면 서버가 재분류 버튼 · 결과도 바꾸므로(S-7) 상세를 다시 받는다.
+ * 카테고리 없는 정리 실패 저장물은 고르면 컬렉션에 들어가고(S-7) 가져오기 정리 상태에서 빠져, 컬렉션 · 가져오기 목록도 다시 받는다.
  * 실패(`ITEM_CATEGORY_NOT_EDITABLE` 등)는 화면이 `onError` 로 알린다
  */
 export function useChooseItemCategory(itemId: number) {
@@ -318,9 +328,46 @@ export function useChooseItemCategory(itemId: number) {
         collectionQueries.detail(itemId).queryKey,
         (item) => (item === undefined ? item : { ...item, category }),
       );
-      return queryClient.invalidateQueries({
+      invalidateImportLists(queryClient);
+      return queryClient.invalidateQueries({ queryKey: collectionQueries.all });
+    },
+  });
+}
+
+/**
+ * S-9 재분류 요청. 받아들이면 상세를 재분류 중으로 바꿔 끝날 때까지 5초마다 다시 받게 하고(`detail` 의 `refetchInterval`),
+ * 응답의 한도로 I-4 캐시의 남은 횟수를 고친다. 가져오기 카드도 "카테고리 분류 중"이 되므로 가져오기 조회를 다시 받는다.
+ * 409(재분류할 수 없음) · 429(한도 소진)는 화면이 옛 상태를 보고 있다는 뜻이다 — 상세 · 한도를 다시 받아 맞춘다(spec 6절 에러 3).
+ * 403 동의는 부르는 쪽이 내 정보를 다시 받고 안내 창을 띄운다.
+ * 메모와 같은 줄(`scope`)에 서서, 메모를 고치고 바로 누르면 메모 저장이 끝난 뒤에 보낸다 — 먼저 가면 고치기 전 메모로 분류된다
+ * 줄은 순서만 지킨다 — 앞 메모 저장이 실패해도 재분류는 나가 서버에 남은 메모로 분류한다(메모 실패는 메모 칸이 토스트로 알린다)
+ */
+export function useReclassifyItem(itemId: number) {
+  const queryClient = useQueryClient();
+  return useSingleFlightMutation({
+    mutationKey: itemMutationKeys.reclassify(itemId),
+    scope: { id: itemMutationKeys.updateMemo(itemId).join('-') },
+    mutationFn: () => reclassifyItem(itemId),
+    onSuccess: async ({ reclassify, reclassifyLimit }) => {
+      // 받기 전에 나간 상세 조회가 늦게 와 재분류 중을 옛 상태로 덮지 않게 먼저 거둔다
+      await queryClient.cancelQueries({
         queryKey: collectionQueries.detail(itemId).queryKey,
       });
+      queryClient.setQueryData(
+        collectionQueries.detail(itemId).queryKey,
+        (item) =>
+          item === undefined
+            ? item
+            : { ...item, reclassify, reclassifyResult: null },
+      );
+      setItemLimit(queryClient, 'reclassify', reclassifyLimit);
+      invalidateImportLists(queryClient);
+    },
+    onError: () => {
+      void queryClient.invalidateQueries({
+        queryKey: collectionQueries.detail(itemId).queryKey,
+      });
+      invalidateItemLimits(queryClient);
     },
   });
 }
@@ -336,32 +383,6 @@ export function useRecordItemView(itemId: number) {
   });
 }
 
-/** S-4 성공 시 채팅과 상세에서 같은 컬렉션 캐시를 갱신한다. */
-export async function syncOpenedCollectionItem(
-  queryClient: QueryClient,
-  itemId: number,
-) {
-  await Promise.all([
-    queryClient.cancelQueries({
-      queryKey: collectionQueries.detail(itemId).queryKey,
-    }),
-    queryClient.cancelQueries({
-      queryKey: collectionQueries.summary().queryKey,
-    }),
-    queryClient.cancelQueries({ queryKey: collectionQueries.lists }),
-  ]);
-  patchItem(queryClient, itemId, { confirmed: true });
-  queryClient.setQueryData(
-    collectionQueries.list('UNCONFIRMED').queryKey,
-    (data) =>
-      data === undefined ? data : removeListItemAndCount(data, itemId),
-  );
-  void queryClient.invalidateQueries({
-    queryKey: collectionQueries.summary().queryKey,
-  });
-  void queryClient.invalidateQueries({ queryKey: collectionQueries.lists });
-}
-
 const openOriginalMutationKey = (itemId: number) =>
   [...collectionQueries.all, 'original', itemId] as const;
 
@@ -373,5 +394,20 @@ export function useOpenCollectionOriginal(itemId: number) {
     scope: { id: openOriginalMutationKey(itemId).join('-') },
     mutationFn: () => openItem(itemId, 'DETAIL'),
     onSuccess: () => syncOpenedCollectionItem(queryClient, itemId),
+  });
+}
+
+/**
+ * S-10 저장물 삭제. 지우면 컬렉션 세 목록 · 현황, 가져오기 정리 상태 목록에서 바로 빼고(가져오기 탭 개수는 다시 받는다),
+ * 채팅은 다시 받아 이전 답변의 관련 저장물을 "삭제된 정보예요."로 보인다 (COMMON-02, 스펙 S-10).
+ * 상세 캐시는 지금 화면이 쓰고 있어 지우지 않고 낡음으로만 둔다 — 다시 들어오면 새로 받아 404 로 빠진다.
+ * 앞 화면으로 돌아가기는 부르는 쪽 `mutate(_, { onSuccess })`, 알림은 `CollectionDeleteToast` (C-24)
+ */
+export function useDeleteItem(itemId: number) {
+  const queryClient = useQueryClient();
+  return useSingleFlightMutation({
+    mutationKey: deleteMutationKey(itemId),
+    mutationFn: () => deleteItem(itemId),
+    onSuccess: () => syncDeletedItem(queryClient, itemId),
   });
 }

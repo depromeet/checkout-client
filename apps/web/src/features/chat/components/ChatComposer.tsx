@@ -3,7 +3,8 @@
 /**
  * 질문 입력창 — 시안 `Chat Input` Glass=True (CHAT-02 · CHAT-04, 시안 2798:19777 · 3015:24454). 안쪽 위아래 16 · 좌우 20.
  * 모양 · 여러 줄 · 500자 안내(Mini Toast)는 공용 `ChatInput` 이 그린다. 여기는 값과 보내기만 쥔다.
- * 꺼진 동안(답변을 기다림 · 저장물 0개 · 외부 AI 전송 동의 철회)은 입력과 보내기를 모두 막는다. 칸 안 문구는 부르는 쪽이 상태에 맞춰 넘긴다.
+ * 꺼진 동안(`disabled` — 답변을 기다림 · 외부 AI 전송 동의 철회)은 입력과 보내기를 모두 막는다.
+ * 저장물이 0개면(`sendDisabled`) 입력창은 기본 상태로 두고 보내기만 막는다 (PRD CHAT-05, 시안 3012:60229). 칸 안 문구는 부르는 쪽이 상태에 맞춰 넘긴다.
  * 입력창 위 안내(`notice`, 동의 철회)는 입력창과 사이 16 (시안 3009:21700 `Chat/Composer`).
  * Enter 는 보내고 Shift+Enter 는 줄을 바꾼다. 한글 조합 중의 Enter 는 글자를 확정하는 키라 보내지 않는다.
  */
@@ -14,7 +15,10 @@ import { CHAT_COPY } from '@/features/chat/chat-copy';
 import { isSendableQuestion } from '@/features/chat/utils';
 
 interface ChatComposerProps {
+  /** 입력과 보내기를 모두 막는다 */
   disabled: boolean;
+  /** 입력은 두고 보내기만 막는다 */
+  sendDisabled: boolean;
   /** 칸 안 문구 — 화면 낭독기가 읽는 칸 이름도 같다 */
   placeholder: string;
   /** 입력창 위 안내 */
@@ -25,6 +29,7 @@ interface ChatComposerProps {
 
 export function ChatComposer({
   disabled,
+  sendDisabled,
   placeholder,
   notice,
   onSend,
@@ -32,7 +37,7 @@ export function ChatComposer({
   const [value, setValue] = useState('');
 
   const handleSend = () => {
-    if (disabled || !isSendableQuestion(value)) return;
+    if (disabled || sendDisabled || !isSendableQuestion(value)) return;
     const question = value;
     // 앞뒤 공백은 보내기 훅(useSendQuestion)이 뺀다. 되돌릴 때 그사이 새로 쓴 글이 있으면 덮지 않는다
     onSend(question, () =>
@@ -60,8 +65,11 @@ export function ChatComposer({
         value={value}
         onChange={(event) => setValue(event.target.value)}
         onKeyDown={handleKeyDown}
+        // 휴대폰 키보드의 엔터 키를 "보내기"로 — 엔터가 보내기인 동작과 맞춘다
+        enterKeyHint="send"
         onSend={handleSend}
         disabled={disabled}
+        sendDisabled={sendDisabled}
         placeholder={placeholder}
         aria-label={placeholder}
         sendLabel={CHAT_COPY.sendLabel}

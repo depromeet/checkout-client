@@ -19,9 +19,9 @@ import { Divider } from '@/components/divider/Divider';
 import { DotsThreeIcon } from '@/components/icons/DotsThreeIcon';
 import { Menu } from '@/components/menu/Menu';
 import { MenuItem } from '@/components/menu/MenuItem';
-import type { DailyLimit } from '@/features/chat/api/chat-message.schema';
 import { CHAT_COPY } from '@/features/chat/chat-copy';
 import { DailyLimitMeter } from '@/features/chat/components/DailyLimitMeter';
+import type { DailyLimit } from '@/lib/api/chat-message.schema';
 
 interface ChatMenuProps {
   dailyLimit: DailyLimit;
@@ -87,7 +87,8 @@ export function ChatMenu({
           className="absolute top-full right-0 mt-8 w-[260px]"
         >
           <DailyLimitMeter {...dailyLimit} />
-          <Divider />
+          {/* 시안 3015:28891 — 구분선은 판 안쪽 칸(좌우 20)의 폭이라 끝까지 닿지 않는다 */}
+          <Divider className="mx-20" />
           <MenuItem disabled={!canStartNewChat} onClick={handleOpenConfirm}>
             {CHAT_COPY.startNewChat}
           </MenuItem>

@@ -1,25 +1,17 @@
 import {
-  getImportItemsSchema,
-  type ImportFilter,
-  type ImportItemsPage,
-} from '@/features/import/api/get-import-items.schema';
-import {
-  getImportLimitsSchema,
-  type ImportLimits,
-} from '@/features/import/api/get-import-limits.schema';
-import {
   getImportStatusSchema,
   type ImportStatus,
 } from '@/features/import/api/get-import-status.schema';
-import {
-  retryItemSchema,
-  type RetryItemResult,
-} from '@/features/import/api/retry-item.schema';
 import {
   saveItemSchema,
   type SaveItemResult,
 } from '@/features/import/api/save-item.schema';
 import { api } from '@/lib/api/client';
+import {
+  getImportItemsSchema,
+  type ImportFilter,
+  type ImportItemsPage,
+} from '@/lib/api/get-import-items.schema';
 
 // 가져오기가 부르는 서버 API — 주소를 정하고 부른 뒤 응답 스키마로 검사한 값을 돌려준다.
 // 캐시 · 다시 부르기는 조회 팩토리 · 뮤테이션 훅(import-queries.ts)이, 판단 · 캐시 바꾸기 계산은 utils.ts 가 한다.
@@ -27,9 +19,7 @@ import { api } from '@/lib/api/client';
 // 서버 `be/api-import.md` I-1 ~ I-5
 export const IMPORT_API = {
   save: '/items',
-  retry: (itemId: number) => `/items/${itemId}/retry`,
   items: '/import/items',
-  limits: '/import/limits',
   status: '/import/items/status',
 } as const;
 
@@ -55,11 +45,6 @@ export function getImportItems({
   });
 }
 
-/** I-4 오늘 남은 한도 */
-export function getImportLimits(signal: AbortSignal): Promise<ImportLimits> {
-  return api.get(IMPORT_API.limits, getImportLimitsSchema, { signal });
-}
-
 /** I-5 정리 상태 확인. 스펙은 ID 를 쉼표로 잇는다 (예: 41,42,43) */
 export function getImportStatus(
   itemIds: readonly number[],
@@ -80,9 +65,4 @@ export interface SaveItemInput {
 /** I-1 링크 저장. 새로 저장하면 201, 이미 저장한 링크면 200 + `alreadySaved` */
 export function saveItem(input: SaveItemInput): Promise<SaveItemResult> {
   return api.post(IMPORT_API.save, saveItemSchema, { body: input });
-}
-
-/** I-3 다시 정리하기 */
-export function retryItem(itemId: number): Promise<RetryItemResult> {
-  return api.post(IMPORT_API.retry(itemId), retryItemSchema);
 }

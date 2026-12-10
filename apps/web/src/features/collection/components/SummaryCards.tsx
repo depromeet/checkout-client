@@ -3,16 +3,13 @@ import Link from 'next/link';
 
 import cardBookmark from '@/assets/collection/card-bookmark.svg';
 import cardTotal from '@/assets/collection/card-total.svg';
-import { ArrowUpRightIcon } from '@/components/icons/ArrowUpRightIcon';
-import type { ItemSummary } from '@/features/collection/api/get-item-summary.schema';
 import { UnconfirmedFolder } from '@/features/collection/components/UnconfirmedFolder';
-import { savedAgoLabel } from '@/features/collection/utils';
+import type { ItemSummary } from '@/lib/api/get-item-summary.schema';
 import { cn } from '@/lib/cn';
 import { ROUTES } from '@/lib/routes';
 
 interface SummaryCardsProps {
   summary: ItemSummary;
-  now: Date;
 }
 
 const CARD_CLASS =
@@ -53,7 +50,7 @@ const SECONDARY_CARDS = [
   },
 ] as const;
 
-export function SummaryCards({ summary, now }: SummaryCardsProps) {
+export function SummaryCards({ summary }: SummaryCardsProps) {
   const { unconfirmed } = summary;
 
   return (
@@ -73,13 +70,8 @@ export function SummaryCards({ summary, now }: SummaryCardsProps) {
         <span className="block pt-14 typo-title-1-bold">
           {unconfirmed.count}
         </span>
-        {unconfirmed.lastSavedAt === null ? null : (
-          <span className="typo-label-2-regular">
-            {savedAgoLabel(unconfirmed.lastSavedAt, now)}
-          </span>
-        )}
         <UnconfirmedFolder
-          thumbnailUrls={unconfirmed.thumbnailUrls}
+          thumbnailUrl={unconfirmed.thumbnailUrl}
           className="absolute bottom-20 left-1/2 -translate-x-1/2"
         />
       </Link>
@@ -102,7 +94,6 @@ export function SummaryCards({ summary, now }: SummaryCardsProps) {
             <span className="block pt-14 typo-title-1-bold">
               {summary[card.key].count}
             </span>
-            <ArrowUpRightIcon className="absolute top-16 right-16 size-dimension-20" />
             <Image
               src={card.art.src}
               alt=""

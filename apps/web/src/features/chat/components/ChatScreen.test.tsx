@@ -1,29 +1,39 @@
 // 잡으려는 실패: 채팅 화면이 상태(첫 진입 · 0개 · 만드는 중 · 답변 · 실패 두 가지 · 보내지 못한 질문 · 정리 중)마다
 // 시안과 다른 것을 그리거나, 버튼(보내기 · 다시 시도하기 · ⋯ 메뉴 · 새 대화)이 막혀야 할 때 열리고 열려야 할 때 막히는 것.
+// 보내지 못한 질문의 실패 안내가 다음 질문을 보내면 사라지거나, 그 뒤 질문보다 아래로 가는 것,
+// 다음 질문이 서버에 막혀 앞 질문이 다시 마지막인데 [다시 시도하기]가 없거나, 막힌 다음 질문의 실패 토스트가 가려지는 것(CHAT-06).
+// 다른 탭에 갔다(화면이 <Activity> 로 숨겨짐) 돌아오면 이미 알린 실패 토스트가 다시 뜨거나, 숨겨진 동안 막힌 질문이 입력창에 돌아오지 않는 것(#170),
+// 제목 없이 온 관련 저장물 하나 때문에 대화 응답 전체를 받지 못하는 것(#181).
 // 대화는 캐시에 심고 뮤테이션 훅만 흉내 낸다 (C-44). 진짜 서버로 못 만드는 상태(실패 · 0개 등)를 여기서 본다
+import { Activity } from 'react';
+
 import { QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type {
-  ChatMessage,
-  Reference,
-} from '@/features/chat/api/chat-message.schema';
-import {
-  type CurrentChatPage,
-  getCurrentChatSchema,
-} from '@/features/chat/api/get-current-chat.schema';
 import { CHAT_COPY } from '@/features/chat/chat-copy';
 import {
   chatQueries,
   QuestionNotSentError,
 } from '@/features/chat/chat-queries';
 import { ChatScreen } from '@/features/chat/components/ChatScreen';
-import { AI_REAGREE_COPY } from '@/features/consent/consent-copy';
+import {
+  AI_REAGREE_COPY,
+  CONSENT_REQUIRED_COPY,
+} from '@/features/consent/consent-copy';
 import { myInfoSchema } from '@/features/member/api/get-my-info.schema';
 import { memberQueries } from '@/features/member/member-queries';
 import { ApiError } from '@/lib/api/api-error';
+import {
+  type ChatMessage,
+  messageSchema,
+  type Reference,
+} from '@/lib/api/chat-message.schema';
+import {
+  type CurrentChatPage,
+  getCurrentChatSchema,
+} from '@/lib/api/get-current-chat.schema';
 import { makeQueryClient } from '@/lib/query/get-query-client';
 
 // 뮤테이션은 "불렀나"와 상태에 따른 그리기만 본다 — 훅마다 이 테스트가 정한 상태를 돌려준다
@@ -52,7 +62,14 @@ const { mutations, mutationDouble } = vi.hoisted(() => {
 
 vi.mock('@/features/chat/chat-queries', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  useSendQuestion: () => mutations.send,
+  // 화면은 보내기를 mutateAsyncOnce 로 부른다 — 흉내는 mutate 콜백으로 이어, "불렀나"와 끝나는 때를 mutate 한 곳에서 정한다
+  useSendQuestion: () => ({
+    ...mutations.send,
+    mutateAsyncOnce: (content: string) =>
+      new Promise((resolve, reject) =>
+        mutations.send.mutate(content, { onSuccess: resolve, onError: reject }),
+      ),
+  }),
   useRetryAnswer: () => mutations.retry,
   useStartNewChat: () => mutations.newChat,
   useOpenOriginal: () => mutations.openOriginal,
@@ -138,12 +155,17 @@ function renderScreen({
     pageParams: [null],
   });
   queryClient.setQueryData(memberQueries.me().queryKey, { ...ME, ...me });
-  render(
+  // 다른 탭에 가면 Next 가 화면을 <Activity> 로 숨긴다(cacheComponents) — 같은 방식으로 숨겼다 보여 준다
+  const screenIn = (mode: 'visible' | 'hidden') => (
     <QueryClientProvider client={queryClient}>
-      <ChatScreen />
-    </QueryClientProvider>,
+      <Activity mode={mode}>
+        <ChatScreen />
+      </Activity>
+    </QueryClientProvider>
   );
-  return { user: userEvent.setup() };
+  const view = render(screenIn('visible'));
+  const show = (mode: 'visible' | 'hidden') => view.rerender(screenIn(mode));
+  return { user: userEvent.setup(), queryClient, show };
 }
 
 const input = () =>
@@ -206,16 +228,121 @@ describe('첫 진입 (CHAT-05)', () => {
     await waitFor(() => expect(input()).toHaveValue('회의록 템플릿'));
   });
 
-  it('저장물이 0개면 담기 안내와 [첫 링크 담기](링크 입력창을 붙이기 전이라 꺼짐)를 보이고 입력 · 보내기를 막는다', () => {
-    renderScreen({ latest: { hasSavedItems: false } });
+  it('보내는 동안 다른 탭에 갔다가 서버가 막아도, 돌아오면 쓴 글이 입력창에 있다', async () => {
+    let block: (error: unknown) => void = () => {};
+    mutations.send.mutate.mockImplementation(
+      (_: string, options: { onError: (error: unknown) => void }) => {
+        block = options.onError;
+      },
+    );
+    const { user, show } = renderScreen();
+    await user.type(input(), '회의록 템플릿');
+    await user.click(sendButton());
+
+    show('hidden');
+    block(
+      new ApiError({
+        kind: 'http',
+        message: '지금은 보낼 수 없어요.',
+        url: '/chats/current/messages',
+        status: 409,
+        code: 'ANSWER_GENERATING',
+      }),
+    );
+    show('visible');
+
+    await waitFor(() => expect(input()).toHaveValue('회의록 템플릿'));
+  });
+
+  it('저장물이 0개면 담기 안내와 [첫 링크 담기]를 보이고, 입력창은 두고 보내기만 막는다', async () => {
+    const { user } = renderScreen({ latest: { hasSavedItems: false } });
     expect(
       screen.getByText(CHAT_COPY.noSavedItemsTitle[0]),
     ).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: CHAT_COPY.addFirstLink }),
-    ).toBeDisabled();
-    expect(input()).toBeDisabled();
+
+    await user.type(input(), '회의록 템플릿');
+    expect(input()).toHaveValue('회의록 템플릿');
     expect(sendButton()).toBeDisabled();
+    await user.keyboard('{Enter}');
+    expect(mutations.send.mutate).not.toHaveBeenCalled();
+  });
+
+  it('[첫 링크 담기]를 누르면 탭을 옮기지 않고 채팅 위에 담기 시트가 뜬다 (CHAT-05)', async () => {
+    const { user } = renderScreen({ latest: { hasSavedItems: false } });
+
+    await user.click(
+      screen.getByRole('button', { name: CHAT_COPY.addFirstLink }),
+    );
+
+    expect(
+      screen.getByRole('dialog', {
+        name: new RegExp(CHAT_COPY.firstLinkSheetTitle),
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: '링크 담기' }),
+    ).toBeInTheDocument();
+  });
+
+  it('대화가 비었으면 입력창 위 저장물 0개 안내는 없다 — 첫 진입 화면이 알린다', () => {
+    renderScreen({ latest: { hasSavedItems: false } });
+    expect(
+      screen.queryByText(CHAT_COPY.noSavedItemsNotice),
+    ).not.toBeInTheDocument();
+  });
+});
+
+describe('대화가 있는데 저장물이 0개 (디자인 답변 12/10)', () => {
+  const conversation = [question, buildMessage()];
+
+  it('이전 대화는 보이고, 입력창 위에 질문할 수 없는 이유와 [첫 링크 담기]가 있으며 보내기만 막는다', async () => {
+    const { user } = renderScreen({
+      messages: conversation,
+      latest: { hasSavedItems: false },
+    });
+    expect(screen.getByText('찾았어요.')).toBeInTheDocument();
+    expect(screen.getByText(CHAT_COPY.noSavedItemsNotice)).toBeInTheDocument();
+
+    await user.type(input(), '회의록 템플릿');
+    expect(sendButton()).toBeDisabled();
+  });
+
+  it('[첫 링크 담기]를 누르면 채팅 위에 담기 시트가 뜬다', async () => {
+    const { user } = renderScreen({
+      messages: conversation,
+      latest: { hasSavedItems: false },
+    });
+
+    await user.click(
+      screen.getByRole('button', { name: CHAT_COPY.addFirstLink }),
+    );
+
+    expect(
+      screen.getByRole('dialog', {
+        name: new RegExp(CHAT_COPY.firstLinkSheetTitle),
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it('동의를 철회했으면 철회 안내만 보인다', () => {
+    renderScreen({
+      messages: conversation,
+      latest: { hasSavedItems: false },
+      me: { aiTransferAgreed: false },
+    });
+    expect(
+      screen.getByText(CHAT_COPY.consentWithdrawnNotice),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(CHAT_COPY.noSavedItemsNotice),
+    ).not.toBeInTheDocument();
+  });
+
+  it('저장물이 있으면 안내가 없다', () => {
+    renderScreen({ messages: conversation });
+    expect(
+      screen.queryByText(CHAT_COPY.noSavedItemsNotice),
+    ).not.toBeInTheDocument();
   });
 });
 
@@ -228,7 +355,7 @@ describe('답변 (CHAT-02 · CHAT-06)', () => {
     expect(input()).toBeDisabled();
   });
 
-  it('답변에 쓴 것 먼저, 그 밖은 "관련자료" 아래 · 메모 뱃지 · 삭제 · 열 수 없는 주소는 링크가 아니다', () => {
+  it('답변에 쓴 것 먼저, 그 밖은 "관련 자료" 아래 · 메모 뱃지 · 삭제 · 열 수 없는 주소는 링크가 아니다', () => {
     renderScreen({
       messages: [
         question,
@@ -265,7 +392,7 @@ describe('답변 (CHAT-02 · CHAT-06)', () => {
       expect.stringContaining('메모만'),
       expect.stringContaining('관련만'),
     ]);
-    // "관련자료" 글자는 답변에 쓴 것 뒤, 그 밖의 것 앞에 있다
+    // "관련 자료" 글자는 답변에 쓴 것 뒤, 그 밖의 것 앞에 있다
     const [, memoLink, relatedLink] = links;
     if (memoLink === undefined || relatedLink === undefined)
       throw new Error('관련 저장물 링크가 모자라다');
@@ -300,6 +427,26 @@ describe('답변 (CHAT-02 · CHAT-06)', () => {
     await user.click(link);
 
     expect(mutations.openOriginal.mutate).toHaveBeenCalledWith(9);
+  });
+
+  it('제목 없이 온 관련 저장물도 응답을 받고 원문 주소를 제목 자리에 보인다', () => {
+    // 응답 스키마를 거쳐 심는다 — 제목이 null 인 저장물을 스키마가 거부하면 대화 전체가 열리지 않는다
+    const answer = messageSchema.parse(
+      buildMessage({
+        references: [
+          buildReference({
+            savedItemId: 55,
+            title: null,
+            originalUrl: 'https://example.com/no-title',
+          }),
+        ],
+      }),
+    );
+    renderScreen({ messages: [question, answer] });
+
+    expect(
+      screen.getByRole('link', { name: /https:\/\/example\.com\/no-title/ }),
+    ).toBeInTheDocument();
   });
 
   it('정리 중인 저장물이 있으면 마지막 답변 아래에 안내를 붙인다', () => {
@@ -439,10 +586,179 @@ describe('실패 (CHAT-06)', () => {
     expect(screen.queryByText('회의록 템플릿')).not.toBeInTheDocument();
   });
 
+  /** 앞 글이 뒤 글보다 위에 있나 */
+  const isAbove = (upper: string, lower: string) =>
+    Boolean(
+      screen.getByText(upper).compareDocumentPosition(screen.getByText(lower)) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+
+  it('보내지 못한 질문 뒤에 다른 질문을 보내면 앞의 실패 안내는 그 질문 위에 남고 [다시 시도하기]만 사라진다', async () => {
+    mutations.send = mutationDouble({
+      isError: true,
+      error: new QuestionNotSentError('견적서 양식', new Error('끊김')),
+    });
+    const { user, queryClient } = renderScreen({
+      messages: [question, buildMessage()],
+    });
+    // 다음 질문은 보내져 서버 대화 끝에 붙는다
+    mutations.send.mutate.mockImplementation(() => {
+      mutations.send = mutationDouble();
+      queryClient.setQueryData(chatQueries.current().queryKey, {
+        pages: [
+          getCurrentChatSchema.parse({
+            ...LATEST,
+            messages: [
+              question,
+              buildMessage(),
+              buildMessage({ id: 3, role: 'USER', content: '다음 질문' }),
+              buildMessage({ id: 4, content: '두 번째 답' }),
+            ],
+          }),
+        ],
+        pageParams: [null],
+      });
+    });
+
+    await user.type(input(), '다음 질문');
+    await user.click(sendButton());
+
+    expect(screen.getByText('견적서 양식')).toBeInTheDocument();
+    expect(screen.getByText(CHAT_COPY.answerFailed)).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: CHAT_COPY.retry }),
+    ).not.toBeInTheDocument();
+    expect(isAbove('견적서 양식', '다음 질문')).toBe(true);
+    expect(isAbove(CHAT_COPY.answerFailed, '다음 질문')).toBe(true);
+  });
+
+  it('보내지 못한 질문이 쌓이면 안내는 모두 남고 [다시 시도하기]는 마지막 질문에만 있다', async () => {
+    mutations.send = mutationDouble({
+      isError: true,
+      error: new QuestionNotSentError('견적서 양식', new Error('끊김')),
+    });
+    // 다음 질문도 보내지 못한다
+    mutations.send.mutate.mockImplementation(() => {
+      mutations.send = mutationDouble({
+        isError: true,
+        error: new QuestionNotSentError('다음 질문', new Error('끊김')),
+      });
+    });
+    const { user } = renderScreen({ messages: [question, buildMessage()] });
+
+    await user.type(input(), '다음 질문');
+    await user.click(sendButton());
+
+    expect(screen.getAllByText(CHAT_COPY.answerFailed)).toHaveLength(2);
+    expect(isAbove('견적서 양식', '다음 질문')).toBe(true);
+    await user.click(screen.getByRole('button', { name: CHAT_COPY.retry }));
+    expect(mutations.send.mutate).toHaveBeenCalledWith(
+      '다음 질문',
+      expect.anything(),
+    );
+  });
+
+  it('보내지 못한 질문 뒤에 보낸 질문을 서버가 막으면(결과를 아는 실패) 앞 질문이 다시 마지막이라 [다시 시도하기]가 돌아온다', async () => {
+    mutations.send = mutationDouble({
+      isError: true,
+      error: new QuestionNotSentError('견적서 양식', new Error('끊김')),
+    });
+    const blocked = new ApiError({
+      kind: 'http',
+      message: '지금은 보낼 수 없어요.',
+      url: '/chats/current/messages',
+      status: 409,
+      code: 'ANSWER_GENERATING',
+    });
+    mutations.send.mutate.mockImplementation(
+      (_: string, options: { onError: (error: Error) => void }) => {
+        mutations.send = mutationDouble({ isError: true, error: blocked });
+        queueMicrotask(() => options.onError(blocked));
+      },
+    );
+    const { user } = renderScreen({ messages: [question, buildMessage()] });
+
+    await user.type(input(), '다음 질문');
+    await user.click(sendButton());
+
+    await waitFor(() => expect(input()).toHaveValue('다음 질문'));
+    expect(screen.getAllByText(CHAT_COPY.answerFailed)).toHaveLength(1);
+    // 막힌 다음 질문의 실패는 앞 질문의 안내와 따로 토스트로 알린다
+    expect(screen.getByText(CHAT_COPY.tryAgainLater)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: CHAT_COPY.retry }));
+    expect(mutations.send.mutate).toHaveBeenLastCalledWith(
+      '견적서 양식',
+      expect.anything(),
+    );
+  });
+
+  it('실패 답변 뒤에 보내지 못한 질문이 있으면 [다시 시도하기]는 마지막인 보내지 못한 질문에만 있다', async () => {
+    mutations.send = mutationDouble({
+      isError: true,
+      error: new QuestionNotSentError('견적서 양식', new Error('끊김')),
+    });
+    const { user } = renderScreen({
+      messages: [
+        question,
+        buildMessage({
+          status: 'FAILED',
+          failCode: 'ERROR',
+          retryable: true,
+          content: '',
+        }),
+      ],
+    });
+
+    expect(screen.getAllByText(CHAT_COPY.answerFailed)).toHaveLength(2);
+    await user.click(screen.getByRole('button', { name: CHAT_COPY.retry }));
+    expect(mutations.send.mutate).toHaveBeenCalledWith(
+      '견적서 양식',
+      expect.anything(),
+    );
+    expect(mutations.retry.mutate).not.toHaveBeenCalled();
+  });
+
   it('결과를 대화에 그릴 수 없는 실패는 입력창 위 토스트로 알린다', () => {
     mutations.retry = mutationDouble({ isError: true });
     renderScreen();
     expect(screen.getByText(CHAT_COPY.tryAgainLater)).toBeInTheDocument();
+  });
+
+  /** 앞 메시지 받기가 실패한 상태로 만든다 — 맨 위 스크롤로 다시 받는 흐름은 목록 시험이 본다 */
+  const failOlderLoad = (
+    queryClient: ReturnType<typeof renderScreen>['queryClient'],
+  ) => {
+    const query = queryClient
+      .getQueryCache()
+      .find({ queryKey: chatQueries.current().queryKey });
+    if (query === undefined) throw new Error('대화를 심지 않았다');
+    act(() =>
+      query.setState({
+        status: 'error',
+        error: new Error('끊김'),
+        errorUpdateCount: query.state.errorUpdateCount + 1,
+        fetchMeta: { fetchMore: { direction: 'forward' } },
+      }),
+    );
+  };
+
+  it('앞 메시지 받기 실패 토스트는 다른 탭에 갔다 돌아오면 닫혀 있고, 다시 받다 또 실패하면 다시 뜬다', async () => {
+    const { queryClient, show } = renderScreen({
+      messages: [question, buildMessage()],
+    });
+    failOlderLoad(queryClient);
+    expect(
+      await screen.findByText(CHAT_COPY.tryAgainLater),
+    ).toBeInTheDocument();
+
+    show('hidden');
+    show('visible');
+    expect(screen.queryByText(CHAT_COPY.tryAgainLater)).not.toBeInTheDocument();
+
+    failOlderLoad(queryClient);
+    expect(
+      await screen.findByText(CHAT_COPY.tryAgainLater),
+    ).toBeInTheDocument();
   });
 });
 
@@ -501,7 +817,9 @@ describe('외부 AI 전송 동의 철회 (COMMON-03)', () => {
 
   it('[다시 동의하기]는 이 화면에서 다시 동의 창을 띄운다', async () => {
     const { user } = renderScreen({ me: withdrawn });
-    await user.click(screen.getByRole('button', { name: CHAT_COPY.reagree }));
+    await user.click(
+      screen.getByRole('button', { name: CONSENT_REQUIRED_COPY.reagree }),
+    );
     expect(
       screen.getByRole('dialog', { name: AI_REAGREE_COPY.title }),
     ).toBeInTheDocument();
@@ -516,10 +834,12 @@ describe('외부 AI 전송 동의 철회 (COMMON-03)', () => {
     expect(mutations.retry.mutate).not.toHaveBeenCalled();
 
     const dialog = screen.getByRole('dialog', {
-      name: CHAT_COPY.consentRequiredTitle,
+      name: CONSENT_REQUIRED_COPY.title,
     });
     await user.click(
-      within(dialog).getByRole('button', { name: CHAT_COPY.reagree }),
+      within(dialog).getByRole('button', {
+        name: CONSENT_REQUIRED_COPY.reagree,
+      }),
     );
     expect(
       screen.getByRole('dialog', { name: AI_REAGREE_COPY.title }),

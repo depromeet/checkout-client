@@ -1,4 +1,5 @@
-// 잡으려는 실패: 빈 칸 · 공백만으로 보내지는 것, 500자 한도가 막히지 않거나 안내가 뜨지 않는 것, 꺼진 입력창에서 보내지는 것
+// 잡으려는 실패: 빈 칸 · 공백만으로 보내지는 것, 500자 한도가 막히지 않거나 안내가 뜨지 않는 것, 꺼진 입력창에서 보내지는 것,
+// 전송만 끈 입력창에서 글을 쓰지 못하거나 보내지는 것
 import { useState } from 'react';
 
 import { render, screen } from '@testing-library/react';
@@ -10,10 +11,12 @@ import { ChatInput } from '@/components/chat-input/ChatInput';
 function ChatInputWithState({
   initialValue = '',
   disabled = false,
+  sendDisabled = false,
   onSend,
 }: {
   initialValue?: string;
   disabled?: boolean;
+  sendDisabled?: boolean;
   onSend: () => void;
 }) {
   const [value, setValue] = useState(initialValue);
@@ -23,6 +26,7 @@ function ChatInputWithState({
       sendLabel="보내기"
       value={value}
       disabled={disabled}
+      sendDisabled={sendDisabled}
       onChange={(event) => setValue(event.target.value)}
       onSend={onSend}
     />
@@ -68,6 +72,17 @@ describe('ChatInput', () => {
     );
 
     expect(screen.getByRole('textbox', { name: '메시지' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '보내기' })).toBeDisabled();
+  });
+
+  it('전송만 끄면 글은 쓸 수 있고 전송 버튼은 켜지지 않는다', async () => {
+    render(<ChatInputWithState sendDisabled onSend={vi.fn()} />);
+
+    const input = screen.getByRole('textbox', { name: '메시지' });
+    expect(input).toBeEnabled();
+    await userEvent.type(input, '여행');
+
+    expect(input).toHaveValue('여행');
     expect(screen.getByRole('button', { name: '보내기' })).toBeDisabled();
   });
 });

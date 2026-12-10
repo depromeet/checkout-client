@@ -1,8 +1,4 @@
 import {
-  type CurrentChatPage,
-  getCurrentChatSchema,
-} from '@/features/chat/api/get-current-chat.schema';
-import {
   getMessageSchema,
   type MessageResult,
 } from '@/features/chat/api/get-message.schema';
@@ -13,6 +9,10 @@ import {
 } from '@/features/chat/api/send-message.schema';
 import { startNewChatSchema } from '@/features/chat/api/start-new-chat.schema';
 import { api } from '@/lib/api/client';
+import {
+  type CurrentChatPage,
+  getCurrentChatSchema,
+} from '@/lib/api/get-current-chat.schema';
 import { openItem as openSavedItem } from '@/lib/api/open-item';
 
 // 채팅이 부르는 서버 API — 주소를 정하고 부른 뒤 응답 스키마로 검사한 값을 돌려준다.

@@ -1,12 +1,26 @@
 // 잡으려는 실패: 버튼을 연타하면 같은 변경 요청(링크 저장 · 다시 정리하기)이 서버로 두 번 간다 — 같은 링크가 두 번 저장되거나 한도가 두 번 깎인다.
-// 보낸 횟수는 네트워크 층에서만 보여서 fetch 를 흉내 낸다 — 응답은 실패(409)로만 끝내 서버 응답 모양을 지어내지 않는다.
+// 연타 시험은 fetch 에서 받은 요청을 세고 409 로 끝낸다.
+// 정리 완료 뒤 컬렉션이, 새 링크 저장 뒤 채팅이 기존 캐시를 계속 쓰는 것도 확인한다.
 import type { ReactNode } from 'react';
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { useRetryItem, useSaveItem } from '@/features/import/import-queries';
+import {
+  importQueries,
+  useApplyImportStatus,
+  useSaveItem,
+} from '@/features/import/import-queries';
+import { countsOf } from '@/features/import/utils';
+import { getCurrentChatSchema } from '@/lib/api/get-current-chat.schema';
+import { getImportItemsSchema } from '@/lib/api/get-import-items.schema';
+import { getItemSummarySchema } from '@/lib/api/get-item-summary.schema';
+import { getItemsSchema } from '@/lib/api/get-items.schema';
+import { importCardSchema } from '@/lib/api/import-card.schema';
+import { makeQueryClient } from '@/lib/query/get-query-client';
+import { chatKeys, collectionKeys } from '@/lib/query/item-cache-keys';
+import { useRetryItem } from '@/lib/query/item-queries';
 
 const fetchMock = vi.fn<typeof fetch>();
 let answerAll: () => void = () => {};
@@ -23,8 +37,10 @@ function holdResponses() {
   };
 }
 
-function renderWithClient<T>(useHook: () => T) {
-  const queryClient = new QueryClient();
+function renderWithClient<T>(
+  useHook: () => T,
+  queryClient = new QueryClient(),
+) {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
   );
@@ -43,6 +59,22 @@ afterEach(() => {
 });
 
 const LINK = { url: 'https://example.com/a', memo: '' };
+
+const pendingCard = importCardSchema.parse({
+  itemId: 1,
+  originalUrl: LINK.url,
+  title: null,
+  platform: 'OTHER',
+  platformName: 'example.com',
+  chip: 'PENDING',
+  failReason: null,
+  retryable: false,
+  requestedAt: '2026-12-12T03:00:00Z',
+  savedAt: '2026-12-12T03:00:00Z',
+  memoNeeded: false,
+  reclassifying: false,
+  inCollection: false,
+});
 
 /** 훅마다 변수 타입이 달라, 표에서는 "같은 값을 두 번 넘기는지"만 보게 넓힌다 (메서드 모양이라 변수 타입을 따지지 않는다) */
 interface MutationProbe {
@@ -92,5 +124,170 @@ describe('가져오기 변경 요청', () => {
     });
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+  });
+});
+
+describe('가져오기 결과를 다른 탭에 반영', () => {
+  it.each([
+    { name: '분류 완료', items: [], completedItemIds: [pendingCard.itemId] },
+    {
+      name: '미분류로 정리 완료',
+      items: [{ ...pendingCard, chip: null }],
+      completedItemIds: [],
+    },
+  ])(
+    '$name 응답 뒤 컬렉션 목록과 현황을 무효화한다',
+    async ({ items, completedItemIds }) => {
+      const client = makeQueryClient();
+      const summaryKey = collectionKeys.summary;
+      const listKeys = [
+        collectionKeys.list('ALL'),
+        collectionKeys.list('UNCONFIRMED'),
+        collectionKeys.list('BOOKMARKED'),
+      ];
+      const emptyList = getItemsSchema.parse({
+        count: 0,
+        items: [],
+        nextCursor: null,
+      });
+      for (const key of listKeys)
+        client.setQueryData(key, { pages: [emptyList], pageParams: [null] });
+      client.setQueryData(
+        summaryKey,
+        getItemSummarySchema.parse({
+          unconfirmed: { count: 0, lastSavedAt: null, thumbnailUrl: null },
+          total: { count: 0 },
+          bookmarked: { count: 0 },
+          recent: [],
+        }),
+      );
+      client.setQueryData(importQueries.items('ALL').queryKey, {
+        pages: [
+          getImportItemsSchema.parse({
+            counts: null,
+            items: [pendingCard],
+            nextCursor: null,
+          }),
+        ],
+        pageParams: [null],
+      });
+      renderWithClient(() => useApplyImportStatus(vi.fn()), client);
+      fetchMock.mockResolvedValueOnce(
+        Response.json({ data: { counts: null, items, completedItemIds } }),
+      );
+
+      await act(() =>
+        client.fetchQuery({
+          ...importQueries.status([pendingCard.itemId], null),
+          staleTime: 0,
+        }),
+      );
+
+      for (const key of [summaryKey, ...listKeys])
+        expect(client.getQueryState(key)).toMatchObject({
+          isInvalidated: true,
+        });
+    },
+  );
+
+  it('새 링크 저장 뒤 캐시에 있던 채팅의 저장물 0개 상태를 갱신하고 대화 조회를 무효화한다', async () => {
+    const client = makeQueryClient();
+    const queryKey = chatKeys.current;
+    const dailyLimit = { used: 0, limit: 30, resetAt: '2026-12-12T15:00:00Z' };
+    client.setQueryData(queryKey, {
+      pages: [
+        getCurrentChatSchema.parse({
+          chatId: null,
+          hasSavedItems: false,
+          hasProcessingItems: false,
+          dailyLimit,
+          messages: [],
+          hasMore: false,
+        }),
+      ],
+      pageParams: [null],
+    });
+    fetchMock.mockResolvedValueOnce(
+      Response.json(
+        {
+          data: {
+            alreadySaved: false,
+            item: pendingCard,
+            saveLimit: { ...dailyLimit, used: 1, limit: 20 },
+          },
+        },
+        { status: 201 },
+      ),
+    );
+    const { result } = renderWithClient(useSaveItem, client);
+
+    await act(() => result.current.mutateAsync(LINK));
+
+    expect(client.getQueryState(queryKey)).toMatchObject({
+      isInvalidated: true,
+      data: { pages: [{ hasSavedItems: true }] },
+    });
+  });
+
+  describe('저장 직후 탭 개수', () => {
+    const saveLimit = { used: 1, limit: 20, resetAt: '2026-12-12T15:00:00Z' };
+
+    function seedLists(client: ReturnType<typeof makeQueryClient>) {
+      for (const filter of ['ALL', 'UNCLASSIFIED'] as const)
+        client.setQueryData(importQueries.items(filter).queryKey, {
+          pages: [
+            getImportItemsSchema.parse({
+              counts: { all: 0, unclassified: 0 },
+              items: [],
+              nextCursor: null,
+            }),
+          ],
+          pageParams: [null],
+        });
+    }
+
+    function countsIn(
+      client: ReturnType<typeof makeQueryClient>,
+      filter: 'ALL' | 'UNCLASSIFIED',
+    ) {
+      const data = client.getQueryData(importQueries.items(filter).queryKey);
+      if (data === undefined) throw new Error(`${filter} 목록 캐시가 없다`);
+      return countsOf(data.pages);
+    }
+
+    it('새 카드가 붙으면 상태 확인 전에도 두 목록의 전체 개수가 하나 늘고 미분류는 그대로다', async () => {
+      const client = makeQueryClient();
+      seedLists(client);
+      fetchMock.mockResolvedValueOnce(
+        Response.json(
+          { data: { alreadySaved: false, item: pendingCard, saveLimit } },
+          { status: 201 },
+        ),
+      );
+      const { result } = renderWithClient(useSaveItem, client);
+
+      await act(() => result.current.mutateAsync(LINK));
+
+      expect(countsIn(client, 'ALL')).toEqual({ all: 1, unclassified: 0 });
+      expect(countsIn(client, 'UNCLASSIFIED')).toEqual({
+        all: 1,
+        unclassified: 0,
+      });
+    });
+
+    it('이미 저장한 링크면 새 카드가 없어 개수가 그대로다', async () => {
+      const client = makeQueryClient();
+      seedLists(client);
+      fetchMock.mockResolvedValueOnce(
+        Response.json({
+          data: { alreadySaved: true, item: pendingCard, saveLimit },
+        }),
+      );
+      const { result } = renderWithClient(useSaveItem, client);
+
+      await act(() => result.current.mutateAsync(LINK));
+
+      expect(countsIn(client, 'ALL')).toEqual({ all: 0, unclassified: 0 });
+    });
   });
 });

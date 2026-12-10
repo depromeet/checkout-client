@@ -1,20 +1,16 @@
 import { PolicyDocumentBody } from '@/features/consent/components/PolicyDocumentBody';
-import {
-  POLICY_EFFECTIVE_DATE,
-  TERMS_DOCUMENT,
-} from '@/features/consent/documents';
+import { TERMS_DOCUMENT } from '@/features/consent/documents';
 import { BackPageHeader } from '@/features/navigation/components/BackPageHeader';
+import { ROUTES } from '@/lib/routes';
 
 // 서비스 이용약관(COMMON-04) — 시안 `COMMON-04 / 서비스 이용약관`(2869:41418). 마이페이지와 가입 동의가 같이 연다.
-// 글은 시안 와이어프레임 그대로(시안 노트 "[미정]") — 정책 화면은 PRD COMMON-03 논의. 확정 글이 오면 `documents.ts` 만 바꾼다
 export default function TermsPage() {
   return (
     <>
-      <BackPageHeader>서비스 이용약관</BackPageHeader>
-      <PolicyDocumentBody
-        meta={POLICY_EFFECTIVE_DATE}
-        document={TERMS_DOCUMENT}
-      />
+      {/* 앞 기록이 없으면 마이페이지로 — 들어오는 링크는 마이페이지 메뉴와 가입 동의 두 곳인데 주소만으로는 어디서 왔는지 모른다.
+          가입 동의는 한 번 지나는 화면이라 늘 있는 마이페이지로 보낸다 — 가입 동의가 남은 회원은 회원 입구(MemberGate)가 가입 동의로 보낸다 */}
+      <BackPageHeader backHref={ROUTES.mypage}>서비스 이용약관</BackPageHeader>
+      <PolicyDocumentBody meta={null} document={TERMS_DOCUMENT} />
     </>
   );
 }

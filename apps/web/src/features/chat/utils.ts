@@ -1,14 +1,10 @@
 import type { InfiniteData } from '@tanstack/react-query';
 
-import type {
-  ChatMessage,
-  Reference,
-} from '@/features/chat/api/chat-message.schema';
-import type { CurrentChatPage } from '@/features/chat/api/get-current-chat.schema';
 import type { MessageResult } from '@/features/chat/api/get-message.schema';
 import type { SendMessageResult } from '@/features/chat/api/send-message.schema';
 import { ApiError } from '@/lib/api/api-error';
-import { formatKoreaDate } from '@/lib/korea-date';
+import type { ChatMessage, Reference } from '@/lib/api/chat-message.schema';
+import type { CurrentChatPage } from '@/lib/api/get-current-chat.schema';
 
 // ── 질문 ─────────────────────────────────────────────
 
@@ -109,26 +105,6 @@ export function shouldShowProcessingNotice(
     last !== undefined &&
     last.role === 'ASSISTANT' &&
     last.status === 'DONE'
-  );
-}
-
-// ── 외부 AI 전송 동의 ────────────────────────────────
-
-/**
- * 외부 AI 전송 동의를 철회한 상태인가 — 가입을 마친 회원(`termsAgreementRequired` 거짓)에서 `aiTransferAgreed` 가 거짓이면 철회다
- * (서버 채팅 스펙 0절 · 인증 A-5). 철회 동안 질문 · 다시 묻기를 막는다 (PRD COMMON-03)
- */
-export function isAiConsentWithdrawn(me: {
-  termsAgreementRequired: boolean;
-  aiTransferAgreed: boolean;
-}) {
-  return !me.termsAgreementRequired && !me.aiTransferAgreed;
-}
-
-/** 질문 보내기(C-2) · 다시 묻기(C-4)가 동의가 없어 막힌 실패(403). 철회 전용 코드는 없어 필수 약관 동의가 남은 경우와 같다 */
-export function isConsentRequiredError(error: unknown) {
-  return (
-    error instanceof ApiError && error.code === 'AUTH_TERMS_AGREEMENT_REQUIRED'
   );
 }
 
@@ -322,7 +298,7 @@ export function replaceMessageIn<P>(
 // ── 관련 저장물 ─────────────────────────────────────
 
 /**
- * 관련 저장물을 답변에 쓴 것과 "관련자료"로 나눈다. 서버가 보일 순서대로 주므로 순서는 그대로 둔다 (CHAT-02).
+ * 관련 저장물을 답변에 쓴 것과 "관련 자료"로 나눈다. 서버가 보일 순서대로 주므로 순서는 그대로 둔다 (CHAT-02).
  * 삭제된 저장물도 `cited` 는 그대로 와서 원래 자리에 남는다.
  */
 export function splitReferences(references: readonly Reference[]) {
@@ -331,12 +307,6 @@ export function splitReferences(references: readonly Reference[]) {
     related: references.filter((reference) => !reference.cited),
   };
 }
-
-/**
- * 저장일을 시안 모양(`2026.11.20`)으로 — 한국 시간 날짜(결정 기록 0017).
- * ⚠️ 임시: 채팅 화면 PR(#112)이 이 이름으로 저장일을 그린다 — 그 PR 이 병합되면 `formatKoreaDate` 를 바로 쓰고 지운다.
- */
-export const formatSavedDate = formatKoreaDate;
 
 // ── 답변 글 ─────────────────────────────────────────
 

@@ -1,0 +1,176 @@
+// 잡으려는 실패: ⋯ 메뉴의 [저장물 삭제]가 확인 창을 열지 않는 것, [취소]가 지우는 것,
+// 지웠는데 앞 화면으로 돌아가지 않거나 창이 쌓은 기록 칸을 남긴 채 돌아가는 것, 앞 기록이 있는데 목록을 바꿔 끼워 기록에 두 번 남기는 것, 보내는 중 · 옮기는 사이 버튼이 다시 눌리는 것,
+// 삭제가 실패했는데 창이 남아 토스트를 가리는 것
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { CollectionItemDeleteMenu } from '@/features/collection/components/CollectionItemDeleteMenu';
+
+const back = vi.fn();
+const replace = vi.fn();
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ back, replace }),
+}));
+
+/** 이 탭에 같은 사이트의 앞 기록이 있는지 — 브라우저 Navigation API 흉내 */
+function stubCanGoBack(canGoBack: boolean) {
+  Object.defineProperty(window, 'navigation', {
+    value: { canGoBack },
+    configurable: true,
+  });
+}
+
+interface DeleteState {
+  isPending: boolean;
+  isSuccess: boolean;
+}
+
+interface DeleteCallbacks {
+  onSuccess: () => void;
+  onError: () => void;
+}
+
+const deleteState: DeleteState = { isPending: false, isSuccess: false };
+const deleteItem =
+  vi.fn<(variables: undefined, options: DeleteCallbacks) => void>();
+
+vi.mock('@/features/collection/collection-queries', () => ({
+  useDeleteItem: () => ({ ...deleteState, mutate: deleteItem }),
+}));
+
+const BACK_HREF = '/collection/unconfirmed';
+
+function renderMenu() {
+  return render(<CollectionItemDeleteMenu itemId={7} backHref={BACK_HREF} />);
+}
+
+async function openDialog(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole('button', { name: '더보기' }));
+  await user.click(screen.getByRole('menuitem', { name: '저장물 삭제' }));
+  return screen.getByRole('dialog', { name: '이 정보를 삭제할까요?' });
+}
+
+// jsdom 은 dialog 의 showModal · close 가 없다 — open 속성만 바꾸는 흉내로 채운다(공용 Dialog 테스트와 같음)
+beforeEach(() => {
+  HTMLDialogElement.prototype.showModal = vi.fn(function (
+    this: HTMLDialogElement,
+  ) {
+    this.open = true;
+  });
+  HTMLDialogElement.prototype.close = vi.fn(function (this: HTMLDialogElement) {
+    this.open = false;
+  });
+});
+
+afterEach(() => {
+  Object.assign(deleteState, {
+    isPending: false,
+    isSuccess: false,
+    error: null,
+  });
+  deleteItem.mockReset();
+  back.mockReset();
+  replace.mockReset();
+  Reflect.deleteProperty(window, 'navigation');
+});
+
+describe('CollectionItemDeleteMenu', () => {
+  it('⋯ 메뉴의 [저장물 삭제]는 메뉴를 닫고 확인 창을 연다', async () => {
+    const user = userEvent.setup();
+    renderMenu();
+
+    const dialog = await openDialog(user);
+
+    expect(dialog).toHaveAccessibleDescription(
+      '삭제하면 컬렉션에서 다시 찾을 수 없어요.',
+    );
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
+  it('메뉴 밖을 누르면 메뉴가 닫힌다', async () => {
+    const user = userEvent.setup();
+    renderMenu();
+
+    await user.click(screen.getByRole('button', { name: '더보기' }));
+    fireEvent.pointerDown(document.body);
+
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
+  it('[삭제]는 지우고, 끝나면 뒤로 가서 상세에 들어오기 전 화면으로 돌아간다 — 목록을 바꿔 끼워 기록에 두 번 남기지 않게', async () => {
+    stubCanGoBack(true);
+    deleteItem.mockImplementation((_, { onSuccess }) => onSuccess());
+    const user = userEvent.setup();
+    renderMenu();
+
+    const dialog = await openDialog(user);
+    await user.click(within(dialog).getByRole('button', { name: '삭제' }));
+
+    expect(deleteItem).toHaveBeenCalledOnce();
+    // 창이 쌓은 기록 칸이 걷힌 뒤(비동기 뒤로 가기) 돌아간다
+    await vi.waitFor(() => expect(back).toHaveBeenCalledOnce());
+    expect(replace).not.toHaveBeenCalled();
+    expect(window.history.state).not.toEqual(
+      expect.objectContaining({ modalDialog: true }),
+    );
+  });
+
+  it('앞 기록이 없으면(주소로 바로 들어옴) 지운 뒤 진입 화면으로 바꿔 끼운다', async () => {
+    stubCanGoBack(false);
+    deleteItem.mockImplementation((_, { onSuccess }) => onSuccess());
+    const user = userEvent.setup();
+    renderMenu();
+
+    const dialog = await openDialog(user);
+    await user.click(within(dialog).getByRole('button', { name: '삭제' }));
+
+    await vi.waitFor(() => expect(replace).toHaveBeenCalledWith(BACK_HREF));
+    expect(back).not.toHaveBeenCalled();
+  });
+
+  it('[취소]는 지우지 않고 창을 닫는다', async () => {
+    const user = userEvent.setup();
+    renderMenu();
+
+    const dialog = await openDialog(user);
+    await user.click(within(dialog).getByRole('button', { name: '취소' }));
+
+    expect(deleteItem).not.toHaveBeenCalled();
+    expect(
+      screen.queryByRole('dialog', { name: '이 정보를 삭제할까요?' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it.each([
+    { state: 'pending', patch: { isPending: true } },
+    { state: 'success', patch: { isSuccess: true } },
+  ])(
+    '보내는 중 · 옮기는 사이($state)에는 두 버튼이 잠긴다',
+    async ({ patch }) => {
+      Object.assign(deleteState, patch);
+      const user = userEvent.setup();
+      renderMenu();
+
+      const dialog = await openDialog(user);
+
+      for (const name of ['취소', '삭제'])
+        expect(within(dialog).getByRole('button', { name })).toBeDisabled();
+    },
+  );
+
+  it('실패하면 확인 창을 닫는다 — 실패 토스트가 창에 가리지 않게', async () => {
+    deleteItem.mockImplementation((_, { onError }) => onError());
+    const user = userEvent.setup();
+    renderMenu();
+
+    const dialog = await openDialog(user);
+    await user.click(within(dialog).getByRole('button', { name: '삭제' }));
+
+    expect(
+      screen.queryByRole('dialog', { name: '이 정보를 삭제할까요?' }),
+    ).not.toBeInTheDocument();
+    expect(back).not.toHaveBeenCalled();
+    expect(replace).not.toHaveBeenCalled();
+  });
+});

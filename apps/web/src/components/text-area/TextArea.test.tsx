@@ -1,4 +1,7 @@
-// 잡으려는 실패: 글자 수 카운터가 입력을 따라가지 않거나 쓰는 쪽이 센 수를 무시하거나 최대 수에서 입력이 잘리는 것(메모는 넘어도 자르지 않는다), 레이블 · 아래 줄 버튼이 입력 칸과 끊기는 것
+// 잡으려는 실패: 글자 수 카운터가 입력을 따라가지 않거나 쓰는 쪽이 센 수를 무시하거나 최대 수를 넘겨 입력되는 것, 레이블 · 아래 줄 버튼이 입력 칸과 끊기는 것,
+// 쓰는 쪽이 ref 를 넘기면 자동 높이가 꺼지는 것, 숨긴 채 처음 그려지면 높이 0 이 적혀 보이게 된 뒤에도 칸이 사라지는 것(#140)
+import { createRef } from 'react';
+
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -6,15 +9,14 @@ import { describe, expect, it, vi } from 'vitest';
 import { TextArea } from '@/components/text-area/TextArea';
 
 describe('TextArea', () => {
-  it('입력할 때마다 카운터가 바뀌고, 최대 수를 넘어도 입력을 자르지 않는다', async () => {
+  it('입력할 때마다 카운터가 바뀌고, 최대 수가 되면 더 입력되지 않는다', async () => {
     render(<TextArea label="레이블" showCounter maxLength={5} />);
 
     const input = screen.getByRole('textbox', { name: '레이블' });
     expect(screen.getByText('0/5')).toBeInTheDocument();
     await userEvent.type(input, '첫 줄{enter}둘째 줄');
-    expect(input).toHaveValue('첫 줄\n둘째 줄');
-    expect(input).not.toHaveAttribute('maxlength');
-    expect(screen.getByText('8/5')).toBeInTheDocument();
+    expect(input).toHaveValue('첫 줄\n둘');
+    expect(screen.getByText('5/5')).toBeInTheDocument();
   });
 
   it('값을 쓰는 쪽이 들고 있으면 그 길이로 센다', () => {
@@ -44,6 +46,28 @@ describe('TextArea', () => {
     );
 
     expect(screen.getByText('3/200')).toBeInTheDocument();
+  });
+
+  it('쓰는 쪽이 ref 를 넘겨도 그 ref 에 입력 칸이 걸리고, 높이 맞추기가 그대로 돈다', async () => {
+    const ref = createRef<HTMLTextAreaElement>();
+    render(<TextArea aria-label="메모" ref={ref} />);
+
+    const input = screen.getByRole('textbox', { name: '메모' });
+    expect(ref.current).toBe(input);
+    // jsdom 은 레이아웃이 없어 scrollHeight 가 늘 0 — 그려진 칸처럼 내용 높이를 심는다
+    Object.defineProperty(input, 'scrollHeight', { value: 48 });
+    await userEvent.type(input, '메모');
+    // 안쪽 ref 가 빠지면 높이를 적지 못해 비어 있다
+    expect(input.style.height).toBe('48px');
+  });
+
+  it('숨긴 채 처음 그려지면(잰 높이 0) 높이를 0 으로 적지 않아, 보이게 되면 한 줄 칸이 보인다', () => {
+    // jsdom 의 scrollHeight 0 = 숨긴 칸(display:none)에서 잰 값과 같다
+    render(<TextArea aria-label="메모" value="" onChange={vi.fn()} />);
+
+    const input = screen.getByRole('textbox', { name: '메모' });
+    expect(input.style.height).toBe('');
+    expect(input).toHaveAttribute('rows', '1');
   });
 
   it('아래 줄 오른쪽 버튼이 그대로 동작한다', async () => {

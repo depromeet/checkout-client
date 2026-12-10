@@ -10,6 +10,7 @@ import { useRouter } from 'next/navigation';
 
 import { IconButton } from '@/components/icon-button/IconButton';
 import { CaretLeftIcon } from '@/components/icons/CaretLeftIcon';
+import { goBackOrReplace } from '@/lib/history';
 
 interface CollectionItemDetailHeaderProps {
   backHref: string;
@@ -20,11 +21,6 @@ export function CollectionItemDetailHeader({
 }: CollectionItemDetailHeaderProps) {
   const router = useRouter();
 
-  const handleBack = () => {
-    if (window.history.length > 1) router.back();
-    else router.replace(backHref);
-  };
-
   return (
     <header className="flex h-dimension-56 items-center px-8">
       <IconButton
@@ -32,7 +28,7 @@ export function CollectionItemDetailHeader({
         size="medium"
         icon={CaretLeftIcon}
         aria-label="뒤로 가기"
-        onClick={handleBack}
+        onClick={() => goBackOrReplace(router, backHref)}
       />
     </header>
   );

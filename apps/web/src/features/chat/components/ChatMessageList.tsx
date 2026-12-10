@@ -3,11 +3,14 @@
 /**
  * 대화 — 오래된 것부터 위에서 아래로, 늘 최신(맨 아래)을 보여 준다 (CHAT-07, 서버 스펙 6절).
  * 맨 위에 닿으면 앞의 메시지를 더 받고, 받은 만큼 스크롤을 내려 보던 자리를 지킨다.
- * 위로 올려 읽는 중에 답변이 도착하면 끌어내리지 않고 입력창 위 가운데에 ↓ 버튼(`ChatFab` + `arrow-down`)을 띄운다 (시안 3275:125395).
- * 가정: 누르면 맨 아래로 가고, 맨 아래에 닿으면 버튼이 사라진다 — 시안 라벨은 "위로 올려 읽는 중에 답변이 도착하면"까지만 있다.
+ * 위로 올려 읽는 중에는 입력창 위 가운데에 ↓ 버튼(`ChatFab` + `arrow-down`)을 띄운다 — 시안 "이전 대화 있음(위로 올림)"(3275:125395)대로 새 답변이 없어도 보인다(12/10 결정).
+ * 답변이 도착해도 끌어내리지 않는다. 누르면 맨 아래로 가고, 맨 아래에 닿으면 버튼이 사라진다.
  * 시안 `Content`(2798:19739): 위 72(⋯ 버튼이 떠 있는 띠 자리) · 좌우 20 · 아래 16 · 말 사이 24.
+ * 입력 묶음(`footer`)은 스크롤 칸 아래에 붙어 떠 있고, 대화가 그 뒤로 흐리게 비쳐 지나간다(시안 3275:125395).
+ * 스크롤 칸 안에 두어 맨 아래로 내리면 마지막 말이 입력 묶음 위에서 끝난다.
  */
 import {
+  Fragment,
   type ReactNode,
   useEffect,
   useLayoutEffect,
@@ -15,19 +18,20 @@ import {
   useState,
 } from 'react';
 
-import { Button } from '@/components/button/Button';
 import { ChatFab } from '@/components/chat-fab/ChatFab';
 import { ArrowDownIcon } from '@/components/icons/ArrowDownIcon';
-import type { ChatMessage } from '@/features/chat/api/chat-message.schema';
 import { CHAT_COPY } from '@/features/chat/chat-copy';
-import { BotBubble } from '@/features/chat/components/BotBubble';
 import { BotMessage } from '@/features/chat/components/BotMessage';
+import { UnsentQuestion } from '@/features/chat/components/UnsentQuestion';
 import { UserMessage } from '@/features/chat/components/UserMessage';
 import {
   canRetryAnswer,
   isNearBottom,
   shouldFollowTail,
 } from '@/features/chat/utils';
+import type { ChatMessage } from '@/lib/api/chat-message.schema';
+
+const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
 
 interface OlderMessages {
   hasMore: boolean;
@@ -35,6 +39,13 @@ interface OlderMessages {
   /** 앞 메시지 받기가 실패했나 — 맨 위가 보이는 채로는 다시 부르지 않고, 맨 위를 벗어났다 다시 닿을 때만 다시 받는다 */
   failed: boolean;
   onLoad: () => void;
+}
+
+/** 다음 질문을 보내 마지막이 아니게 된 보내지 못한 질문 — 안내만 남는다. 그때 대화의 마지막 메시지(`afterId`) 바로 뒤에 그린다 */
+export interface PastUnsentQuestion {
+  content: string;
+  /** 그때 대화의 마지막 메시지 id. 대화가 비어 있었으면 `null` — 대화 맨 앞에 그린다 */
+  afterId: number | null;
 }
 
 interface ChatMessageListProps {
@@ -46,21 +57,27 @@ interface ChatMessageListProps {
    * 다시 보내는 중(`resending`)에는 질문만 남긴다 — 처음 보낼 때처럼 안내 · 버튼 없이
    */
   unsentQuestion: { content: string; resending: boolean } | null;
+  /** 지난 보내지 못한 질문 — 보낸 순서대로. 그 메시지가 대화에 없으면(다른 기기에서 새 대화) 그리지 않는다 */
+  pastUnsentQuestions: readonly PastUnsentQuestion[];
   older: OlderMessages;
   onRetry: (messageId: number) => void;
   onResend: (question: string) => void;
   /** 대화가 비었을 때 그릴 것 */
   empty: ReactNode;
+  /** 스크롤 칸 아래에 떠 있는 입력 묶음 — 대화가 그 뒤로 지나간다 */
+  footer: ReactNode;
 }
 
 export function ChatMessageList({
   messages,
   showProcessingNotice,
   unsentQuestion,
+  pastUnsentQuestions,
   older,
   onRetry,
   onResend,
   empty,
+  footer,
 }: ChatMessageListProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const topRef = useRef<HTMLDivElement>(null);
@@ -78,16 +95,37 @@ export function ChatMessageList({
   const tailKey = `${lastId ?? ''}:${last === undefined ? '' : last.status}:${unsentQuestion === null ? '' : unsentQuestion.content}`;
   const { hasMore, isFetching, failed, onLoad } = older;
   const [isAtBottom, setIsAtBottom] = useState(true);
-  // 맨 아래에서 마지막으로 본 끝 — 지금 끝과 다르고 맨 아래가 아니면 ↓ 버튼을 띄운다
-  const [seenTailKey, setSeenTailKey] = useState(tailKey);
-  const hasNewBelow = !isAtBottom && seenTailKey !== tailKey;
 
+  // ↓ 버튼만 맨 아래까지 부드럽게 내려간다(QA) — 새 답변 따라가기 · 앞 메시지 받은 뒤 자리 지키기는 바로 옮긴다.
+  // 동작 줄이기면 바로 옮긴다
   const scrollToBottom = () => {
     const scroll = scrollRef.current;
-    if (scroll) scroll.scrollTop = scroll.scrollHeight;
+    if (scroll === null) return;
+    scroll.scrollTo({
+      top: scroll.scrollHeight,
+      behavior: window.matchMedia(REDUCED_MOTION).matches ? 'auto' : 'smooth',
+    });
   };
 
-  const isEmpty = messages.length === 0 && unsentQuestion === null;
+  // 지난 보내지 못한 질문은 붙을 메시지가 있어야 그려진다 — 다른 기기에서 새 대화를 시작해 대화가 비면 맨 앞(afterId null)에 붙은 것만 남는다
+  const isEmpty =
+    messages.length === 0 &&
+    unsentQuestion === null &&
+    !pastUnsentQuestions.some((past) => past.afterId === null);
+  // 보내지 못한 질문이 마지막 메시지 뒤에 있으면 그 답변은 마지막이 아니다 — 답변의 [다시 시도하기]를 숨긴다 (CHAT-06)
+  const hasUnsentAtEnd =
+    unsentQuestion !== null ||
+    pastUnsentQuestions.some((past) => past.afterId === lastId);
+  const renderPastUnsent = (afterId: number | null) =>
+    pastUnsentQuestions.map(
+      (past, index) =>
+        past.afterId === afterId && (
+          // 지난 목록은 뒤에 붙기만 해 순번이 바뀌지 않는다
+          <li key={`unsent-${index}`}>
+            <UnsentQuestion content={past.content} showNotice onResend={null} />
+          </li>
+        ),
+    );
 
   // 끝이 바뀌면 맨 아래였거나 새 질문을 보냈을 때만 따라 내려간다. 스크롤은 화면(DOM) 일이라 효과에서 한다 (C-18)
   // 빈 대화(첫 진입 화면)는 위에서부터 보여야 해 따라가지 않는다
@@ -102,14 +140,13 @@ export function ChatMessageList({
     if (follow && !isEmpty && scroll) scroll.scrollTop = scroll.scrollHeight;
   }, [tailKey, lastId, isEmpty]);
 
-  // 스크롤할 때마다 맨 아래인지 적고, 맨 아래면 지금 끝을 본 것으로 친다 — 따라 내려간 스크롤도 여기로 와서 버튼이 안 뜬다
+  // 스크롤할 때마다 맨 아래인지 적는다 — 맨 아래가 아니면 ↓ 버튼이 보인다. 따라 내려간 스크롤도 여기로 와서 버튼이 사라진다
   const handleScroll = () => {
     const scroll = scrollRef.current;
     if (scroll === null) return;
     const atBottom = isNearBottom(scroll);
     wasAtBottomRef.current = atBottom;
     setIsAtBottom(atBottom);
-    if (atBottom) setSeenTailKey(tailKey);
   };
 
   // 앞 메시지가 위에 붙은 뒤, 그리기 전에 보던 자리로 맞춘다
@@ -157,62 +194,61 @@ export function ChatMessageList({
       <div
         ref={scrollRef}
         onScroll={handleScroll}
-        className="min-h-0 flex-1 overflow-y-auto"
+        // 목록 끝에서 더 끌어도 튕기거나 바깥이 같이 끌리지 않게 — 전역은 페이지 · 창에만 건다(globals.css, #185)
+        // 안쪽을 칸 높이 이상으로 세워, 대화가 짧아도 입력 묶음이 맨 아래에 붙는다
+        className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-none"
       >
         <div ref={topRef} aria-hidden />
         {isEmpty ? (
-          empty
+          <div className="flex-1">{empty}</div>
         ) : (
-          <ol className="flex flex-col gap-24 px-20 pt-72 pb-16">
+          <ol className="flex flex-1 flex-col gap-24 px-20 pt-72 pb-16">
+            {renderPastUnsent(null)}
             {messages.map((message) => (
-              <li key={message.id}>
-                {message.role === 'USER' ? (
-                  <UserMessage content={message.content} />
-                ) : (
-                  <BotMessage
-                    message={message}
-                    canRetry={canRetryAnswer(message, messages)}
-                    showProcessingNotice={
-                      showProcessingNotice && message.id === lastId
-                    }
-                    onRetry={onRetry}
-                  />
-                )}
-              </li>
+              <Fragment key={message.id}>
+                <li>
+                  {message.role === 'USER' ? (
+                    <UserMessage content={message.content} />
+                  ) : (
+                    <BotMessage
+                      message={message}
+                      canRetry={
+                        !hasUnsentAtEnd && canRetryAnswer(message, messages)
+                      }
+                      showProcessingNotice={
+                        showProcessingNotice && message.id === lastId
+                      }
+                      onRetry={onRetry}
+                    />
+                  )}
+                </li>
+                {renderPastUnsent(message.id)}
+              </Fragment>
             ))}
             {unsentQuestion !== null && (
-              <li className="flex flex-col gap-24">
-                <UserMessage content={unsentQuestion.content} />
-                {!unsentQuestion.resending && (
-                  <BotBubble>
-                    <div className="flex flex-col items-start gap-8">
-                      <p className="typo-body-1-normal-medium text-gray-900">
-                        {CHAT_COPY.answerFailed}
-                      </p>
-                      <Button
-                        variant="outlined"
-                        size="small"
-                        onClick={() => onResend(unsentQuestion.content)}
-                      >
-                        {CHAT_COPY.retry}
-                      </Button>
-                    </div>
-                  </BotBubble>
-                )}
+              <li>
+                <UnsentQuestion
+                  content={unsentQuestion.content}
+                  showNotice={!unsentQuestion.resending}
+                  onResend={() => onResend(unsentQuestion.content)}
+                />
               </li>
             )}
           </ol>
         )}
+        <div className="sticky bottom-0 z-10">
+          {/* 시안은 입력창 위 12 가운데 — 입력 묶음 위 끝에서 4 아래(입력창 칸의 위 안쪽 16 - 12)에 띄운다 */}
+          {!isAtBottom && !isEmpty && (
+            <ChatFab
+              icon={ArrowDownIcon}
+              aria-label={CHAT_COPY.scrollToLatest}
+              onClick={scrollToBottom}
+              className="absolute bottom-full left-1/2 -translate-x-1/2 translate-y-4"
+            />
+          )}
+          {footer}
+        </div>
       </div>
-      {/* 시안은 입력창 위 12 가운데 — 대화 칸 아래 끝에서 4 아래(입력창 칸의 위 안쪽 16 - 12)에 띄운다 */}
-      {hasNewBelow && (
-        <ChatFab
-          icon={ArrowDownIcon}
-          aria-label={CHAT_COPY.scrollToLatest}
-          onClick={scrollToBottom}
-          className="absolute -bottom-4 left-1/2 z-10 -translate-x-1/2"
-        />
-      )}
     </div>
   );
 }

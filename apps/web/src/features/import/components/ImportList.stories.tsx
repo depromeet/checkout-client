@@ -2,17 +2,19 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { fn } from 'storybook/test';
 
-import {
-  getImportItemsSchema,
-  type ImportFilter,
-} from '@/features/import/api/get-import-items.schema';
-import {
-  type ImportCard,
-  importCardSchema,
-} from '@/features/import/api/import-card.schema';
 import { ImportList } from '@/features/import/components/ImportList';
 import { ImportLoadError } from '@/features/import/components/ImportLoadError';
 import { importQueries } from '@/features/import/import-queries';
+import { myInfoSchema } from '@/features/member/api/get-my-info.schema';
+import { memberQueries } from '@/features/member/member-queries';
+import {
+  getImportItemsSchema,
+  type ImportFilter,
+} from '@/lib/api/get-import-items.schema';
+import {
+  type ImportCard,
+  importCardSchema,
+} from '@/lib/api/import-card.schema';
 import { makeQueryClient } from '@/lib/query/get-query-client';
 
 const NOW = Date.parse('2026-12-07T03:00:00Z');
@@ -32,6 +34,7 @@ const CARDS = [
     retryable: false,
     memoNeeded: false,
     reclassifying: false,
+    inCollection: false,
     requestedAt: minutesAgo(0),
     savedAt: minutesAgo(0),
   },
@@ -46,6 +49,7 @@ const CARDS = [
     retryable: false,
     memoNeeded: false,
     reclassifying: false,
+    inCollection: false,
     requestedAt: minutesAgo(3),
     savedAt: minutesAgo(3),
   },
@@ -60,6 +64,7 @@ const CARDS = [
     retryable: true,
     memoNeeded: false,
     reclassifying: false,
+    inCollection: false,
     requestedAt: minutesAgo(12),
     savedAt: minutesAgo(12),
   },
@@ -74,6 +79,7 @@ const CARDS = [
     retryable: false,
     memoNeeded: false,
     reclassifying: false,
+    inCollection: false,
     requestedAt: minutesAgo(40),
     savedAt: minutesAgo(40),
   },
@@ -88,10 +94,23 @@ const CARDS = [
     retryable: false,
     memoNeeded: true,
     reclassifying: false,
+    // 정리가 끝난 미분류(칩 없음)는 컬렉션에 들어가 있다(스펙 I-2 `inCollection`)
+    inCollection: true,
     requestedAt: minutesAgo(90),
     savedAt: minutesAgo(90),
   },
 ].map((card) => importCardSchema.parse(card));
+
+// 동의한 회원 — 목록은 [다시 정리]를 누를 때 동의 상태를 본다
+const ME = myInfoSchema.parse({
+  memberId: 1,
+  nickname: '현영',
+  loginProvider: 'KAKAO',
+  email: null,
+  joinedAt: '2026-11-20T01:00:00Z',
+  termsAgreementRequired: false,
+  aiTransferAgreed: true,
+});
 
 interface ImportListStoryArgs {
   filter: ImportFilter;
@@ -106,10 +125,20 @@ const meta = {
     const { queryKey } = importQueries.items(filter);
     const client = makeQueryClient();
     client.setQueryDefaults(queryKey, { staleTime: Infinity });
+    client.setQueryDefaults(memberQueries.me().queryKey, {
+      staleTime: Infinity,
+    });
+    client.setQueryData(memberQueries.me().queryKey, ME);
     client.setQueryData(
       queryKey,
       {
-        pages: [getImportItemsSchema.parse({ items: cards, nextCursor: null })],
+        pages: [
+          getImportItemsSchema.parse({
+            counts: { all: cards.length, unclassified: 0 },
+            items: cards,
+            nextCursor: null,
+          }),
+        ],
         pageParams: [null],
       },
       { updatedAt: NOW },
@@ -117,7 +146,7 @@ const meta = {
     return (
       <QueryClientProvider client={client}>
         <div className="mx-auto min-h-dvh max-w-md bg-gray-0 px-20 py-16">
-          <ImportList filter={filter} />
+          <ImportList filter={filter} onConsentRequired={fn()} />
         </div>
       </QueryClientProvider>
     );

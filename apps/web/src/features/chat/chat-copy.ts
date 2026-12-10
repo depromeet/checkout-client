@@ -10,12 +10,18 @@ export const CHAT_COPY = {
     '첫 번째 관심사를 담아볼까요?',
   ],
   addFirstLink: '첫 링크 담기',
+  /** [첫 링크 담기] 시트 제목 — 가져오기 담기와 같은 시트(시안 3015:25091) */
+  firstLinkSheetTitle: '새로운 링크 담기',
+  /** 시트에서 담은 뒤 인사 화면 위 토스트 (시안 3425:8963) */
+  firstLinkSaved: '링크를 담았어요. 정리가 끝나면 꺼내볼 수 있어요.',
+  /** 담기 실패 — 가져오기 탭 담기 실패 토스트와 같은 문구 */
+  firstLinkSaveFailed: '링크를 저장하지 못했어요. 다시 시도해주세요.',
   placeholder: '하려는 일이나 기억나는 단서를 적어 주세요',
   answerLoading: '모아둔 정보를 살펴보고 있어요.',
   answerFailed: '답변을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.',
   limitExceeded: '오늘은 더 물어볼 수 없어요. 내일 다시 와주세요.',
   retry: '다시 시도하기',
-  relatedLabel: '관련자료',
+  relatedLabel: '관련 자료',
   memoBadge: '메모',
   deletedItem: '삭제된 정보예요.',
   processingNotice: '방금 담은 정보는 정리가 끝나면 꺼내볼 수 있어요.',
@@ -29,9 +35,9 @@ export const CHAT_COPY = {
   consentWithdrawnNotice:
     '외부 AI 전송 동의를 철회해서 지금은 질문할 수 없어요. 나눈 대화는 그대로 볼 수 있어요.',
   consentWithdrawnPlaceholder: '동의하면 물어볼 수 있어요',
-  reagree: '다시 동의하기',
-  /** 막은 버튼([다시 시도하기])을 누르면 뜨는 안내 창 제목 — 시안 프레임은 없고 PRD COMMON-03 문구 */
-  consentRequiredTitle: '외부 AI 전송 동의가 필요해요.',
+  /** 대화가 있는데 저장물이 0개 — 입력창 위 안내 (디자인 답변 12/10, 동의 철회 안내와 같은 상자) */
+  noSavedItemsNotice:
+    '담아둔 정보가 없어서 지금은 질문할 수 없어요. 정보를 담으면 다시 물어볼 수 있어요.',
   // ⚠️ 시안에 없는 문구 — 화면 낭독기 이름(보이지 않음)과, 실패 안내가 시안에 없는 곳(대화 불러오기 · 새 대화 · 결과 모름)에 쓴 앞 문구 일부
   moreLabel: '더보기',
   scrollToLatest: '최신 메시지',
