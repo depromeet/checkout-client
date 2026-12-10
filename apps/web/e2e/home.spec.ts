@@ -6,9 +6,7 @@ test('로그인 화면이 열린다', async ({ page }) => {
   await page.goto('/login');
 
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  await expect(
-    page.getByRole('link', { name: '카카오로 시작하기' }),
-  ).toBeVisible();
+  await expect(page.getByRole('link', { name: '카카오 로그인' })).toBeVisible();
 });
 
 test('로그인하지 않은 채 회원 화면을 열면 로그인 화면으로 간다 — 돌아올 곳을 싣는다', async ({
@@ -17,9 +15,7 @@ test('로그인하지 않은 채 회원 화면을 열면 로그인 화면으로 
   await page.goto('/collection');
 
   await expect(page).toHaveURL(/\/login\?next=%2Fcollection$/);
-  await expect(
-    page.getByRole('link', { name: '카카오로 시작하기' }),
-  ).toBeVisible();
+  await expect(page.getByRole('link', { name: '카카오 로그인' })).toBeVisible();
   await expect(
     page.getByRole('navigation', { name: '하단 탭' }),
   ).not.toBeVisible();
