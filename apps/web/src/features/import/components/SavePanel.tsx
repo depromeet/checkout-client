@@ -20,12 +20,15 @@ interface SavePanelProps {
   onSaveFailed: () => void;
   /** 동의를 철회해 저장할 수 없을 때 — 화면이 안내 창을 띄운다 */
   onConsentRequired: () => void;
+  /** 이미 저장한 링크 팝업의 [보러가기](컬렉션에 없는 저장물) — 화면이 목록을 전체로 바꾼다 */
+  onViewImportList: () => void;
 }
 
 export function SavePanel({
   onSaved,
   onSaveFailed,
   onConsentRequired,
+  onViewImportList,
 }: SavePanelProps) {
   const [collapsed, setCollapsed] = useState(false);
   const bodyId = useId();
@@ -56,6 +59,7 @@ export function SavePanel({
           onSaved={onSaved}
           onSaveFailed={onSaveFailed}
           onConsentRequired={onConsentRequired}
+          onViewImportList={onViewImportList}
           className="px-20 pt-8 pb-12"
         />
       </div>

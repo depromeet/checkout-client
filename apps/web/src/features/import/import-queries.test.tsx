@@ -73,6 +73,7 @@ const pendingCard = importCardSchema.parse({
   savedAt: '2026-12-12T03:00:00Z',
   memoNeeded: false,
   reclassifying: false,
+  inCollection: false,
 });
 
 /** 훅마다 변수 타입이 달라, 표에서는 "같은 값을 두 번 넘기는지"만 보게 넓힌다 (메서드 모양이라 변수 타입을 따지지 않는다) */

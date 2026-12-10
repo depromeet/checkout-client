@@ -75,6 +75,8 @@ export function ChatFirstLinkSheet({
           onSaved={handleSaved}
           onSaveFailed={() => setSaveFailed(true)}
           onConsentRequired={onConsentRequired}
+          // 가져오기 탭 밖이라 컬렉션에 없는 저장물의 [보러가기]는 가져오기 탭으로 옮긴다
+          onViewImportList={null}
         />
       </div>
     </BottomSheet>

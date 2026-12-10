@@ -40,6 +40,7 @@ const saved = (alreadySaved: boolean) =>
       retryable: false,
       memoNeeded: false,
       reclassifying: false,
+      inCollection: false,
       requestedAt: '2026-12-12T03:00:00Z',
       savedAt: '2026-12-12T03:00:00Z',
     },

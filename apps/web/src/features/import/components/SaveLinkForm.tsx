@@ -52,6 +52,8 @@ interface SaveLinkFormProps {
   onSaveFailed: () => void;
   /** 동의를 철회해 저장할 수 없을 때 — 쓰는 화면이 안내 창을 띄운다 */
   onConsentRequired: () => void;
+  /** 가져오기 탭 안이면 이미 저장한 링크 팝업의 [보러가기]가 목록을 전체로 바꿀 때 부른다. 다른 탭이면 `null` (`DuplicateDialog`) */
+  onViewImportList: (() => void) | null;
   /** 자리 (C-60) */
   className?: string;
 }
@@ -60,6 +62,7 @@ export function SaveLinkForm({
   onSaved,
   onSaveFailed,
   onConsentRequired,
+  onViewImportList,
   className,
 }: SaveLinkFormProps) {
   // 한도는 받지 못해도 입력은 켜 둔다 — 넘겼는지는 저장할 때 서버가 다시 판정한다(429). 그래서 경계로 감싸지 않는다(C-17 예외)
@@ -133,7 +136,11 @@ export function SaveLinkForm({
         )}
       </Button>
       {duplicate !== null && (
-        <DuplicateDialog item={duplicate} onClose={() => setDuplicate(null)} />
+        <DuplicateDialog
+          item={duplicate}
+          onViewImportList={onViewImportList}
+          onClose={() => setDuplicate(null)}
+        />
       )}
     </div>
   );
