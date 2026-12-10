@@ -1,5 +1,7 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
+
 import { QueryBoundary } from '@/components/query-boundary/QueryBoundary';
 import { RetryAction } from '@/components/retry-action/RetryAction';
 import { CollectionRetryRemaining } from '@/features/collection/components/CollectionRetryRemaining';
@@ -7,10 +9,13 @@ import type { DetailRetryButton } from '@/features/collection/utils';
 import { useRefetchMeOnConsentBlock } from '@/features/member/member-queries';
 import { isConsentRequiredError } from '@/features/member/utils';
 import { useRetryItem } from '@/lib/query/item-queries';
+import { ROUTES } from '@/lib/routes';
 
 interface CollectionItemRetryProps {
   itemId: number;
   state: DetailRetryButton;
+  /** 카테고리가 없으면 다시 정리한 뒤 정리 전이 되어 상세를 닫고 가져오기 탭으로 간다 */
+  hasCategory: boolean;
   consentWithdrawn: boolean;
   /** 동의가 없어 막혔을 때 — 상세가 안내 창을 띄운다 */
   onConsentRequired: () => void;
@@ -19,6 +24,8 @@ interface CollectionItemRetryProps {
 /**
  * 정리 실패 상세의 [다시 정리하기] (시안 Retry Action, PRD 4-1 정리 실패 표 · spec S-3 `retry`).
  * 누르면 I-3 — 보내는 동안과 카테고리 있는 저장물을 다시 정리하는 동안(`loading`)은 돌아가는 표시와 "분류 중".
+ * 카테고리가 없는 저장물은 받아들여지면 정리 전이 된다 — 상세를 닫고 가져오기 탭 정리 상태 목록으로 간다(spec 컬렉션 6절 상세 6, PRD 4-1 (12/10)).
+ * 정리 전 저장물은 상세에 들어갈 수 없어(spec#58) 뒤로 가기로 돌아오지 않게 기록을 바꾼다(`replace`, 저장물 삭제 뒤 이동과 같음).
  * ⚠️ 임시 문구: 다시 정리 중 이름은 시안 Retry Action loading 문구("분류 중")를 쓴다 — 가져오기 카드도 다시 정리하는 동안
  * "카테고리 분류 중"(디자인 답변)이라 맞췄다. 상세 다시 정리 중 시안이 오면 바꾼다.
  * ⚠️ C-25 예외: 실패하면 상세를 다시 받아 바뀐 상태(한도 소진 · 이미 다시 정리 중)를 그리고 따로 알리지 않는다 —
@@ -29,9 +36,11 @@ interface CollectionItemRetryProps {
 export function CollectionItemRetry({
   itemId,
   state,
+  hasCategory,
   consentWithdrawn,
   onConsentRequired,
 }: CollectionItemRetryProps) {
+  const router = useRouter();
   const retryItem = useRetryItem();
   const refetchMeOnConsentBlock = useRefetchMeOnConsentBlock();
   const shown = retryItem.isPending ? 'loading' : state;
@@ -43,6 +52,9 @@ export function CollectionItemRetry({
       return;
     }
     retryItem.mutate(itemId, {
+      onSuccess: () => {
+        if (!hasCategory) router.replace(ROUTES.import);
+      },
       onError: (error) => {
         refetchMeOnConsentBlock(error);
         if (isConsentRequiredError(error)) onConsentRequired();

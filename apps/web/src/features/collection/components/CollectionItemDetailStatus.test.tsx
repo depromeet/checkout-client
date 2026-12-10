@@ -1,6 +1,7 @@
 // 잡으려는 실패: 정리 실패 상세의 [다시 정리하기]가 눌러야 할 때 막히거나(AVAILABLE) 막혀야 할 때 눌리는 것(한도 · 다시 정리 중),
 // 누르면 그 저장물로 다시 정리를 보내지 않는 것, 원문 접근 제한에 버튼이 생기는 것, 남은 횟수를 한도와 다르게 세는 것,
-// 동의를 철회한 동안 다시 정리를 보내거나 안내 창을 띄우지 않는 것, 모르고 보낸 다시 정리가 동의 403 으로 막혀도 안내 창을 띄우지 않는 것.
+// 동의를 철회한 동안 다시 정리를 보내거나 안내 창을 띄우지 않는 것, 모르고 보낸 다시 정리가 동의 403 으로 막혀도 안내 창을 띄우지 않는 것,
+// 카테고리 없는 저장물을 다시 정리했는데 정리 전이 된 상세에 남는 것(가져오기로 가야 함), 카테고리 있는 저장물이 상세를 떠나는 것.
 // 한도는 캐시에 심고 다시 정리 뮤테이션 훅만 흉내 낸다 (C-35)
 import { QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
@@ -14,6 +15,12 @@ import { getImportLimitsSchema } from '@/lib/api/get-import-limits.schema';
 import { getItemSchema } from '@/lib/api/get-item.schema';
 import { makeQueryClient } from '@/lib/query/get-query-client';
 import { itemQueries } from '@/lib/query/item-queries';
+import { ROUTES } from '@/lib/routes';
+
+const replace = vi.fn();
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ replace }),
+}));
 
 const { retry } = vi.hoisted(() => ({
   retry: { mutate: vi.fn(), isPending: false },
@@ -84,6 +91,7 @@ describe('CollectionItemDetailStatus', () => {
     retry.mutate.mockReset();
     retry.isPending = false;
     onConsentRequired.mockReset();
+    replace.mockReset();
   });
 
   it('다시 정리할 수 있으면 [다시 정리하기]가 그 저장물로 다시 정리를 보낸다', async () => {
@@ -125,6 +133,31 @@ describe('CollectionItemDetailStatus', () => {
       screen.getByRole('button', { name: /다시 정리하기/ }),
     );
     expect(onConsentRequired).toHaveBeenCalledOnce();
+  });
+
+  it('카테고리 없는 저장물을 다시 정리하면 상세를 닫고 가져오기 탭으로 간다', async () => {
+    retry.mutate.mockImplementation(
+      (_: number, { onSuccess }: { onSuccess: () => void }) => onSuccess(),
+    );
+    renderStatus({ category: null });
+
+    await userEvent.click(
+      screen.getByRole('button', { name: /다시 정리하기/ }),
+    );
+    expect(replace).toHaveBeenCalledExactlyOnceWith(ROUTES.import);
+  });
+
+  it('카테고리 있는 저장물을 다시 정리하면 상세에 남는다', async () => {
+    retry.mutate.mockImplementation(
+      (_: number, { onSuccess }: { onSuccess: () => void }) => onSuccess(),
+    );
+    renderStatus({ category: { code: 'DESIGN', name: '디자인·아이디어' } });
+
+    await userEvent.click(
+      screen.getByRole('button', { name: /다시 정리하기/ }),
+    );
+    expect(retry.mutate).toHaveBeenCalledOnce();
+    expect(replace).not.toHaveBeenCalled();
   });
 
   it.each(['WAIT_NEXT_DAY', 'LIMIT_REACHED'] as const)(
