@@ -1,6 +1,8 @@
 /**
  * 시안 `Text Area` (1팀 파일 Design System 페이지) 를 따른다 — 여러 줄 입력 칸.
  * State 는 Text Field 와 같게 브라우저 · ARIA 상태로(C-58): Focused → `focus-within:`, Error → `aria-invalid`, Disabled → `disabled`.
+ * 누르면 안내를 띄워야 해 막을 수 없는 칸은 `aria-disabled` 로 Disabled 모양만 준다 — 입력은 쓰는 쪽이 `readOnly` 로 막는다(`looksDisabled`).
+ * Disabled 테두리는 Text Field(`gray/100`)와 달리 `gray/150` 이다(디자인 시스템 Text Area State=Disabled · 3177:30605).
  * 레이블 · 도움말은 `label` · `helper`, 레이블이 없으면 `aria-label` 필수(C-43).
  * 글자 수 카운터(시안 "on-off")는 `showCounter` + `maxLength` 로 켜고, 칸 아래 줄 왼쪽에 "입력한 수/최대" 로 보인다.
  * 최대 수가 되면 더 입력되지 않는다 — `maxLength` 를 `<textarea>` 에도 넘긴다(디자인 답: 초과 입력은 막고, 초과 상태 색은 없다).
@@ -16,7 +18,7 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import type { ChangeEvent, ComponentProps, ReactNode } from 'react';
 
-import { isInvalid } from '@/components/text-field/utils';
+import { isInvalid, looksDisabled } from '@/components/text-field/utils';
 import { cn } from '@/lib/cn';
 
 type TextAreaProps = Omit<
@@ -68,6 +70,7 @@ export function TextArea({
   const inputId = id ?? generatedId;
   const helperId = `${inputId}-helper`;
   const hasError = isInvalid(props['aria-invalid']);
+  const dimmed = looksDisabled(disabled, props['aria-disabled']);
   // 값을 쓰는 쪽이 들고 있으면(value) 그 길이를, 아니면 입력할 때마다 센 길이를 쓴다
   const [typedLength, setTypedLength] = useState(
     String(defaultValue ?? '').length,
@@ -111,7 +114,7 @@ export function TextArea({
           htmlFor={inputId}
           className={cn(
             'typo-label-1-normal-medium',
-            disabled ? 'text-gray-200' : 'text-gray-700',
+            dimmed ? 'text-gray-200' : 'text-gray-700',
           )}
         >
           {label}
@@ -120,15 +123,17 @@ export function TextArea({
       <div
         className={cn(
           'flex flex-col gap-8 rounded-12 px-16 py-12',
-          disabled
+          dimmed
             ? 'bg-gray-0'
             : resting === 'muted'
               ? 'bg-gray-0 focus-within:bg-white'
               : 'bg-white',
           hasError
             ? 'border-width-field-border-focus border-primary-400'
-            : 'border-width-field-border border-gray-150 focus-within:border-width-field-border-focus focus-within:border-gray-900',
-          disabled && 'border-gray-100',
+            : 'border-width-field-border border-gray-150',
+          !hasError &&
+            !dimmed &&
+            'focus-within:border-width-field-border-focus focus-within:border-gray-900',
         )}
       >
         <textarea
@@ -141,7 +146,7 @@ export function TextArea({
           disabled={disabled}
           onChange={handleChange}
           aria-describedby={helper === undefined ? undefined : helperId}
-          className="resize-none overflow-hidden bg-transparent typo-body-1-normal-regular text-gray-900 outline-none placeholder:text-gray-300 disabled:text-gray-300 disabled:placeholder:text-gray-300"
+          className="resize-none overflow-hidden bg-transparent typo-body-1-normal-regular text-gray-900 outline-none placeholder:text-gray-300 disabled:text-gray-300 disabled:placeholder:text-gray-300 aria-disabled:text-gray-300"
           {...props}
         />
         {hasBottom && (
@@ -150,7 +155,7 @@ export function TextArea({
               <p
                 className={cn(
                   'min-w-0 flex-1 text-right typo-caption-1-regular',
-                  disabled ? 'text-gray-200' : 'text-gray-300',
+                  dimmed ? 'text-gray-200' : 'text-gray-300',
                 )}
               >
                 {length}/{maxLength}
@@ -167,8 +172,8 @@ export function TextArea({
           id={helperId}
           className={cn(
             'typo-caption-1-regular',
-            disabled && 'text-gray-200',
-            !disabled && (hasError ? 'text-primary-500' : 'text-gray-500'),
+            dimmed && 'text-gray-200',
+            !dimmed && (hasError ? 'text-primary-500' : 'text-gray-500'),
           )}
         >
           {helper}
