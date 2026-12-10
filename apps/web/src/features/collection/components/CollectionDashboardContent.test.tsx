@@ -99,9 +99,10 @@ describe('CollectionDashboardContent', () => {
       'href',
       ROUTES.import,
     );
-    expect(
-      screen.getByRole('link', { name: '최근 저장물로 이동(전체보기)' }),
-    ).toHaveAttribute('href', ROUTES.collectionAll);
+    expect(screen.getByRole('link', { name: '전체보기' })).toHaveAttribute(
+      'href',
+      ROUTES.collectionAll,
+    );
     expect(screen.queryByText('관심사로 채워볼까요?')).not.toBeInTheDocument();
   });
 
@@ -128,7 +129,7 @@ describe('CollectionDashboardContent', () => {
       expect(link).toHaveAttribute('href', ROUTES.import);
     }
     expect(
-      screen.queryByRole('link', { name: '최근 저장물로 이동(전체보기)' }),
+      screen.queryByRole('link', { name: '전체보기' }),
     ).not.toBeInTheDocument();
   });
 

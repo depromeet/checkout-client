@@ -18,7 +18,7 @@ export function CollectionDashboardContent() {
   const isEmpty = summary.total.count === 0;
   const moveLink = isEmpty
     ? { href: ROUTES.import, label: '정보 가져오기' }
-    : { href: ROUTES.collectionAll, label: '최근 저장물로 이동(전체보기)' };
+    : { href: ROUTES.collectionAll, label: '전체보기' };
 
   return (
     <>
