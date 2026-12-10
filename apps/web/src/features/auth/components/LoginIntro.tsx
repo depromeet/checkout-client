@@ -4,7 +4,7 @@
  * 로그인 진입 모션 — 디자인 파트가 준 최종안. 집(지붕 · 몸체) → 선반 → 폴더 → 폴더 속 카드 → 로고 순서로 나타난다.
  * 이미지를 다 받은 뒤 한 번 재생하고, '동작 줄이기' 설정이면 모션 없이 완성 화면을 보인다.
  * 3초 안에 다 받지 못해도 모션 없이 완성 화면을 보인다 — 늦게 받은 조각은 도착하는 대로 나타난다.
- * 좌표 · 시작 시간은 `features/auth/login-intro.ts` 표에, 키프레임 · 길이 · 이징은 `globals.css` 의 `--animate-login-*` 에 시안 숫자 그대로 있다.
+ * 좌표 · 시작 시간은 `features/auth/login-intro.ts` 표에(집 · 로고를 따로 Figma 정지 화면 자리로 맞춤), 키프레임 · 길이 · 이징은 `globals.css` 의 `--animate-login-*` 에 시안 숫자 그대로 있다.
  * 에셋은 시안의 4배 PNG(합쳐 104KB)라 크기별로 다시 만들지 않고 원본을 그대로 쓴다(`unoptimized`).
  */
 import Image, { type StaticImageData } from 'next/image';
@@ -24,12 +24,13 @@ import {
   LOGIN_INTRO_BODY,
   LOGIN_INTRO_CARD_CLIP,
   LOGIN_INTRO_FOLDERS,
+  LOGIN_INTRO_HOUSE_FIT,
   LOGIN_INTRO_LOGO,
+  LOGIN_INTRO_LOGO_FIT,
   LOGIN_INTRO_ROOF,
   LOGIN_INTRO_SHELVES,
 } from '@/features/auth/login-intro';
 import {
-  LOGIN_INTRO_ORIGIN_STYLE,
   LOGIN_INTRO_SCENE_STYLE,
   toLoginIntroStyle,
 } from '@/features/auth/utils';
@@ -99,19 +100,16 @@ export function LoginIntro() {
       data-still={phase === 'still' ? '' : undefined}
     >
       {/* 받기 전에는 그림만 투명하게 숨긴다. data-still 이면 애니메이션 없이 보인다 — visibility 로 숨기면 로고 제목(h1)도 화면 낭독기에서 빠진다 */}
-      <div
-        className="absolute inset-0 scale-90 opacity-0 group-data-ready:opacity-100 group-data-still:opacity-100"
-        style={LOGIN_INTRO_ORIGIN_STYLE}
-      >
+      <div className="absolute inset-0 opacity-0 group-data-ready:opacity-100 group-data-still:opacity-100">
         <div
           className="absolute motion-safe:group-data-ready:animate-login-body"
-          style={toLoginIntroStyle(LOGIN_INTRO_BODY)}
+          style={toLoginIntroStyle(LOGIN_INTRO_BODY, LOGIN_INTRO_HOUSE_FIT)}
         >
           <Image src={body} alt="" fill unoptimized loading="eager" />
         </div>
         <div
           className="absolute motion-safe:group-data-ready:animate-login-roof"
-          style={toLoginIntroStyle(LOGIN_INTRO_ROOF)}
+          style={toLoginIntroStyle(LOGIN_INTRO_ROOF, LOGIN_INTRO_HOUSE_FIT)}
         >
           <Image src={roof} alt="" fill unoptimized loading="eager" />
         </div>
@@ -122,7 +120,7 @@ export function LoginIntro() {
             <div
               key={folder.delay}
               className="absolute motion-safe:group-data-ready:animate-login-fold"
-              style={toLoginIntroStyle(folder)}
+              style={toLoginIntroStyle(folder, LOGIN_INTRO_HOUSE_FIT)}
             >
               <Image
                 src={images.back}
@@ -160,14 +158,14 @@ export function LoginIntro() {
           <div
             key={part.delay}
             className="absolute motion-safe:group-data-ready:animate-login-shelf"
-            style={toLoginIntroStyle(part)}
+            style={toLoginIntroStyle(part, LOGIN_INTRO_HOUSE_FIT)}
           >
             <Image src={shelf} alt="" fill unoptimized loading="eager" />
           </div>
         ))}
         <h1
           className="absolute motion-safe:group-data-ready:animate-login-logo"
-          style={toLoginIntroStyle(LOGIN_INTRO_LOGO)}
+          style={toLoginIntroStyle(LOGIN_INTRO_LOGO, LOGIN_INTRO_LOGO_FIT)}
         >
           <Image src={logo} alt="CheckOut" fill unoptimized loading="eager" />
         </h1>

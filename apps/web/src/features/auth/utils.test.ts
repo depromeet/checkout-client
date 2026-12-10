@@ -1,7 +1,16 @@
 // 잡으려는 실패: 카카오 로그인을 마친 뒤 원래 보던 곳으로 못 돌아옴, 다른 사이트 주소를 next 로 실어 보냄,
-// 진입 모션 부품이 시안 자리에서 벗어남(장면 위쪽 띠를 빼지 않음 · 폭과 높이 기준을 바꿔 씀)
+// 진입 모션 부품이 Figma 정지 화면 자리에서 벗어남(장면 위쪽을 빼지 않음 · 폭과 높이 기준을 바꿔 씀 ·
+// 집과 로고를 한 배율로 줄여 집이 시안보다 큼)
 import { describe, expect, it } from 'vitest';
 
+import {
+  LOGIN_INTRO_BODY,
+  LOGIN_INTRO_HOUSE_FIT,
+  LOGIN_INTRO_LOGO,
+  LOGIN_INTRO_LOGO_FIT,
+  LOGIN_INTRO_ROOF,
+  LOGIN_INTRO_SCENE,
+} from '@/features/auth/login-intro';
 import { toKakaoLoginPath, toLoginIntroStyle } from '@/features/auth/utils';
 
 describe('toKakaoLoginPath', () => {
@@ -14,19 +23,51 @@ describe('toKakaoLoginPath', () => {
   });
 });
 
+/** 비율 스타일을 Content 프레임 1x 좌표로 되돌린다 */
+function toFramePx(style: ReturnType<typeof toLoginIntroStyle>) {
+  const ratio = (value: unknown) => Number.parseFloat(String(value)) / 100;
+  return {
+    x: ratio(style.left) * LOGIN_INTRO_SCENE.width,
+    y: ratio(style.top) * LOGIN_INTRO_SCENE.height + LOGIN_INTRO_SCENE.top,
+    w: ratio(style.width) * LOGIN_INTRO_SCENE.width,
+    h: ratio(style.height) * LOGIN_INTRO_SCENE.height,
+  };
+}
+
 describe('toLoginIntroStyle', () => {
-  it('시안 좌표를 장면(393×394, 위쪽 191.25 를 뺀 띠) 비율로 바꾸고 시작 시간을 싣는다', () => {
+  it('집 몸체를 Figma 몸체(227×199, 82.5,262) 자리에 그린다', () => {
+    const body = toFramePx(
+      toLoginIntroStyle(LOGIN_INTRO_BODY, LOGIN_INTRO_HOUSE_FIT),
+    );
+
+    expect(body.x).toBeCloseTo(82.5);
+    expect(body.y).toBeCloseTo(262);
+    expect(body.w).toBeCloseTo(227);
+    expect(body.h).toBeCloseTo(199, 0);
+  });
+
+  it('지붕은 몸체와 같은 배율로 몸체 바로 위에 얹는다(Figma 지붕 위 끝 175.5)', () => {
+    const roof = toFramePx(
+      toLoginIntroStyle(LOGIN_INTRO_ROOF, LOGIN_INTRO_HOUSE_FIT),
+    );
+
+    expect(roof.y).toBeCloseTo(175.5, 0);
+    expect(roof.y + roof.h).toBeCloseTo(262, 0);
+  });
+
+  it('로고는 집과 따로 0.9배로, Figma 로고 자리(가운데 197 · 위 433.5)에 그린다', () => {
+    const logo = toFramePx(
+      toLoginIntroStyle(LOGIN_INTRO_LOGO, LOGIN_INTRO_LOGO_FIT),
+    );
+
+    expect(logo.x + logo.w / 2).toBeCloseTo(197);
+    expect(logo.y).toBeCloseTo(433.5);
+    expect(logo.w).toBeCloseTo(283.7, 0);
+  });
+
+  it('시작 시간을 싣는다', () => {
     expect(
-      toLoginIntroStyle({
-        box: { x: 196.5, y: 388.25, w: 393, h: 197 },
-        delay: 1.7,
-      }),
-    ).toEqual({
-      left: '50%',
-      top: '50%',
-      width: '100%',
-      height: '50%',
-      animationDelay: '1.7s',
-    });
+      toLoginIntroStyle(LOGIN_INTRO_LOGO, LOGIN_INTRO_LOGO_FIT).animationDelay,
+    ).toBe('1.7s');
   });
 });
