@@ -42,19 +42,24 @@
   html:has(dialog:modal) {
     overflow: hidden;
   }
-  /* 휴대폰 키보드가 열린 동안(KeyboardViewport) 안에서 스크롤하는 화면(채팅 · useFitsViewport)은 앱 칸을 키보드 위 보이는 영역에 붙인다 (#179).
-     iOS 는 키보드가 화면 높이(dvh)를 줄이지 않고 덮어, 그대로 두면 입력칸을 보이려고 문서 전체가 올라가고 끌린다.
-     문서로 스크롤하는 화면(상세 · 마이페이지)은 붙이지 않는다 — 칸 높이를 줄이면 아래 내용이 잘린다 */
-  html[data-keyboard-open][data-fits-viewport] {
-    overflow: hidden;
-  }
-  html[data-keyboard-open][data-fits-viewport] [data-app-shell] {
-    position: fixed;
-    inset-inline: 0;
-    top: var(--visual-viewport-top);
-    height: var(--visual-viewport-height);
-    min-height: 0;
-  }
+}
+
+/* 휴대폰 키보드가 열린 동안(KeyboardViewport) 안에서 스크롤하는 화면(채팅 · useFitsViewport)은 앱 칸을 키보드 위 보이는 영역에 붙인다 (#179).
+   iOS 는 키보드가 화면 높이(dvh)를 줄이지 않고 덮어, 그대로 두면 입력칸을 보이려고 문서 전체가 올라가고 끌린다.
+   문서로 스크롤하는 화면(상세 · 마이페이지)은 붙이지 않는다 — 칸 높이를 줄이면 아래 내용이 잘린다.
+   @layer base 밖에 둔다 — 안에 두면 앱 칸의 min-h-dvh(utilities 층)가 이겨 칸이 화면 높이 그대로 남고, 입력칸이 키보드 밑에 놓인다(#219) */
+html[data-keyboard-open][data-fits-viewport] {
+  overflow: hidden;
+}
+html[data-keyboard-open][data-fits-viewport] [data-app-shell] {
+  position: fixed;
+  inset-inline: 0;
+  top: var(--visual-viewport-top);
+  height: var(--visual-viewport-height);
+  min-height: 0;
+  /* 키보드가 열리면 보이는 영역이 화면보다 작아, 스크롤할 것 없는 곳(머리 · 입력칸 둘레)을 끌면 브라우저가 보이는 영역째 움직인다.
+     overflow: hidden 으로는 막히지 않아 그 끌기를 받지 않는다. 대화 목록 · 입력칸은 각자 스크롤 칸이라 그 안 스크롤은 그대로다(#219) */
+  touch-action: none;
 }
 
 @theme inline {
