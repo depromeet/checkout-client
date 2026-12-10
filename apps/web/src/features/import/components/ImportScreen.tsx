@@ -7,6 +7,7 @@
  * 카드 하나하나의 상태 변화는 화면 낭독기에 따로 알리지 않는다 — 5초마다 바뀌어 시끄럽다. 끝난 것은 정리 완료 토스트(`role="status"`)가 알린다(C-43).
  * 탭 이름 옆 개수("전체 7")는 I-2 의 `counts` 로 그리고, 5초 확인(I-5)을 받을 때마다 그 값으로 바꾼다(스펙 6절 정리 상태 목록 3번).
  * 토스트 아이콘은 시안대로 바꿔 끼운다 — 저장 실패 `Icon/warning-circle`, 정리 완료 `Icon/check-circle`(3901:21792 · 2787:18052).
+ * 정리 완료 토스트의 [컬렉션에서 보기]는 이번에 끝난 저장물의 상세로 간다(시안 2912:21735). 여럿이 함께 끝나면 첫 번째로.
  * 토스트는 저장 실패 3초 · 정리 완료 8초 떠 있고, 마우스를 올려 두거나 키보드 초점이 안에 있는 동안은 사라지지 않는다 — [컬렉션에서 보기]를 누를 틈을 준다.
  * 외부 AI 전송 동의를 철회한 동안(PRD COMMON-03, 시안 `IMPORT-04 · 정리 목록 - 동의 철회`)은 목록 맨 위에 안내 줄과 [다시 동의하기]를 두고,
  * [링크 담기] · [다시 정리]는 숨기지 않은 채 누르면 API 를 부르지 않고 안내 창을 띄운다(스펙 6절 동의를 철회한 동안).
@@ -39,7 +40,7 @@ import {
   type ImportFilter,
   importFilterSchema,
 } from '@/lib/api/get-import-items.schema';
-import { ROUTES } from '@/lib/routes';
+import { collectionItemRoute } from '@/lib/routes';
 import { useCloseOnHide } from '@/lib/useCloseOnHide';
 
 const TAB_LABEL: Record<ImportFilter, string> = {
@@ -71,6 +72,8 @@ const TOAST_DURATION_MS: Record<ImportToast, number> = {
 export function ImportScreen() {
   const [filter, setFilter] = useState<ImportFilter>('ALL');
   const [toast, setToast] = useState<ImportToast | null>(null);
+  // 정리 완료 토스트가 가리키는 저장물 — [컬렉션에서 보기]가 그 상세로 간다
+  const [completedItemId, setCompletedItemId] = useState<number | null>(null);
   // 다른 탭에 갔다 돌아오면 떠 있던 토스트는 닫혀 있다(#170)
   useCloseOnHide(() => setToast(null));
   const [consentDialog, setConsentDialog] = useState<ConsentDialog | null>(
@@ -139,7 +142,13 @@ export function ImportScreen() {
     <div className="flex flex-1 flex-col">
       {/* 5초 상태 확인 — 그리는 것이 없어 로딩 자리도 비운다. 경계 안이라 브라우저에서만 돈다 */}
       <QueryBoundary fallback={null}>
-        <ImportStatusWatcher onCompleted={() => setToast('completed')} />
+        <ImportStatusWatcher
+          onCompleted={([itemId]) => {
+            if (itemId === undefined) return;
+            setCompletedItemId(itemId);
+            setToast('completed');
+          }}
+        />
       </QueryBoundary>
       {/* 제목과 탭은 목록을 내려도 위에 남긴다. 목록 카드(`relative`)가 뒤에 그려져 덮지 않게 위로 올린다 */}
       <div className="sticky top-0 z-10 bg-white">
@@ -191,13 +200,13 @@ export function ImportScreen() {
               <Toast status="negative" icon={WarningCircleIcon}>
                 링크를 저장하지 못했어요. 다시 시도해주세요.
               </Toast>
-            ) : (
+            ) : completedItemId === null ? null : (
               <Toast status="positive" icon={CheckCircleIcon}>
                 <span className="flex items-center justify-between gap-8">
                   정리가 완료됐어요.
                   {/* 이동이라 Snackbar 의 액션 버튼 대신 링크로 둔다(C-42) */}
                   <Link
-                    href={ROUTES.collection}
+                    href={collectionItemRoute(completedItemId, 'import')}
                     className="shrink-0 typo-label-1-normal-bold text-gray-300 focus-visible:outline-2 focus-visible:outline-white"
                   >
                     컬렉션에서 보기
