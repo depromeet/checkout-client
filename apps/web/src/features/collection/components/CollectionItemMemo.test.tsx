@@ -240,6 +240,19 @@ describe('CollectionItemMemo', () => {
     expect(updateMemo).not.toHaveBeenCalled();
   });
 
+  it('동의를 철회한 동안 키보드로 들어온 칸에서 글자를 누르면 안내 창을 띄우고 포커스를 남기지 않는다', async () => {
+    const field = renderMemo({}, true);
+
+    // 들어오기만 해서는 띄우지 않는다 — 창을 닫으면 포커스가 칸으로 돌아와 다시 열린다
+    field.focus();
+    expect(onConsentRequired).not.toHaveBeenCalled();
+    await userEvent.keyboard('a');
+
+    expect(field).not.toHaveFocus();
+    expect(onConsentRequired).toHaveBeenCalledOnce();
+    expect(updateMemo).not.toHaveBeenCalled();
+  });
+
   it('모르고 보낸 저장이 동의 403 으로 막히면 실패 알림 대신 안내 창을 띄운다', async () => {
     fail(apiError(403, 'AUTH_TERMS_AGREEMENT_REQUIRED'));
     const field = renderMemo();

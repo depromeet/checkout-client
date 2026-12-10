@@ -167,4 +167,26 @@ describe('SaveInputGroup', () => {
     }
     expect(onConsentRequired).toHaveBeenCalledTimes(2);
   });
+
+  it('동의를 철회한 동안 키보드로 들어온 칸에서 글자나 Enter 를 누르면 안내를 알리고 포커스를 남기지 않는다', async () => {
+    const onConsentRequired = vi.fn();
+    render(<Harness consentWithdrawn onConsentRequired={onConsentRequired} />);
+
+    for (const [name, key, tabs] of [
+      ['링크', 'a', 1],
+      // 앞 칸에서 포커스가 빠져 처음부터 — 링크 칸을 지나 메모 칸으로
+      ['메모', '{Enter}', 2],
+    ] as const) {
+      const field = screen.getByRole('textbox', { name });
+      // 들어오기만 해서는 띄우지 않는다 — 창을 닫으면 포커스가 칸으로 돌아와 다시 열린다
+      for (let i = 0; i < tabs; i += 1) await userEvent.tab();
+      expect(field).toHaveFocus();
+      expect(onConsentRequired).not.toHaveBeenCalled();
+      await userEvent.keyboard(key);
+      expect(field).toHaveValue('');
+      expect(field).not.toHaveFocus();
+      expect(onConsentRequired).toHaveBeenCalledOnce();
+      onConsentRequired.mockClear();
+    }
+  });
 });

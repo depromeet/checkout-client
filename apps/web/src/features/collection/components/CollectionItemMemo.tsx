@@ -11,15 +11,22 @@
  * - 동의를 철회한 동안은 읽기만 된다. 칸 · 버튼을 숨기지 않고 누르면 안내 창(COMMON-03). 모르고 보냈다가 403 이 와도 같다.
  *   칸은 시안 '정리 완료 · 동의 철회 후'(3177:30605)의 Text Area Disabled 모양이되 `disabled` 가 아닌 `aria-disabled` 로 둔다 —
  *   `disabled` 칸은 브라우저가 클릭을 보내지 않아 안내 창을 띄울 수 없다. 누르면 칸에서 포커스를 빼고 창을 띄운다 — 창을 닫으면 브라우저가
- *   열 때 포커스가 있던 곳으로 돌려보내, 칸에 남으면 꺼진 칸에 포커스가 남는다.
+ *   열 때 포커스가 있던 곳으로 돌려보내, 칸에 남으면 꺼진 칸에 포커스가 남는다. 키보드로 들어온 칸에서 글자 · Enter 를 눌러도 같다(`isTypingKey`).
  * ⚠️ 임시 문구: 저장 실패 "메모를 저장하지 못했어요." 는 시안 · PRD 에 없어 사용자가 정한 임시 문구다
  */
-import { type MouseEvent, useEffect, useRef, useState } from 'react';
+import {
+  type KeyboardEvent,
+  type MouseEvent,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 
 import { IconButton } from '@/components/icon-button/IconButton';
 import { PlusIcon } from '@/components/icons/PlusIcon';
 import { TrashIcon } from '@/components/icons/TrashIcon';
 import { TextArea } from '@/components/text-area/TextArea';
+import { isTypingKey } from '@/components/text-field/utils';
 import { useUpdateItemMemo } from '@/features/collection/collection-queries';
 import {
   type DetailToast,
@@ -126,6 +133,12 @@ export function CollectionItemMemo({
     event.currentTarget.blur();
     onConsentRequired();
   };
+  // 키보드로 들어와 쓰려고 하면 누를 때와 같이 알린다
+  const handleBlockedKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (!isTypingKey(event)) return;
+    event.currentTarget.blur();
+    onConsentRequired();
+  };
 
   const handleWrite = () => {
     if (consentWithdrawn) onConsentRequired();
@@ -159,6 +172,7 @@ export function CollectionItemMemo({
         // 동의 철회 중에는 꺼진 모양으로 두고, 누르면 안내 창 (COMMON-03 막은 버튼은 숨기지 않는다)
         aria-disabled={consentWithdrawn}
         onClick={consentWithdrawn ? handleBlockedClick : undefined}
+        onKeyDown={consentWithdrawn ? handleBlockedKeyDown : undefined}
         resting={hasMemo ? 'default' : 'muted'}
         aria-invalid={atLimit}
         helper={atLimit ? MEMO_LIMIT_ERROR : undefined}
