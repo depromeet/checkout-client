@@ -1,9 +1,10 @@
 // 잡으려는 실패: 입력이 화면 값으로 올라가지 않는 것, 오류를 엉뚱한 칸에 보이거나 보이지 않는 것,
 // 메모 카운터와 입력을 막는 기준이 어긋나는 것, 메모가 200자를 넘겨 입력되거나 200자에 닿아도 알리지 않는 것, 하루 한도를 다 써도 입력이 켜져 있는 것,
-// 동의를 철회한 동안 칸이 켜진 모양으로 입력되거나, 칸을 눌러도 안내 창을 띄우지 않거나, 창을 닫은 뒤 꺼진 칸에 포커스가 남는 것
+// 동의를 철회한 동안 칸이 켜진 모양으로 입력되거나, 칸을 눌러도 · 키보드로 쓰려 해도(한글 조합 · 붙여넣기 포함) 안내 창을 띄우지 않거나,
+// 창을 닫은 뒤 꺼진 칸에 포커스가 남는 것
 import { useState } from 'react';
 
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -188,5 +189,29 @@ describe('SaveInputGroup', () => {
       expect(onConsentRequired).toHaveBeenCalledOnce();
       onConsentRequired.mockClear();
     }
+  });
+
+  it('동의를 철회한 동안 한글 조합 입력 · 붙여넣기 · 잘라내기도 쓰려는 것으로 알리고, 복사는 지나간다', () => {
+    const onConsentRequired = vi.fn();
+    render(<Harness consentWithdrawn onConsentRequired={onConsentRequired} />);
+    const field = screen.getByRole('textbox', { name: '메모' });
+
+    // 한글 입력기는 글자 대신 key 'Process' 를 보낸다
+    for (const init of [
+      { key: 'Process', isComposing: true },
+      { key: 'v', ctrlKey: true },
+      { key: 'x', metaKey: true },
+    ]) {
+      field.focus();
+      fireEvent.keyDown(field, init);
+      expect(field).not.toHaveFocus();
+    }
+    expect(onConsentRequired).toHaveBeenCalledTimes(3);
+
+    field.focus();
+    fireEvent.keyDown(field, { key: 'c', ctrlKey: true });
+    fireEvent.keyDown(field, { key: 'Tab' });
+    expect(field).toHaveFocus();
+    expect(onConsentRequired).toHaveBeenCalledTimes(3);
   });
 });

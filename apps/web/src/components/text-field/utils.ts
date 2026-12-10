@@ -17,12 +17,23 @@ export function looksDisabled(
   return disabled || ariaDisabled === true || ariaDisabled === 'true';
 }
 
+// 단축키 가운데 칸 내용을 바꾸는 것 — 붙여넣기 · 잘라내기
+const EDIT_SHORTCUT_KEYS = new Set(['v', 'x']);
+
 /**
- * 모양만 꺼진 칸(`aria-disabled`)에서 쓰려고 누른 키인지 — 글자 키 · Enter.
+ * 모양만 꺼진 칸(`aria-disabled`)에서 쓰려고 누른 키인지 — 글자 키 · Enter · 붙여넣기 · 잘라내기.
  * 키보드로 들어온 사람도 막힌 이유를 알게 쓰는 쪽이 이때 안내한다. 들어올 때(포커스) 띄우면 창을 닫을 때 포커스가 칸으로 돌아와 다시 열린다.
- * Tab · 방향 키, Ctrl · Cmd · Alt 와 함께 누른 단축키(복사 등)는 쓰려는 것이 아니라 뺀다
+ * 한글 같은 조합 입력은 글자 대신 key 'Process' 를 보내 조합 중(`isComposing`)과 함께 본다(`ChatComposer` 와 같은 판별).
+ * Tab · 방향 키, 복사 · 전체 선택 같은 읽기 단축키는 쓰려는 것이 아니라 뺀다
  */
 export function isTypingKey(event: KeyboardEvent) {
-  if (event.ctrlKey || event.metaKey || event.altKey) return false;
-  return event.key.length === 1 || event.key === 'Enter';
+  if (event.ctrlKey || event.metaKey)
+    return EDIT_SHORTCUT_KEYS.has(event.key.toLowerCase());
+  if (event.altKey) return false;
+  return (
+    event.key.length === 1 ||
+    event.key === 'Enter' ||
+    event.key === 'Process' ||
+    event.nativeEvent.isComposing
+  );
 }
