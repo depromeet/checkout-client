@@ -52,6 +52,7 @@ import {
   isAiConsentWithdrawn,
   isConsentRequiredError,
 } from '@/features/member/utils';
+import { useFitsViewport } from '@/features/navigation/useFitsViewport';
 import { useCloseOnHide } from '@/lib/useCloseOnHide';
 
 type ConsentDialog = 'required' | 'reagree' | null;
@@ -70,6 +71,8 @@ export function ChatScreen() {
   const pollingId = generating === null ? null : generating.id;
   useQuery(chatQueries.message(pollingId));
   useApplyPolledAnswer(pollingId);
+  // 안에서 스크롤하는 화면 — 키보드가 열리면 앱 칸이 키보드 위 보이는 영역에 붙는다(#179)
+  useFitsViewport();
   const sendQuestion = useSendQuestion();
   const retryAnswer = useRetryAnswer();
   const startNewChat = useStartNewChat();
@@ -253,11 +256,7 @@ export function ChatScreen() {
   };
 
   return (
-    // 안에서 스크롤하는 화면 — 키보드가 열리면 앱 칸이 키보드 위 보이는 영역에 붙는다(globals.css · #179)
-    <div
-      data-fits-viewport
-      className="relative flex min-h-0 flex-[1_1_0px] flex-col bg-white"
-    >
+    <div className="relative flex min-h-0 flex-[1_1_0px] flex-col bg-white">
       {/* 시안 72 띠(3015:29594): 흰 80% → 투명 그라데이션 위에 ⋯ 버튼이 떠 있다(위아래 12 · 좌우 20). 대화가 그 밑으로 지나가 띠는 누르기를 막지 않는다 */}
       <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex justify-end bg-linear-to-b from-white/80 to-transparent px-20 py-12">
         <ChatMenu
