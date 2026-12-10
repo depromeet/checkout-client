@@ -2,7 +2,8 @@
 
 /**
  * 휴대폰 키보드가 열렸는지를 `<html data-keyboard-open>` 으로, 키보드 위 보이는 영역을 CSS 변수로 알린다(#179).
- * 하단 탭은 이 표시로 숨고(`AppBottomNav`), 안에서 스크롤하는 화면(채팅)은 보이는 영역에 붙는다(globals.css).
+ * 하단 탭은 이 표시로 숨고(`AppBottomNav`), 앱 칸 · 창은 보이는 영역에 붙는다(globals.css).
+ * 문서로 스크롤하던 화면은 붙는 동안 앱 칸 안에서 스크롤한다 — 열고 닫을 때 스크롤 위치를 문서 ↔ 앱 칸으로 옮겨 뒤 화면이 튀지 않게 한다(#220).
  * 판단은 `isKeyboardOpen` — 포커스만이 아니라 보이는 높이(`visualViewport`)가 실제로 줄었는지 본다.
  * 그리는 것은 없다. 루트 레이아웃에 한 번 둔다.
  */
@@ -33,10 +34,7 @@ export function KeyboardViewport() {
       fullHeight = textEntryFocused
         ? Math.max(fullHeight, viewportHeight)
         : viewportHeight;
-      root.toggleAttribute(
-        'data-keyboard-open',
-        isKeyboardOpen({ textEntryFocused, viewportHeight, fullHeight }),
-      );
+      // 붙일 자리를 먼저 알린다 — 표시가 먼저 붙으면 한 번은 옛 높이로 그려진다
       root.style.setProperty(
         '--visual-viewport-top',
         `${viewport.offsetTop}px`,
@@ -45,6 +43,30 @@ export function KeyboardViewport() {
         '--visual-viewport-height',
         `${viewport.height}px`,
       );
+      const open = isKeyboardOpen({
+        textEntryFocused,
+        viewportHeight,
+        fullHeight,
+      });
+      if (open === root.hasAttribute('data-keyboard-open')) return;
+      const shell = document.querySelector('[data-app-shell]');
+      if (open) {
+        // 앱 칸이 붙으면 문서 스크롤이 0 으로 돌아간다 — 보던 자리를 앱 칸 스크롤로 옮기고, 입력칸이 보이게 한다
+        const scrolled = window.scrollY;
+        root.toggleAttribute('data-keyboard-open', true);
+        if (shell !== null) shell.scrollTop = scrolled;
+        // 열림은 글 칸 포커스 중에만 온다. 공용 입력 칸이면 테두리 칸 · 글자 수 · 안내까지 보이게 칸 전체를 맞춘다
+        const focused = document.activeElement;
+        if (focused !== null)
+          (focused.closest('[data-field]') ?? focused).scrollIntoView({
+            block: 'nearest',
+          });
+      } else {
+        // 앱 칸이 풀리면 칸 스크롤이 사라진다 — 보던 자리를 문서 스크롤로 되돌린다
+        const scrolled = shell === null ? 0 : shell.scrollTop;
+        root.toggleAttribute('data-keyboard-open', false);
+        window.scrollTo(0, scrolled);
+      }
     };
     // 글 칸 사이를 옮겨 다닐 때 포커스가 잠깐 body 에 머문다 — 다음 칸에 닿은 뒤 재서 탭이 깜빡이지 않게
     const updateNextFrame = () => {

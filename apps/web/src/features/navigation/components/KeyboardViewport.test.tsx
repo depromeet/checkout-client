@@ -1,6 +1,7 @@
 // 잡으려는 실패: 키보드가 없는 화면(데스크톱 크롬의 휴대폰 흉내)에서 글 칸 포커스만으로 하단 탭이 숨는 것,
 // 키보드가 열렸는데 표시가 안 붙거나 닫힌 뒤에도 남는 것, 키보드 위 보이는 영역을 채팅이 따라가지 못하는 것,
-// 글 칸 포커스 중 두 손가락 확대를 키보드로 보는 것, 마우스 기기(데스크톱)에서 창 높이를 줄인 것을 키보드로 보는 것
+// 글 칸 포커스 중 두 손가락 확대를 키보드로 보는 것, 마우스 기기(데스크톱)에서 창 높이를 줄인 것을 키보드로 보는 것,
+// 앱 칸이 붙고 풀릴 때 보던 자리가 맨 위로 튀거나 입력칸이 보이는 영역 밖에 남는 것(#220)
 import { act, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -39,10 +40,19 @@ function stubPointer(coarse: boolean) {
   }));
 }
 
+// jsdom 은 스크롤하지 않는다 — 문서 스크롤 위치 · 옮기기 · 요소를 보이게 하기만 흉내 낸다
+const scrollTo = vi.fn();
+const scrollIntoView = vi.fn();
+
 beforeEach(() => {
   viewport = new FakeVisualViewport();
   vi.stubGlobal('visualViewport', viewport);
   stubPointer(true);
+  vi.stubGlobal('scrollY', 0);
+  vi.stubGlobal('scrollTo', scrollTo);
+  scrollTo.mockClear();
+  scrollIntoView.mockClear();
+  Element.prototype.scrollIntoView = scrollIntoView;
   document.body.innerHTML = '';
 });
 
@@ -55,6 +65,17 @@ function renderWithField() {
   document.body.append(field);
   render(<KeyboardViewport />);
   return field;
+}
+
+/** 루트 레이아웃의 앱 칸과 그 안의 글 칸 */
+function renderInAppShell() {
+  const shell = document.createElement('div');
+  shell.setAttribute('data-app-shell', '');
+  const field = document.createElement('textarea');
+  shell.append(field);
+  document.body.append(shell);
+  render(<KeyboardViewport />);
+  return { shell, field };
 }
 
 describe('KeyboardViewport', () => {
@@ -114,5 +135,61 @@ describe('KeyboardViewport', () => {
     });
 
     expect(root).not.toHaveAttribute('data-keyboard-open');
+  });
+
+  it('키보드가 열리면 보던 문서 스크롤 자리를 앱 칸으로 옮기고 입력칸을 보이게 한다', () => {
+    const { shell, field } = renderInAppShell();
+    vi.stubGlobal('scrollY', 640);
+
+    act(() => {
+      field.focus();
+      viewport.resizeTo(FULL_HEIGHT - KEYBOARD_HEIGHT);
+    });
+
+    expect(shell.scrollTop).toBe(640);
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
+    expect(scrollIntoView.mock.contexts).toEqual([field]);
+  });
+
+  it('공용 입력 칸이면 글 칸이 아니라 칸 전체(테두리 · 글자 수 · 안내)를 보이게 한다', () => {
+    const { shell, field } = renderInAppShell();
+    const box = document.createElement('div');
+    box.setAttribute('data-field', '');
+    shell.append(box);
+    box.append(field);
+
+    act(() => {
+      field.focus();
+      viewport.resizeTo(FULL_HEIGHT - KEYBOARD_HEIGHT);
+    });
+
+    expect(scrollIntoView.mock.contexts).toEqual([box]);
+  });
+
+  it('키보드가 닫히면 앱 칸 스크롤 자리를 문서로 되돌린다', () => {
+    const { shell, field } = renderInAppShell();
+    act(() => {
+      field.focus();
+      viewport.resizeTo(FULL_HEIGHT - KEYBOARD_HEIGHT);
+    });
+    shell.scrollTop = 300;
+
+    act(() => viewport.resizeTo(FULL_HEIGHT));
+
+    expect(scrollTo).toHaveBeenCalledWith(0, 300);
+  });
+
+  it('열린 채 보이는 영역만 움직이면 스크롤 자리를 다시 옮기지 않는다', () => {
+    const { field } = renderInAppShell();
+    act(() => {
+      field.focus();
+      viewport.resizeTo(FULL_HEIGHT - KEYBOARD_HEIGHT);
+    });
+    scrollIntoView.mockClear();
+
+    act(() => viewport.resizeTo(FULL_HEIGHT - KEYBOARD_HEIGHT, 80));
+
+    expect(scrollIntoView).not.toHaveBeenCalled();
+    expect(scrollTo).not.toHaveBeenCalled();
   });
 });
