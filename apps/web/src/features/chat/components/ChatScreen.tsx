@@ -52,6 +52,7 @@ import {
   isAiConsentWithdrawn,
   isConsentRequiredError,
 } from '@/features/member/utils';
+import { useCloseOnHide } from '@/lib/useCloseOnHide';
 
 type ConsentDialog = 'required' | 'reagree' | null;
 
@@ -120,6 +121,14 @@ export function ChatScreen() {
   const [pastUnsentQuestions, setPastUnsentQuestions] = useState<
     readonly PastUnsentQuestion[]
   >([]);
+  // 다른 화면에 갔다 오기 전에 이미 알린 앞 메시지 받기 실패 — 그 실패의 몇 번째 오류인지(errorUpdateCount)로 기억한다.
+  // 쿼리 오류 자체는 남겨야 목록이 다시 받을지 가른다(older.failed). 다시 받다 또 실패하면 횟수가 바뀌어 다시 알린다
+  const [closedOlderErrorCount, setClosedOlderErrorCount] = useState<
+    number | null
+  >(null);
+  const isOlderError =
+    chat.isFetchNextPageError &&
+    chat.errorUpdateCount !== closedOlderErrorCount;
   const isBusy =
     sendQuestion.isPending || retryAnswer.isPending || startNewChat.isPending;
   // 동의가 없어 막힌 실패(403)가 철회 때문이면(내 정보를 다시 받아 확인) 토스트 대신 철회 안내가 알린다. 필수 약관 동의가 남은 경우면 토스트를 그대로 띄운다
@@ -133,7 +142,7 @@ export function ChatScreen() {
     ((sendQuestion.isError && unsentQuestion === null) ||
       retryAnswer.isError ||
       startNewChat.isError ||
-      chat.isFetchNextPageError);
+      isOlderError);
 
   // 새 동작을 시작하면 앞 동작의 실패 토스트는 내린다
   const clearActionErrors = () => {
@@ -141,6 +150,21 @@ export function ChatScreen() {
     retryAnswer.reset();
     startNewChat.reset();
   };
+
+  // 다른 탭에 갔다 돌아오면 떠 있던 토스트는 닫혀 있다(#170). 실패로 끝난 것만 지운다 — 보내는 중인 요청을 지우면
+  // 돌아왔을 때 그 결과(보내지 못한 질문 · 실패 토스트)가 사라지고, 보내지 못한 질문은 대화에 남아야 해서 그 실패는 둔다
+  useCloseOnHide(() => {
+    setIsFirstLinkSaved(false);
+    if (chat.isFetchNextPageError)
+      setClosedOlderErrorCount(chat.errorUpdateCount);
+    if (retryAnswer.isError) retryAnswer.reset();
+    if (startNewChat.isError) startNewChat.reset();
+    if (
+      sendQuestion.isError &&
+      !(sendQuestion.error instanceof QuestionNotSentError)
+    )
+      sendQuestion.reset();
+  });
 
   // 다른 기기에서 철회해 이 화면이 아직 모르면 서버가 403 으로 막는다 — 내 정보를 다시 받아 철회 화면으로 바꾼다
   const refetchMeOnConsentBlock = useRefetchMeOnConsentBlock();
@@ -167,19 +191,20 @@ export function ChatScreen() {
     clearActionErrors();
     setResend(null);
     setRestoredUnsent(null);
-    sendQuestion.mutate(question, {
-      onError: (error) => {
-        refetchMeOnConsentBlock(error);
-        if (error instanceof QuestionNotSentError || isUnknownOutcome(error))
-          return;
-        restoreQuestion();
-        // 서버가 막아 새 질문이 대화에 들어가지 않았다 — 앞 보내지 못한 질문이 다시 대화의 마지막이라 [다시 시도하기]를 되돌린다 (CHAT-06).
-        // 보내는 동안 입력창이 막혀 다른 보내기가 끼어들지 않으므로, 지난 목록 끝이 방금 옮긴 그 질문이다
-        if (previousUnsent !== null) {
-          setPastUnsentQuestions((past) => past.slice(0, -1));
-          setRestoredUnsent(previousUnsent);
-        }
-      },
+    // 끝난 뒤 처리는 프로미스로 한다 — 보내는 동안 다른 탭에 가 화면이 숨겨져도 돌아왔을 때 입력창에 글이 있다(useSingleFlightMutation)
+    const sending = sendQuestion.mutateAsyncOnce(question);
+    if (sending === undefined) return;
+    sending.catch((error: Error) => {
+      refetchMeOnConsentBlock(error);
+      if (error instanceof QuestionNotSentError || isUnknownOutcome(error))
+        return;
+      restoreQuestion();
+      // 서버가 막아 새 질문이 대화에 들어가지 않았다 — 앞 보내지 못한 질문이 다시 대화의 마지막이라 [다시 시도하기]를 되돌린다 (CHAT-06).
+      // 보내는 동안 입력창이 막혀 다른 보내기가 끼어들지 않으므로, 지난 목록 끝이 방금 옮긴 그 질문이다
+      if (previousUnsent !== null) {
+        setPastUnsentQuestions((past) => past.slice(0, -1));
+        setRestoredUnsent(previousUnsent);
+      }
     });
   };
 
@@ -189,9 +214,11 @@ export function ChatScreen() {
     clearActionErrors();
     setRestoredUnsent(null);
     setResend({ question, failed: false });
-    sendQuestion.mutate(question, {
-      onSuccess: () => setResend(null),
-      onError: (error) => {
+    const sending = sendQuestion.mutateAsyncOnce(question);
+    if (sending === undefined) return;
+    sending.then(
+      () => setResend(null),
+      (error: Error) => {
         refetchMeOnConsentBlock(error);
         setResend(
           error instanceof QuestionNotSentError || isUnknownOutcome(error)
@@ -199,7 +226,7 @@ export function ChatScreen() {
             : { question, failed: true },
         );
       },
-    });
+    );
   };
 
   const handleRetry = (messageId: number) => {

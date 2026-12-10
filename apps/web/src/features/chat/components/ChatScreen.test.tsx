@@ -2,9 +2,12 @@
 // 시안과 다른 것을 그리거나, 버튼(보내기 · 다시 시도하기 · ⋯ 메뉴 · 새 대화)이 막혀야 할 때 열리고 열려야 할 때 막히는 것.
 // 보내지 못한 질문의 실패 안내가 다음 질문을 보내면 사라지거나, 그 뒤 질문보다 아래로 가는 것,
 // 다음 질문이 서버에 막혀 앞 질문이 다시 마지막인데 [다시 시도하기]가 없거나, 막힌 다음 질문의 실패 토스트가 가려지는 것(CHAT-06).
+// 다른 탭에 갔다(화면이 <Activity> 로 숨겨짐) 돌아오면 이미 알린 실패 토스트가 다시 뜨거나, 숨겨진 동안 막힌 질문이 입력창에 돌아오지 않는 것(#170).
 // 대화는 캐시에 심고 뮤테이션 훅만 흉내 낸다 (C-44). 진짜 서버로 못 만드는 상태(실패 · 0개 등)를 여기서 본다
+import { Activity } from 'react';
+
 import { QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -54,7 +57,14 @@ const { mutations, mutationDouble } = vi.hoisted(() => {
 
 vi.mock('@/features/chat/chat-queries', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  useSendQuestion: () => mutations.send,
+  // 화면은 보내기를 mutateAsyncOnce 로 부른다 — 흉내는 mutate 콜백으로 이어, "불렀나"와 끝나는 때를 mutate 한 곳에서 정한다
+  useSendQuestion: () => ({
+    ...mutations.send,
+    mutateAsyncOnce: (content: string) =>
+      new Promise((resolve, reject) =>
+        mutations.send.mutate(content, { onSuccess: resolve, onError: reject }),
+      ),
+  }),
   useRetryAnswer: () => mutations.retry,
   useStartNewChat: () => mutations.newChat,
   useOpenOriginal: () => mutations.openOriginal,
@@ -140,12 +150,17 @@ function renderScreen({
     pageParams: [null],
   });
   queryClient.setQueryData(memberQueries.me().queryKey, { ...ME, ...me });
-  render(
+  // 다른 탭에 가면 Next 가 화면을 <Activity> 로 숨긴다(cacheComponents) — 같은 방식으로 숨겼다 보여 준다
+  const screenIn = (mode: 'visible' | 'hidden') => (
     <QueryClientProvider client={queryClient}>
-      <ChatScreen />
-    </QueryClientProvider>,
+      <Activity mode={mode}>
+        <ChatScreen />
+      </Activity>
+    </QueryClientProvider>
   );
-  return { user: userEvent.setup(), queryClient };
+  const view = render(screenIn('visible'));
+  const show = (mode: 'visible' | 'hidden') => view.rerender(screenIn(mode));
+  return { user: userEvent.setup(), queryClient, show };
 }
 
 const input = () =>
@@ -204,6 +219,32 @@ describe('첫 진입 (CHAT-05)', () => {
     const { user } = renderScreen();
     await user.type(input(), '회의록 템플릿');
     await user.click(sendButton());
+
+    await waitFor(() => expect(input()).toHaveValue('회의록 템플릿'));
+  });
+
+  it('보내는 동안 다른 탭에 갔다가 서버가 막아도, 돌아오면 쓴 글이 입력창에 있다', async () => {
+    let block: (error: unknown) => void = () => {};
+    mutations.send.mutate.mockImplementation(
+      (_: string, options: { onError: (error: unknown) => void }) => {
+        block = options.onError;
+      },
+    );
+    const { user, show } = renderScreen();
+    await user.type(input(), '회의록 템플릿');
+    await user.click(sendButton());
+
+    show('hidden');
+    block(
+      new ApiError({
+        kind: 'http',
+        message: '지금은 보낼 수 없어요.',
+        url: '/chats/current/messages',
+        status: 409,
+        code: 'ANSWER_GENERATING',
+      }),
+    );
+    show('visible');
 
     await waitFor(() => expect(input()).toHaveValue('회의록 템플릿'));
   });
@@ -595,6 +636,43 @@ describe('실패 (CHAT-06)', () => {
     mutations.retry = mutationDouble({ isError: true });
     renderScreen();
     expect(screen.getByText(CHAT_COPY.tryAgainLater)).toBeInTheDocument();
+  });
+
+  /** 앞 메시지 받기가 실패한 상태로 만든다 — 맨 위 스크롤로 다시 받는 흐름은 목록 시험이 본다 */
+  const failOlderLoad = (
+    queryClient: ReturnType<typeof renderScreen>['queryClient'],
+  ) => {
+    const query = queryClient
+      .getQueryCache()
+      .find({ queryKey: chatQueries.current().queryKey });
+    if (query === undefined) throw new Error('대화를 심지 않았다');
+    act(() =>
+      query.setState({
+        status: 'error',
+        error: new Error('끊김'),
+        errorUpdateCount: query.state.errorUpdateCount + 1,
+        fetchMeta: { fetchMore: { direction: 'forward' } },
+      }),
+    );
+  };
+
+  it('앞 메시지 받기 실패 토스트는 다른 탭에 갔다 돌아오면 닫혀 있고, 다시 받다 또 실패하면 다시 뜬다', async () => {
+    const { queryClient, show } = renderScreen({
+      messages: [question, buildMessage()],
+    });
+    failOlderLoad(queryClient);
+    expect(
+      await screen.findByText(CHAT_COPY.tryAgainLater),
+    ).toBeInTheDocument();
+
+    show('hidden');
+    show('visible');
+    expect(screen.queryByText(CHAT_COPY.tryAgainLater)).not.toBeInTheDocument();
+
+    failOlderLoad(queryClient);
+    expect(
+      await screen.findByText(CHAT_COPY.tryAgainLater),
+    ).toBeInTheDocument();
   });
 });
 

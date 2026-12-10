@@ -31,6 +31,7 @@ import { AiReagreeDialog } from '@/features/consent/components/AiReagreeDialog';
 import { ConsentRequiredDialog } from '@/features/consent/components/ConsentRequiredDialog';
 import { memberQueries } from '@/features/member/member-queries';
 import { isAiConsentWithdrawn } from '@/features/member/utils';
+import { useCloseOnHide } from '@/lib/useCloseOnHide';
 
 interface CollectionItemDetailProps {
   itemId: number;
@@ -70,6 +71,8 @@ export function CollectionItemDetail({
     null,
   );
   const [toast, setToast] = useState<ShownDetailToast | null>(null);
+  // 다른 화면에 갔다 돌아오면 떠 있던 메모 · 카테고리 토스트는 닫혀 있다(#170)
+  useCloseOnHide(() => setToast(null));
   const mutationErrors = [
     useLastMutationError(bookmarkMutationKey(itemId)),
     useLastMutationError(deleteMutationKey(itemId)),

@@ -15,6 +15,7 @@ import { Toast } from '@/components/toast/Toast';
 import { CHAT_COPY } from '@/features/chat/chat-copy';
 import { SaveLimitLabel } from '@/features/import/components/SaveLimitLabel';
 import { SaveLinkForm } from '@/features/import/components/SaveLinkForm';
+import { useCloseOnHide } from '@/lib/useCloseOnHide';
 
 /** 담기 실패 토스트가 떠 있는 시간 — 가져오기 탭 담기 실패와 같다 */
 const SAVE_FAILED_TOAST_MS = 3_000;
@@ -35,6 +36,8 @@ export function ChatFirstLinkSheet({
   onConsentRequired,
 }: ChatFirstLinkSheetProps) {
   const [saveFailed, setSaveFailed] = useState(false);
+  // 다른 탭에 갔다 돌아오면 떠 있던 담기 실패 토스트는 닫혀 있다(#170)
+  useCloseOnHide(() => setSaveFailed(false));
 
   // 토스트 내리기 타이머라 효과에서 한다(C-18)
   useEffect(() => {

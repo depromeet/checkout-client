@@ -40,6 +40,7 @@ import {
   importFilterSchema,
 } from '@/lib/api/get-import-items.schema';
 import { ROUTES } from '@/lib/routes';
+import { useCloseOnHide } from '@/lib/useCloseOnHide';
 
 const TAB_LABEL: Record<ImportFilter, string> = {
   ALL: '전체',
@@ -70,6 +71,8 @@ const TOAST_DURATION_MS: Record<ImportToast, number> = {
 export function ImportScreen() {
   const [filter, setFilter] = useState<ImportFilter>('ALL');
   const [toast, setToast] = useState<ImportToast | null>(null);
+  // 다른 탭에 갔다 돌아오면 떠 있던 토스트는 닫혀 있다(#170)
+  useCloseOnHide(() => setToast(null));
   const [consentDialog, setConsentDialog] = useState<ConsentDialog | null>(
     null,
   );
