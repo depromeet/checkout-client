@@ -3,8 +3,8 @@
 /**
  * 대화 — 오래된 것부터 위에서 아래로, 늘 최신(맨 아래)을 보여 준다 (CHAT-07, 서버 스펙 6절).
  * 맨 위에 닿으면 앞의 메시지를 더 받고, 받은 만큼 스크롤을 내려 보던 자리를 지킨다.
- * 위로 올려 읽는 중에 답변이 도착하면 끌어내리지 않고 입력창 위 가운데에 ↓ 버튼(`ChatFab` + `arrow-down`)을 띄운다 (시안 3275:125395).
- * 가정: 누르면 맨 아래로 가고, 맨 아래에 닿으면 버튼이 사라진다 — 시안 라벨은 "위로 올려 읽는 중에 답변이 도착하면"까지만 있다.
+ * 위로 올려 읽는 중에는 입력창 위 가운데에 ↓ 버튼(`ChatFab` + `arrow-down`)을 띄운다 — 시안 "이전 대화 있음(위로 올림)"(3275:125395)대로 새 답변이 없어도 보인다(12/10 결정).
+ * 답변이 도착해도 끌어내리지 않는다. 누르면 맨 아래로 가고, 맨 아래에 닿으면 버튼이 사라진다.
  * 시안 `Content`(2798:19739): 위 72(⋯ 버튼이 떠 있는 띠 자리) · 좌우 20 · 아래 16 · 말 사이 24.
  */
 import {
@@ -88,9 +88,6 @@ export function ChatMessageList({
   const tailKey = `${lastId ?? ''}:${last === undefined ? '' : last.status}:${unsentQuestion === null ? '' : unsentQuestion.content}`;
   const { hasMore, isFetching, failed, onLoad } = older;
   const [isAtBottom, setIsAtBottom] = useState(true);
-  // 맨 아래에서 마지막으로 본 끝 — 지금 끝과 다르고 맨 아래가 아니면 ↓ 버튼을 띄운다
-  const [seenTailKey, setSeenTailKey] = useState(tailKey);
-  const hasNewBelow = !isAtBottom && seenTailKey !== tailKey;
 
   const scrollToBottom = () => {
     const scroll = scrollRef.current;
@@ -130,14 +127,13 @@ export function ChatMessageList({
     if (follow && !isEmpty && scroll) scroll.scrollTop = scroll.scrollHeight;
   }, [tailKey, lastId, isEmpty]);
 
-  // 스크롤할 때마다 맨 아래인지 적고, 맨 아래면 지금 끝을 본 것으로 친다 — 따라 내려간 스크롤도 여기로 와서 버튼이 안 뜬다
+  // 스크롤할 때마다 맨 아래인지 적는다 — 맨 아래가 아니면 ↓ 버튼이 보인다. 따라 내려간 스크롤도 여기로 와서 버튼이 사라진다
   const handleScroll = () => {
     const scroll = scrollRef.current;
     if (scroll === null) return;
     const atBottom = isNearBottom(scroll);
     wasAtBottomRef.current = atBottom;
     setIsAtBottom(atBottom);
-    if (atBottom) setSeenTailKey(tailKey);
   };
 
   // 앞 메시지가 위에 붙은 뒤, 그리기 전에 보던 자리로 맞춘다
@@ -228,7 +224,7 @@ export function ChatMessageList({
         )}
       </div>
       {/* 시안은 입력창 위 12 가운데 — 대화 칸 아래 끝에서 4 아래(입력창 칸의 위 안쪽 16 - 12)에 띄운다 */}
-      {hasNewBelow && (
+      {!isAtBottom && !isEmpty && (
         <ChatFab
           icon={ArrowDownIcon}
           aria-label={CHAT_COPY.scrollToLatest}

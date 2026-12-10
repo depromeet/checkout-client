@@ -1,10 +1,12 @@
 // 잡으려는 실패: 앞 메시지를 한 번 못 받으면 맨 위가 보이는 채로 실패와 재요청이 끝없이 이어지거나,
 // 반대로 다시 올려도 영영 다시 받지 않아 실패 안내가 남는다. 다른 기기에서 새 대화를 시작해 대화가 비었는데
-// 붙을 메시지가 사라진 지난 보내지 못한 질문 때문에 첫 진입 안내 대신 빈 화면이 된다. jsdom 에 관찰자가 없어 브라우저 경계(IntersectionObserver)만 흉내 낸다(C-35)
-import { act, render, screen } from '@testing-library/react';
+// 붙을 메시지가 사라진 지난 보내지 못한 질문 때문에 첫 진입 안내 대신 빈 화면이 된다. 위로 올려 읽는데 새 답변이 없다고 ↓ 버튼이 안 뜬다. jsdom 에 관찰자가 없어 브라우저 경계(IntersectionObserver)만 흉내 낸다(C-35)
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { CHAT_COPY } from '@/features/chat/chat-copy';
 import { ChatMessageList } from '@/features/chat/components/ChatMessageList';
+import { messageSchema } from '@/lib/api/chat-message.schema';
 
 type ObserverCallback = (entries: Array<{ isIntersecting: boolean }>) => void;
 
@@ -106,5 +108,64 @@ describe('빈 대화', () => {
     );
 
     expect(screen.getByText('첫 진입 안내')).toBeInTheDocument();
+  });
+});
+
+describe('↓(최신 메시지) 버튼', () => {
+  const answer = messageSchema.parse({
+    id: 2,
+    role: 'ASSISTANT',
+    status: 'DONE',
+    content: '찾았어요.',
+    failCode: null,
+    retryable: false,
+    createdAt: '2026-12-12T03:00:10Z',
+    references: [],
+  });
+
+  // jsdom 은 배치를 계산하지 않는다 — 스크롤 칸의 높이 · 위치만 흉내 내고 스크롤 이벤트를 보낸다
+  function scrollTo(scroll: HTMLElement, scrollTop: number) {
+    Object.defineProperty(scroll, 'scrollHeight', {
+      value: 2000,
+      configurable: true,
+    });
+    Object.defineProperty(scroll, 'clientHeight', {
+      value: 600,
+      configurable: true,
+    });
+    scroll.scrollTop = scrollTop;
+    fireEvent.scroll(scroll);
+  }
+
+  it('위로 올려 읽으면 새 답변이 없어도 보이고, 맨 아래에 닿으면 사라진다(시안 3275:125395)', () => {
+    const { container } = render(
+      <ChatMessageList
+        messages={[answer]}
+        showProcessingNotice={false}
+        unsentQuestion={null}
+        pastUnsentQuestions={[]}
+        onRetry={() => {}}
+        onResend={() => {}}
+        empty={null}
+        older={{
+          hasMore: false,
+          isFetching: false,
+          failed: false,
+          onLoad: () => {},
+        }}
+      />,
+    );
+    const scroll = container.querySelector('[class*="overflow-y"]');
+    if (!(scroll instanceof HTMLElement)) throw new Error('스크롤 칸이 없다');
+
+    scrollTo(scroll, 400);
+    expect(
+      screen.getByRole('button', { name: CHAT_COPY.scrollToLatest }),
+    ).toBeInTheDocument();
+
+    scrollTo(scroll, 1400);
+    expect(
+      screen.queryByRole('button', { name: CHAT_COPY.scrollToLatest }),
+    ).not.toBeInTheDocument();
   });
 });
