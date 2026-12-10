@@ -2,10 +2,12 @@
  * 카카오 로그인 버튼 — 시안 로그인 화면(`3015:120202`)의 `Social Login / Property 1=Kakao`.
  * 이 화면에서만 쓰는 브랜드 버튼이고 인증 라우트로 가는 링크(`<a>`)라 공용 `Button`(`<button>` 만, 노랑 변형 없음)을 쓰지 않는다.
  * 크기는 시안대로 높이 56 · 모서리 12 · 좌우 40 · 칸 사이 8, 글자는 Body 1 Normal/Bold · gray/900.
- * 시안의 말풍선 아이콘(16×16)은 아이콘 컴포넌트가 아직 없어 넣지 않았다 — 아이콘이 생기면 글자 앞에 둔다.
+ * 글자 앞 말풍선(16×16 · gray/900)은 시안 버튼 안에 바로 그린 벡터라 디자인 시스템 `Icon/` 세트(`components/icons`)가 아니다 —
+ * 이 버튼에서만 쓰여 여기 둔다(C-06).
  */
 import type { ComponentProps } from 'react';
 
+import { SvgIcon } from '@/components/icons/SvgIcon';
 import { clearAccessToken } from '@/lib/api/access-token';
 import { cn } from '@/lib/cn';
 
@@ -36,7 +38,17 @@ export function KakaoLoginButton({
       onClick={clearAccessToken}
       {...props}
     >
+      <KakaoBubble />
       카카오로 시작하기
     </a>
+  );
+}
+
+/** 시안 `Social Login / Property 1=Kakao` 안 말풍선 벡터 — Figma 에서 SVG 로 내보낸 모양 그대로, 색은 글자색(gray/900) */
+function KakaoBubble() {
+  return (
+    <SvgIcon viewBox="0 0 16 16" className="size-dimension-16 shrink-0">
+      <path d="M8.00124 0C3.58136 0 0 3.06427 0 6.84386C0 9.27322 1.48194 11.4078 3.7135 12.6214L2.95893 15.6706C2.93053 15.7616 2.95277 15.8592 3.01328 15.9264C3.05774 15.9741 3.11701 16 3.17505 16C3.22569 16 3.27507 15.9827 3.31706 15.9458L6.56005 13.575C7.02686 13.6465 7.50725 13.6855 7.99876 13.6855C12.4174 13.6855 16 10.6211 16 6.84163C16 3.06217 12.4187 0 8.00124 0Z" />
+    </SvgIcon>
   );
 }
