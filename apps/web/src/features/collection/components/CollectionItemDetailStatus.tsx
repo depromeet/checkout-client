@@ -38,6 +38,7 @@ export function CollectionItemDetailStatus({
           <CollectionItemRetry
             itemId={item.itemId}
             state={retry}
+            hasCategory={item.category !== null}
             consentWithdrawn={consentWithdrawn}
             onConsentRequired={onConsentRequired}
           />
