@@ -1,12 +1,14 @@
 // 잡으려는 실패: 칸을 벗어나도 바뀐 메모를 보내지 않거나 바뀌지 않은 메모를 보내는 것, 비운 메모를 저장으로 보내는 것,
 // 휴지통이 확인 창 · 알림 없이 지우거나 [실행취소]가 지우기 전 메모로 되돌리지 않는 것,
 // 저장 실패를 알리지 않거나 쓴 글을 날리는 것, 없는 저장물(404)을 실패로 알리는 것,
-// 동의를 철회한 동안 메모를 고치게 하거나 안내 창을 띄우지 않는 것, 모르고 보낸 저장이 동의 403 으로 막혀도 안내 창을 띄우지 않는 것.
+// 동의를 철회한 동안 메모를 고치게 하거나 안내 창을 띄우지 않는 것, 모르고 보낸 저장이 동의 403 으로 막혀도 안내 창을 띄우지 않는 것,
+// 동의를 철회한 동안 칸이 켜진 모양이거나 칸을 누른 뒤(안내 창을 닫은 뒤) 꺼진 칸에 포커스가 남는 것,
+// 쓰다가 200자에 닿은 안내가 아래 고정 [원문 보기]에 가려 보이지 않는 것.
 // 메모 뮤테이션 훅만 흉내 낸다 (C-35)
 import { QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { z } from 'zod';
 
 import { CollectionItemMemo } from '@/features/collection/components/CollectionItemMemo';
@@ -91,10 +93,22 @@ function renderMemo(
   return screen.getByRole('textbox', { name: '메모' });
 }
 
+// 상세 [원문 보기] 칸 높이 — jsdom 은 배치를 하지 않아 심는다
+const BAR_HEIGHT = 80;
+// jsdom 에는 scrollIntoView 가 없다
+const scrollIntoView = vi.fn<(options?: ScrollIntoViewOptions) => void>();
+
 beforeEach(() => {
+  Element.prototype.scrollIntoView = scrollIntoView;
+  scrollIntoView.mockReset();
   updateMemo.mockReset();
   onConsentRequired.mockReset();
   onNotify.mockReset();
+});
+
+afterEach(() => {
+  document.querySelectorAll('[data-bottom-bar]').forEach((bar) => bar.remove());
+  Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
 });
 
 describe('CollectionItemMemo', () => {
@@ -185,11 +199,41 @@ describe('CollectionItemMemo', () => {
     );
   });
 
+  it('쓰다가 200자에 닿으면 안내를 아래 고정 칸 위로 올려 보인다', async () => {
+    const bar = document.createElement('div');
+    bar.setAttribute('data-bottom-bar', '');
+    vi.spyOn(bar, 'getBoundingClientRect').mockReturnValue(
+      DOMRect.fromRect({
+        y: window.innerHeight - BAR_HEIGHT,
+        height: BAR_HEIGHT,
+      }),
+    );
+    document.body.append(bar);
+    const memo = renderMemo({ memo: '가'.repeat(199) });
+
+    await userEvent.type(memo, '나');
+
+    const helper = screen.getByText('메모는 200자까지 입력할 수 있어요.');
+    expect(scrollIntoView).toHaveBeenCalledOnce();
+    expect(scrollIntoView.mock.contexts[0]).toBe(helper);
+    expect(helper.style.scrollMarginBottom).toBe(`${BAR_HEIGHT}px`);
+  });
+
+  it('200자 메모를 열기만 하면 화면을 움직이지 않는다', () => {
+    renderMemo({ memo: '가'.repeat(200) });
+
+    expect(scrollIntoView).not.toHaveBeenCalled();
+  });
+
   it('동의를 철회한 동안은 읽기만 되고, 칸이나 휴지통을 누르면 보내지 않고 안내 창을 띄운다', async () => {
     const field = renderMemo({}, true);
 
     expect(field).toHaveAttribute('readonly');
+    // 시안 Text Area Disabled 모양이되, 누르면 안내 창을 띄워야 해 disabled 가 아니다
+    expect(field).toHaveAttribute('aria-disabled', 'true');
+    expect(field).toBeEnabled();
     await userEvent.click(field);
+    expect(field).not.toHaveFocus();
     await userEvent.click(screen.getByRole('button', { name: '메모 지우기' }));
 
     expect(onConsentRequired).toHaveBeenCalledTimes(2);
