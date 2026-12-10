@@ -108,7 +108,8 @@ export function TextArea({
   };
 
   return (
-    <div className={cn('flex flex-col gap-8', className)}>
+    // 키보드가 열리면 글 칸만이 아니라 이 칸 전체(이름 · 테두리 칸 · 안내)가 보이게 맞춘다(KeyboardViewport · #220)
+    <div data-field className={cn('flex flex-col gap-8', className)}>
       {label !== undefined && (
         <label
           htmlFor={inputId}
