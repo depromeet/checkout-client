@@ -94,7 +94,6 @@ export function CollectionItemDeleteMenu({
       <Dialog
         open={isDialogOpen}
         onOpenChange={setIsDialogOpen}
-        initialFocus="title"
         tone="negative"
         variant="double"
         title="이 정보를 삭제할까요?"
