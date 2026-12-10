@@ -211,6 +211,7 @@ export function ImportScreen() {
           onSaved={() => setFilter('ALL')}
           onSaveFailed={() => setToast('saveFailed')}
           onConsentRequired={() => setConsentDialog('required')}
+          onViewImportList={() => setFilter('ALL')}
         />
       </div>
       <ConsentRequiredDialog
