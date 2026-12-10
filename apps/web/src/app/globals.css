@@ -10,6 +10,15 @@
   html {
     -webkit-tap-highlight-color: transparent;
   }
+  /* 한국어 줄바꿈 (#200) — 상속되므로 body 한 곳에
+     - 브라우저 기본은 한글을 글자 단위로 끊는다("사/람"). 띄어쓰기 자리에서만 바꾼다
+     - 그러면 띄어쓰기 없는 긴 덩어리(URL 등)가 칸을 넘칠 수 있어, 넘칠 때만 아무 데서나 끊는다.
+       anywhere 는 좁아지는 가로 칸에서 짧은 글까지 쪼개므로 break-word
+     - text-wrap: pretty 는 걸지 않는다 — 마지막 줄을 늘리려고 "할 / 수", "12월 / 12일", "(해시) / 로만" 처럼 한 덩어리를 갈랐다 */
+  body {
+    word-break: keep-all;
+    overflow-wrap: break-word;
+  }
   *,
   ::before,
   ::after {
