@@ -10,6 +10,9 @@ import { useEffect } from 'react';
 
 import { isKeyboardOpen, isTextEntry } from '@/features/navigation/utils';
 
+// 화면 키보드는 손가락 기기에만 있다 — 마우스 기기(데스크톱)는 글 칸 포커스 중 창 높이를 줄여도 열림으로 보지 않는다(#158 과 같은 조건)
+const COARSE_POINTER = '(pointer: coarse)';
+
 export function KeyboardViewport() {
   useEffect(() => {
     const viewport = window.visualViewport;
@@ -22,7 +25,10 @@ export function KeyboardViewport() {
     let frame = 0;
 
     const update = () => {
-      const textEntryFocused = isTextEntry(document.activeElement);
+      // 그때그때 읽는다 — DevTools 휴대폰 흉내를 켜고 끄면 바뀐다
+      const textEntryFocused =
+        isTextEntry(document.activeElement) &&
+        window.matchMedia(COARSE_POINTER).matches;
       const viewportHeight = screenHeight();
       fullHeight = textEntryFocused
         ? Math.max(fullHeight, viewportHeight)
