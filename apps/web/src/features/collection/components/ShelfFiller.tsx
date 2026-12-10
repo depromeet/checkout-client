@@ -5,6 +5,8 @@
  * + 를 얹은 칸만 가져오기 탭으로 가는 링크다. 나머지는 누를 수 없는 꾸밈이라 화면 낭독기에서 숨긴다.
  * 저장물 0개일 때 첫 칸 밖의 + 칸(`pointerOnly`)은 마우스 · 터치로만 누르고, 화면 낭독기 · Tab 순서에서는 뺀다
  * — 같은 이름 링크가 여러 번 들리지 않게 (리뷰 반영).
+ * 자리 · + 는 시안(대시보드 — 저장물 0개 3657:49226) 그대로, + 는 24 틀 기준이다(디자인 답변 12/10).
+ * 진열 칸 폭(`@container`)에 비례해 커진다 — 칸이 넓어져도 칸과 그래픽의 비율이 같다(#223).
  */
 import Image from 'next/image';
 import Link from 'next/link';
@@ -26,33 +28,43 @@ interface ShelfFillerProps {
   className: string;
 }
 
-/** + 한 변 */
-const PLUS_SIZE = 16;
-
-// 실루엣은 칸 가로 가운데, 바닥은 선반 판에 붙는다.
-// + 는 실루엣 몸통(빨간 책 · 선물 상자 · 쇼핑백 몸통 · TV 화면)의 가운데다 — 에셋 도형 좌표에서 잰 값
-// ⚠️ C-56 예외: 실루엣 크기, + 자리(실루엣 왼쪽 위 기준 px)
+// ⚠️ C-56 예외: 칸(159×176) 안 그래픽 · + 자리를 칸 폭에 대한 비율(cqw)로 쓴다. 바닥은 모두 칸 바닥(선반 판)에 붙는다.
+// 그래픽 에셋 왼쪽 위(px) — 책 (36, 72) · 선물 (32, 67) · 쇼핑백 (32, 37) · TV (26, 63). 시안 그림(2배)에서 잰 그림 범위에
+// 에셋 안 그림 범위를 맞춘 값이다 — 시안 그룹 좌표는 테두리 선을 빼고 재 에셋과 몇 px 어긋난다.
+// + 는 시안 Icon/plus 24 틀 자리(칸 기준) 책 (69.6, 116.6) · 선물 (67.5, 115.4) · 쇼핑백 · TV (70.5, 99) 를 그래픽 왼쪽 위 기준으로 옮긴 값
 const FILLERS = [
   {
     src: shelfFillerBook,
     width: 109,
     height: 104,
-    plus: 'top-[46px] left-[37px]',
+    art: 'left-[22.64cqw] w-[68.55cqw]',
+    plus: 'top-[28.05cqw] left-[21.13cqw]',
   },
   {
     src: shelfFillerGift,
     width: 94,
     height: 109,
-    plus: 'top-[66px] left-[38px]',
+    art: 'left-[20.13cqw] w-[59.12cqw]',
+    plus: 'top-[30.44cqw] left-[22.33cqw]',
   },
   {
     src: shelfFillerBag,
     width: 115,
     height: 139,
-    plus: 'top-[78px] left-[39px]',
+    art: 'left-[20.13cqw] w-[72.33cqw]',
+    plus: 'top-[38.99cqw] left-[24.21cqw]',
   },
-  { src: shelfFillerTv, width: 112, height: 113, plus: 'top-[39px] left-48' },
+  {
+    src: shelfFillerTv,
+    width: 112,
+    height: 113,
+    art: 'left-[16.35cqw] w-[70.44cqw]',
+    plus: 'top-[22.64cqw] left-[27.99cqw]',
+  },
 ] as const;
+
+/** + 틀 한 변 — 시안 Icon/plus 24 */
+const PLUS_SIZE = 24;
 
 export function ShelfFiller({
   position,
@@ -67,7 +79,7 @@ export function ShelfFiller({
         alt=""
         width={filler.width}
         height={filler.height}
-        className="block max-w-none"
+        className="block h-auto w-full"
       />
       {addLink === 'none' ? null : (
         <Image
@@ -75,12 +87,13 @@ export function ShelfFiller({
           alt=""
           width={PLUS_SIZE}
           height={PLUS_SIZE}
-          className={cn('absolute', filler.plus)}
+          // ⚠️ C-56 예외: + 틀 24px 의 칸 폭 비율
+          className={cn('absolute size-[15.09cqw]', filler.plus)}
         />
       )}
     </>
   );
-  const artClass = 'absolute bottom-0 left-1/2 -translate-x-1/2';
+  const artClass = cn('absolute bottom-0', filler.art);
 
   return (
     <div className={cn('relative', className)}>

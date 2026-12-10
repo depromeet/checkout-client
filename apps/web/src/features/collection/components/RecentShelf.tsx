@@ -22,8 +22,9 @@ interface RecentShelfProps {
 /** 선반 하나에 올리는 칸 수 */
 const SLOTS_PER_SHELF = 2;
 
-// ⚠️ C-56 예외: 진열대 / G안 한 줄 · 흘려쓰기 진열 칸 높이(176px)
-const SLOT_HEIGHT_CLASS = 'h-[176px] min-w-0 flex-1';
+// ⚠️ C-56 예외: 진열대 / G안 한 줄 · 흘려쓰기 진열 칸 159×176px — 높이를 고정하지 않고 비율을 지켜,
+// 화면이 넓어 칸이 넓어져도 납작해지지 않는다(#223)
+const SLOT_HEIGHT_CLASS = 'aspect-[159/176] min-w-0 flex-1';
 
 const ITEM_SLOT_CLASS = `flex ${SLOT_HEIGHT_CLASS} flex-col gap-6 overflow-hidden rounded-12 bg-white px-10 pt-10 shadow-normal-small`;
 
@@ -56,7 +57,11 @@ export function RecentShelf({ recent }: RecentShelfProps) {
             <div key={shelfIndex} className="flex flex-col">
               <ul className="flex items-end gap-12">
                 {shelf.map((slot) => (
-                  <li key={slotKey(slot)} className="flex min-w-0 flex-1">
+                  // 칸 폭을 썸네일 스택 크기의 기준(`cqw`)으로 쓴다
+                  <li
+                    key={slotKey(slot)}
+                    className="@container flex min-w-0 flex-1"
+                  >
                     {slot.kind === 'item' ? (
                       <RecentShelfItem
                         item={slot.item}

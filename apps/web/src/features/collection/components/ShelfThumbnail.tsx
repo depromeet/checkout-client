@@ -8,6 +8,7 @@
  * 주소가 없거나 쓸 수 없거나 불러오지 못하면 폴더 대체 그래픽이다(A / Image failed, IMPORT-05).
  * 썸네일은 원본 사이트 주소라 `ImageBox` 와 같이 `unoptimized` · `no-referrer` 로 브라우저가 바로 받는다.
  * 스택은 카드 바닥 아래로 이어져 카드(`overflow-hidden`)가 자른다.
+ * 스택은 진열 칸 폭(`@container`)에 비례해 커진다 — 칸이 시안(159px)보다 넓어도 카드 안 비율이 같다(#223).
  */
 import Image from 'next/image';
 import { useState } from 'react';
@@ -24,7 +25,8 @@ interface ShelfThumbnailProps {
 /** 썸네일 폭 — `next/image` 의 `sizes` */
 const THUMBNAIL_SIZES = '92px';
 
-const BACK_CARD_CLASS = 'absolute h-[96px] w-[72px] rounded-8';
+const BACK_CARD_CLASS =
+  'absolute h-[73.85%] w-[54.96%] rounded-8 border-3 border-white shadow-normal-xsmall';
 
 export function ShelfThumbnail({ thumbnailUrl }: ShelfThumbnailProps) {
   // 불러온 이미지의 넣는 방법과 실패한 주소를 주소와 함께 기억한다 — 주소가 바뀌면 다시 정한다
@@ -46,27 +48,29 @@ export function ShelfThumbnail({ thumbnailUrl }: ShelfThumbnailProps) {
     loaded !== null && loaded.src === thumbnailUrl ? loaded.fit : 'crop';
 
   return (
-    // ⚠️ C-56 예외: Collection Case별 Card 스택 · 뒤 카드(72×96px) · 썸네일(92×116px) 자리
-    // 뒤 카드 기울기는 시안 Rotation 뒤 카드 1 10° · 뒤 카드 2 -10° — Figma 는 반시계가 + 라 CSS 에서 부호가 반대다
-    // 스택 폭 150px 은 기울어진 뒤 카드 두 장이 차지하는 폭이다. 칸 폭이 시안(168px)보다 좁아
-    // 칸 가운데에 두어 좌우 여백을 맞춘다 — 칸 안쪽 여백보다 넓으면 양쪽 여백으로 고르게 넘친다
+    // ⚠️ C-56 예외: 진열대 / G안 한 줄 · 흘려쓰기 저장물 1 / A(칸 159px)의 스택 131×130px · 뒤 카드 72×96px ·
+    // 썸네일 92×116px(바깥 테두리 2px 를 더해 96×120px) 자리를 칸 폭 · 스택 크기에 대한 비율로 쓴다.
+    // 썸네일 테두리는 gray-50 2px(디자인 답변 12/10 — G안 기준)
+    // 위치 · 기울기는 시안 값이다 — 뒤 카드 1 (6.8, 19) 10° · 뒤 카드 2 (52.1, 23.5) -10° · 썸네일 (19, 12)px — 바깥 테두리를 더하면 (17, 10)px.
+    // 뒤 카드는 기울이지 않은 상자의 왼쪽 위, Figma 는 반시계가 + 라 CSS 에서 부호가 반대다.
+    // 스택은 카드 바닥보다 14px 아래까지 내려가 카드가 자른다
     <div
       aria-hidden="true"
-      className="relative mt-auto h-[116px] w-[150px] shrink-0 self-center"
+      className="relative mt-auto -mb-[8.81cqw] aspect-[131/130] w-[82.39cqw] shrink-0 self-center"
     >
       <span
         className={cn(
           BACK_CARD_CLASS,
-          'top-[32px] left-8 -rotate-10 bg-gray-150',
+          'top-[14.62%] left-[5.19%] -rotate-10 bg-gray-150',
         )}
       />
       <span
         className={cn(
           BACK_CARD_CLASS,
-          'top-[24px] left-[70px] rotate-10 bg-gray-200',
+          'top-[18.08%] left-[39.77%] rotate-10 bg-gray-200',
         )}
       />
-      <div className="absolute top-12 left-20 h-[116px] w-[92px] overflow-hidden rounded-8 border-2 border-gray-150 bg-gray-100">
+      <div className="absolute top-[7.69%] left-[12.98%] h-[92.31%] w-[73.28%] overflow-hidden rounded-8 border-2 border-gray-50 bg-gray-100 shadow-normal-small">
         {fit === 'blur' ? (
           <div className="absolute -inset-12">
             <Image
