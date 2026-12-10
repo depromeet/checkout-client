@@ -1,9 +1,9 @@
 // 잡으려는 실패: 저장물 개수와 진열 칸이 틀리거나, 현황 카드 · 이동 버튼이 다른 목록으로 가거나, 대체 그래픽 칸이 상세로 연결되는 것,
 // 썸네일을 불러오지 못한 칸이 빈 상자로 남는 것, 미확인 카드에 썸네일이 안 들어가거나 실패한 썸네일이 남는 것,
-// 진열대 + 칸이 가져오기 탭으로 가지 않거나, 같은 이름 링크가 화면 낭독기에 여러 번 읽히거나, 한국 자정 이후에도 저장 시점이 그대로인 것
+// 진열대 + 칸이 가져오기 탭으로 가지 않거나, 같은 이름 링크가 화면 낭독기에 여러 번 읽히거나, 미확인 카드에 시안에 없는 저장 시점이 보이는 것
 import { QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 
 import { collectionQueries } from '@/features/collection/collection-queries';
@@ -162,28 +162,19 @@ describe('CollectionDashboardContent', () => {
     ).not.toBeNull();
   });
 
-  it('미확인 카드 저장 시점은 화면을 열어 둬도 한국 자정에 바뀐다', () => {
-    vi.useFakeTimers();
-    try {
-      vi.setSystemTime(new Date('2026-12-07T23:59:59+09:00'));
-      renderContent(
-        summary({
-          unconfirmed: {
-            count: 3,
-            // 서버는 UTC 로 준다 — 한국 시간 12/7 15:00
-            lastSavedAt: '2026-12-07T06:00:00Z',
-            thumbnailUrl: null,
-          },
-          total: { count: 3 },
-        }),
-      );
+  it('미확인 카드에는 최근 저장 시점을 보이지 않는다(시안 3657:9825)', () => {
+    renderContent(
+      summary({
+        unconfirmed: {
+          count: 3,
+          lastSavedAt: '2026-12-07T06:00:00Z',
+          thumbnailUrl: null,
+        },
+        total: { count: 3 },
+      }),
+    );
 
-      expect(screen.getByText('오늘 저장')).toBeInTheDocument();
-      act(() => vi.advanceTimersByTime(1000));
-      expect(screen.getByText('1일 전 저장')).toBeInTheDocument();
-    } finally {
-      vi.useRealTimers();
-    }
+    expect(screen.queryByText(/저장$/)).not.toBeInTheDocument();
   });
 
   it('미확인 카드 폴더에 썸네일이 있는 최근 미확인 저장물 1개를 넣고, 불러오지 못하면 빈 폴더로 돌아간다', () => {

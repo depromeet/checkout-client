@@ -9,12 +9,10 @@ import { collectionQueries } from '@/features/collection/collection-queries';
 import { CollectionDashboardEmpty } from '@/features/collection/components/CollectionDashboardEmpty';
 import { RecentShelf } from '@/features/collection/components/RecentShelf';
 import { SummaryCards } from '@/features/collection/components/SummaryCards';
-import { useKoreaCalendarDay } from '@/features/collection/useKoreaCalendarDay';
 import { ROUTES } from '@/lib/routes';
 
 export function CollectionDashboardContent() {
   const { data: summary } = useSuspenseQuery(collectionQueries.summary());
-  const now = useKoreaCalendarDay();
   const isEmpty = summary.total.count === 0;
   const moveLink = isEmpty
     ? { href: ROUTES.import, label: '정보 가져오기' }
@@ -22,7 +20,7 @@ export function CollectionDashboardContent() {
 
   return (
     <>
-      <SummaryCards summary={summary} now={now} />
+      <SummaryCards summary={summary} />
       <RecentShelf recent={summary.recent} />
       {isEmpty ? <CollectionDashboardEmpty /> : null}
       <Link
