@@ -144,7 +144,7 @@ export function ChatScreen() {
   };
 
   // 다른 탭에 갔다 돌아오면 떠 있던 토스트는 닫혀 있다(#170). 실패로 끝난 것만 지운다 — 보내는 중인 요청을 지우면
-  // 끝난 뒤 처리(입력창 되돌리기 등)가 끊기고, 보내지 못한 질문은 대화에 남아야 해서 그 실패는 둔다
+  // 돌아왔을 때 그 결과(보내지 못한 질문 · 실패 토스트)가 사라지고, 보내지 못한 질문은 대화에 남아야 해서 그 실패는 둔다
   useCloseOnHide(() => {
     setIsFirstLinkSaved(false);
     if (retryAnswer.isError) retryAnswer.reset();
@@ -181,19 +181,20 @@ export function ChatScreen() {
     clearActionErrors();
     setResend(null);
     setRestoredUnsent(null);
-    sendQuestion.mutate(question, {
-      onError: (error) => {
-        refetchMeOnConsentBlock(error);
-        if (error instanceof QuestionNotSentError || isUnknownOutcome(error))
-          return;
-        restoreQuestion();
-        // 서버가 막아 새 질문이 대화에 들어가지 않았다 — 앞 보내지 못한 질문이 다시 대화의 마지막이라 [다시 시도하기]를 되돌린다 (CHAT-06).
-        // 보내는 동안 입력창이 막혀 다른 보내기가 끼어들지 않으므로, 지난 목록 끝이 방금 옮긴 그 질문이다
-        if (previousUnsent !== null) {
-          setPastUnsentQuestions((past) => past.slice(0, -1));
-          setRestoredUnsent(previousUnsent);
-        }
-      },
+    // 끝난 뒤 처리는 프로미스로 한다 — 보내는 동안 다른 탭에 가 화면이 숨겨져도 돌아왔을 때 입력창에 글이 있다(useSingleFlightMutation)
+    const sending = sendQuestion.mutateAsyncOnce(question);
+    if (sending === undefined) return;
+    sending.catch((error: Error) => {
+      refetchMeOnConsentBlock(error);
+      if (error instanceof QuestionNotSentError || isUnknownOutcome(error))
+        return;
+      restoreQuestion();
+      // 서버가 막아 새 질문이 대화에 들어가지 않았다 — 앞 보내지 못한 질문이 다시 대화의 마지막이라 [다시 시도하기]를 되돌린다 (CHAT-06).
+      // 보내는 동안 입력창이 막혀 다른 보내기가 끼어들지 않으므로, 지난 목록 끝이 방금 옮긴 그 질문이다
+      if (previousUnsent !== null) {
+        setPastUnsentQuestions((past) => past.slice(0, -1));
+        setRestoredUnsent(previousUnsent);
+      }
     });
   };
 
@@ -203,9 +204,11 @@ export function ChatScreen() {
     clearActionErrors();
     setRestoredUnsent(null);
     setResend({ question, failed: false });
-    sendQuestion.mutate(question, {
-      onSuccess: () => setResend(null),
-      onError: (error) => {
+    const sending = sendQuestion.mutateAsyncOnce(question);
+    if (sending === undefined) return;
+    sending.then(
+      () => setResend(null),
+      (error: Error) => {
         refetchMeOnConsentBlock(error);
         setResend(
           error instanceof QuestionNotSentError || isUnknownOutcome(error)
@@ -213,7 +216,7 @@ export function ChatScreen() {
             : { question, failed: true },
         );
       },
-    });
+    );
   };
 
   const handleRetry = (messageId: number) => {
