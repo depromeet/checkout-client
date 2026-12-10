@@ -96,9 +96,7 @@ function renderCategory(
 
 async function openSheet() {
   await userEvent.click(screen.getByRole('button', { name: /카테고리/ }));
-  return screen.getByRole('dialog', {
-    name: '어떤 관심사에 어울리는 정보인가요?',
-  });
+  return screen.getByRole('dialog', { name: '카테고리 변경' });
 }
 
 // jsdom 은 dialog 의 showModal · close 가 없다 — open 속성만 바꾸는 흉내로 채운다(공용 Dialog 테스트와 같음)
@@ -132,6 +130,16 @@ describe('CollectionItemCategory', () => {
       'PLACE',
       expect.anything(),
     );
+  });
+
+  it('머리줄 X 를 누르면 고르지 않고 닫는다', async () => {
+    renderCategory();
+    const sheet = await openSheet();
+
+    await userEvent.click(screen.getByRole('button', { name: '닫기' }));
+
+    expect(sheet).not.toHaveAttribute('open');
+    expect(chooseCategory.mutate).not.toHaveBeenCalled();
   });
 
   it('지금 카테고리 그대로 [확인]하면 보내지 않고 닫는다', async () => {

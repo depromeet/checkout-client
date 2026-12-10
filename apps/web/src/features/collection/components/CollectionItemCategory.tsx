@@ -3,7 +3,9 @@
 /**
  * 상세 카테고리 줄과 고르기 시트 (PROCESS-02 · INSIGHT-05, spec S-7 · S-8). 시안 `INSIGHT-05 · 카테고리 변경 시트`(3658:116069).
  * 줄의 › 를 누르면 시트가 열리고, 고른 뒤 [확인]을 누르면 보낸다. 미분류로 되돌릴 수는 없어 처음엔 아무것도 골라져 있지 않다.
- * 시트 제목은 시안이 자리 문구("바텀시트 타이틀")라 헤더 없이 설명 "어떤 관심사에 어울리는 정보인가요?" 만 둔다(사용자 결정).
+ * 시트는 시안대로 머리줄(제목 + X)을 켜 X 로 닫는다 — 머리줄이 없으면 닫을 길이 없었다(#198).
+ * 제목 "카테고리 변경"은 시안 자리가 견본 글자("바텀시트 타이틀")라 디자인에 물어 정했다(12/10).
+ * 닫기 이름 "닫기"는 시안에 글자가 없어 공용 시트 쓰임새와 맞췄다.
  * 동의를 철회한 동안은 › 를 숨기지 않고 누르면 안내 창(COMMON-03). 모르고 보냈다가 403 이 와도 같다.
  * ⚠️ 임시 문구: 실패 "카테고리를 바꾸지 못했어요." 는 시안 · PRD 에 없어 사용자가 정한 임시 문구다
  */
@@ -26,6 +28,7 @@ import { isConsentRequiredError } from '@/features/member/utils';
 import type { CategoryCode } from '@/lib/api/collection-item.schema';
 import type { ItemDetail } from '@/lib/api/get-item.schema';
 
+const SHEET_TITLE = '카테고리 변경';
 const SHEET_DESCRIPTION = '어떤 관심사에 어울리는 정보인가요?';
 const CATEGORY_CHOOSE_FAILED = '카테고리를 바꾸지 못했어요.';
 
@@ -119,7 +122,8 @@ export function CollectionItemCategory({
       <BottomSheet
         open={isSheetOpen}
         onOpenChange={setIsSheetOpen}
-        aria-label={SHEET_DESCRIPTION}
+        title={SHEET_TITLE}
+        closeLabel="닫기"
         handle
         footer={
           <Cta safeArea>
