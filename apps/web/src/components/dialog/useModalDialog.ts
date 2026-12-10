@@ -4,7 +4,7 @@ import { type SyntheticEvent, useEffect, useEffectEvent, useRef } from 'react';
 
 /** 여닫을 때의 움직임 — `BottomSheet` 가 준다. 없으면 바로 열고 닫는다(`Dialog`) */
 export interface ModalDialogMotion {
-  /** showModal 바로 뒤 */
+  /** showModal 바로 뒤 — 여는 모션, 첫 포커스를 옮길 곳이 따로 있으면 여기서 */
   enter: (dialog: HTMLDialogElement) => void;
   /** close 하기 전 — 돌려준 모션이 끝나면 닫는다. null 이면 바로 닫는다 */
   exit: (dialog: HTMLDialogElement) => Animation | null;

@@ -148,10 +148,13 @@ export function BottomSheet({
       onClose={handleClose}
       onMouseDown={handleBackdropMouseDown}
       onClick={handleBackdropClick}
+      // 첫 포커스를 받는 자리(SHEET_DIALOG_MOTION.enter) — Tab 순서에는 넣지 않는다
+      tabIndex={-1}
       className={cn(
         // 휴대폰(sm 아래)은 폭 전체, 그보다 넓은 화면에서만 시안 화면 폭으로 묶는다
         // ⚠️ C-56 예외: 최대 폭 375(시안 화면 폭) 은 크기 토큰에 없어 시안 값 그대로 쓴다
-        'mx-auto mt-auto mb-0 w-full max-w-none rounded-t-12 bg-white shadow-spread-medium backdrop:bg-gray-900/52 sm:max-w-[375px]',
+        // 시트 자체의 포커스 테두리는 그리지 않는다 — 누르는 것이 아니라 첫 포커스 자리이고, 안의 버튼 · 입력칸은 각자 focus-visible 테두리를 그린다(C-43)
+        'mx-auto mt-auto mb-0 w-full max-w-none rounded-t-12 bg-white shadow-spread-medium outline-none backdrop:bg-gray-900/52 sm:max-w-[375px]',
         className,
       )}
     >
@@ -221,6 +224,9 @@ function animateBackdrop(
 
 const SHEET_DIALOG_MOTION: ModalDialogMotion = {
   enter: (sheet) => {
+    // 첫 포커스는 시트 자체로 — showModal 은 첫 버튼(헤더 [닫기])에 포커스를 주고, 사파리는 탭으로 열어도 거기에 포커스 테두리를 그린다.
+    // 화면 낭독기는 시트 이름부터 읽고, 키보드는 Tab 한 번에 [닫기]로 간다
+    sheet.focus({ preventScroll: true });
     if (!canAnimateSheet(sheet)) return;
     sheet.animate(
       [{ transform: 'translateY(100%)' }, { transform: 'translateY(0)' }],
