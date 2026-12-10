@@ -1,20 +1,20 @@
 'use client';
 
 /**
- * 회원 탈퇴 사유 · 확인 시트 그리기 — 시안 `COMMON-04 / 회원 탈퇴 · 사유` · `사유 선택함` · `회원 탈퇴 확인`.
- * 사유를 하나라도 고르면 [탈퇴하기]가 켜지고, 누르면 확인 바텀시트가 열린다(PRD COMMON-04). [취소]는 시트만 닫는다.
- * 시트의 [탈퇴하기]는 고른 사유를 넘긴다 — 요청과 결과는 `WithdrawForm` 이 맡는다.
- * 아래 버튼 칸 · 시트 버튼은 디자인 시스템 `CTA`(Single · Vertical), 시트는 `Bottom Sheet` 핸들 + 푸터.
+ * 회원 탈퇴 사유 · 확인 창 그리기 — 시안 `COMMON-04 / 회원 탈퇴 · 사유` · `사유 선택함` · `회원 탈퇴 확인`.
+ * 사유를 하나라도 고르면 [탈퇴하기]가 켜지고, 누르면 확인 창이 열린다. [취소]는 창만 닫는다.
+ * 창의 [탈퇴하기]는 고른 사유를 넘긴다 — 요청과 결과는 `WithdrawForm` 이 맡는다.
+ * 아래 버튼 칸은 디자인 시스템 `CTA`(Single), 확인 창은 공용 `Dialog`(Tone=Negative · Type=Double — 취소 Text · 탈퇴하기 Negative, 2896:21183).
  * 머리 글 위아래 `spacing/24` · 좌우 `spacing/20` · `Heading 2/Bold` `gray/900`, 사유 줄 위아래 `spacing/12`(2896:19725).
- * ⚠️ 확인 단계는 PRD "확인 시트"대로 바텀시트다 — 지금 시안(2896:21183)은 가운데 `Dialog` 라 어느 쪽으로 할지 정해야 한다.
+ * 확인 창은 시안대로 가운데 `Dialog` 다(12/10 결정) — PRD COMMON-04 의 "확인 시트"와 달라 기획에 PRD 수정을 요청한다.
  * 웹에서는 Safe Area 를 비우지 않는다(옛 ActionArea 판단 그대로).
  */
 import { useState } from 'react';
 
-import { BottomSheet } from '@/components/bottom-sheet/BottomSheet';
 import { Button } from '@/components/button/Button';
 import { Checkbox } from '@/components/checkbox/Checkbox';
 import { Cta } from '@/components/cta/Cta';
+import { Dialog } from '@/components/dialog/Dialog';
 import {
   WITHDRAWAL_REASONS,
   type WithdrawalReason,
@@ -33,9 +33,9 @@ const REASON_LABEL: Record<WithdrawalReason, string> = {
 interface WithdrawReasonFormProps {
   isConfirmOpen: boolean;
   onConfirmOpenChange: (open: boolean) => void;
-  /** 탈퇴를 요청하는 중이면 시트 버튼을 잠근다 */
+  /** 탈퇴를 요청하는 중이면 창 버튼을 잠근다 */
   isWithdrawing: boolean;
-  /** 시트의 [탈퇴하기] — 고른 사유 */
+  /** 창의 [탈퇴하기] — 고른 사유 */
   onWithdraw: (reasons: readonly WithdrawalReason[]) => void;
 }
 
@@ -83,39 +83,37 @@ export function WithdrawReasonForm({
           탈퇴하기
         </Button>
       </Cta>
-      <BottomSheet
+      <Dialog
         open={isConfirmOpen}
         onOpenChange={onConfirmOpenChange}
-        aria-label="탈퇴할까요?"
-        handle
-        footer={
-          <Cta variant="vertical" safeArea={false}>
+        tone="negative"
+        variant="double"
+        title="탈퇴할까요?"
+        actions={
+          <>
             <Button
-              variant="primary"
-              size="large"
-              disabled={isWithdrawing}
-              onClick={() => onWithdraw(reasons)}
-            >
-              탈퇴하기
-            </Button>
-            <Button
-              variant="outlined"
-              size="large"
+              variant="text"
+              size="medium"
               disabled={isWithdrawing}
               onClick={() => onConfirmOpenChange(false)}
             >
               취소
             </Button>
-          </Cta>
+            <Button
+              variant="negative"
+              size="medium"
+              disabled={isWithdrawing}
+              onClick={() => onWithdraw(reasons)}
+            >
+              탈퇴하기
+            </Button>
+          </>
         }
       >
-        <div className="flex flex-col items-center gap-12 pt-24 pb-12 text-center">
-          <p className="typo-heading-1-bold text-gray-900">탈퇴할까요?</p>
-          <p className="typo-body-1-reading-regular whitespace-pre-line text-gray-900">
-            {'모아둔 정보와 메모, 챗봇과 나눈 대화를\n다시 볼 수 없어요.'}
-          </p>
-        </div>
-      </BottomSheet>
+        <span className="whitespace-pre-line">
+          {'모아둔 정보와 메모, 챗봇과 나눈 대화를\n다시 볼 수 없어요.'}
+        </span>
+      </Dialog>
     </div>
   );
 }
