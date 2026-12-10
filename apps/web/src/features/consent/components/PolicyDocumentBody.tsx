@@ -44,6 +44,7 @@ function renderBlock(block: PolicyBlock, index: number) {
         <PolicyTable
           key={index}
           columns={block.columns}
+          fixedColumnWidths={block.fixedColumnWidths}
           rows={block.rows}
           className="mt-8"
         />
