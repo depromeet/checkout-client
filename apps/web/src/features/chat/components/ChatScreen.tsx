@@ -121,6 +121,14 @@ export function ChatScreen() {
   const [pastUnsentQuestions, setPastUnsentQuestions] = useState<
     readonly PastUnsentQuestion[]
   >([]);
+  // 다른 화면에 갔다 오기 전에 이미 알린 앞 메시지 받기 실패 — 그 실패의 몇 번째 오류인지(errorUpdateCount)로 기억한다.
+  // 쿼리 오류 자체는 남겨야 목록이 다시 받을지 가른다(older.failed). 다시 받다 또 실패하면 횟수가 바뀌어 다시 알린다
+  const [closedOlderErrorCount, setClosedOlderErrorCount] = useState<
+    number | null
+  >(null);
+  const isOlderError =
+    chat.isFetchNextPageError &&
+    chat.errorUpdateCount !== closedOlderErrorCount;
   const isBusy =
     sendQuestion.isPending || retryAnswer.isPending || startNewChat.isPending;
   // 동의가 없어 막힌 실패(403)가 철회 때문이면(내 정보를 다시 받아 확인) 토스트 대신 철회 안내가 알린다. 필수 약관 동의가 남은 경우면 토스트를 그대로 띄운다
@@ -134,7 +142,7 @@ export function ChatScreen() {
     ((sendQuestion.isError && unsentQuestion === null) ||
       retryAnswer.isError ||
       startNewChat.isError ||
-      chat.isFetchNextPageError);
+      isOlderError);
 
   // 새 동작을 시작하면 앞 동작의 실패 토스트는 내린다
   const clearActionErrors = () => {
@@ -147,6 +155,8 @@ export function ChatScreen() {
   // 돌아왔을 때 그 결과(보내지 못한 질문 · 실패 토스트)가 사라지고, 보내지 못한 질문은 대화에 남아야 해서 그 실패는 둔다
   useCloseOnHide(() => {
     setIsFirstLinkSaved(false);
+    if (chat.isFetchNextPageError)
+      setClosedOlderErrorCount(chat.errorUpdateCount);
     if (retryAnswer.isError) retryAnswer.reset();
     if (startNewChat.isError) startNewChat.reset();
     if (
