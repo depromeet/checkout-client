@@ -520,6 +520,29 @@ export function collectionItemNavigation(
   return match === undefined ? COLLECTION_ITEM_NAVIGATION.all : match[1];
 }
 
+/**
+ * 이 탭에 같은 사이트의 앞 기록이 있는지 — 있으면 상세를 떠날 때 뒤로 가고, 없으면(주소로 바로 들어옴) 진입 화면으로 바꿔 끼운다.
+ * `navigation.canGoBack` 은 같은 사이트 기록만 센다. 없는 브라우저(iOS 26.1 이하 등)는 `history.length` 로 본다 — 다른 사이트 기록까지 센다
+ */
+function canGoBackInApp() {
+  // DOM 타입은 navigation 을 늘 있다고 보지만 iOS 26.1 이하 WebView 에는 없다
+  if (typeof window.navigation !== 'undefined')
+    return window.navigation.canGoBack;
+  return window.history.length > 1;
+}
+
+/**
+ * 상세를 떠난다 — 앞 기록이 있으면 뒤로 가서 목록이 기록에 두 번 남지 않게 하고, 없으면 진입 화면으로 바꿔 끼운다.
+ * 상단 [뒤로 가기] · 삭제 뒤 · 없는 저장물이 함께 쓴다
+ */
+export function leaveItemDetail(
+  router: { back: () => void; replace: (href: string) => void },
+  backHref: string,
+) {
+  if (canGoBackInApp()) router.back();
+  else router.replace(backHref);
+}
+
 export type CollectionItemNavigation = ReturnType<
   typeof collectionItemNavigation
 >;
