@@ -404,13 +404,13 @@ describe('cardStatusRow', () => {
     });
   });
 
-  it('[다시 정리]를 보내는 동안은 실패 안내 대신 로딩 · 분류 중 문구를 보인다', () => {
+  it('[다시 정리]를 보내는 동안은 실패 안내도 분류 중 문구도 없이 아래 줄이 없다', () => {
     expect(
       cardStatusRow(
         { ...card, chip: 'FAILED', failReason: 'TEMPORARY', retryable: true },
         true,
       ),
-    ).toEqual({ kind: 'reclassifying', message: '카테고리 분류 중' });
+    ).toBeNull();
   });
 
   it('정리 전 · 정리 중 · 칩 없는 카드는 아래 줄이 없다', () => {
