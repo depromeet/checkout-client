@@ -89,11 +89,7 @@ export function SaveInputGroup({
 
   return (
     <div className="flex flex-col gap-8">
-      {save !== null && exhausted && (
-        <p className="typo-label-1-normal-medium text-gray-500">
-          {`하루에 ${save.limit}개까지 담아둘 수 있어요. 내일 다시 담아주세요.`}
-        </p>
-      )}
+      {/* 한도를 다 쓰면 두 칸과 버튼만 끈다 — 안내 줄은 시안(2782:17243)에 없어 두지 않는다(#226, PRD 4-1 '논의' 문구는 기획에 수정 요청) */}
       <TextField
         aria-label="링크"
         placeholder="담아둘 링크를 붙여넣어 주세요."

@@ -7,7 +7,7 @@ import { CollectionItemDetailStatus } from '@/features/collection/components/Col
 import { CollectionItemMemo } from '@/features/collection/components/CollectionItemMemo';
 import { CollectionItemReclassify } from '@/features/collection/components/CollectionItemReclassify';
 import { CollectionOriginalLink } from '@/features/collection/components/CollectionOriginalLink';
-import type { DetailToast } from '@/features/collection/utils';
+import { type DetailToast, detailTitle } from '@/features/collection/utils';
 import type { ItemDetail } from '@/lib/api/get-item.schema';
 import { formatKoreaDate } from '@/lib/korea-date';
 
@@ -42,7 +42,7 @@ export function CollectionItemDetailContent({
   onNotify,
 }: CollectionItemDetailContentProps) {
   const titleId = useId();
-  const title = item.title || item.platformName;
+  const title = detailTitle(item);
   const confirmed = item.confirmed || openingOriginal;
 
   return (
@@ -62,13 +62,9 @@ export function CollectionItemDetailContent({
         </div>
         <h1
           id={titleId}
-          className={
-            title
-              ? 'mt-8 typo-heading-1-bold wrap-anywhere text-gray-900'
-              : 'sr-only'
-          }
+          className="mt-8 typo-heading-1-bold wrap-anywhere text-gray-900"
         >
-          {title || '저장물 상세'}
+          {title}
         </h1>
         <time
           dateTime={item.savedAt}

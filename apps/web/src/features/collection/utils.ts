@@ -414,7 +414,18 @@ export function reclassifyNotice(item: ItemDetail): ReclassifyNotice | null {
     };
   }
   if (item.reclassify === 'HIDDEN') return null;
+  // 메모가 없으면 고칠 메모도 없어 칸을 숨긴다 — 링크만 시안(2982:44647 외 4장)에 재분류 칸이 없다(#226).
+  // ⚠️ 시안 우선: 스펙 S-3 은 "메모가 없을 때도 같다"(be/api-collection.md:256) — 스펙 수정 요청
+  if (item.reclassify === 'MEMO_NOT_CHANGED' && item.memo === null) return null;
   return { lines: [RECLASSIFY_LINE[item.reclassify]], button };
+}
+
+/**
+ * 상세 큰 제목 — 제목이 없으면 원문 주소(시안 "콘텐츠 제목 또는 URL", #226).
+ * 플랫폼 이름은 바로 위 줄에 이미 있어 제목 자리에 쓰지 않는다
+ */
+export function detailTitle(item: Pick<ItemDetail, 'title' | 'originalUrl'>) {
+  return item.title || item.originalUrl;
 }
 
 type ReclassifyShownState = Exclude<
