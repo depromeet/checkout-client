@@ -40,7 +40,10 @@ const EMBED_LOAD_TIMEOUT_MS = 5_000;
  * 저장물 상세 이미지 자리의 인스타그램 · X 게시물 임베드 (PRD IMPORT-05 12/5 확정, 결정 기록 0018).
  * 시안: 불러오는 중 2982:44035 · 성공 접힘 2982:44647 · 펼침 3177:30689.
  * - 불러오는 중: 이미지 자리(192) 가운데 로딩 표시(24). 나머지 상세는 그대로 쓴다.
- * - 성공: 192 로 잘라 보이고 아래 가운데 [펼치기]. 펼치면 게시물 높이 그대로(캡션까지) [접기]. 192 보다 짧으면 버튼이 없다.
+ * - 성공: 192 로 잘라 보이고 아래 가운데 [펼치기](잘린 부분 위에 겹침). 펼치면 게시물 높이 그대로(캡션까지) [접기]. 192 보다 짧으면 버튼이 없다.
+ *   펼친 [접기]는 게시물 아래 바깥에 둔다 — 시안처럼 겹치면 게시물 맨 아래 줄(X 버튼 줄 · 인스타 캡션)을 가린다(#202).
+ *   시안은 회색 자리라 가릴 내용이 없었다. 위치는 디자인 답변으로 정함(Figma 댓글 12/10) — 시안 3177:30689(12/10 15:50)도 이미지 아래 버튼 줄(위아래 `spacing/8`)로 바뀜.
+ *   버튼 아래 8 은 상세 본문 위 여백(24 = 8 + 본문 16)에 이미 들어 있어 위에만 둔다
  * - 불러오지 못함(스크립트가 실리지 않음 · X 게시물이 지워졌거나 비공개): `onFail` — 부르는 쪽이 기본 이미지 자리로 바꾼다.
  *   두 플랫폼 모두 5초 안에 게시물이 그려지지 않으면 불러오지 못한 것으로 본다(`EMBED_LOAD_TIMEOUT_MS`).
  *   지워졌거나 비공개인 게시물은 iframe 안에 인스타그램 안내가 그려져 성공으로 보인다 — 알 수 있는 방법이 없다.
@@ -168,7 +171,12 @@ export function CollectionItemEmbed({
           aria-expanded={expanded}
           aria-controls={regionId}
           onClick={() => setExpanded((value) => !value)}
-          className="absolute bottom-12 left-1/2 flex h-dimension-40 -translate-x-1/2 items-center gap-4 rounded-12 border border-gray-100 bg-white pr-12 pl-16 typo-label-1-normal-medium text-gray-900 shadow-normal-small"
+          className={cn(
+            'flex h-dimension-40 w-fit items-center gap-4 rounded-12 border border-gray-100 bg-white pr-12 pl-16 typo-label-1-normal-medium text-gray-900 shadow-normal-small',
+            expanded
+              ? 'mx-auto mt-8'
+              : 'absolute bottom-12 left-1/2 -translate-x-1/2',
+          )}
         >
           {expanded ? '접기' : '펼치기'}
           <CaretDownIcon
