@@ -62,3 +62,8 @@ export const Error: Story = {
 export const Disabled: Story = {
   args: { ...BASE_ARGS, disabled: true },
 };
+
+/** 쓸 수 있는 빈 칸을 Disabled 바탕으로 — 시안 상세 빈 메모 칸(2942:21871). 포커스되면 흰 바탕 */
+export const MutedResting: Story = {
+  args: { ...BASE_ARGS, resting: 'muted' },
+};
