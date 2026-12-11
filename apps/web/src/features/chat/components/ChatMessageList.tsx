@@ -32,6 +32,7 @@ import {
 import type { ChatMessage } from '@/lib/api/chat-message.schema';
 
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
+const KEYBOARD_OPEN_ATTRIBUTE = 'data-keyboard-open';
 
 interface OlderMessages {
   hasMore: boolean;
@@ -165,14 +166,25 @@ export function ChatMessageList({
     )
       return;
 
-    const observer = new ResizeObserver(() => {
-      if (!document.documentElement.hasAttribute('data-keyboard-open')) return;
+    const root = document.documentElement;
+    const keepTailAboveComposer = () => {
+      if (!root.hasAttribute(KEYBOARD_OPEN_ATTRIBUTE)) return;
       if (isEmpty ? emptyHasIllustration : wasAtBottomRef.current)
         scroll.scrollTop = scroll.scrollHeight;
+    };
+
+    const resizeObserver = new ResizeObserver(keepTailAboveComposer);
+    resizeObserver.observe(scroll);
+    resizeObserver.observe(composer);
+    // 목록 높이가 먼저 줄면 열림 표시만 늦게 붙고 크기 변화는 다시 없을 수 있다.
+    const keyboardObserver = new MutationObserver(keepTailAboveComposer);
+    keyboardObserver.observe(root, {
+      attributeFilter: [KEYBOARD_OPEN_ATTRIBUTE],
     });
-    observer.observe(scroll);
-    observer.observe(composer);
-    return () => observer.disconnect();
+    return () => {
+      resizeObserver.disconnect();
+      keyboardObserver.disconnect();
+    };
   }, [isEmpty, emptyHasIllustration]);
 
   // 앞 메시지가 위에 붙은 뒤, 그리기 전에 보던 자리로 맞춘다

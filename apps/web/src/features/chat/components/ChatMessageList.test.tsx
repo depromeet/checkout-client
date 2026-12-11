@@ -1,6 +1,8 @@
 // 잡으려는 실패: 앞 메시지를 한 번 못 받으면 맨 위가 보이는 채로 실패와 재요청이 끝없이 이어지거나,
 // 반대로 다시 올려도 영영 다시 받지 않아 실패 안내가 남는다. 다른 기기에서 새 대화를 시작해 대화가 비었는데
-// 붙을 메시지가 사라진 지난 보내지 못한 질문 때문에 첫 진입 안내 대신 빈 화면이 된다. 위로 올려 읽는데 새 답변이 없다고 ↓ 버튼이 안 뜬다. ↓ 버튼이 맨 아래로 뚝 끊기듯 옮기거나, 동작 줄이기인데도 부드럽게 움직인다. jsdom 에 관찰자가 없어 브라우저 경계(IntersectionObserver)만 흉내 낸다(C-35)
+// 붙을 메시지가 사라진 지난 보내지 못한 질문 때문에 첫 진입 안내 대신 빈 화면이 된다. 위로 올려 읽는데 새 답변이 없다고 ↓ 버튼이 안 뜬다.
+// ↓ 버튼이 맨 아래로 뚝 끊기듯 옮기거나, 동작 줄이기인데도 부드럽게 움직인다. 목록이 먼저 줄고 키보드 열림 표시가 늦게 붙으면 최신 답변이 가려진다.
+// jsdom 에 없는 IntersectionObserver · ResizeObserver 는 브라우저 경계에서 흉내 낸다(C-35).
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -128,6 +130,22 @@ describe('대화 스크롤', () => {
     references: [],
   });
 
+  let resizeCallbacks: Array<() => void>;
+
+  beforeEach(() => {
+    resizeCallbacks = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          resizeCallbacks.push(callback);
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+  });
+
   // jsdom 은 배치를 계산하지 않는다 — 스크롤 칸의 높이 · 위치만 흉내 내고 스크롤 이벤트를 보낸다
   function scrollTo(scroll: HTMLElement, scrollTop: number) {
     Object.defineProperty(scroll, 'scrollHeight', {
@@ -170,6 +188,11 @@ describe('대화 스크롤', () => {
     return scroll;
   }
 
+  function shrinkScroll(scroll: HTMLElement) {
+    Object.defineProperty(scroll, 'clientHeight', { value: 320 });
+    act(() => resizeCallbacks.forEach((resize) => resize()));
+  }
+
   it('위로 올려 읽으면 새 답변이 없어도 ↓ 버튼이 보이고, 맨 아래에 닿으면 사라진다(시안 3275:125395)', () => {
     const scroll = renderScroll();
     scrollTo(scroll, 400);
@@ -208,27 +231,28 @@ describe('대화 스크롤', () => {
   ])(
     '키보드를 열어 목록 높이가 줄 때 $state의 스크롤을 맞춘다',
     ({ initialScrollTop, messages, emptyHasIllustration, expected }) => {
-      const resizeCallbacks: Array<() => void> = [];
-      vi.stubGlobal(
-        'ResizeObserver',
-        class {
-          constructor(callback: () => void) {
-            resizeCallbacks.push(callback);
-          }
-          observe() {}
-          disconnect() {}
-        },
-      );
       const scroll = renderScroll({ messages, emptyHasIllustration });
       scrollTo(scroll, initialScrollTop);
 
       document.documentElement.setAttribute('data-keyboard-open', '');
-      Object.defineProperty(scroll, 'clientHeight', { value: 320 });
-      act(() => resizeCallbacks.forEach((resize) => resize()));
+      shrinkScroll(scroll);
 
       expect(scroll.scrollTop).toBe(expected);
     },
   );
+
+  it('목록이 먼저 줄어도 키보드 열림 표시가 붙으면 최신 답변을 입력창 위로 올린다', async () => {
+    const scroll = renderScroll();
+    scrollTo(scroll, 1400);
+    shrinkScroll(scroll);
+    expect(scroll.scrollTop).toBe(1400);
+
+    await act(async () => {
+      document.documentElement.setAttribute('data-keyboard-open', '');
+    });
+
+    expect(scroll.scrollTop).toBe(2000);
+  });
 
   it.each([
     { reduced: false, behavior: 'smooth' },
