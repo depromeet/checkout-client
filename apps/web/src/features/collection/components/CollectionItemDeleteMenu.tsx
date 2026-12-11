@@ -5,6 +5,7 @@
  * 메뉴는 시안 "⋯ 더보기 메뉴 열림"(4028:21344) — ⋯ 버튼 기준 오른쪽 아래, 사이 4.
  * 창은 시안 "저장물 삭제 확인"(제목 · 설명 왼쪽, 오른쪽에 [취소] Text · [삭제] Negative)을 공용 `Dialog` Tone=Negative · Type=Double 로 그린다.
  * 지우면 상세에 들어오기 전 화면으로 돌아간다 — 앞 기록이 있으면 뒤로 가서 목록이 기록에 두 번 남지 않게 한다(`goBackOrReplace`). 실패하면 창을 닫는다 — 결과 토스트는 화면을 옮겨도 남도록 `CollectionDeleteToast` 가 띄운다.
+ * 메뉴도 창처럼 휴대폰 뒤로 가기로 메뉴만 닫힌다(`useModalHistory`) — [저장물 삭제]로 확인 창을 열면 메뉴의 기록 칸을 창이 넘겨받는다.
  * 404(이미 없는 저장물)는 상세가 없는 저장물로 정리하고 돌아간다(`CollectionItemDetail`)
  */
 import { useRouter } from 'next/navigation';
@@ -12,7 +13,10 @@ import { useEffect, useRef, useState } from 'react';
 
 import { Button } from '@/components/button/Button';
 import { Dialog } from '@/components/dialog/Dialog';
-import { leaveModalHistory } from '@/components/dialog/useModalDialog';
+import {
+  leaveModalHistory,
+  useModalHistory,
+} from '@/components/dialog/useModalHistory';
 import { IconButton } from '@/components/icon-button/IconButton';
 import { DotsThreeIcon } from '@/components/icons/DotsThreeIcon';
 import { Menu } from '@/components/menu/Menu';
@@ -36,6 +40,8 @@ export function CollectionItemDeleteMenu({
   const { mutate: deleteItem, isPending, isSuccess } = useDeleteItem(itemId);
   // 성공하면 화면을 옮긴다 — 옮기는 사이 다시 누르지 못하게 성공 뒤에도 잠가 둔다
   const isLocked = isPending || isSuccess;
+
+  useModalHistory(isMenuOpen, () => setIsMenuOpen(false));
 
   // 메뉴 밖을 누르면 닫는다 — 휴대폰 Safari 는 버튼을 눌러도 포커스가 가지 않아 blur 로는 알 수 없다
   useEffect(() => {
