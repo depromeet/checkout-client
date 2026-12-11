@@ -27,13 +27,15 @@ export const LOGIN_ERROR_CODES = [
 
 export type LoginErrorCode = (typeof LOGIN_ERROR_CODES)[number];
 
-/** 화면 문구는 서버 `AuthError` 의 메시지를 그대로 쓴다 */
+/**
+ * 로그인 실패 토스트 문구. 서버 `AuthError` 문구(합쇼체)를 그대로 쓰지 않고 UX 라이팅 가이드(스펙 `ux-writing/UX_WRITING_GUIDE.md`)에 맞춰
+ * 해요체로, 확인된 원인만, 다시 하면 풀릴 때만 재시도를 안내한다(#271 — 시안 · PRD 에 로그인 오류 상태가 없어 사용자 결정)
+ */
 export const LOGIN_ERROR_MESSAGES: Record<LoginErrorCode, string> = {
-  AUTH_INVALID_OAUTH_CODE:
-    '로그인 정보가 올바르지 않습니다. 다시 로그인해 주세요.',
-  AUTH_REDIRECT_URI_NOT_ALLOWED: '허용하지 않은 로그인 주소입니다.',
+  AUTH_INVALID_OAUTH_CODE: '로그인하지 못했어요. 다시 로그인해 주세요.',
+  AUTH_REDIRECT_URI_NOT_ALLOWED: '로그인하지 못했어요.',
   AUTH_OAUTH_UNAVAILABLE:
-    '로그인 서비스에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.',
+    '카카오에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.',
 };
 
 export function toLoginErrorCode(value: string | null): LoginErrorCode | null {
@@ -57,6 +59,14 @@ export function toLoginErrorPath(code: LoginErrorCode, next: string): string {
   const safeNext = toSafeNextPath(next);
   if (safeNext !== ROUTES.home) params.set('next', safeNext);
   return `${ROUTES.login}?${params.toString()}`;
+}
+
+/** 로그인 실패 안내를 띄운 뒤 남길 로그인 화면 주소 — `error` 만 빼고 `next` 같은 나머지는 그대로 둔다 */
+export function withoutLoginErrorPath(search: URLSearchParams): string {
+  const params = new URLSearchParams(search);
+  params.delete('error');
+  const query = params.toString();
+  return query === '' ? ROUTES.login : `${ROUTES.login}?${query}`;
 }
 
 /**

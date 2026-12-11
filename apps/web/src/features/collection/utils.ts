@@ -248,6 +248,33 @@ export function savedAgoLabel(savedAt: string, now: Date) {
 
 // ── 상세 정리 상태 안내 ───────────────────────────────────────
 
+/** 정리가 아직 끝나지 않았다 — 정리 전 · 정리 중 (spec S-3 `processStatus`) */
+export function isOrganizing(item: Pick<ItemDetail, 'processStatus'>) {
+  return (
+    item.processStatus === 'PENDING' || item.processStatus === 'PROCESSING'
+  );
+}
+
+/** 상세 제목 위 배지 — 정리 전 · 정리 중 칩, 미확인 */
+export type DetailBadge = 'PENDING' | 'PROCESSING' | 'UNCONFIRMED';
+
+/**
+ * 상세 제목 위 배지 — 정리 전 · 정리 중이면 그 상태 칩(시안 4056:22757 · 4056:22833, 가져오기 카드 칩과 같은 색),
+ * 아니면 확인하지 않은 저장물에만 미확인(INSIGHT-04). 보일 것이 없으면 null.
+ * ⚠️ 시안 우선: PRD 4-1(12/9)은 상세에 정리 전 · 정리 중 화면 상태가 없다 — 시안(12/10)을 따른다(#269)
+ */
+export function detailBadge(
+  item: Pick<ItemDetail, 'processStatus'>,
+  confirmed: boolean,
+): DetailBadge | null {
+  if (item.processStatus === 'PENDING') return 'PENDING';
+  if (item.processStatus === 'PROCESSING') return 'PROCESSING';
+  return confirmed ? null : 'UNCONFIRMED';
+}
+
+/** 정리가 끝나야 재분류할 수 있다는 안내 — 정리 전 · 정리 중 상태 칸(시안 4056:22757 · 4056:22833)과 재분류 칸 `NOT_READY` 가 같이 쓴다 */
+const RECLASSIFY_AFTER_ORGANIZED = '정리가 완료된 후 다시 분류할 수 있어요.';
+
 /** 상세 정리 상태 칸(시안 Inline Alert) — 굵은 제목과 설명. 설명이 없으면 null */
 export interface DetailNotice {
   title: string;
@@ -302,9 +329,29 @@ function failedNotice(item: ItemDetail): DetailNotice {
 }
 
 /**
+ * 정리 실패 저장물의 메모 자동 분류 중 — 정리 실패 저장물은 직접 재분류(S-9) 대상이 아니라서
+ * `reclassify` 가 `IN_PROGRESS` 면 늘 메모 자동 분류다 (spec S-6 · S-9, PRD PROCESS-02).
+ * 자동 분류는 재분류 하루 한도에 세지 않아 남은 횟수를 보이지 않는다 (#246).
+ * 그동안은 정리 상태 칸이 분류 중 안내 + [분류 중]으로 바뀌고 재분류 칸은 그리지 않는다 (시안 2982:47152, #266)
+ */
+export function isMemoAutoClassifying(
+  item: Pick<ItemDetail, 'processStatus' | 'reclassify'>,
+) {
+  return item.processStatus === 'FAILED' && item.reclassify === 'IN_PROGRESS';
+}
+
+/** 메모 자동 분류 중 안내 (시안 "정리 실패 · 메모를 저장한 뒤 자동 분류" 2982:47152) */
+const MEMO_AUTO_CLASSIFYING_NOTICE: DetailNotice = {
+  title: '메모를 바탕으로 카테고리를 분류하고 있어요.',
+  description: null,
+};
+
+/**
  * 상세의 정리 상태 칸 (PRD 4-1 화면 상태, spec S-3). 보여 줄 것이 없으면(정리 완료) null.
+ * - 정리 실패 저장물의 메모 자동 분류 중: 실패 안내 대신 분류 중 안내 (시안 2982:47152, #266)
  * - 정리 실패: 원인 문구, 카테고리가 있으면 원인 대신 원문 정보 안내 (`failedNotice`)
- * - 정리 전 · 정리 중: 상태 이름만 — 두 상태의 상세를 어떻게 보일지는 OQ-47 · 진입 여부 논의 중이라 그대로 둔다
+ * - 정리 전 · 정리 중: 시안(4056:22757 · 4056:22833)대로 재분류는 정리가 끝난 뒤라는 안내 한 줄 — 재분류 칸 대신 여기 보인다.
+ *   ⚠️ 시안 우선: PRD 4-1(12/9)은 상세에 정리 전 · 정리 중 화면 상태가 없다 — 시안(12/10)을 따른다(#269)
  * - 링크만 저장된 자료: 시안(2982:44035 · 3177:30689) 문구, 메모가 없으면 챗봇 안내를 더한다.
  *   게시물 임베드를 불러오지 못했으면 설명 자리에 메모 안내 대신 실패 줄(시안 2982:44870). 인스타그램 · X 는
  *   서버가 원문을 받지 않아 정리가 끝나면 늘 링크만 저장된 자료다 — 다른 상태에서는 그 상태 안내를 따른다
@@ -313,11 +360,10 @@ export function detailNotice(
   item: ItemDetail,
   { embedFailed }: DetailNoticeOptions = { embedFailed: false },
 ): DetailNotice | null {
+  if (isMemoAutoClassifying(item)) return MEMO_AUTO_CLASSIFYING_NOTICE;
   if (item.processStatus === 'FAILED') return failedNotice(item);
-  if (item.processStatus === 'PENDING')
-    return { title: '정리 전', description: null };
-  if (item.processStatus === 'PROCESSING')
-    return { title: '정리 중', description: null };
+  if (isOrganizing(item))
+    return { title: RECLASSIFY_AFTER_ORGANIZED, description: null };
   if (!item.linkOnly) return null;
   if (embedFailed)
     return { title: '링크만 담아둔 정보예요.', description: EMBED_FAILED };
@@ -344,8 +390,18 @@ const DETAIL_RETRY_BUTTON: Record<
   AVAILABLE: 'enabled',
 };
 
-/** 상세 [다시 정리하기] 상태 (spec S-3 `retry` 표). 없으면 null */
-export function detailRetryButton(item: ItemDetail): DetailRetryButton | null {
+/** 상세 정리 상태 칸 아래 버튼 — [다시 정리하기] 상태, 또는 `classifying` 메모 자동 분류 중 [분류 중](누를 수 없음, 남은 횟수 없음) */
+export type DetailStatusButton = DetailRetryButton | 'classifying';
+
+/**
+ * 상세 정리 상태 칸 아래 버튼. 없으면 null.
+ * 메모 자동 분류 중에는 [다시 정리하기] 대신 [분류 중] (시안 2982:47152, #266), 그 밖은 [다시 정리하기] 상태 (spec S-3 `retry` 표).
+ * ⚠️ 시안 우선: 스펙 S-3 · PRD 4-1 은 자동 분류 중에 버튼 없이 문구만이다(12/10 팀 결정으로 시안을 따름)
+ */
+export function detailStatusButton(
+  item: ItemDetail,
+): DetailStatusButton | null {
+  if (isMemoAutoClassifying(item)) return 'classifying';
   return DETAIL_RETRY_BUTTON[item.retry];
 }
 
@@ -354,9 +410,16 @@ export function retryRemainingLabel(retry: ItemDailyLimit) {
   return `오늘 ${Math.max(retry.limit - retry.used, 0)}회 남음`;
 }
 
-/** 재분류 중이거나 카테고리 있는 정리 실패를 다시 정리하는 중 — 끝날 때까지 상세를 다시 받는다 */
+/**
+ * 정리 전 · 정리 중이거나, 재분류 중이거나, 카테고리 있는 정리 실패를 다시 정리하는 중 — 끝날 때까지 상세를 다시 받는다.
+ * 정리 전 · 정리 중 상세에 머무는 동안 정리가 끝나면 정리 완료 · 실패 화면으로 바뀐다(#269)
+ */
 export function isDetailInProgress(item: ItemDetail) {
-  return item.reclassify === 'IN_PROGRESS' || item.retry === 'IN_PROGRESS';
+  return (
+    isOrganizing(item) ||
+    item.reclassify === 'IN_PROGRESS' ||
+    item.retry === 'IN_PROGRESS'
+  );
 }
 
 // ── 상세 재분류 안내 ───────────────────────────────────────
@@ -373,22 +436,17 @@ export interface ReclassifyNotice {
 const RECLASSIFY_INTRO = '메모를 바탕으로 카테고리를 분류할 수 있어요.';
 
 /**
- * 상세의 재분류 칸 (시안 "재분류 진행 중" · "재분류 결과 · 카테고리 못 찾음" · "재분류 결과 · 오류" · "재분류 · 하루 5회 소진" ·
- * "정리 실패 · 메모를 저장한 뒤 자동 분류", spec S-3 `reclassify` 표). 문구는 시안을 따른다(PRD 4-1 과 다른 두 곳은 시안 우선, 아래 주석). `AVAILABLE` 이면 누를 수 있는 [다시 분류하기](재분류 요청 S-9)를 보인다.
- * 보여 줄 것이 없으면(`HIDDEN` 이고 분류 결과도 없음) null
+ * 상세의 재분류 칸 (시안 "재분류 진행 중" · "재분류 결과 · 카테고리 못 찾음" · "재분류 결과 · 오류" · "재분류 · 하루 5회 소진",
+ * spec S-3 `reclassify` 표). 문구는 시안을 따른다(PRD 4-1 과 다른 두 곳은 시안 우선, 아래 주석). `AVAILABLE` 이면 누를 수 있는 [다시 분류하기](재분류 요청 S-9)를 보인다.
+ * 보여 줄 것이 없거나(`HIDDEN` 이고 분류 결과도 없음) 정리 실패 저장물의 메모 자동 분류 중이거나 정리 전 · 정리 중이면 null
  */
 export function reclassifyNotice(item: ItemDetail): ReclassifyNotice | null {
+  // 정리 실패 저장물의 메모 자동 분류 중은 정리 상태 칸이 안내한다 — 두 번 보이지 않게 칸을 그리지 않는다 (시안 2982:47152, #266)
+  if (isMemoAutoClassifying(item)) return null;
+  // 정리 전 · 정리 중은 재분류 칸이 없다 — 같은 안내를 상태 칸(`detailNotice`)에 보인다(시안 4056:22757 · 4056:22833, #269)
+  if (isOrganizing(item)) return null;
   if (item.reclassify === 'IN_PROGRESS') {
-    // 정리 실패 저장물은 메모 자동 분류 중이다 — 시안(2982:47152)대로 "분류 중" 버튼을 둔다.
-    // ⚠️ 시안 우선: 스펙 S-3 · PRD 4-1 은 버튼 없이 문구만이다(12/10 팀 결정으로 시안을 따름)
-    return {
-      lines: [
-        item.processStatus === 'FAILED'
-          ? '메모를 바탕으로 카테고리를 분류하고 있어요.'
-          : RECLASSIFY_INTRO,
-      ],
-      button: 'loading',
-    };
+    return { lines: [RECLASSIFY_INTRO], button: 'loading' };
   }
   const button =
     item.reclassify === 'HIDDEN' ? null : RECLASSIFY_BUTTON[item.reclassify];
@@ -446,7 +504,7 @@ const RECLASSIFY_LINE: Record<
   string
 > = {
   // PRD 4-1 문구에 마침표를 붙인다 — 문장형 안내는 마침표(디자인 답변 12/9)
-  NOT_READY: '정리가 완료된 후 다시 분류할 수 있어요.',
+  NOT_READY: RECLASSIFY_AFTER_ORGANIZED,
   MEMO_NOT_CHANGED: '메모를 수정하면 다시 분류할 수 있어요.',
   AVAILABLE: RECLASSIFY_INTRO,
 };
@@ -496,10 +554,21 @@ export function isStoppedByConsent(
   item: Pick<ItemDetail, 'processStatus'>,
   consentWithdrawn: boolean,
 ) {
-  return (
-    consentWithdrawn &&
-    (item.processStatus === 'PENDING' || item.processStatus === 'PROCESSING')
-  );
+  return consentWithdrawn && isOrganizing(item);
+}
+
+/** 상세를 떠나는 까닭 — 없는 저장물(404)이면 돌아간 화면에 알리고, 동의 철회로 막힌 저장물은 있는 저장물이라 알리지 않는다 (#273) */
+export type DetailLeaveReason = 'not-found' | 'stopped-by-consent';
+
+/** 상세를 떠나야 하면 그 까닭, 아니면 null. 둘 다면 없는 저장물이 앞선다 — 저장물이 없으면 동의와 상관없이 없는 것이다 */
+export function detailLeaveReason(
+  errors: unknown[],
+  item: Pick<ItemDetail, 'processStatus'>,
+  consentWithdrawn: boolean,
+): DetailLeaveReason | null {
+  if (errors.some(isMissingItemError)) return 'not-found';
+  if (isStoppedByConsent(item, consentWithdrawn)) return 'stopped-by-consent';
+  return null;
 }
 
 /**

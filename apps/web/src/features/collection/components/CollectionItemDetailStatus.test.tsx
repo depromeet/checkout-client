@@ -1,7 +1,8 @@
 // 잡으려는 실패: 정리 실패 상세의 [다시 정리하기]가 눌러야 할 때 막히거나(AVAILABLE) 막혀야 할 때 눌리는 것(한도 · 다시 정리 중),
 // 누르면 그 저장물로 다시 정리를 보내지 않는 것, 원문 접근 제한에 버튼이 생기는 것, 남은 횟수를 한도와 다르게 세는 것,
 // 동의를 철회한 동안 다시 정리를 보내거나 안내 창을 띄우지 않는 것, 모르고 보낸 다시 정리가 동의 403 으로 막혀도 안내 창을 띄우지 않는 것,
-// 카테고리 없는 저장물을 다시 정리했는데 정리 전이 된 상세에 남는 것(가져오기로 가야 함), 카테고리 있는 저장물이 상세를 떠나는 것.
+// 카테고리 없는 저장물을 다시 정리했는데 정리 전이 된 상세에 남는 것(가져오기로 가야 함), 카테고리 있는 저장물이 상세를 떠나는 것,
+// 정리 실패 저장물의 메모 자동 분류 중에 실패 안내 · [다시 정리하기]가 남거나 남은 횟수가 보이는 것(시안 2982:47152, #266).
 // 한도는 캐시에 심고 다시 정리 뮤테이션 훅만 흉내 낸다 (C-35)
 import { QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
@@ -187,6 +188,32 @@ describe('CollectionItemDetailStatus', () => {
     renderStatus({});
 
     expect(screen.getByRole('button', { name: /분류 중/ })).toBeDisabled();
+  });
+
+  it('메모 자동 분류 중에는 실패 안내와 [다시 정리하기] 대신 분류 중 안내와 누를 수 없는 [분류 중]을 보인다', async () => {
+    renderStatus({ memo: '주말에 갈 곳', reclassify: 'IN_PROGRESS' });
+
+    const status = screen.getByRole('status');
+    expect(status).toHaveTextContent(
+      '메모를 바탕으로 카테고리를 분류하고 있어요.',
+    );
+    expect(status).not.toHaveTextContent('일시적인 오류');
+    expect(
+      screen.queryByRole('button', { name: /다시 정리하기/ }),
+    ).not.toBeInTheDocument();
+    const button = screen.getByRole('button', { name: /분류 중/ });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute('aria-busy', 'true');
+    expect(button).not.toHaveTextContent('회 남음');
+    await userEvent.click(button);
+    expect(retry.mutate).not.toHaveBeenCalled();
+  });
+
+  it('동의를 철회한 동안의 메모 자동 분류 중에도 [분류 중]은 안내 창을 띄우지 않는다', async () => {
+    renderStatus({ memo: '주말에 갈 곳', reclassify: 'IN_PROGRESS' }, true);
+
+    await userEvent.click(screen.getByRole('button', { name: /분류 중/ }));
+    expect(onConsentRequired).not.toHaveBeenCalled();
   });
 
   it('원문 접근 제한에는 [다시 정리하기]가 없다', () => {

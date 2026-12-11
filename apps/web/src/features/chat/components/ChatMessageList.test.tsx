@@ -1,6 +1,9 @@
 // 잡으려는 실패: 앞 메시지를 한 번 못 받으면 맨 위가 보이는 채로 실패와 재요청이 끝없이 이어지거나,
 // 반대로 다시 올려도 영영 다시 받지 않아 실패 안내가 남는다. 다른 기기에서 새 대화를 시작해 대화가 비었는데
-// 붙을 메시지가 사라진 지난 보내지 못한 질문 때문에 첫 진입 안내 대신 빈 화면이 된다. 위로 올려 읽는데 새 답변이 없다고 ↓ 버튼이 안 뜬다. ↓ 버튼이 맨 아래로 뚝 끊기듯 옮기거나, 동작 줄이기인데도 부드럽게 움직인다. jsdom 에 관찰자가 없어 브라우저 경계(IntersectionObserver)만 흉내 낸다(C-35)
+// 붙을 메시지가 사라진 지난 보내지 못한 질문 때문에 첫 진입 안내 대신 빈 화면이 된다. 위로 올려 읽는데 새 답변이 없다고 ↓ 버튼이 안 뜬다.
+// ↓ 버튼이 맨 아래로 뚝 끊기듯 옮기거나, 동작 줄이기인데도 부드럽게 움직인다. 목록이 먼저 줄고 키보드 열림 표시가 늦게 붙으면 최신 답변이 가려진다.
+// 이전 대화를 읽다 키보드를 열면 입력창 바로 위에 보이던 내용이 키보드 뒤로 사라지거나, 내렸을 때 읽던 자리로 돌아오지 않는다 · 돌린 직후 브라우저가 스스로 옛 자리로 옮긴다 · 맨 아래에서 키보드를 연 직후 붙은 새 답변을 따라간 스크롤을 되돌린다(#285).
+// jsdom 에 없는 IntersectionObserver · ResizeObserver 는 브라우저 경계에서 흉내 낸다(C-35).
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -35,6 +38,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  document.documentElement.removeAttribute('data-keyboard-open');
 });
 
 function renderList(older: { failed: boolean; onLoad: () => void }) {
@@ -46,6 +50,7 @@ function renderList(older: { failed: boolean; onLoad: () => void }) {
     onRetry: () => {},
     onResend: () => {},
     empty: null,
+    emptyHasIllustration: false,
     footer: null,
   };
   const view = render(
@@ -105,6 +110,7 @@ describe('빈 대화', () => {
         onRetry={() => {}}
         onResend={() => {}}
         empty={<p>첫 진입 안내</p>}
+        emptyHasIllustration={false}
         footer={null}
       />,
     );
@@ -113,7 +119,7 @@ describe('빈 대화', () => {
   });
 });
 
-describe('↓(최신 메시지) 버튼', () => {
+describe('대화 스크롤', () => {
   const answer = messageSchema.parse({
     id: 2,
     role: 'ASSISTANT',
@@ -123,6 +129,22 @@ describe('↓(최신 메시지) 버튼', () => {
     retryable: false,
     createdAt: '2026-12-12T03:00:10Z',
     references: [],
+  });
+
+  let resizeCallbacks: Array<() => void>;
+
+  beforeEach(() => {
+    resizeCallbacks = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          resizeCallbacks.push(callback);
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
   });
 
   // jsdom 은 배치를 계산하지 않는다 — 스크롤 칸의 높이 · 위치만 흉내 내고 스크롤 이벤트를 보낸다
@@ -139,16 +161,20 @@ describe('↓(최신 메시지) 버튼', () => {
     fireEvent.scroll(scroll);
   }
 
-  it('위로 올려 읽으면 새 답변이 없어도 보이고, 맨 아래에 닿으면 사라진다(시안 3275:125395)', () => {
+  function renderScroll({
+    emptyHasIllustration = false,
+    messages = [answer],
+  } = {}) {
     const { container } = render(
       <ChatMessageList
-        messages={[answer]}
+        messages={messages}
         showProcessingNotice={false}
         unsentQuestion={null}
         pastUnsentQuestions={[]}
         onRetry={() => {}}
         onResend={() => {}}
         empty={null}
+        emptyHasIllustration={emptyHasIllustration}
         footer={null}
         older={{
           hasMore: false,
@@ -160,7 +186,16 @@ describe('↓(최신 메시지) 버튼', () => {
     );
     const scroll = container.querySelector('[class*="overflow-y"]');
     if (!(scroll instanceof HTMLElement)) throw new Error('스크롤 칸이 없다');
+    return scroll;
+  }
 
+  function shrinkScroll(scroll: HTMLElement) {
+    Object.defineProperty(scroll, 'clientHeight', { value: 320 });
+    act(() => resizeCallbacks.forEach((resize) => resize()));
+  }
+
+  it('위로 올려 읽으면 새 답변이 없어도 ↓ 버튼이 보이고, 맨 아래에 닿으면 사라진다(시안 3275:125395)', () => {
+    const scroll = renderScroll();
     scrollTo(scroll, 400);
     expect(
       screen.getByRole('button', { name: CHAT_COPY.scrollToLatest }),
@@ -173,6 +208,126 @@ describe('↓(최신 메시지) 버튼', () => {
   });
 
   it.each([
+    {
+      state: '최신 대화',
+      initialScrollTop: 1400,
+      messages: [answer],
+      emptyHasIllustration: false,
+      expected: 2000,
+    },
+    {
+      // 바닥 끝선을 지킨다(#285) — 칸이 600 → 320 으로 준 만큼 내려 입력창 바로 위 내용이 그대로 보인다
+      state: '이전 대화',
+      initialScrollTop: 400,
+      messages: [answer],
+      emptyHasIllustration: false,
+      expected: 680,
+    },
+    {
+      state: '저장물 0개 안내',
+      initialScrollTop: 0,
+      messages: [],
+      emptyHasIllustration: true,
+      expected: 2000,
+    },
+  ])(
+    '키보드를 열어 목록 높이가 줄 때 $state의 스크롤을 맞춘다',
+    ({ initialScrollTop, messages, emptyHasIllustration, expected }) => {
+      const scroll = renderScroll({ messages, emptyHasIllustration });
+      scrollTo(scroll, initialScrollTop);
+
+      document.documentElement.setAttribute('data-keyboard-open', '');
+      shrinkScroll(scroll);
+
+      expect(scroll.scrollTop).toBe(expected);
+    },
+  );
+
+  it('이전 대화를 읽다 키보드를 열었다 내리면 읽던 자리로 돌아온다', () => {
+    const scroll = renderScroll();
+    scrollTo(scroll, 400);
+    document.documentElement.setAttribute('data-keyboard-open', '');
+    shrinkScroll(scroll);
+
+    document.documentElement.removeAttribute('data-keyboard-open');
+    Object.defineProperty(scroll, 'clientHeight', { value: 600 });
+    act(() => resizeCallbacks.forEach((resize) => resize()));
+
+    expect(scroll.scrollTop).toBe(400);
+  });
+
+  it('키보드를 내려 읽던 자리로 돌린 직후 브라우저가 스스로 옮기면 되돌리고, 손가락으로 스크롤하면 막지 않는다', () => {
+    const scroll = renderScroll();
+    scrollTo(scroll, 400);
+    document.documentElement.setAttribute('data-keyboard-open', '');
+    shrinkScroll(scroll);
+    document.documentElement.removeAttribute('data-keyboard-open');
+    Object.defineProperty(scroll, 'clientHeight', { value: 600 });
+    act(() => resizeCallbacks.forEach((resize) => resize()));
+
+    // iOS 실기기: 맞춘 직후 스스로 옛 자리로 옮겼다
+    scroll.scrollTop = 605;
+    fireEvent.scroll(scroll);
+    expect(scroll.scrollTop).toBe(400);
+
+    fireEvent.touchStart(scroll);
+    scroll.scrollTop = 300;
+    fireEvent.scroll(scroll);
+    expect(scroll.scrollTop).toBe(300);
+  });
+
+  it('맨 아래에서 키보드를 연 직후 새 답변이 붙으면 따라 내려간 자리를 되돌리지 않는다', () => {
+    const list = (messages: (typeof answer)[]) => (
+      <ChatMessageList
+        messages={messages}
+        showProcessingNotice={false}
+        unsentQuestion={null}
+        pastUnsentQuestions={[]}
+        onRetry={() => {}}
+        onResend={() => {}}
+        empty={null}
+        emptyHasIllustration={false}
+        footer={null}
+        older={{
+          hasMore: false,
+          isFetching: false,
+          failed: false,
+          onLoad: () => {},
+        }}
+      />
+    );
+    const { container, rerender } = render(list([answer]));
+    const scroll = container.querySelector('[class*="overflow-y"]');
+    if (!(scroll instanceof HTMLElement)) throw new Error('스크롤 칸이 없다');
+    scrollTo(scroll, 1400);
+    document.documentElement.setAttribute('data-keyboard-open', '');
+    shrinkScroll(scroll);
+
+    // 새 답변이 붙어 전체가 늘고 앱이 맨 아래로 따라간다
+    Object.defineProperty(scroll, 'scrollHeight', {
+      value: 2400,
+      configurable: true,
+    });
+    rerender(list([answer, { ...answer, id: answer.id + 1 }]));
+    fireEvent.scroll(scroll);
+
+    expect(scroll.scrollTop).toBe(2400);
+  });
+
+  it('목록이 먼저 줄어도 키보드 열림 표시가 붙으면 최신 답변을 입력창 위로 올린다', async () => {
+    const scroll = renderScroll();
+    scrollTo(scroll, 1400);
+    shrinkScroll(scroll);
+    expect(scroll.scrollTop).toBe(1400);
+
+    await act(async () => {
+      document.documentElement.setAttribute('data-keyboard-open', '');
+    });
+
+    expect(scroll.scrollTop).toBe(2000);
+  });
+
+  it.each([
     { reduced: false, behavior: 'smooth' },
     { reduced: true, behavior: 'auto' },
   ])(
@@ -182,26 +337,7 @@ describe('↓(최신 메시지) 버튼', () => {
       vi.stubGlobal('matchMedia', (query: string) => ({
         matches: reduced && query === '(prefers-reduced-motion: reduce)',
       }));
-      const { container } = render(
-        <ChatMessageList
-          messages={[answer]}
-          showProcessingNotice={false}
-          unsentQuestion={null}
-          pastUnsentQuestions={[]}
-          onRetry={() => {}}
-          onResend={() => {}}
-          empty={null}
-          footer={null}
-          older={{
-            hasMore: false,
-            isFetching: false,
-            failed: false,
-            onLoad: () => {},
-          }}
-        />,
-      );
-      const scroll = container.querySelector('[class*="overflow-y"]');
-      if (!(scroll instanceof HTMLElement)) throw new Error('스크롤 칸이 없다');
+      const scroll = renderScroll();
       const scrollToSpy = vi.fn();
       scroll.scrollTo = scrollToSpy;
 

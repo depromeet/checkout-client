@@ -9,7 +9,7 @@ import { act, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { BottomSheet } from '@/components/bottom-sheet/BottomSheet';
-import { leaveModalHistory } from '@/components/dialog/useModalDialog';
+import { leaveModalHistory } from '@/components/dialog/useModalHistory';
 
 // jsdom 은 dialog 의 showModal · close 가 없다 — open 속성만 바꾸는 흉내로 채운다
 beforeEach(() => {

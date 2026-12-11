@@ -10,7 +10,7 @@ import { useState } from 'react';
 
 import { Button } from '@/components/button/Button';
 import { Dialog } from '@/components/dialog/Dialog';
-import { leaveModalHistory } from '@/components/dialog/useModalDialog';
+import { leaveModalHistory } from '@/components/dialog/useModalHistory';
 import { ListCell } from '@/components/list-cell/ListCell';
 import { useLogout } from '@/features/auth/auth-queries';
 import { ROUTES } from '@/lib/routes';

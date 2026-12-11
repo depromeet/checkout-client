@@ -1,4 +1,5 @@
 // 잡으려는 실패: 카카오 로그인을 마친 뒤 원래 보던 곳으로 못 돌아옴, 다른 사이트 주소를 next 로 실어 보냄,
+// 로그인 실패 안내 뒤 주소에서 error 를 지우며 next 까지 지움 · 빈 ? 를 남김,
 // 진입 모션 부품이 Figma 정지 화면 자리에서 벗어남(장면 위쪽을 빼지 않음 · 폭과 높이 기준을 바꿔 씀 ·
 // 집과 로고를 한 배율로 줄여 집이 시안보다 큼)
 import { describe, expect, it } from 'vitest';
@@ -11,7 +12,11 @@ import {
   LOGIN_INTRO_ROOF,
   LOGIN_INTRO_SCENE,
 } from '@/features/auth/login-intro';
-import { toKakaoLoginPath, toLoginIntroStyle } from '@/features/auth/utils';
+import {
+  toKakaoLoginPath,
+  toLoginIntroStyle,
+  withoutLoginErrorPath,
+} from '@/features/auth/utils';
 
 describe('toKakaoLoginPath', () => {
   it('돌아갈 곳을 next 로 싣는다', () => {
@@ -20,6 +25,27 @@ describe('toKakaoLoginPath', () => {
 
   it('돌아갈 곳이 안전하지 않으면 next 를 붙이지 않는다', () => {
     expect(toKakaoLoginPath('https://evil.com')).toBe('/auth/kakao/login');
+  });
+});
+
+describe('withoutLoginErrorPath', () => {
+  it('error 만 빼고 next 는 남긴다', () => {
+    expect(
+      withoutLoginErrorPath(
+        new URLSearchParams({
+          error: 'AUTH_OAUTH_UNAVAILABLE',
+          next: '/items',
+        }),
+      ),
+    ).toBe('/login?next=%2Fitems');
+  });
+
+  it('error 밖에 없으면 로그인 화면 주소만 남긴다', () => {
+    expect(
+      withoutLoginErrorPath(
+        new URLSearchParams({ error: 'AUTH_OAUTH_UNAVAILABLE' }),
+      ),
+    ).toBe('/login');
   });
 });
 

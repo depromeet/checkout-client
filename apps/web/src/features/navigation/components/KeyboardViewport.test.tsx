@@ -2,7 +2,8 @@
 // 키보드가 열렸는데 표시가 안 붙거나 닫힌 뒤에도 남는 것, 키보드 위 보이는 영역을 채팅이 따라가지 못하는 것,
 // 글 칸 포커스 중 두 손가락 확대를 키보드로 보는 것, 마우스 기기(데스크톱)에서 창 높이를 줄인 것을 키보드로 보는 것,
 // 앱 칸이 붙고 풀릴 때 보던 자리가 맨 위로 튀거나 입력칸이 보이는 영역 밖에 남는 것(#220),
-// 키보드가 떠 있는데 버튼에 포커스가 가는 순간(Android Chrome) 표시를 떼 화면이 바뀌어 그 버튼이 눌리지 않는 것(#258)
+// 키보드가 떠 있는데 버튼에 포커스가 가는 순간(Android Chrome) 표시를 떼 화면이 바뀌어 그 버튼이 눌리지 않는 것(#258),
+// iOS 가 페이지를 끌어올렸는데 보이는 영역 위치(offsetTop)가 늦게 와 앱 칸이 그만큼 위로 튀는 것(#285)
 import { act, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -113,6 +114,22 @@ describe('KeyboardViewport', () => {
     act(() => viewport.resizeTo(FULL_HEIGHT));
 
     expect(root).not.toHaveAttribute('data-keyboard-open');
+  });
+
+  it('열린 채 iOS 가 페이지를 끌어올리면 보이는 영역 위치가 늦게 와도 끌어올린 만큼 바로 붙인다', () => {
+    const field = renderWithField();
+    act(() => {
+      field.focus();
+      viewport.resizeTo(FULL_HEIGHT - KEYBOARD_HEIGHT);
+    });
+
+    // 실기기 기록: 페이지는 303 올라갔는데 offsetTop 은 아직 0
+    vi.stubGlobal('scrollY', 303);
+    act(() => {
+      window.dispatchEvent(new Event('scroll'));
+    });
+
+    expect(root.style.getPropertyValue('--visual-viewport-top')).toBe('303px');
   });
 
   it('열린 채 포커스가 버튼으로 옮겨가도 키보드가 내려가기 전까지는 열림 표시를 둔다', () => {

@@ -25,6 +25,7 @@ interface CollectionItemReclassifyProps {
  * 같은 칸의 [다시 정리하기](`CollectionItemRetry`)와 같다. 네트워크 실패처럼 상태가 그대로면 버튼만 다시 켜진다.
  * 동의를 철회한 동안은 재분류하지 않고 안내 창을 띄운다 — 버튼은 숨기지 않는다(COMMON-03). 모르고 보냈다가 403 이 와도 같다.
  * 남은 횟수는 따로 받는 한도(I-4)라, 받지 못해도 버튼은 쓸 수 있게 경계를 따로 둔다(C-63).
+ * 정리 실패 저장물의 메모 자동 분류 중에는 칸을 그리지 않는다 — 정리 상태 칸(`CollectionItemDetailStatus`)이 안내한다(시안 2982:47152, #266).
  */
 export function CollectionItemReclassify({
   item,

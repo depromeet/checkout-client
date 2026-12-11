@@ -56,6 +56,26 @@ export function replaceImportCards(
     );
 }
 
+/** 정리 실패 카드의 [다시 정리하기]를 끈다 — 다시 정리 한도를 다 썼을 때 */
+export function blockRetryInPages(
+  pages: readonly ImportItemsPage[],
+): ImportItemsPage[] {
+  return pages.map((page) => ({
+    ...page,
+    items: page.items.map((item) =>
+      item.chip === 'FAILED' && item.retryable
+        ? { ...item, retryable: false }
+        : item,
+    ),
+  }));
+}
+
+/** 두 목록에서 정리 실패 카드의 [다시 정리하기]를 끈다 */
+export function blockImportRetries(queryClient: QueryClient) {
+  for (const filter of IMPORT_FILTERS)
+    updateImportPages(queryClient, filter, blockRetryInPages);
+}
+
 /** 카드를 두 목록에서 뺀다 — 정리 · 분류가 끝났을 때, 컬렉션 상세에서 지웠을 때(S-10) */
 export function removeImportCards(
   queryClient: QueryClient,

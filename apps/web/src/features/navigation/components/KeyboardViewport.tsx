@@ -39,11 +39,13 @@ export function KeyboardViewport() {
         textEntryFocused || wasOpen
           ? Math.max(fullHeight, viewportHeight)
           : viewportHeight;
-      // 붙일 자리를 먼저 알린다 — 표시가 먼저 붙으면 한 번은 옛 높이로 그려진다
-      root.style.setProperty(
-        '--visual-viewport-top',
-        `${viewport.offsetTop}px`,
-      );
+      // 붙일 자리를 먼저 알린다 — 표시가 먼저 붙으면 한 번은 옛 높이로 그려진다.
+      // 열린 동안 iOS 가 입력칸을 보이려고 페이지를 끌어올리면 offsetTop 은 0.3~0.4초 늦게 따라온다 — 그동안 앱 칸이 끌어올린 만큼 위로 튀어,
+      // 페이지 스크롤(scrollY)이 더 크면 그것을 쓴다(실기기 iOS 18.7 기록: scrollY 303 · offsetTop 0 → 0.4초 뒤 303). 둘이 같을 때는 결과가 같다
+      const top = wasOpen
+        ? Math.max(viewport.offsetTop, window.scrollY)
+        : viewport.offsetTop;
+      root.style.setProperty('--visual-viewport-top', `${top}px`);
       root.style.setProperty(
         '--visual-viewport-height',
         `${viewport.height}px`,
@@ -82,16 +84,23 @@ export function KeyboardViewport() {
       frame = requestAnimationFrame(update);
     };
 
+    // 열린 동안 페이지가 끌려 올라가는 순간(iOS)에 바로 맞춘다 — 보이는 영역 사건은 늦게 온다. 닫힌 동안은 문서 스크롤마다 돌지 않는다
+    const handleWindowScroll = () => {
+      if (root.hasAttribute('data-keyboard-open')) update();
+    };
+
     update();
     viewport.addEventListener('resize', update);
     // iOS 는 키보드가 열린 채 화면을 끌면 보이는 영역이 위아래로 움직인다(offsetTop)
     viewport.addEventListener('scroll', update);
+    window.addEventListener('scroll', handleWindowScroll, { passive: true });
     document.addEventListener('focusin', update);
     document.addEventListener('focusout', updateNextFrame);
     return () => {
       cancelAnimationFrame(frame);
       viewport.removeEventListener('resize', update);
       viewport.removeEventListener('scroll', update);
+      window.removeEventListener('scroll', handleWindowScroll);
       document.removeEventListener('focusin', update);
       document.removeEventListener('focusout', updateNextFrame);
       root.removeAttribute('data-keyboard-open');
