@@ -30,7 +30,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** 시안 State=Active — Fill 아이콘 · 굵은 검정 */
+/** 시안 State=Active — 이름 `Caption 2/Medium` · 이름 · 아이콘 `gray/900` */
 export const Active: Story = {
   args: { value: '/collection' },
 };
