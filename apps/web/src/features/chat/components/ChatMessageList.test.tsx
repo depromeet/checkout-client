@@ -2,6 +2,7 @@
 // 반대로 다시 올려도 영영 다시 받지 않아 실패 안내가 남는다. 다른 기기에서 새 대화를 시작해 대화가 비었는데
 // 붙을 메시지가 사라진 지난 보내지 못한 질문 때문에 첫 진입 안내 대신 빈 화면이 된다. 위로 올려 읽는데 새 답변이 없다고 ↓ 버튼이 안 뜬다.
 // ↓ 버튼이 맨 아래로 뚝 끊기듯 옮기거나, 동작 줄이기인데도 부드럽게 움직인다. 목록이 먼저 줄고 키보드 열림 표시가 늦게 붙으면 최신 답변이 가려진다.
+// 이전 대화를 읽다 키보드를 열면 입력창 바로 위에 보이던 내용이 키보드 뒤로 사라지거나, 내렸을 때 읽던 자리로 돌아오지 않는다 · 돌린 직후 브라우저가 스스로 옛 자리로 옮긴다(#285).
 // jsdom 에 없는 IntersectionObserver · ResizeObserver 는 브라우저 경계에서 흉내 낸다(C-35).
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -215,11 +216,12 @@ describe('대화 스크롤', () => {
       expected: 2000,
     },
     {
+      // 바닥 끝선을 지킨다(#285) — 칸이 600 → 320 으로 준 만큼 내려 입력창 바로 위 내용이 그대로 보인다
       state: '이전 대화',
       initialScrollTop: 400,
       messages: [answer],
       emptyHasIllustration: false,
-      expected: 400,
+      expected: 680,
     },
     {
       state: '저장물 0개 안내',
@@ -240,6 +242,39 @@ describe('대화 스크롤', () => {
       expect(scroll.scrollTop).toBe(expected);
     },
   );
+
+  it('이전 대화를 읽다 키보드를 열었다 내리면 읽던 자리로 돌아온다', () => {
+    const scroll = renderScroll();
+    scrollTo(scroll, 400);
+    document.documentElement.setAttribute('data-keyboard-open', '');
+    shrinkScroll(scroll);
+
+    document.documentElement.removeAttribute('data-keyboard-open');
+    Object.defineProperty(scroll, 'clientHeight', { value: 600 });
+    act(() => resizeCallbacks.forEach((resize) => resize()));
+
+    expect(scroll.scrollTop).toBe(400);
+  });
+
+  it('키보드를 내려 읽던 자리로 돌린 직후 브라우저가 스스로 옮기면 되돌리고, 손가락으로 스크롤하면 막지 않는다', () => {
+    const scroll = renderScroll();
+    scrollTo(scroll, 400);
+    document.documentElement.setAttribute('data-keyboard-open', '');
+    shrinkScroll(scroll);
+    document.documentElement.removeAttribute('data-keyboard-open');
+    Object.defineProperty(scroll, 'clientHeight', { value: 600 });
+    act(() => resizeCallbacks.forEach((resize) => resize()));
+
+    // iOS 실기기: 맞춘 직후 스스로 옛 자리로 옮겼다
+    scroll.scrollTop = 605;
+    fireEvent.scroll(scroll);
+    expect(scroll.scrollTop).toBe(400);
+
+    fireEvent.touchStart(scroll);
+    scroll.scrollTop = 300;
+    fireEvent.scroll(scroll);
+    expect(scroll.scrollTop).toBe(300);
+  });
 
   it('목록이 먼저 줄어도 키보드 열림 표시가 붙으면 최신 답변을 입력창 위로 올린다', async () => {
     const scroll = renderScroll();

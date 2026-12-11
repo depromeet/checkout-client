@@ -33,6 +33,8 @@ import type { ChatMessage } from '@/lib/api/chat-message.schema';
 
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
 const KEYBOARD_OPEN_ATTRIBUTE = 'data-keyboard-open';
+/** 키보드로 자리를 맞춘 뒤 브라우저가 스스로 옮기는 것을 막는 시간(ms) — 실기기 iOS 는 맞춘 뒤 약 20ms 에 되돌렸다. 넉넉히 잡되 사용자 스크롤은 막지 않는다(손가락 · 휠이면 바로 푼다) */
+const SETTLE_GUARD_MS = 400;
 
 interface OlderMessages {
   hasMore: boolean;
@@ -91,6 +93,11 @@ export function ChatMessageList({
   /** 끝이 바뀌기 직전에 맨 아래였나 · 그때 마지막 메시지 — 따라 내려갈지 정할 때 읽는다(그리기에 쓰지 않아 ref) */
   const wasAtBottomRef = useRef(true);
   const previousLastIdRef = useRef<number | null>(null);
+  /** 마지막으로 스크롤했을 때의 위치 · 칸 높이 — 칸 높이가 바뀌면(키보드) 이전 대화의 바닥 끝선을 지키는 데 쓴다(그리기에 쓰지 않아 ref) */
+  const scrollTopRef = useRef(0);
+  const heightAtScrollRef = useRef(0);
+  /** 키보드로 자리를 맞춘 직후 지킬 자리 · 시각 — iOS 가 키보드를 내린 뒤 스크롤을 스스로 옛 자리로 되돌린다(실기기 기록: 맞춘 0 → 17ms 뒤 205) */
+  const settledRef = useRef<{ top: number; until: number } | null>(null);
 
   const last = messages.at(-1);
   const [first] = messages;
@@ -145,17 +152,39 @@ export function ChatMessageList({
     if (follow && !isEmpty && scroll) scroll.scrollTop = scroll.scrollHeight;
   }, [tailKey, lastId, isEmpty]);
 
+  // 손가락 · 휠로 직접 스크롤하기 시작하면 키보드 뒤 자리 지킴을 푼다
+  const handleUserScroll = () => {
+    settledRef.current = null;
+  };
+
   // 스크롤할 때마다 맨 아래인지 적는다 — 맨 아래가 아니면 ↓ 버튼이 보인다. 따라 내려간 스크롤도 여기로 와서 버튼이 사라진다
   const handleScroll = () => {
     const scroll = scrollRef.current;
     if (scroll === null) return;
+    // 맞춘 직후 브라우저가 스스로 옮기면 맞춘 자리로 되돌린다 — 손가락 · 휠 스크롤은 시작할 때 지킴을 푼다(handleUserScroll)
+    const settled = settledRef.current;
+    if (settled !== null && performance.now() < settled.until) {
+      if (Math.abs(scroll.scrollTop - settled.top) > 1) {
+        scroll.scrollTop = settled.top;
+        return;
+      }
+    } else settledRef.current = null;
     const atBottom = isNearBottom(scroll);
-    wasAtBottomRef.current = atBottom;
     setIsAtBottom(atBottom);
+    // 칸 높이가 바뀌었는데 아직 맞추기 전(아래 효과)에 온 스크롤은 기준으로 삼지 않는다 — 브라우저가 칸 높이에 맞춰 스크롤을 깎으면
+    // 바뀌기 전 기준을 덮어써, 키보드를 내렸을 때 읽던 자리로 돌아오지 못한다(WebKit). 처음(0)은 그대로 받는다
+    const resizePending =
+      heightAtScrollRef.current !== 0 &&
+      scroll.clientHeight !== heightAtScrollRef.current;
+    if (resizePending) return;
+    wasAtBottomRef.current = atBottom;
+    scrollTopRef.current = scroll.scrollTop;
+    heightAtScrollRef.current = scroll.clientHeight;
   };
 
   // 키보드나 여러 줄 입력으로 공간이 줄어도 맨 아래를 보던 대화와 저장물 0개 안내는 입력창 위에 맞춘다.
-  // 이전 대화는 스크롤을 건드리지 않아 읽던 자리와 입력창 뒤 글래스 효과가 유지된다.
+  // 이전 대화는 바닥 끝선을 지킨다(#285, QA) — 칸이 줄어든 만큼 내려 입력창 바로 위에 보이던 내용을 그대로 두고, 키보드를 내리면 늘어난 만큼 올려 제자리로 돌린다.
+  // iOS 는 키보드가 올라오는 동안 페이지를 끌어올려 바닥 끝선이 유지된 채 보이는데, 위쪽을 고정하면 앱 칸을 붙이는 순간 키보드 높이만큼 툭 내려앉았다.
   useEffect(() => {
     const scroll = scrollRef.current;
     const composer = footerRef.current;
@@ -168,9 +197,27 @@ export function ChatMessageList({
 
     const root = document.documentElement;
     const keepTailAboveComposer = () => {
-      if (!root.hasAttribute(KEYBOARD_OPEN_ATTRIBUTE)) return;
-      if (isEmpty ? emptyHasIllustration : wasAtBottomRef.current)
-        scroll.scrollTop = scroll.scrollHeight;
+      const keyboardOpen = root.hasAttribute(KEYBOARD_OPEN_ATTRIBUTE);
+      if (isEmpty || wasAtBottomRef.current) {
+        if (keyboardOpen && (!isEmpty || emptyHasIllustration))
+          scroll.scrollTop = scroll.scrollHeight;
+      } else {
+        // 칸 높이가 바뀌기 전 마지막 스크롤 기준으로 — 줄면 내려가고 늘면 올라간다
+        const shrunk = heightAtScrollRef.current - scroll.clientHeight;
+        if (shrunk !== 0) scroll.scrollTop = scrollTopRef.current + shrunk;
+      }
+      // 맞춘 뒤의 자리를 새 기준으로 — 위 스크롤 처리(handleScroll)가 다시 받기 시작한다
+      // 처음 잰 때(0)는 맞춘 것이 아니라 지키지 않는다
+      const resized =
+        heightAtScrollRef.current !== 0 &&
+        heightAtScrollRef.current !== scroll.clientHeight;
+      scrollTopRef.current = scroll.scrollTop;
+      heightAtScrollRef.current = scroll.clientHeight;
+      if (resized)
+        settledRef.current = {
+          top: scroll.scrollTop,
+          until: performance.now() + SETTLE_GUARD_MS,
+        };
     };
 
     const resizeObserver = new ResizeObserver(keepTailAboveComposer);
@@ -232,6 +279,8 @@ export function ChatMessageList({
       <div
         ref={scrollRef}
         onScroll={handleScroll}
+        onTouchStart={handleUserScroll}
+        onWheel={handleUserScroll}
         // 목록 끝에서 더 끌어도 튕기거나 바깥이 같이 끌리지 않게 — 전역은 페이지 · 창에만 건다(globals.css, #185)
         // 안쪽을 칸 높이 이상으로 세워, 대화가 짧아도 입력 묶음이 맨 아래에 붙는다
         className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-none"
