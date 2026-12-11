@@ -1,0 +1,148 @@
+// 잡으려는 실패: 오늘 마지막 다시 정리가 받아들여졌는데 다른 정리 실패 카드의 [다시 정리하기]가 목록을 다시 받을 때까지 켜진 채 남고(#268),
+// 다른 저장물 상세도 옛 값으로 남는 것 · 남은 횟수가 있는데 다른 카드 버튼을 끄는 것.
+// 진짜 다시 정리 훅과 캐시를 쓰고 API 함수만 흉내 낸다 — 옆 CollectionItemRetry 시험과 같은 경계 (fetch 는 흉내 내지 않는다, C-35)
+import type { ReactNode } from 'react';
+
+import { type InfiniteData, QueryClientProvider } from '@tanstack/react-query';
+import { act, renderHook } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { z } from 'zod';
+
+import {
+  getImportItemsSchema,
+  type ImportItemsPage,
+} from '@/lib/api/get-import-items.schema';
+import { getItemSchema } from '@/lib/api/get-item.schema';
+import type { importCardSchema } from '@/lib/api/import-card.schema';
+import { retryItemSchema } from '@/lib/api/retry-item.schema';
+import { makeQueryClient } from '@/lib/query/get-query-client';
+import { collectionKeys, importKeys } from '@/lib/query/item-cache-keys';
+import { useRetryItem } from '@/lib/query/item-queries';
+
+const { api } = vi.hoisted(() => ({ api: { retryItem: vi.fn() } }));
+
+vi.mock('@/lib/api/item-api', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  retryItem: api.retryItem,
+}));
+
+const PRESSED_ID = 1;
+const OTHER_ID = 2;
+const RESET_AT = '2026-12-12T15:00:00Z';
+const FILTERS = ['ALL', 'UNCLASSIFIED'] as const;
+
+function failedCard(itemId: number) {
+  return {
+    itemId,
+    originalUrl: `https://example.com/${itemId}`,
+    title: null,
+    platform: 'OTHER',
+    platformName: 'example.com',
+    chip: 'FAILED',
+    failReason: 'TEMPORARY',
+    retryable: true,
+    requestedAt: '2026-12-12T03:00:00Z',
+    savedAt: '2026-12-12T03:00:00Z',
+    memoNeeded: false,
+    reclassifying: false,
+    inCollection: false,
+  } satisfies z.input<typeof importCardSchema>;
+}
+
+function failedDetail(itemId: number) {
+  return getItemSchema.parse({
+    itemId,
+    title: null,
+    thumbnailUrl: null,
+    platform: 'OTHER',
+    platformName: 'example.com',
+    savedAt: '2026-12-12T03:00:00Z',
+    originalUrl: `https://example.com/${itemId}`,
+    confirmed: false,
+    bookmarked: false,
+    memo: null,
+    category: null,
+    processStatus: 'FAILED',
+    failReason: 'TEMPORARY',
+    retry: 'AVAILABLE',
+    linkOnly: false,
+    reclassify: 'HIDDEN',
+    reclassifyResult: null,
+  } satisfies z.input<typeof getItemSchema>);
+}
+
+/** 두 목록에 정리 실패 카드 둘, 다른 저장물 상세를 심고 다시 정리 응답의 한도를 `used` 로 준다 */
+async function retryWithUsed(used: number) {
+  const client = makeQueryClient();
+  for (const filter of FILTERS)
+    client.setQueryData(importKeys.items(filter), {
+      pages: [
+        getImportItemsSchema.parse({
+          counts: { all: 2, unclassified: 2 },
+          items: [failedCard(PRESSED_ID), failedCard(OTHER_ID)],
+          nextCursor: null,
+        }),
+      ],
+      pageParams: [null],
+    });
+  client.setQueryData(collectionKeys.detail(OTHER_ID), failedDetail(OTHER_ID));
+  api.retryItem.mockResolvedValue(
+    retryItemSchema.parse({
+      item: {
+        ...failedCard(PRESSED_ID),
+        chip: 'PENDING',
+        failReason: null,
+        retryable: false,
+      },
+      retryLimit: { used, limit: 5, resetAt: RESET_AT },
+    }),
+  );
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+  const { result } = renderHook(useRetryItem, { wrapper });
+
+  await act(() => result.current.mutateAsync(PRESSED_ID));
+  return client;
+}
+
+function otherCardIn(
+  client: ReturnType<typeof makeQueryClient>,
+  filter: (typeof FILTERS)[number],
+) {
+  const data = client.getQueryData<InfiniteData<ImportItemsPage>>(
+    importKeys.items(filter),
+  );
+  if (data === undefined) throw new Error(`${filter} 목록 캐시가 없다`);
+  return data.pages
+    .flatMap((page) => page.items)
+    .find((card) => card.itemId === OTHER_ID);
+}
+
+describe('useRetryItem — 다시 정리 한도', () => {
+  beforeEach(() => api.retryItem.mockReset());
+
+  it('5번째가 받아들여지면 다른 정리 실패 카드의 [다시 정리하기]가 바로 꺼지고, 목록 · 다른 상세를 다시 받는다', async () => {
+    const client = await retryWithUsed(5);
+
+    for (const filter of FILTERS) {
+      expect(otherCardIn(client, filter)).toMatchObject({ retryable: false });
+      expect(client.getQueryState(importKeys.items(filter))).toMatchObject({
+        isInvalidated: true,
+      });
+    }
+    expect(client.getQueryState(collectionKeys.detail(OTHER_ID))).toMatchObject(
+      { isInvalidated: true },
+    );
+  });
+
+  it('남은 횟수가 있으면 다른 카드 · 상세는 그대로다', async () => {
+    const client = await retryWithUsed(4);
+
+    for (const filter of FILTERS)
+      expect(otherCardIn(client, filter)).toMatchObject({ retryable: true });
+    expect(client.getQueryState(collectionKeys.detail(OTHER_ID))).toMatchObject(
+      { isInvalidated: false },
+    );
+  });
+});
