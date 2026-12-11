@@ -525,6 +525,20 @@ export function isStoppedByConsent(
   );
 }
 
+/** 상세를 떠나는 까닭 — 없는 저장물(404)이면 돌아간 화면에 알리고, 동의 철회로 막힌 저장물은 있는 저장물이라 알리지 않는다 (#273) */
+export type DetailLeaveReason = 'not-found' | 'stopped-by-consent';
+
+/** 상세를 떠나야 하면 그 까닭, 아니면 null. 둘 다면 없는 저장물이 앞선다 — 저장물이 없으면 동의와 상관없이 없는 것이다 */
+export function detailLeaveReason(
+  errors: unknown[],
+  item: Pick<ItemDetail, 'processStatus'>,
+  consentWithdrawn: boolean,
+): DetailLeaveReason | null {
+  if (errors.some(isMissingItemError)) return 'not-found';
+  if (isStoppedByConsent(item, consentWithdrawn)) return 'stopped-by-consent';
+  return null;
+}
+
 /**
  * 화면 아래 고정 요소(`data-bottom-bar` — 하단 탭, 상세 [원문 보기] 칸) 중 가장 위 요소의 윗변이 화면 아래에서 떨어진 거리. 없으면 null.
  * 토스트 자리(`CollectionFloatingToast`)와 메모 200자 안내를 가리지 않게 올리기(`CollectionItemMemo`)가 같이 쓴다. 그때의 배치를 읽는다.

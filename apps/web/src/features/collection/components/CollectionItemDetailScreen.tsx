@@ -28,6 +28,7 @@ export function CollectionItemDetailScreen({
             <CollectionMissingItem
               itemId={itemId}
               backHref={navigation.backHref}
+              reason="not-found"
             />
           ) : (
             <CollectionLoadError onRetry={retry} />
