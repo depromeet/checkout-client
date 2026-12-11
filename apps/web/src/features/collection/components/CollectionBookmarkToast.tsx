@@ -1,5 +1,11 @@
 'use client';
 
+/**
+ * 북마크 변경 실패 토스트 — 상세(그 저장물만)와 목록(컬렉션 전체)이 쓴다.
+ * 같은 저장물의 마지막 요청이 실패했을 때만 알린다 — 북마크 상태는 그 요청이 끝날 때 정리된다.
+ * 자리 · 시간 · 모션은 시안 Toast 공통 규칙(2981:22855)대로 `CollectionFloatingToast` 가 맡는다.
+ * #161 에서 공용 자리를 만들 때 이 토스트만 옮기지 않아 상세 [원문 보기]를 가렸던 것을 맞췄다(#265)
+ */
 import { useEffect, useState } from 'react';
 
 import { matchMutation, useQueryClient } from '@tanstack/react-query';
@@ -9,12 +15,13 @@ import {
   COLLECTION_BOOKMARK_MUTATION_KEY,
   bookmarkMutationKey,
 } from '@/features/collection/collection-queries';
+import { CollectionFloatingToast } from '@/features/collection/components/CollectionFloatingToast';
 import { useCloseOnHide } from '@/lib/useCloseOnHide';
-
-const TOAST_DURATION_MS = 3000;
 
 interface BookmarkFailure {
   message: string;
+  /** 새 실패가 이어져도 처음부터 다시 세도록 띄운 차례를 쥔다 */
+  turn: number;
 }
 
 interface CollectionBookmarkToastProps {
@@ -50,28 +57,21 @@ export function CollectionBookmarkToast({
       });
       if (pending !== undefined) return;
 
-      setFailure({
-        message:
-          event.mutation.state.variables === true
-            ? '북마크하지 못했어요.'
-            : '북마크를 해제하지 못했어요.',
-      });
+      const message =
+        event.mutation.state.variables === true
+          ? '북마크하지 못했어요.'
+          : '북마크를 해제하지 못했어요.';
+      setFailure((current) => ({
+        message,
+        turn: current === null ? 1 : current.turn + 1,
+      }));
     });
   }, [client, itemId]);
 
-  useEffect(() => {
-    if (failure === null) return;
-    const timeout = window.setTimeout(
-      () => setFailure(null),
-      TOAST_DURATION_MS,
-    );
-    return () => window.clearTimeout(timeout);
-  }, [failure]);
-
-  return failure === null ? null : (
-    // ⚠️ C-56 예외: 북마크 변경 실패 토스트의 하단 여백(51px).
-    <div className="pointer-events-none fixed inset-x-0 bottom-[51px] z-10 mx-auto max-w-md px-20">
+  if (failure === null) return null;
+  return (
+    <CollectionFloatingToast key={failure.turn} onDone={() => setFailure(null)}>
       <Toast variant="text">{failure.message}</Toast>
-    </div>
+    </CollectionFloatingToast>
   );
 }
