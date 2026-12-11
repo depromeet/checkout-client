@@ -31,7 +31,7 @@ export function ChatNoSavedItems({
 
   return (
     <>
-      <div className="flex flex-col items-center gap-40 px-20 pt-[152px] text-center">
+      <div className="flex flex-col items-center gap-40 px-20 pt-[152px] text-center in-data-keyboard-open:pt-72">
         {/* 바탕은 화면에 고정해 스크롤 칸 높이에 들지 않는다(ChatGreeting 과 같음) */}
         <ChatGradientBg variant="noSavedItems" />
         <p className="relative typo-heading-1-bold text-gray-900">

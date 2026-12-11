@@ -35,6 +35,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  document.documentElement.removeAttribute('data-keyboard-open');
 });
 
 function renderList(older: { failed: boolean; onLoad: () => void }) {
@@ -46,6 +47,7 @@ function renderList(older: { failed: boolean; onLoad: () => void }) {
     onRetry: () => {},
     onResend: () => {},
     empty: null,
+    emptyHasIllustration: false,
     footer: null,
   };
   const view = render(
@@ -105,6 +107,7 @@ describe('빈 대화', () => {
         onRetry={() => {}}
         onResend={() => {}}
         empty={<p>첫 진입 안내</p>}
+        emptyHasIllustration={false}
         footer={null}
       />,
     );
@@ -113,7 +116,7 @@ describe('빈 대화', () => {
   });
 });
 
-describe('↓(최신 메시지) 버튼', () => {
+describe('대화 스크롤', () => {
   const answer = messageSchema.parse({
     id: 2,
     role: 'ASSISTANT',
@@ -139,16 +142,20 @@ describe('↓(최신 메시지) 버튼', () => {
     fireEvent.scroll(scroll);
   }
 
-  it('위로 올려 읽으면 새 답변이 없어도 보이고, 맨 아래에 닿으면 사라진다(시안 3275:125395)', () => {
+  function renderScroll({
+    emptyHasIllustration = false,
+    messages = [answer],
+  } = {}) {
     const { container } = render(
       <ChatMessageList
-        messages={[answer]}
+        messages={messages}
         showProcessingNotice={false}
         unsentQuestion={null}
         pastUnsentQuestions={[]}
         onRetry={() => {}}
         onResend={() => {}}
         empty={null}
+        emptyHasIllustration={emptyHasIllustration}
         footer={null}
         older={{
           hasMore: false,
@@ -160,7 +167,11 @@ describe('↓(최신 메시지) 버튼', () => {
     );
     const scroll = container.querySelector('[class*="overflow-y"]');
     if (!(scroll instanceof HTMLElement)) throw new Error('스크롤 칸이 없다');
+    return scroll;
+  }
 
+  it('위로 올려 읽으면 새 답변이 없어도 ↓ 버튼이 보이고, 맨 아래에 닿으면 사라진다(시안 3275:125395)', () => {
+    const scroll = renderScroll();
     scrollTo(scroll, 400);
     expect(
       screen.getByRole('button', { name: CHAT_COPY.scrollToLatest }),
@@ -173,6 +184,53 @@ describe('↓(최신 메시지) 버튼', () => {
   });
 
   it.each([
+    {
+      state: '최신 대화',
+      initialScrollTop: 1400,
+      messages: [answer],
+      emptyHasIllustration: false,
+      expected: 2000,
+    },
+    {
+      state: '이전 대화',
+      initialScrollTop: 400,
+      messages: [answer],
+      emptyHasIllustration: false,
+      expected: 400,
+    },
+    {
+      state: '저장물 0개 안내',
+      initialScrollTop: 0,
+      messages: [],
+      emptyHasIllustration: true,
+      expected: 2000,
+    },
+  ])(
+    '키보드를 열어 목록 높이가 줄 때 $state의 스크롤을 맞춘다',
+    ({ initialScrollTop, messages, emptyHasIllustration, expected }) => {
+      const resizeCallbacks: Array<() => void> = [];
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(callback: () => void) {
+            resizeCallbacks.push(callback);
+          }
+          observe() {}
+          disconnect() {}
+        },
+      );
+      const scroll = renderScroll({ messages, emptyHasIllustration });
+      scrollTo(scroll, initialScrollTop);
+
+      document.documentElement.setAttribute('data-keyboard-open', '');
+      Object.defineProperty(scroll, 'clientHeight', { value: 320 });
+      act(() => resizeCallbacks.forEach((resize) => resize()));
+
+      expect(scroll.scrollTop).toBe(expected);
+    },
+  );
+
+  it.each([
     { reduced: false, behavior: 'smooth' },
     { reduced: true, behavior: 'auto' },
   ])(
@@ -182,26 +240,7 @@ describe('↓(최신 메시지) 버튼', () => {
       vi.stubGlobal('matchMedia', (query: string) => ({
         matches: reduced && query === '(prefers-reduced-motion: reduce)',
       }));
-      const { container } = render(
-        <ChatMessageList
-          messages={[answer]}
-          showProcessingNotice={false}
-          unsentQuestion={null}
-          pastUnsentQuestions={[]}
-          onRetry={() => {}}
-          onResend={() => {}}
-          empty={null}
-          footer={null}
-          older={{
-            hasMore: false,
-            isFetching: false,
-            failed: false,
-            onLoad: () => {},
-          }}
-        />,
-      );
-      const scroll = container.querySelector('[class*="overflow-y"]');
-      if (!(scroll instanceof HTMLElement)) throw new Error('스크롤 칸이 없다');
+      const scroll = renderScroll();
       const scrollToSpy = vi.fn();
       scroll.scrollTo = scrollToSpy;
 
