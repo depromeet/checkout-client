@@ -149,7 +149,11 @@ export function ChatMessageList({
     });
     previousLastIdRef.current = lastId;
     const scroll = scrollRef.current;
-    if (follow && !isEmpty && scroll) scroll.scrollTop = scroll.scrollHeight;
+    if (follow && !isEmpty && scroll) {
+      // 앱이 따라 내려가는 스크롤은 키보드 뒤 자리 지킴이 되돌리지 않게 푼다
+      settledRef.current = null;
+      scroll.scrollTop = scroll.scrollHeight;
+    }
   }, [tailKey, lastId, isEmpty]);
 
   // 손가락 · 휠로 직접 스크롤하기 시작하면 키보드 뒤 자리 지킴을 푼다
@@ -213,7 +217,8 @@ export function ChatMessageList({
         heightAtScrollRef.current !== scroll.clientHeight;
       scrollTopRef.current = scroll.scrollTop;
       heightAtScrollRef.current = scroll.clientHeight;
-      if (resized)
+      // 지킴은 이전 대화를 읽던 경우만 — 맨 아래 · 빈 대화에 걸면 0.4초 안에 붙은 새 답변을 따라 내려간 스크롤까지 옛 자리로 되돌린다
+      if (resized && !isEmpty && !wasAtBottomRef.current)
         settledRef.current = {
           top: scroll.scrollTop,
           until: performance.now() + SETTLE_GUARD_MS,

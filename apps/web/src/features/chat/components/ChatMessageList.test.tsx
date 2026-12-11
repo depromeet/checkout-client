@@ -2,7 +2,7 @@
 // 반대로 다시 올려도 영영 다시 받지 않아 실패 안내가 남는다. 다른 기기에서 새 대화를 시작해 대화가 비었는데
 // 붙을 메시지가 사라진 지난 보내지 못한 질문 때문에 첫 진입 안내 대신 빈 화면이 된다. 위로 올려 읽는데 새 답변이 없다고 ↓ 버튼이 안 뜬다.
 // ↓ 버튼이 맨 아래로 뚝 끊기듯 옮기거나, 동작 줄이기인데도 부드럽게 움직인다. 목록이 먼저 줄고 키보드 열림 표시가 늦게 붙으면 최신 답변이 가려진다.
-// 이전 대화를 읽다 키보드를 열면 입력창 바로 위에 보이던 내용이 키보드 뒤로 사라지거나, 내렸을 때 읽던 자리로 돌아오지 않는다 · 돌린 직후 브라우저가 스스로 옛 자리로 옮긴다(#285).
+// 이전 대화를 읽다 키보드를 열면 입력창 바로 위에 보이던 내용이 키보드 뒤로 사라지거나, 내렸을 때 읽던 자리로 돌아오지 않는다 · 돌린 직후 브라우저가 스스로 옛 자리로 옮긴다 · 맨 아래에서 키보드를 연 직후 붙은 새 답변을 따라간 스크롤을 되돌린다(#285).
 // jsdom 에 없는 IntersectionObserver · ResizeObserver 는 브라우저 경계에서 흉내 낸다(C-35).
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -274,6 +274,44 @@ describe('대화 스크롤', () => {
     scroll.scrollTop = 300;
     fireEvent.scroll(scroll);
     expect(scroll.scrollTop).toBe(300);
+  });
+
+  it('맨 아래에서 키보드를 연 직후 새 답변이 붙으면 따라 내려간 자리를 되돌리지 않는다', () => {
+    const list = (messages: (typeof answer)[]) => (
+      <ChatMessageList
+        messages={messages}
+        showProcessingNotice={false}
+        unsentQuestion={null}
+        pastUnsentQuestions={[]}
+        onRetry={() => {}}
+        onResend={() => {}}
+        empty={null}
+        emptyHasIllustration={false}
+        footer={null}
+        older={{
+          hasMore: false,
+          isFetching: false,
+          failed: false,
+          onLoad: () => {},
+        }}
+      />
+    );
+    const { container, rerender } = render(list([answer]));
+    const scroll = container.querySelector('[class*="overflow-y"]');
+    if (!(scroll instanceof HTMLElement)) throw new Error('스크롤 칸이 없다');
+    scrollTo(scroll, 1400);
+    document.documentElement.setAttribute('data-keyboard-open', '');
+    shrinkScroll(scroll);
+
+    // 새 답변이 붙어 전체가 늘고 앱이 맨 아래로 따라간다
+    Object.defineProperty(scroll, 'scrollHeight', {
+      value: 2400,
+      configurable: true,
+    });
+    rerender(list([answer, { ...answer, id: answer.id + 1 }]));
+    fireEvent.scroll(scroll);
+
+    expect(scroll.scrollTop).toBe(2400);
   });
 
   it('목록이 먼저 줄어도 키보드 열림 표시가 붙으면 최신 답변을 입력창 위로 올린다', async () => {
