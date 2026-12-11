@@ -32,6 +32,7 @@ import {
   memoChange,
   nextBookmarkAction,
   parseItemId,
+  isMemoAutoClassifying,
   reclassifyNotice,
   retryRemainingLabel,
   savedAgoLabel,
@@ -577,6 +578,26 @@ describe('reclassifyNotice', () => {
 
   it('재분류 버튼이 없고 분류 결과도 없으면 칸을 그리지 않는다', () => {
     expect(reclassifyNotice(detail({}))).toBeNull();
+  });
+});
+
+describe('isMemoAutoClassifying', () => {
+  it('정리 실패 저장물이 분류 중일 때만 메모 자동 분류로 본다', () => {
+    expect(
+      isMemoAutoClassifying({
+        processStatus: 'FAILED',
+        reclassify: 'IN_PROGRESS',
+      }),
+    ).toBe(true);
+    expect(
+      isMemoAutoClassifying({
+        processStatus: 'DONE',
+        reclassify: 'IN_PROGRESS',
+      }),
+    ).toBe(false);
+    expect(
+      isMemoAutoClassifying({ processStatus: 'FAILED', reclassify: 'HIDDEN' }),
+    ).toBe(false);
   });
 });
 

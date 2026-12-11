@@ -373,6 +373,17 @@ export interface ReclassifyNotice {
 const RECLASSIFY_INTRO = '메모를 바탕으로 카테고리를 분류할 수 있어요.';
 
 /**
+ * 정리 실패 저장물의 메모 자동 분류 중 — 정리 실패 저장물은 직접 재분류(S-9) 대상이 아니라서
+ * `reclassify` 가 `IN_PROGRESS` 면 늘 메모 자동 분류다 (spec S-6 · S-9, PRD PROCESS-02).
+ * 자동 분류는 재분류 하루 한도에 세지 않아 남은 횟수를 보이지 않는다 (#246)
+ */
+export function isMemoAutoClassifying(
+  item: Pick<ItemDetail, 'processStatus' | 'reclassify'>,
+) {
+  return item.processStatus === 'FAILED' && item.reclassify === 'IN_PROGRESS';
+}
+
+/**
  * 상세의 재분류 칸 (시안 "재분류 진행 중" · "재분류 결과 · 카테고리 못 찾음" · "재분류 결과 · 오류" · "재분류 · 하루 5회 소진" ·
  * "정리 실패 · 메모를 저장한 뒤 자동 분류", spec S-3 `reclassify` 표). 문구는 시안을 따른다(PRD 4-1 과 다른 두 곳은 시안 우선, 아래 주석). `AVAILABLE` 이면 누를 수 있는 [다시 분류하기](재분류 요청 S-9)를 보인다.
  * 보여 줄 것이 없으면(`HIDDEN` 이고 분류 결과도 없음) null
@@ -383,7 +394,7 @@ export function reclassifyNotice(item: ItemDetail): ReclassifyNotice | null {
     // ⚠️ 시안 우선: 스펙 S-3 · PRD 4-1 은 버튼 없이 문구만이다(12/10 팀 결정으로 시안을 따름)
     return {
       lines: [
-        item.processStatus === 'FAILED'
+        isMemoAutoClassifying(item)
           ? '메모를 바탕으로 카테고리를 분류하고 있어요.'
           : RECLASSIFY_INTRO,
       ],

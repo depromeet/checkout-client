@@ -1,5 +1,6 @@
 // 잡으려는 실패: 재분류할 수 있는데(AVAILABLE) [다시 분류하기]가 막히거나 막혀야 할 때(메모를 고치지 않음 · 한도 · 재분류 중) 눌리는 것,
 // 누르면 재분류를 보내지 않는 것, 남은 횟수를 다시 정리 한도로 세는 것,
+// 한도에 세지 않는 정리 실패 메모 자동 분류에 남은 횟수가 보이는 것(#246),
 // 동의를 철회한 동안 재분류를 보내거나 모르고 보낸 403 에 안내 창 · 내 정보 다시 받기가 없는 것(COMMON-03).
 // 한도는 캐시에 심고 재분류 뮤테이션 훅만 흉내 낸다 (C-35)
 import { QueryClientProvider } from '@tanstack/react-query';
@@ -107,6 +108,26 @@ describe('CollectionItemReclassify', () => {
     const button = screen.getByRole('button', { name: /분류 중/ });
     expect(button).toBeDisabled();
     expect(button).toHaveAttribute('aria-busy', 'true');
+  });
+
+  it('직접 재분류 중에는 분류 중 옆에 남은 횟수를 보인다', () => {
+    renderReclassify({ reclassify: 'IN_PROGRESS' });
+    expect(screen.getByRole('button', { name: /분류 중/ })).toHaveTextContent(
+      '오늘 4회 남음',
+    );
+  });
+
+  it('정리 실패 저장물의 메모 자동 분류 중에는 남은 횟수를 보이지 않는다', () => {
+    renderReclassify({
+      reclassify: 'IN_PROGRESS',
+      processStatus: 'FAILED',
+      failReason: 'TEMPORARY',
+      linkOnly: false,
+    });
+
+    const button = screen.getByRole('button', { name: /분류 중/ });
+    expect(button).toBeDisabled();
+    expect(button).not.toHaveTextContent('회 남음');
   });
 
   it('동의를 철회한 동안은 재분류를 보내지 않고 안내 창을 띄운다', async () => {
