@@ -70,40 +70,43 @@ export function ShelfThumbnail({ thumbnailUrl }: ShelfThumbnailProps) {
           'top-[18.08%] left-[39.77%] rotate-10 bg-gray-200',
         )}
       />
-      <div className="absolute top-[7.69%] left-[12.98%] h-[92.31%] w-[73.28%] overflow-hidden rounded-8 border-2 border-gray-50 bg-gray-100 shadow-normal-small">
-        {fit === 'blur' ? (
-          <div className="absolute -inset-12">
-            <Image
-              src={thumbnailUrl}
-              alt=""
-              sizes={THUMBNAIL_SIZES}
-              fill
-              unoptimized
-              referrerPolicy="no-referrer"
-              // ⚠️ C-56 예외: 시안 Layer Blur 25px — Figma 흐림 값의 절반이 CSS blur 반경이다(12.5px)
-              className="object-cover blur-[12.5px]"
-            />
-          </div>
-        ) : null}
-        <Image
-          src={thumbnailUrl}
-          alt=""
-          sizes={THUMBNAIL_SIZES}
-          fill
-          unoptimized
-          referrerPolicy="no-referrer"
-          onLoad={(event) =>
-            setLoaded({
-              src: thumbnailUrl,
-              fit: thumbnailFit(
-                event.currentTarget.naturalWidth,
-                event.currentTarget.naturalHeight,
-              ),
-            })
-          }
-          onError={() => setFailedSrc(thumbnailUrl)}
-          className={fit === 'blur' ? 'object-contain' : 'object-cover'}
-        />
+      <div className="absolute top-[7.69%] left-[12.98%] h-[92.31%] w-[73.28%] rounded-8 border-2 border-gray-50 bg-gray-100 shadow-normal-small">
+        {/* Safari에서 흐린 배경도 프레임의 안쪽 모서리(8px - 2px)를 따라 자른다. */}
+        <div className="absolute inset-0 rounded-6 [clip-path:border-box]">
+          {fit === 'blur' ? (
+            <div className="absolute -inset-12">
+              <Image
+                src={thumbnailUrl}
+                alt=""
+                sizes={THUMBNAIL_SIZES}
+                fill
+                unoptimized
+                referrerPolicy="no-referrer"
+                // ⚠️ C-56 예외: 시안 Layer Blur 25px — Figma 흐림 값의 절반이 CSS blur 반경이다(12.5px)
+                className="object-cover blur-[12.5px]"
+              />
+            </div>
+          ) : null}
+          <Image
+            src={thumbnailUrl}
+            alt=""
+            sizes={THUMBNAIL_SIZES}
+            fill
+            unoptimized
+            referrerPolicy="no-referrer"
+            onLoad={(event) =>
+              setLoaded({
+                src: thumbnailUrl,
+                fit: thumbnailFit(
+                  event.currentTarget.naturalWidth,
+                  event.currentTarget.naturalHeight,
+                ),
+              })
+            }
+            onError={() => setFailedSrc(thumbnailUrl)}
+            className={fit === 'blur' ? 'object-contain' : 'object-cover'}
+          />
+        </div>
       </div>
     </div>
   );
