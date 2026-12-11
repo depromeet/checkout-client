@@ -1,12 +1,20 @@
 // 잡으려는 실패: 같은 저장물에 같은 변경(메모 저장 · 카테고리 고르기 · 조회 기록)을 연타하면 서버로 두 번 간다 — 조회 기록이면 두 번 센다.
 // 연타 시험은 fetch 에서 받은 요청을 세고 409 로 끝낸다. 변경 성공 뒤 가져오기 목록이 기존 캐시를 계속 쓰는 것도 확인한다.
+// 잡으려는 실패: 다른 탭에서 저장물을 지우고 돌아와도 현황 · 목록을 다시 받지 않아 지운 카드와 개수가 남는다(#299).
 import type { ReactNode } from 'react';
 
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  focusManager,
+  QueryClient,
+  QueryClientProvider,
+  useInfiniteQuery,
+  useQuery,
+} from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  collectionQueries,
   useChooseItemCategory,
   useDeleteItem,
   useRecordItemView,
@@ -14,6 +22,8 @@ import {
 } from '@/features/collection/collection-queries';
 import { getImportItemsSchema } from '@/lib/api/get-import-items.schema';
 import { getImportLimitsSchema } from '@/lib/api/get-import-limits.schema';
+import { getItemSummarySchema } from '@/lib/api/get-item-summary.schema';
+import { getItemsSchema } from '@/lib/api/get-items.schema';
 import { makeQueryClient } from '@/lib/query/get-query-client';
 import { importKeys } from '@/lib/query/item-cache-keys';
 
@@ -173,6 +183,56 @@ describe('컬렉션 변경을 가져오기에 반영', () => {
       expect(client.getQueryState(limitsKey)).toMatchObject({
         isInvalidated: false,
       });
+    },
+  );
+});
+
+describe('탭으로 돌아오기', () => {
+  // 받은 지 60초가 안 된(신선한) 캐시를 심는다 — 기본값이면 돌아와도 다시 받지 않는 상태
+  function seededClient() {
+    const queryClient = makeQueryClient();
+    queryClient.setQueryData(
+      collectionQueries.summary().queryKey,
+      getItemSummarySchema.parse({
+        unconfirmed: { count: 0, lastSavedAt: null, thumbnailUrl: null },
+        total: { count: 0 },
+        bookmarked: { count: 0 },
+        recent: [],
+      }),
+    );
+    queryClient.setQueryData(collectionQueries.list('ALL').queryKey, {
+      pages: [getItemsSchema.parse({ count: 0, items: [], nextCursor: null })],
+      pageParams: [null],
+    });
+    return queryClient;
+  }
+
+  afterEach(() => {
+    focusManager.setFocused(undefined);
+  });
+
+  // 훅마다 결과 타입이 달라 표에서는 결과를 쓰지 않는다 — 다시 받았는지는 fetch 로 본다
+  it.each<{ name: string; useHook: () => unknown }>([
+    {
+      name: '현황',
+      useHook: () => useQuery(collectionQueries.summary()),
+    },
+    {
+      name: '전체 목록',
+      useHook: () => useInfiniteQuery(collectionQueries.list('ALL')),
+    },
+  ])(
+    '$name — 받은 지 얼마 안 됐어도 탭으로 돌아오면 다시 받는다',
+    async ({ useHook }) => {
+      renderWithClient(useHook, seededClient());
+      expect(fetchMock).not.toHaveBeenCalled();
+
+      act(() => {
+        focusManager.setFocused(false);
+        focusManager.setFocused(true);
+      });
+
+      await waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
     },
   );
 });

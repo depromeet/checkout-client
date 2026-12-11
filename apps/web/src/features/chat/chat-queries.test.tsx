@@ -2,13 +2,18 @@
 // 보낸 횟수는 네트워크 층에서만 보여서 fetch 를 흉내 낸다 — 응답은 실패(409)로만 끝내 서버 응답 모양을 지어내지 않는다.
 import type { ReactNode } from 'react';
 
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  onlineManager,
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CHAT_API } from '@/features/chat/chat-api';
 import {
   chatQueries,
+  QuestionNotSentError,
   useOpenOriginal,
   useRetryAnswer,
   useSendQuestion,
@@ -212,5 +217,27 @@ describe('질문 보내기 (C-2)', () => {
         (message) => message.id,
       ),
     ).toEqual([1, 2]);
+  });
+
+  // 잡으려는 실패: 오프라인에서 보낸 질문이 저장 여부를 확인하려고 대화 받기(C-1)를 기다리다 멈춰, 질문이 사라진 채 입력창만 꺼진다(#298)
+  it('오프라인에서 보내면 대화를 다시 받지 않고 보내지 못한 질문으로 끝난다', async () => {
+    const queryClient = makeQueryClient();
+    queryClient.setQueryData(chatQueries.current().queryKey, {
+      pages: [getCurrentChatSchema.parse(before)],
+      pageParams: [null],
+    });
+    fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
+    onlineManager.setOnline(false);
+
+    try {
+      const { result } = renderWithClient(() => useSendQuestion(), queryClient);
+      act(() => result.current.mutate('회의록 템플릿'));
+      await waitFor(() => expect(result.current.isError).toBe(true));
+
+      expect(result.current.error).toBeInstanceOf(QuestionNotSentError);
+      expect(fetchMock).toHaveBeenCalledOnce();
+    } finally {
+      onlineManager.setOnline(true);
+    }
   });
 });

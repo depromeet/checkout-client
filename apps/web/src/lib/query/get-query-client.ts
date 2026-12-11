@@ -16,6 +16,11 @@ export function makeQueryClient() {
           !(error instanceof ApiError && error.isPermanent) &&
           failureCount < MAX_RETRIES,
       },
+      mutations: {
+        // 오프라인이어도 바로 보내 실패시킨다 — 기본값('online')은 연결될 때까지 멈춰 두어, 실패 안내 없이 바뀐 것처럼 보이다가
+        // 다시 연결되면 몰래 보내졌다(#298). 조회는 기본값대로 기다렸다가 연결되면 다시 받는다
+        networkMode: 'always',
+      },
     },
   });
 }

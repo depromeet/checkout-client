@@ -8,7 +8,7 @@
  *   헤더가 없으면 시트 이름을 `aria-label` 로 준다.
  * - 콘텐츠 → children(좌우 `spacing/20` · 위아래 `spacing/8`). 넣지 않으면 꺼진 것(C-59)
  * - 푸터 → `footer` 슬롯 — 시안은 `Cta` 를 넣는다
- * 휴대폰보다 넓은 화면(sm 이상)에서는 시안 화면 폭을 넘지 않고 가운데. 뒤 딤은 `gray-900` 52%.
+ * 앱 화면 칸(루트 레이아웃 `max-w-md`)과 같은 폭으로 가운데 — 휴대폰은 화면 전체, 더 넓은 창에서는 칸 폭(#295). 뒤 딤은 `gray-900` 52%.
  * 열림은 부모가 `open` · `onOpenChange` 로 쥔다(C-22). 모달 · Esc · 포커스 가두기는 `useModalDialog`(네이티브 `<dialog>`).
  * `closeOnBackdropClick` 을 켜면 시트 바깥(딤)을 눌러도 닫힌다 — 기본은 꺼짐(확인 시트처럼 실수로 닫히면 안 되는 곳이 있다).
  * 쓰는 토큰: 위 모서리 `radius/12` · 바탕 `white` · 그림자 `Shadow/Spread/Medium` · 헤더 높이 `dimension/56` · 좌 `spacing/20` 우 `spacing/12`.
@@ -153,10 +153,9 @@ export function BottomSheet({
       // 첫 포커스를 받는 자리(SHEET_DIALOG_MOTION.enter) — Tab 순서에는 넣지 않는다
       tabIndex={-1}
       className={cn(
-        // 휴대폰(sm 아래)은 폭 전체, 그보다 넓은 화면에서만 시안 화면 폭으로 묶는다
-        // ⚠️ C-56 예외: 최대 폭 375(시안 화면 폭) 은 크기 토큰에 없어 시안 값 그대로 쓴다
+        // 앱 화면 칸(`app/layout.tsx` 의 `max-w-md`)과 같은 최대 폭 — 칸보다 좁거나(375) 넓어지지(창 전체) 않게 같은 값을 쓴다(#295)
         // 시트 자체의 포커스 테두리는 그리지 않는다 — 누르는 것이 아니라 첫 포커스 자리이고, 안의 버튼 · 입력칸은 각자 focus-visible 테두리를 그린다(C-43)
-        'mx-auto mt-auto mb-0 w-full max-w-none rounded-t-12 bg-white shadow-spread-medium outline-none backdrop:bg-gray-900/52 sm:max-w-[375px]',
+        'mx-auto mt-auto mb-0 w-full max-w-md rounded-t-12 bg-white shadow-spread-medium outline-none backdrop:bg-gray-900/52',
         className,
       )}
     >

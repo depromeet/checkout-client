@@ -54,6 +54,8 @@ import { useSingleFlightMutation } from '@/lib/query/useSingleFlightMutation';
 type ItemPageParam = string | null;
 const FIRST_PAGE: ItemPageParam = null;
 const DETAIL_POLL_INTERVAL_MS = 5_000;
+// 탭으로 돌아오면 신선한 동안(staleTime)에도 다시 받는다 — 다른 탭에서 지우거나 바꾼 저장물이 남지 않게(#299, COMMON-02)
+const REFETCH_ON_RETURN = 'always';
 
 export const collectionQueries = {
   /** 컬렉션 전체 — 무효화용 */
@@ -66,6 +68,7 @@ export const collectionQueries = {
     queryOptions({
       queryKey: collectionKeys.summary,
       queryFn: ({ signal }) => getItemSummary(signal),
+      refetchOnWindowFocus: REFETCH_ON_RETURN,
     }),
 
   /**
@@ -85,6 +88,7 @@ export const collectionQueries = {
       }) => getItems({ filter, cursor: pageParam, signal }),
       initialPageParam: FIRST_PAGE,
       getNextPageParam: (page) => page.nextCursor,
+      refetchOnWindowFocus: REFETCH_ON_RETURN,
     }),
 
   /**

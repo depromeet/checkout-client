@@ -4,6 +4,7 @@ import {
   hashKey,
   infiniteQueryOptions,
   isCancelledError,
+  onlineManager,
   type QueryClient,
   type QueryFunctionContext,
   type QueryKey,
@@ -206,9 +207,15 @@ async function sendQuestionWithRecovery(
 ): Promise<SendOutcome> {
   const question = content.trim();
   const lastIdBefore = lastMessageId(cachedMessages(client));
+  // 보낼 때 이미 오프라인이면 요청이 기기를 떠나지 않았다 — 저장되지 않은 게 확실하고, 오프라인에서는 C-1 확인도 멈춰 기다린다.
+  // 한계: 브라우저가 offline 을 잘못 알렸는데 요청이 서버에 닿아 저장된 뒤 응답만 끊기면 같은 질문이 두 번 쌓일 수 있다 — 세 가지가 겹쳐야 해 감수한다.
+  // onlineManager 는 navigator.onLine 을 읽지 않고 offline 이벤트 뒤에만 false 다. 확인을 더 하면 진짜 오프라인에서 다시 멈춘다(#298)
+  const wasOffline = !onlineManager.isOnline();
   try {
     return { kind: 'sent', result: await sendMessage(question) };
   } catch (error) {
+    if (wasOffline && isUnknownOutcome(error))
+      throw new QuestionNotSentError(question, error);
     if (
       !isUnknownOutcome(error) ||
       client.getQueryState(chatQueries.current().queryKey) === undefined
