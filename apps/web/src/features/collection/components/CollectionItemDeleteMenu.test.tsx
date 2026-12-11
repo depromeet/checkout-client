@@ -1,7 +1,8 @@
 // 잡으려는 실패: ⋯ 메뉴의 [저장물 삭제]가 확인 창을 열지 않는 것, [취소]가 지우는 것,
 // 지웠는데 앞 화면으로 돌아가지 않거나 창이 쌓은 기록 칸을 남긴 채 돌아가는 것, 앞 기록이 있는데 목록을 바꿔 끼워 기록에 두 번 남기는 것, 보내는 중 · 옮기는 사이 버튼이 다시 눌리는 것,
-// 삭제가 실패했는데 창이 남아 토스트를 가리는 것
-import { fireEvent, render, screen, within } from '@testing-library/react';
+// 삭제가 실패했는데 창이 남아 토스트를 가리는 것,
+// ⋯ 메뉴를 연 채 휴대폰 뒤로 가기를 누르면 메뉴째 앞 화면으로 나가는 것, 메뉴 → 삭제 확인 창에서 뒤로 가기 한 번에 창이 닫히지 않거나 화면까지 나가는 것
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -61,7 +62,18 @@ beforeEach(() => {
   HTMLDialogElement.prototype.close = vi.fn(function (this: HTMLDialogElement) {
     this.open = false;
   });
+  // 앞 시험이 남긴 앞으로 가기 칸을 잘라, 지금 칸이 맨 끝이 되게 한다
+  window.history.pushState(null, '', '/collection/items/7');
 });
+
+/** jsdom 의 history.back() 도 비동기다 — popstate 가 올 때까지 기다린다 */
+async function goBack() {
+  const popped = new Promise<void>((resolve) => {
+    window.addEventListener('popstate', () => resolve(), { once: true });
+  });
+  window.history.back();
+  await act(() => popped);
+}
 
 afterEach(() => {
   Object.assign(deleteState, {
@@ -88,7 +100,7 @@ describe('CollectionItemDeleteMenu', () => {
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });
 
-  it('메뉴 밖을 누르면 메뉴가 닫힌다', async () => {
+  it('메뉴 밖을 누르면 메뉴가 닫히고, 메뉴가 쌓은 기록 칸을 걷는다', async () => {
     const user = userEvent.setup();
     renderMenu();
 
@@ -96,6 +108,11 @@ describe('CollectionItemDeleteMenu', () => {
     fireEvent.pointerDown(document.body);
 
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    await vi.waitFor(() =>
+      expect(window.history.state).not.toEqual(
+        expect.objectContaining({ modalDialog: true }),
+      ),
+    );
   });
 
   it('[삭제]는 지우고, 끝나면 뒤로 가서 상세에 들어오기 전 화면으로 돌아간다 — 목록을 바꿔 끼워 기록에 두 번 남기지 않게', async () => {
@@ -172,5 +189,40 @@ describe('CollectionItemDeleteMenu', () => {
     ).not.toBeInTheDocument();
     expect(back).not.toHaveBeenCalled();
     expect(replace).not.toHaveBeenCalled();
+  });
+
+  it('메뉴를 연 채 휴대폰 뒤로 가기를 누르면 메뉴만 닫히고 상세에 머문다', async () => {
+    const user = userEvent.setup();
+    const baseLength = window.history.length;
+    renderMenu();
+
+    await user.click(screen.getByRole('button', { name: '더보기' }));
+    await goBack();
+
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(window.location.pathname).toBe('/collection/items/7');
+    expect(window.history.length).toBe(baseLength + 1);
+    expect(back).not.toHaveBeenCalled();
+  });
+
+  it('메뉴 → 삭제 확인 창은 칸을 넘겨받아, 뒤로 가기 한 번에 창만 닫히고 상세에 머문다', async () => {
+    const user = userEvent.setup();
+    const baseLength = window.history.length;
+    renderMenu();
+
+    await openDialog(user);
+    // 칸은 메뉴가 쌓은 하나 그대로다
+    expect(window.history.length).toBe(baseLength + 1);
+    await goBack();
+
+    expect(
+      screen.queryByRole('dialog', { name: '이 정보를 삭제할까요?' }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(window.location.pathname).toBe('/collection/items/7');
+    expect(window.history.state).not.toEqual(
+      expect.objectContaining({ modalDialog: true }),
+    );
+    expect(deleteItem).not.toHaveBeenCalled();
   });
 });

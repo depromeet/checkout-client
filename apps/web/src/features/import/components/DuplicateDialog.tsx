@@ -17,7 +17,7 @@ import type { MouseEvent } from 'react';
 import { Badge } from '@/components/badge/Badge';
 import { Button } from '@/components/button/Button';
 import { Dialog } from '@/components/dialog/Dialog';
-import { leaveModalHistory } from '@/components/dialog/useModalDialog';
+import { leaveModalHistory } from '@/components/dialog/useModalHistory';
 import type { ImportCard } from '@/lib/api/import-card.schema';
 import { formatKoreaDate } from '@/lib/korea-date';
 import { collectionItemRoute, ROUTES } from '@/lib/routes';

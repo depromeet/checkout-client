@@ -4,6 +4,7 @@
  * 시안 `Menu` (1팀 파일 Design System 페이지) 를 따른다 — 정렬 · 더보기 같은 드롭다운 판.
  * 시안에 변형 속성이 없어 props 를 따로 두지 않는다(C-57). 칸은 `MenuItem` 을 children 으로 넣는다.
  * 폭 · 위치 · 열고 닫기는 쓰는 쪽이 정한다 — 이 컴포넌트는 판과 키보드 이동만 맡는다(시안 폭 200 은 쓰는 쪽 몫).
+ * 열려 있을 때만 그린다 — 휴대폰 뒤로 가기 기록 칸(`useModalHistory`, 여는 쪽이 건다)이 그려진 판을 열린 메뉴로 센다.
  * `role="menu"` · 위아래 화살표 · Home · End 로 칸 사이 포커스를 옮긴다(WAI-ARIA Menu). 이름은 `aria-label` 로 준다.
  * 쓰는 토큰: 반경 `radius/12` · 위아래 `spacing/8` · 바탕 `white` · 그림자 `Shadow/Normal/Medium`.
  */
