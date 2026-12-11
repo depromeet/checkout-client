@@ -192,8 +192,10 @@ export function ImportScreen() {
       </div>
       {/* 하단 탭 바로 위에 붙인다 — 하단 탭 높이(줄 53 + 위 선 1 + 아래 안전 영역, `BottomNavigation`)만큼 띄운다.
           키보드가 열린 동안은 하단 탭이 숨어 키보드 바로 위에 붙인다(#220).
-          ⚠️ C-56 예외: 하단 탭 높이 토큰(`bottom-nav/height` 56)이 실제 그림과 달라 같은 값을 그대로 쓴다 — 하단 탭 높이를 바꾸면 여기도 바꾼다 */}
-      <div className="sticky bottom-[calc(54px+env(safe-area-inset-bottom))] in-data-keyboard-open:bottom-0">
+          ⚠️ C-56 예외: 하단 탭 높이 토큰(`bottom-nav/height` 56)이 실제 그림과 달라 같은 값을 그대로 쓴다 — 하단 탭 높이를 바꾸면 여기도 바꾼다.
+          바탕은 목록과 같은 회색 — 이 칸은 목록 다음 줄에 제 자리를 차지해, 목록이 짧거나 맨 아래일 때 시트의 둥근 모서리 뒤로
+          페이지 바탕(흰색)이 비친다. 시안(2787:18052)처럼 모서리 뒤가 목록 색으로 이어지게 한다(#283) */}
+      <div className="sticky bottom-[calc(54px+env(safe-area-inset-bottom))] bg-gray-0 in-data-keyboard-open:bottom-0">
         {toast !== null && (
           <div
             ref={holdToast}
