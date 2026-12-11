@@ -256,6 +256,29 @@ describe('대화 스크롤', () => {
     expect(scroll.scrollTop).toBe(400);
   });
 
+  it('맨 아래에서 키보드를 내리면 브라우저가 스크롤을 빼도 다시 맨 아래에 붙인다', () => {
+    const scroll = renderScroll();
+    scrollTo(scroll, 1400);
+    document.documentElement.setAttribute('data-keyboard-open', '');
+    shrinkScroll(scroll);
+
+    // iOS · WebKit: 내리면 칸이 늘었다가 하단 탭이 돌아와 다시 줄고, 스크롤은 그대로 남았다
+    document.documentElement.removeAttribute('data-keyboard-open');
+    Object.defineProperty(scroll, 'clientHeight', { value: 600 });
+    act(() => resizeCallbacks.forEach((resize) => resize()));
+    Object.defineProperty(scroll, 'clientHeight', { value: 546 });
+    scroll.scrollTop = 1400;
+    fireEvent.scroll(scroll);
+    act(() => resizeCallbacks.forEach((resize) => resize()));
+
+    expect(scroll.scrollTop).toBe(2000);
+
+    // WebKit: 붙인 직후 스스로 하단 탭 높이만큼 올렸다
+    scroll.scrollTop = 1946;
+    fireEvent.scroll(scroll);
+    expect(scroll.scrollTop).toBe(2000);
+  });
+
   it('키보드를 내려 읽던 자리로 돌린 직후 브라우저가 스스로 옮기면 되돌리고, 손가락으로 스크롤하면 막지 않는다', () => {
     const scroll = renderScroll();
     scrollTo(scroll, 400);
@@ -314,11 +337,11 @@ describe('대화 스크롤', () => {
     expect(scroll.scrollTop).toBe(2400);
   });
 
-  it('목록이 먼저 줄어도 키보드 열림 표시가 붙으면 최신 답변을 입력창 위로 올린다', async () => {
-    const scroll = renderScroll();
-    scrollTo(scroll, 1400);
+  it('목록이 먼저 줄어도 키보드 열림 표시가 붙으면 빈 화면 안내를 입력창 위로 올린다', async () => {
+    const scroll = renderScroll({ messages: [], emptyHasIllustration: true });
+    scrollTo(scroll, 0);
     shrinkScroll(scroll);
-    expect(scroll.scrollTop).toBe(1400);
+    expect(scroll.scrollTop).toBe(0);
 
     await act(async () => {
       document.documentElement.setAttribute('data-keyboard-open', '');
