@@ -32,6 +32,7 @@ import {
 import type { ChatMessage } from '@/lib/api/chat-message.schema';
 
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
+const KEYBOARD_OPEN_ATTRIBUTE = 'data-keyboard-open';
 
 interface OlderMessages {
   hasMore: boolean;
@@ -64,6 +65,8 @@ interface ChatMessageListProps {
   onResend: (question: string) => void;
   /** 대화가 비었을 때 그릴 것 */
   empty: ReactNode;
+  /** 빈 대화에 저장물 0개 안내와 그림이 있는가 */
+  emptyHasIllustration: boolean;
   /** 스크롤 칸 아래에 떠 있는 입력 묶음 — 대화가 그 뒤로 지나간다 */
   footer: ReactNode;
 }
@@ -77,10 +80,12 @@ export function ChatMessageList({
   onRetry,
   onResend,
   empty,
+  emptyHasIllustration,
   footer,
 }: ChatMessageListProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const topRef = useRef<HTMLDivElement>(null);
+  const footerRef = useRef<HTMLDivElement>(null);
   /** 앞 메시지를 받기 직전의 전체 높이 — 받은 뒤 늘어난 만큼 스크롤을 내린다 */
   const heightBeforeOlderRef = useRef<number | null>(null);
   /** 끝이 바뀌기 직전에 맨 아래였나 · 그때 마지막 메시지 — 따라 내려갈지 정할 때 읽는다(그리기에 쓰지 않아 ref) */
@@ -148,6 +153,39 @@ export function ChatMessageList({
     wasAtBottomRef.current = atBottom;
     setIsAtBottom(atBottom);
   };
+
+  // 키보드나 여러 줄 입력으로 공간이 줄어도 맨 아래를 보던 대화와 저장물 0개 안내는 입력창 위에 맞춘다.
+  // 이전 대화는 스크롤을 건드리지 않아 읽던 자리와 입력창 뒤 글래스 효과가 유지된다.
+  useEffect(() => {
+    const scroll = scrollRef.current;
+    const composer = footerRef.current;
+    if (
+      scroll === null ||
+      composer === null ||
+      typeof ResizeObserver === 'undefined'
+    )
+      return;
+
+    const root = document.documentElement;
+    const keepTailAboveComposer = () => {
+      if (!root.hasAttribute(KEYBOARD_OPEN_ATTRIBUTE)) return;
+      if (isEmpty ? emptyHasIllustration : wasAtBottomRef.current)
+        scroll.scrollTop = scroll.scrollHeight;
+    };
+
+    const resizeObserver = new ResizeObserver(keepTailAboveComposer);
+    resizeObserver.observe(scroll);
+    resizeObserver.observe(composer);
+    // 목록 높이가 먼저 줄면 열림 표시만 늦게 붙고 크기 변화는 다시 없을 수 있다.
+    const keyboardObserver = new MutationObserver(keepTailAboveComposer);
+    keyboardObserver.observe(root, {
+      attributeFilter: [KEYBOARD_OPEN_ATTRIBUTE],
+    });
+    return () => {
+      resizeObserver.disconnect();
+      keyboardObserver.disconnect();
+    };
+  }, [isEmpty, emptyHasIllustration]);
 
   // 앞 메시지가 위에 붙은 뒤, 그리기 전에 보던 자리로 맞춘다
   useLayoutEffect(() => {
@@ -236,7 +274,7 @@ export function ChatMessageList({
             )}
           </ol>
         )}
-        <div className="sticky bottom-0 z-10">
+        <div ref={footerRef} className="sticky bottom-0 z-10">
           {/* 시안은 입력창 위 12 가운데 — 입력 묶음 위 끝에서 4 아래(입력창 칸의 위 안쪽 16 - 12)에 띄운다 */}
           {!isAtBottom && !isEmpty && (
             <ChatFab

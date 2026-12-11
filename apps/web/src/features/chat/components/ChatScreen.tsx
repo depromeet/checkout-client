@@ -303,6 +303,7 @@ export function ChatScreen() {
         onRetry={handleRetry}
         // 보내지 못한 질문의 [다시 시도하기]는 같은 질문을 다시 보낸다
         onResend={handleResend}
+        emptyHasIllustration={!latest.hasSavedItems}
         empty={
           <ChatWelcome
             hasSavedItems={latest.hasSavedItems}
