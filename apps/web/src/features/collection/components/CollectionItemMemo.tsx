@@ -149,17 +149,17 @@ export function CollectionItemMemo({
     <div className="pt-16">
       <div className="flex items-center justify-between gap-12">
         <h2 className="px-2 typo-body-2-reading-bold text-gray-900">메모</h2>
-        {editable && (
-          <IconButton
-            variant="ghost"
-            size="small"
-            icon={hasMemo ? TrashIcon : PlusIcon}
-            aria-label={hasMemo ? '메모 지우기' : '메모 쓰기'}
-            // 칸에서 바로 누르면 칸을 벗어나지 않게 해, 저장과 지우기가 한꺼번에 가지 않게 한다
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={hasMemo ? handleDelete : handleWrite}
-          />
-        )}
+        {/* 정리 전 · 정리 중은 시안(4056:22757 · 4056:22833)대로 버튼을 꺼진 채 보인다(#269) */}
+        <IconButton
+          variant="ghost"
+          size="small"
+          icon={hasMemo ? TrashIcon : PlusIcon}
+          aria-label={hasMemo ? '메모 지우기' : '메모 쓰기'}
+          disabled={!editable}
+          // 칸에서 바로 누르면 칸을 벗어나지 않게 해, 저장과 지우기가 한꺼번에 가지 않게 한다
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={hasMemo ? handleDelete : handleWrite}
+        />
       </div>
       <TextArea
         ref={textareaRef}
@@ -167,6 +167,8 @@ export function CollectionItemMemo({
         placeholder={MEMO_PLACEHOLDER}
         value={shown}
         readOnly={readOnly}
+        // 정리 전 · 정리 중은 쓸 수 없다(서버 409) — 시안 Text Area Disabled(4056:22757 · 4056:22833)
+        disabled={!editable}
         onChange={(event) => setDraft(event.target.value)}
         onBlur={handleBlur}
         // 동의 철회 중에는 꺼진 모양으로 두고, 누르면 안내 창 (COMMON-03 막은 버튼은 숨기지 않는다)

@@ -11,7 +11,9 @@
 // 상세 주소의 잘못된 저장물 번호로 서버를 부르는 것,
 // 인스타그램 · X 프로필 · 스토리 같은 게시물이 아닌 주소를 임베드하거나 게시물 주소를 놓치는 것,
 // 정리 전 · 정리 중 저장물의 메모 · 카테고리를 고치게 하는 것, 바뀌지 않은 메모를 보내거나 비운 메모를 저장으로 보내는 것,
-// 동의를 철회해 정리가 멈춘 저장물(정리 전 · 서버가 정리 중으로 주는 것 포함)의 상세를 보여 주는 것
+// 동의를 철회해 정리가 멈춘 저장물(정리 전 · 서버가 정리 중으로 주는 것 포함)의 상세를 보여 주는 것,
+// 정리 전 · 정리 중 상세가 시안(4056:22757 · 4056:22833)과 다른 배지 · 안내를 보이거나 메모 아래 재분류 칸을 남기는 것(#269),
+// 정리 전 · 정리 중 상세에 머무는 동안 다시 받지 않아 정리가 끝나도 화면이 그대로인 것(#269)
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 
@@ -22,6 +24,7 @@ import {
   bookmarkCountDelta,
   canEditItem,
   collectionItemNavigation,
+  detailBadge,
   detailTitle,
   detailLeaveReason,
   detailNotice,
@@ -29,6 +32,7 @@ import {
   embedTarget,
   fillShelfSlots,
   findBookmarked,
+  isDetailInProgress,
   isFirstBookmarkPress,
   isStoppedByConsent,
   memoChange,
@@ -558,19 +562,11 @@ describe('reclassifyNotice', () => {
     ).toBeNull();
   });
 
-  it('메모를 고치지 않았거나 정리 전이면 이유와 비활성 버튼, 누를 수 있으면 켜진 버튼을 보인다', () => {
+  it('메모를 고치지 않았으면 이유와 비활성 버튼, 누를 수 있으면 켜진 버튼을 보인다', () => {
     expect(
       reclassifyNotice(detail({ reclassify: 'MEMO_NOT_CHANGED' })),
     ).toEqual({
       lines: ['메모를 수정하면 다시 분류할 수 있어요.'],
-      button: 'disabled',
-    });
-    expect(
-      reclassifyNotice(
-        detail({ reclassify: 'NOT_READY', processStatus: 'PROCESSING' }),
-      ),
-    ).toEqual({
-      lines: ['정리가 완료된 후 다시 분류할 수 있어요.'],
       button: 'disabled',
     });
     expect(reclassifyNotice(detail({ reclassify: 'AVAILABLE' }))).toEqual({
@@ -578,6 +574,15 @@ describe('reclassifyNotice', () => {
       button: 'enabled',
     });
   });
+
+  it.each(['PENDING', 'PROCESSING'] as const)(
+    '%s 면 재분류 칸이 없다 — 안내는 상태 칸에 보인다(시안 4056:22757 · 4056:22833)',
+    (processStatus) => {
+      expect(
+        reclassifyNotice(detail({ processStatus, reclassify: 'NOT_READY' })),
+      ).toBeNull();
+    },
+  );
 
   it('재분류 버튼이 없고 분류 결과도 없으면 칸을 그리지 않는다', () => {
     expect(reclassifyNotice(detail({}))).toBeNull();
@@ -706,6 +711,18 @@ describe('detailNotice', () => {
       description: null,
     });
   });
+
+  it.each(['PENDING', 'PROCESSING'] as const)(
+    '%s 면 재분류는 정리가 끝난 뒤라는 안내 한 줄을 보인다(시안 4056:22757 · 4056:22833)',
+    (processStatus) => {
+      expect(detailNotice(detail({ processStatus, failReason: null }))).toEqual(
+        {
+          title: '정리가 완료된 후 다시 분류할 수 있어요.',
+          description: null,
+        },
+      );
+    },
+  );
 
   it('정리가 끝났으면 안내가 없다', () => {
     expect(
@@ -958,5 +975,84 @@ describe('detailLeaveReason', () => {
     expect(
       detailLeaveReason([serverError], { processStatus: 'DONE' }, true),
     ).toBeNull();
+  });
+});
+
+describe('detailBadge', () => {
+  it('정리 전 · 정리 중이면 확인 여부와 상관없이 그 상태 칩을 보인다(시안 4056:22757 · 4056:22833)', () => {
+    expect(detailBadge({ processStatus: 'PENDING' }, false)).toBe('PENDING');
+    expect(detailBadge({ processStatus: 'PROCESSING' }, false)).toBe(
+      'PROCESSING',
+    );
+    expect(detailBadge({ processStatus: 'PROCESSING' }, true)).toBe(
+      'PROCESSING',
+    );
+  });
+
+  it('정리 완료 · 실패는 확인하지 않았을 때만 미확인을 보인다', () => {
+    expect(detailBadge({ processStatus: 'DONE' }, false)).toBe('UNCONFIRMED');
+    expect(detailBadge({ processStatus: 'FAILED' }, false)).toBe('UNCONFIRMED');
+    expect(detailBadge({ processStatus: 'DONE' }, true)).toBeNull();
+  });
+});
+
+describe('isDetailInProgress', () => {
+  const detail = (patch: Partial<z.input<typeof getItemSchema>>) =>
+    getItemSchema.parse({
+      itemId: 1,
+      title: null,
+      thumbnailUrl: null,
+      platform: 'BLOG',
+      platformName: '블로그',
+      savedAt: '2026-12-12T03:00:00Z',
+      originalUrl: 'https://example.com/post',
+      confirmed: false,
+      bookmarked: false,
+      memo: null,
+      category: null,
+      processStatus: 'DONE',
+      failReason: null,
+      retry: 'HIDDEN',
+      linkOnly: false,
+      reclassify: 'HIDDEN',
+      reclassifyResult: null,
+      ...patch,
+    } satisfies z.input<typeof getItemSchema>);
+
+  it.each(['PENDING', 'PROCESSING'] as const)(
+    '%s 면 정리가 끝날 때까지 다시 받는다(#269)',
+    (processStatus) => {
+      expect(
+        isDetailInProgress(detail({ processStatus, reclassify: 'NOT_READY' })),
+      ).toBe(true);
+    },
+  );
+
+  it('재분류 중 · 다시 정리 중이면 다시 받는다', () => {
+    expect(isDetailInProgress(detail({ reclassify: 'IN_PROGRESS' }))).toBe(
+      true,
+    );
+    expect(
+      isDetailInProgress(
+        detail({
+          processStatus: 'FAILED',
+          failReason: 'TEMPORARY',
+          retry: 'IN_PROGRESS',
+        }),
+      ),
+    ).toBe(true);
+  });
+
+  it('정리가 끝나고 진행 중인 일이 없으면 다시 받지 않는다', () => {
+    expect(isDetailInProgress(detail({}))).toBe(false);
+    expect(
+      isDetailInProgress(
+        detail({
+          processStatus: 'FAILED',
+          failReason: 'TEMPORARY',
+          retry: 'AVAILABLE',
+        }),
+      ),
+    ).toBe(false);
   });
 });
