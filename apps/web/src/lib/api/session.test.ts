@@ -1,5 +1,6 @@
 // 잡으려는 실패: 로그인 지우기 뒤 토큰이 남음, 로그인 지우기가 화면을 옮김(옮기기는 부르는 쪽이 한다),
-// 재발급이 응답 없이 멈춰 401 을 받은 요청이 끝없이 기다림
+// 재발급이 응답 없이 멈춰 401 을 받은 요청이 끝없이 기다림,
+// 재발급 요청이 끊겨(탭 닫기 · 시간 제한) 서버가 바꾼 리프레시 쿠키를 못 받음(#300)
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { getAccessToken, setAccessToken } from '@/lib/api/access-token';
@@ -50,14 +51,39 @@ describe('clearSession', () => {
 });
 
 describe('시간 제한', () => {
-  it('재발급 · 로그아웃 요청은 시간 제한 신호를 달고 보낸다', async () => {
+  it('로그아웃 요청은 시간 제한 신호를 달고 보낸다', async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 401 }));
+
+    await clearSession().catch(() => undefined);
+
+    expect(fetchMock.mock.calls[0][1]).toMatchObject({
+      signal: expect.any(AbortSignal),
+    });
+  });
+
+  it('재발급 요청은 끊는 신호 없이 탭을 닫아도 끝까지 가게(keepalive) 보낸다', async () => {
     fetchMock.mockResolvedValue(new Response(null, { status: 401 }));
 
     await refreshAccessToken();
-    await clearSession().catch(() => undefined);
 
-    for (const [, init] of fetchMock.mock.calls) {
-      expect(init).toMatchObject({ signal: expect.any(AbortSignal) });
+    const [, init] = fetchMock.mock.calls[0];
+    expect(init).toMatchObject({ keepalive: true });
+    expect(init).not.toHaveProperty('signal');
+  });
+
+  it('재발급이 10초 안에 안 끝나면 기다림만 시간 초과로 끝내고 요청은 그대로 둔다', async () => {
+    vi.useFakeTimers();
+    try {
+      fetchMock.mockReturnValueOnce(new Promise<Response>(() => {}));
+
+      const refreshing = refreshAccessToken();
+      const settled = expect(refreshing).rejects.toMatchObject({
+        kind: 'timeout',
+      });
+      await vi.advanceTimersByTimeAsync(10_000);
+      await settled;
+    } finally {
+      vi.useRealTimers();
     }
   });
 

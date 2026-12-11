@@ -35,11 +35,13 @@ async function requestRefresh(): Promise<string | null> {
   const url = AUTH_ROUTES.refresh;
   let response: Response;
   try {
-    // 서버 API 가 아니라 우리 Next 라우트라 api 클라이언트(C-52)를 쓰지 않는다
-    response = await fetch(url, {
-      method: 'POST',
-      signal: AbortSignal.timeout(SESSION_REQUEST_TIMEOUT_MS),
-    });
+    // 서버 API 가 아니라 우리 Next 라우트라 api 클라이언트(C-52)를 쓰지 않는다.
+    // 재발급은 끊지 않는다 — 서버가 토큰을 바꾼 뒤 응답을 못 받으면 쿠키에 옛 토큰이 남아, 유예(30초)가 지나 쓰면
+    // 탈취로 판정돼 로그아웃된다(#300). 탭을 닫아도 끝까지 받도록 keepalive, 시간 제한은 기다림만 끝낸다
+    response = await giveUpAfter(
+      fetch(url, { method: 'POST', keepalive: true }),
+      SESSION_REQUEST_TIMEOUT_MS,
+    );
   } catch (error) {
     throw ApiError.fromNetwork(error, url);
   }
@@ -54,6 +56,26 @@ async function requestRefresh(): Promise<string | null> {
     throw ApiError.fromValidation(parsed.error, url, response.status);
   setAccessToken(parsed.data.data.accessToken);
   return parsed.data.data.accessToken;
+}
+
+/** `ms` 가 지나면 시간 초과로 끝낸다 — 요청은 끊지 않아, 늦게 온 응답도 브라우저가 받는다(쿠키) */
+function giveUpAfter<T>(request: Promise<T>, ms: number): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(
+      () => reject(new DOMException('응답 시간 초과', 'TimeoutError')),
+      ms,
+    );
+    request.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error: unknown) => {
+        clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
 }
 
 /** 로그인이 끝났다 — 남은 토큰을 지우고 로그인 화면으로 보낸다. 로그인 뒤 지금 보던 곳으로 돌아온다 */
