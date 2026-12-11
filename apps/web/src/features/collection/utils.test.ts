@@ -5,6 +5,7 @@
 // 미확인 카드 폴더에 썸네일 없는 자리나 쓸 수 없는 주소를 넣는 것,
 // 진열대 + 가 다음에 채워질 칸이 아닌 곳에 붙는 것,
 // 상세 재분류 칸이 서버 상태와 다른 안내 · 버튼을 보이는 것,
+// 정리 실패 저장물의 메모 자동 분류 중에 실패 안내 · [다시 정리하기]가 남거나 재분류 칸과 분류 중 안내가 두 번 보이는 것(#266),
 // 컬렉션에 들어간 정리 실패 저장물에 정리 실패 안내가 남는 것,
 // 저장물 상세에서 진입한 화면으로 돌아가지 못하거나 외부 주소로 이동하는 것,
 // 상세 주소의 잘못된 저장물 번호로 서버를 부르는 것,
@@ -23,7 +24,7 @@ import {
   collectionItemNavigation,
   detailTitle,
   detailNotice,
-  detailRetryButton,
+  detailStatusButton,
   embedTarget,
   fillShelfSlots,
   findBookmarked,
@@ -495,11 +496,14 @@ describe('reclassifyNotice', () => {
       ...patch,
     } satisfies z.input<typeof getItemSchema>);
 
-  it('재분류 중이면 분류 중 버튼을, 정리 실패 저장물이면 메모로 분류 중이라는 안내와 분류 중 버튼을 보인다', () => {
+  it('직접 재분류 중이면 분류 중 버튼을 보인다', () => {
     expect(reclassifyNotice(detail({ reclassify: 'IN_PROGRESS' }))).toEqual({
       lines: ['메모를 바탕으로 카테고리를 분류할 수 있어요.'],
       button: 'loading',
     });
+  });
+
+  it('정리 실패 저장물의 메모 자동 분류 중에는 정리 상태 칸이 안내해 재분류 칸을 그리지 않는다(#266)', () => {
     expect(
       reclassifyNotice(
         detail({
@@ -509,10 +513,7 @@ describe('reclassifyNotice', () => {
           linkOnly: false,
         }),
       ),
-    ).toEqual({
-      lines: ['메모를 바탕으로 카테고리를 분류하고 있어요.'],
-      button: 'loading',
-    });
+    ).toBeNull();
   });
 
   it('못 찾음이면 직접 고르라고, 오류면 문제가 생겼다고 안내하고 버튼은 서버 상태를 따른다', () => {
@@ -689,6 +690,21 @@ describe('detailNotice', () => {
     });
   });
 
+  it('정리 실패 저장물의 메모 자동 분류 중에는 실패 안내 대신 분류 중 안내를 보인다(시안 2982:47152, #266)', () => {
+    expect(
+      detailNotice(
+        detail({
+          failReason: 'TEMPORARY',
+          retry: 'AVAILABLE',
+          reclassify: 'IN_PROGRESS',
+        }),
+      ),
+    ).toEqual({
+      title: '메모를 바탕으로 카테고리를 분류하고 있어요.',
+      description: null,
+    });
+  });
+
   it('정리가 끝났으면 안내가 없다', () => {
     expect(
       detailNotice(detail({ processStatus: 'DONE', failReason: null })),
@@ -717,7 +733,29 @@ describe('detailNotice', () => {
   });
 });
 
-describe('detailRetryButton', () => {
+describe('detailStatusButton', () => {
+  const detail = (patch: Partial<z.input<typeof getItemSchema>>) =>
+    getItemSchema.parse({
+      itemId: 1,
+      title: null,
+      thumbnailUrl: null,
+      platform: 'BLOG',
+      platformName: '블로그',
+      savedAt: '2026-12-12T03:00:00Z',
+      originalUrl: 'https://example.com/post',
+      confirmed: true,
+      bookmarked: false,
+      memo: null,
+      category: null,
+      processStatus: 'FAILED',
+      failReason: 'TEMPORARY',
+      retry: 'AVAILABLE',
+      linkOnly: false,
+      reclassify: 'HIDDEN',
+      reclassifyResult: null,
+      ...patch,
+    } satisfies z.input<typeof getItemSchema>);
+
   it.each([
     { retry: 'IN_PROGRESS', button: 'loading' },
     { retry: 'HIDDEN', button: null },
@@ -725,29 +763,24 @@ describe('detailRetryButton', () => {
     { retry: 'LIMIT_REACHED', button: 'disabled' },
     { retry: 'AVAILABLE', button: 'enabled' },
   ] as const)('$retry 이면 $button', ({ retry, button }) => {
+    expect(detailStatusButton(detail({ retry }))).toBe(button);
+  });
+
+  it('정리 실패 저장물의 메모 자동 분류 중에는 [다시 정리하기] 대신 [분류 중]이다(#266)', () => {
     expect(
-      detailRetryButton(
-        getItemSchema.parse({
-          itemId: 1,
-          title: null,
-          thumbnailUrl: null,
-          platform: 'BLOG',
-          platformName: '블로그',
-          savedAt: '2026-12-12T03:00:00Z',
-          originalUrl: 'https://example.com/post',
-          confirmed: true,
-          bookmarked: false,
-          memo: null,
-          category: null,
-          processStatus: 'FAILED',
-          failReason: 'TEMPORARY',
-          retry,
-          linkOnly: false,
-          reclassify: 'HIDDEN',
-          reclassifyResult: null,
+      detailStatusButton(detail({ reclassify: 'IN_PROGRESS', memo: '메모' })),
+    ).toBe('classifying');
+  });
+
+  it('카테고리 있는 정리 실패를 다시 정리하는 중은 그대로 [다시 정리하기] 진행 중이다', () => {
+    expect(
+      detailStatusButton(
+        detail({
+          retry: 'IN_PROGRESS',
+          category: { code: 'DESIGN', name: '디자인·아이디어' },
         }),
       ),
-    ).toBe(button);
+    ).toBe('loading');
   });
 });
 
