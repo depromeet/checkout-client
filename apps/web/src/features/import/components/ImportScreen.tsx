@@ -197,7 +197,7 @@ export function ImportScreen() {
         {toast !== null && (
           <div
             ref={holdToast}
-            className="absolute inset-x-20 bottom-full mb-24"
+            className="absolute inset-x-20 bottom-full mb-16"
           >
             {toast === 'saveFailed' ? (
               <Toast status="negative" icon={WarningCircleIcon}>

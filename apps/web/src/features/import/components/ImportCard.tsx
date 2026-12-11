@@ -25,6 +25,7 @@ import type {
   ImportCard as ImportCardData,
   ImportChip,
 } from '@/lib/api/import-card.schema';
+import { cn } from '@/lib/cn';
 import { collectionItemRoute } from '@/lib/routes';
 
 interface Chip {
@@ -53,6 +54,8 @@ export function ImportCard({ card, now, retrying, onRetry }: ImportCardProps) {
   const shownChip = retrying ? 'PROCESSING' : card.chip;
   const chip = shownChip === null ? null : CHIP[shownChip];
   const row = cardStatusRow(card, retrying);
+  const hasRetry =
+    row !== null && row.kind === 'failed' && row.retry !== 'hidden';
   const header = (
     <>
       <div className="flex min-w-0 flex-1 flex-col gap-4">
@@ -91,12 +94,19 @@ export function ImportCard({ card, now, retrying, onRetry }: ImportCardProps) {
         <div className="flex items-start gap-8">{header}</div>
       )}
       {row !== null && (
-        <div className="flex items-center gap-8 border-t border-gray-50 pt-6">
+        // [다시 정리하기]가 있는 줄은 시안 `Status Row` 높이 35 고정 — 버튼이 시안(Text Action XS 28)보다 낮아(Size=S 24) 줄 높이로 맞춘다.
+        // ⚠️ C-56 예외: 시안 `Status Row` 높이(35) — 토큰 이름 없는 고정값이고 크기 토큰에도 없다
+        <div
+          className={cn(
+            'flex items-center gap-8 border-t border-gray-50 pt-6',
+            hasRetry && 'h-[35px]',
+          )}
+        >
           {row.kind === 'reclassifying' && <LoadingIndicator />}
           <p className="min-w-0 flex-1 typo-caption-1-regular text-gray-500">
             {row.message}
           </p>
-          {row.kind === 'failed' && row.retry !== 'hidden' && (
+          {hasRetry && (
             <TextAction
               className="relative"
               disabled={row.retry === 'disabled'}
