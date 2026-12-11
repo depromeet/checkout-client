@@ -23,9 +23,8 @@ import { CollectionMissingItem } from '@/features/collection/components/Collecti
 import {
   type CollectionItemNavigation,
   embedTarget,
+  detailLeaveReason,
   type DetailToast,
-  isMissingItemError,
-  isStoppedByConsent,
 } from '@/features/collection/utils';
 import { AiReagreeDialog } from '@/features/consent/components/AiReagreeDialog';
 import { ConsentRequiredDialog } from '@/features/consent/components/ConsentRequiredDialog';
@@ -79,11 +78,14 @@ export function CollectionItemDetail({
     useLastMutationError(itemMutationKeys.updateMemo(itemId)),
     useLastMutationError(itemMutationKeys.chooseCategory(itemId)),
   ];
-  // 동의를 철회해 정리가 멈춘 저장물은 주소로 바로 들어와도 없는 저장물처럼 돌아간다 (COMMON-03, 사용자 결정)
-  const isMissing =
-    [detail.error, original.error, ...mutationErrors].some(
-      isMissingItemError,
-    ) || isStoppedByConsent(detail.data, consentWithdrawn);
+  // 동의를 철회해 정리가 멈춘 저장물은 주소로 바로 들어와도 없는 저장물처럼 돌아간다 (COMMON-03, 사용자 결정).
+  // 돌아간 화면의 "정보를 찾을 수 없어요." 는 없는 저장물(404)일 때만 띄운다 (#273)
+  const leaveReason = detailLeaveReason(
+    [detail.error, original.error, ...mutationErrors],
+    detail.data,
+    consentWithdrawn,
+  );
+  const isMissing = leaveReason !== null;
 
   const handleNotify = (next: DetailToast) => {
     setToast((current) => ({
@@ -105,8 +107,12 @@ export function CollectionItemDetail({
     return () => window.clearTimeout(task);
   }, [entryPath, isMissing, recordView]);
 
-  return isMissing ? (
-    <CollectionMissingItem itemId={itemId} backHref={backHref} />
+  return leaveReason !== null ? (
+    <CollectionMissingItem
+      itemId={itemId}
+      backHref={backHref}
+      reason={leaveReason}
+    />
   ) : (
     <>
       <div className="absolute top-8 right-8 flex">

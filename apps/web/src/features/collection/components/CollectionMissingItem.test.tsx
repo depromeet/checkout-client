@@ -1,12 +1,15 @@
 // 잡으려는 실패: 없는 저장물(404)에서 돌아갈 때 앞 기록이 있는데 목록을 바꿔 끼워 기록에 두 번 남기는 것,
-// StrictMode 이중 실행으로 뒤로 가기를 두 번 해 두 칸 물러나는 것
+// StrictMode 이중 실행으로 뒤로 가기를 두 번 해 두 칸 물러나는 것,
+// 없는 저장물에서 아무 안내 없이 돌아가는 것(#273), 동의 철회로 막힌 저장물을 "찾을 수 없다"고 알리는 것
 import { StrictMode } from 'react';
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { CollectionMissingItem } from '@/features/collection/components/CollectionMissingItem';
+import { CollectionReturnToast } from '@/features/collection/components/CollectionReturnToast';
+import type { DetailLeaveReason } from '@/features/collection/utils';
 
 const back = vi.fn();
 const replace = vi.fn();
@@ -16,7 +19,10 @@ vi.mock('next/navigation', () => ({
 
 const BACK_HREF = '/collection/unconfirmed';
 
-function renderMissing(canGoBack: boolean) {
+function renderMissing(
+  canGoBack: boolean,
+  reason: DetailLeaveReason = 'not-found',
+) {
   Object.defineProperty(window, 'navigation', {
     value: { canGoBack },
     configurable: true,
@@ -24,7 +30,13 @@ function renderMissing(canGoBack: boolean) {
   return render(
     <StrictMode>
       <QueryClientProvider client={new QueryClient()}>
-        <CollectionMissingItem itemId={7} backHref={BACK_HREF} />
+        <CollectionReturnToast>
+          <CollectionMissingItem
+            itemId={7}
+            backHref={BACK_HREF}
+            reason={reason}
+          />
+        </CollectionReturnToast>
       </QueryClientProvider>
     </StrictMode>,
   );
@@ -51,5 +63,20 @@ describe('CollectionMissingItem', () => {
 
     await vi.waitFor(() => expect(replace).toHaveBeenCalledWith(BACK_HREF));
     expect(back).not.toHaveBeenCalled();
+  });
+
+  it('없는 저장물에서 돌아가면 "정보를 찾을 수 없어요." 를 띄운다', async () => {
+    renderMissing(true);
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      '정보를 찾을 수 없어요.',
+    );
+  });
+
+  it('동의 철회로 막힌 저장물은 돌아가기만 하고 알리지 않는다', async () => {
+    renderMissing(true, 'stopped-by-consent');
+
+    await vi.waitFor(() => expect(back).toHaveBeenCalled());
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 });

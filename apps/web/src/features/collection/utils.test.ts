@@ -23,6 +23,7 @@ import {
   canEditItem,
   collectionItemNavigation,
   detailTitle,
+  detailLeaveReason,
   detailNotice,
   detailStatusButton,
   embedTarget,
@@ -41,6 +42,7 @@ import {
   thumbnailFit,
   unconfirmedThumbnail,
 } from '@/features/collection/utils';
+import { ApiError } from '@/lib/api/api-error';
 import { itemCardSchema } from '@/lib/api/collection-item.schema';
 import { getItemSummarySchema } from '@/lib/api/get-item-summary.schema';
 import { getItemSchema } from '@/lib/api/get-item.schema';
@@ -918,5 +920,43 @@ describe('isStoppedByConsent', () => {
     expect(isStoppedByConsent({ processStatus: 'PROCESSING' }, false)).toBe(
       false,
     );
+  });
+});
+
+describe('detailLeaveReason', () => {
+  const missing = new ApiError({
+    kind: 'http',
+    message: '없음',
+    url: '/api/v1/items/7',
+    status: 404,
+    code: 'ITEM_NOT_FOUND',
+  });
+
+  it('요청 중 하나라도 404 면 없는 저장물 — 동의를 철회해 막힌 저장물이어도 없는 것이 앞선다', () => {
+    expect(
+      detailLeaveReason([null, missing], { processStatus: 'DONE' }, false),
+    ).toBe('not-found');
+    expect(
+      detailLeaveReason([missing], { processStatus: 'PENDING' }, true),
+    ).toBe('not-found');
+  });
+
+  it('동의 철회로 막힌 저장물은 없는 저장물로 알리지 않는다', () => {
+    expect(detailLeaveReason([null], { processStatus: 'PENDING' }, true)).toBe(
+      'stopped-by-consent',
+    );
+  });
+
+  it('404 가 아닌 실패 · 막히지 않은 저장물은 떠나지 않는다', () => {
+    const serverError = new ApiError({
+      kind: 'http',
+      message: '실패',
+      url: '/api/v1/items/7',
+      status: 500,
+      code: null,
+    });
+    expect(
+      detailLeaveReason([serverError], { processStatus: 'DONE' }, true),
+    ).toBeNull();
   });
 });

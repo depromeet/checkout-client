@@ -6,7 +6,7 @@
  * 창은 시안 "저장물 삭제 확인"(제목 · 설명 왼쪽, 오른쪽에 [취소] Text · [삭제] Negative)을 공용 `Dialog` Tone=Negative · Type=Double 로 그린다.
  * 지우면 상세에 들어오기 전 화면으로 돌아간다 — 앞 기록이 있으면 뒤로 가서 목록이 기록에 두 번 남지 않게 한다(`goBackOrReplace`). 실패하면 창을 닫는다 — 결과 토스트는 화면을 옮겨도 남도록 `CollectionReturnToast` 가 띄운다.
  * 메뉴도 창처럼 휴대폰 뒤로 가기로 메뉴만 닫힌다(`useModalHistory`) — [저장물 삭제]로 확인 창을 열면 메뉴의 기록 칸을 창이 넘겨받는다.
- * 404(이미 없는 저장물)는 상세가 없는 저장물로 정리하고 돌아간다(`CollectionItemDetail`)
+ * 404(이미 없는 저장물)는 상세가 없는 저장물로 정리하고 돌아가 "정보를 찾을 수 없어요." 를 띄운다(`CollectionItemDetail`)
  */
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
