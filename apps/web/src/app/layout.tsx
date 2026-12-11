@@ -7,7 +7,7 @@ import { GoogleTagManager } from '@next/third-parties/google';
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 
 import { Providers } from '@/app/providers';
-import { CollectionDeleteToast } from '@/features/collection/components/CollectionDeleteToast';
+import { CollectionReturnToast } from '@/features/collection/components/CollectionReturnToast';
 import { CurrentTabBottomNav } from '@/features/navigation/components/CurrentTabBottomNav';
 import { KeyboardViewport } from '@/features/navigation/components/KeyboardViewport';
 import { getGtmId } from '@/lib/env';
@@ -51,7 +51,7 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
                 <CurrentTabBottomNav />
               </Suspense>
               {/* 저장물을 지우면 상세를 떠난 뒤 앞 화면에서 알린다 — 화면이 바뀌어도 남게 여기 둔다 */}
-              <CollectionDeleteToast />
+              <CollectionReturnToast />
             </div>
           </div>
           <KeyboardViewport />

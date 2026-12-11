@@ -53,7 +53,7 @@ function deleteResultOf({
   return null;
 }
 
-export function CollectionDeleteToast() {
+export function CollectionReturnToast() {
   const client = useQueryClient();
   const [shown, setShown] = useState<ShownToast | null>(null);
 

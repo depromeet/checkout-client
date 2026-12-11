@@ -9,14 +9,14 @@ import { act, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { deleteMutationKey } from '@/features/collection/collection-queries';
-import { CollectionDeleteToast } from '@/features/collection/components/CollectionDeleteToast';
+import { CollectionReturnToast } from '@/features/collection/components/CollectionReturnToast';
 import { ApiError } from '@/lib/api/api-error';
 
 function renderToast() {
   const client = new QueryClient();
   render(
     <QueryClientProvider client={client}>
-      <CollectionDeleteToast />
+      <CollectionReturnToast />
     </QueryClientProvider>,
   );
   return client;
@@ -42,7 +42,7 @@ function apiError(status: number) {
   });
 }
 
-describe('CollectionDeleteToast', () => {
+describe('CollectionReturnToast', () => {
   it('지우면 "정보를 삭제했어요." 를 띄운다', async () => {
     const client = renderToast();
 
