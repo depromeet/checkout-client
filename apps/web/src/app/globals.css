@@ -83,6 +83,39 @@ html[data-keyboard-open] dialog:modal {
   max-height: var(--visual-viewport-height);
 }
 
+/* 컬렉션 첫 진입 — 전달된 index.html의 이동 거리 · 시간 · 이징.
+   그림은 현재 실루엣을 쓰고, 첫 방문의 간판 · 빈 칸만 useShelfEntrance가 재생한다. */
+@theme {
+  --animate-collection-place: collection-place 1s
+    cubic-bezier(0.25, 0.65, 0.3, 1) both;
+  --animate-collection-sign: collection-sign 1s cubic-bezier(0.25, 0.65, 0.3, 1)
+    0.15s both;
+
+  @keyframes collection-place {
+    0% {
+      opacity: 0;
+      transform: translateY(-24px);
+    }
+    55% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes collection-sign {
+    from {
+      opacity: 0;
+      transform: translateY(-40px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
+
 @theme inline {
   --font-sans: 'Pretendard Variable', Pretendard, sans-serif;
   --font-mono: var(--font-geist-mono);

@@ -65,6 +65,8 @@ const FILLERS = [
 
 /** + 틀 한 변 — 시안 Icon/plus 24 */
 const PLUS_SIZE = 24;
+/** index.html의 각 줄: 왼쪽은 0.15초, 오른쪽은 0.22초 더 늦춘다. */
+const ENTRANCE_DELAYS = ['0.15s', '0.37s'];
 
 export function ShelfFiller({
   position,
@@ -79,6 +81,7 @@ export function ShelfFiller({
         alt=""
         width={filler.width}
         height={filler.height}
+        loading="eager"
         className="block h-auto w-full"
       />
       {addLink === 'none' ? null : (
@@ -87,22 +90,36 @@ export function ShelfFiller({
           alt=""
           width={PLUS_SIZE}
           height={PLUS_SIZE}
+          loading="eager"
           // ⚠️ C-56 예외: + 틀 24px 의 칸 폭 비율
           className={cn('absolute size-[15.09cqw]', filler.plus)}
         />
       )}
     </>
   );
-  const artClass = cn('absolute bottom-0', filler.art);
+  const artClass = cn(
+    'absolute bottom-0 motion-safe:data-[entrance=pending]:opacity-0 motion-safe:data-[entrance=playing]:animate-collection-place',
+    filler.art,
+  );
+  const entranceStyle = {
+    animationDelay: ENTRANCE_DELAYS[position % ENTRANCE_DELAYS.length],
+  };
 
   return (
     <div className={cn('relative', className)}>
       {addLink === 'none' ? (
-        <div aria-hidden="true" className={artClass}>
+        <div
+          aria-hidden="true"
+          className={artClass}
+          data-shelf-entrance-part
+          style={entranceStyle}
+        >
           {art}
         </div>
       ) : (
         <Link
+          data-shelf-entrance-part
+          style={entranceStyle}
           href={ROUTES.import}
           aria-label="정보 가져오기"
           aria-hidden={addLink === 'pointerOnly' ? true : undefined}
