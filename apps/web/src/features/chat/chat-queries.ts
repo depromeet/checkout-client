@@ -4,6 +4,7 @@ import {
   hashKey,
   infiniteQueryOptions,
   isCancelledError,
+  onlineManager,
   type QueryClient,
   type QueryFunctionContext,
   type QueryKey,
@@ -206,9 +207,13 @@ async function sendQuestionWithRecovery(
 ): Promise<SendOutcome> {
   const question = content.trim();
   const lastIdBefore = lastMessageId(cachedMessages(client));
+  // 보낼 때 이미 오프라인이면 요청이 기기를 떠나지 않았다 — 저장되지 않은 게 확실하고, 오프라인에서는 C-1 확인도 멈춰 기다린다
+  const wasOffline = !onlineManager.isOnline();
   try {
     return { kind: 'sent', result: await sendMessage(question) };
   } catch (error) {
+    if (wasOffline && isUnknownOutcome(error))
+      throw new QuestionNotSentError(question, error);
     if (
       !isUnknownOutcome(error) ||
       client.getQueryState(chatQueries.current().queryKey) === undefined
