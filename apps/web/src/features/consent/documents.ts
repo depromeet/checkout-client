@@ -19,7 +19,7 @@ interface PolicyListBlock {
 }
 
 /** 시안 `Policy Table` 의 고정 칸 폭(px) — 처리방침 표에 나오는 값만 */
-export type PolicyColumnWidth = 64 | 76 | 90 | 91 | 96 | 103 | 128;
+export type PolicyColumnWidth = 57 | 64 | 76 | 90 | 91 | 96 | 103 | 128;
 
 interface PolicyTableBlock {
   kind: 'table';
@@ -215,6 +215,11 @@ export const TERMS_DOCUMENT: PolicyDocument = {
 /** 7. 국외 이전 표에서 옆 칸과 같을 때 시안이 쓰는 말 */
 const SAME_AS_LEFT = '왼쪽과 같음';
 
+// Google Analytics(운영 배포에 GTM 으로 실음, #109 · PRD COMMON-07) — 3 · 6 · 7 절에 같은 글이 되풀이된다(시안 2869:41450, 12/11 갱신 · #292)
+const GA_PURPOSE = '서비스 이용 통계 분석';
+const GA_RETENTION =
+  'Google Analytics에 설정한 데이터 보관 기간(최대 14개월)이 지나면 자동 삭제';
+
 export const PRIVACY_POLICY_DOCUMENT: PolicyDocument = {
   intro: null,
   sections: [
@@ -274,8 +279,8 @@ export const PRIVACY_POLICY_DOCUMENT: PolicyDocument = {
             ],
             [
               '자동 수집',
-              '이용 기록(저장 · 열람 · 원문 이동 · 질문 행동의 종류와 시각), 로그인 유지에 필요한 쿠키 · 브라우저 저장소 값',
-              '자동 수집',
+              '이용 기록(저장 · 열람 · 원문 이동 · 질문 행동의 종류와 시각), 로그인 유지에 필요한 쿠키 · 브라우저 저장소 값 · 서비스 방문 · 이용 기록과 유입 경로, 브라우저 · 기기 정보, 쿠키 식별자',
+              '자동 수집 · Google Analytics',
               '계약 이행 (제15조제1항제4호, 동의 없이 처리)',
             ],
           ],
@@ -303,6 +308,7 @@ export const PRIVACY_POLICY_DOCUMENT: PolicyDocument = {
               '외부 AI 전송 동의를 철회한 회원의 정보',
               '탈퇴할 때까지 (탈퇴하면 위와 같이 30일 뒤 파기)',
             ],
+            ['이용 통계 (Google Analytics)', GA_RETENTION],
           ],
         },
       ],
@@ -344,6 +350,7 @@ export const PRIVACY_POLICY_DOCUMENT: PolicyDocument = {
               '서버와 데이터베이스 운영',
             ],
             ['Google LLC (Google Forms)', '고객센터 문의 접수 · 보관'],
+            ['Google LLC (Google Analytics)', GA_PURPOSE],
           ],
         },
       ],
@@ -358,25 +365,29 @@ export const PRIVACY_POLICY_DOCUMENT: PolicyDocument = {
             'Anthropic',
             'Google (Gemini)',
             'Google (Google Forms)',
+            'Google (Google Analytics)',
           ],
-          fixedColumnWidths: [64, 91, 90],
+          fixedColumnWidths: [57, 91, 90, 57],
           rows: [
             [
               '법적 근거',
               '동의 (개인정보 보호법 제28조의8제1항제1호, 외부 AI 전송 동의)',
               SAME_AS_LEFT,
               '처리위탁 · 보관 (제28조의8제1항제3호)',
+              '처리위탁 · 보관 (제28조의8제1항제3호)',
             ],
             [
               '이전받는 자 · 연락처',
               'Anthropic, PBC · privacy@anthropic.com',
               'Google LLC · googlekrsupport@google.com',
-              'Google LLC · googlekrsupport@google.com',
+              SAME_AS_LEFT,
+              SAME_AS_LEFT,
             ],
             [
               '이전 국가',
               '미국',
               'Google 데이터센터가 있는 국가 (위치 목록)',
+              SAME_AS_LEFT,
               SAME_AS_LEFT,
             ],
             [
@@ -384,29 +395,34 @@ export const PRIVACY_POLICY_DOCUMENT: PolicyDocument = {
               '링크 내용(주소 · 제목 · 설명 · 본문 앞부분), 메모, 챗봇 질문, 답변에 쓰는 저장물 정보(제목 · 요약 · 주제어 · 플랫폼 · 저장일)',
               SAME_AS_LEFT,
               '답변 받을 이메일, 문의 유형 · 내용',
+              '2번의 서비스 방문 · 이용 기록과 유입 경로, 브라우저 · 기기 정보, 쿠키 식별자',
             ],
             [
               '이전 시기와 방법',
               '링크를 저장해 정리할 때, 메모를 쓰거나 고칠 때, 카테고리를 다시 분류할 때, 챗봇에 질문할 때 암호화(HTTPS) 통신으로 전송',
               SAME_AS_LEFT,
               '문의 폼을 제출할 때 암호화(HTTPS) 통신으로 전송',
+              '서비스를 이용할 때 암호화(HTTPS) 통신으로 전송',
             ],
             [
               '목적',
               '저장물 정리, 챗봇 답변 생성',
               '검색용 데이터 생성. Claude를 쓸 수 없을 때 저장물 정리 · 챗봇 답변 생성',
               '고객센터 문의 접수 · 보관',
+              GA_PURPOSE,
             ],
             [
               '이전받는 자의 보유 기간',
               '받거나 만든 날부터 30일 안에 자동 삭제. 이용 정책 위반으로 분류되면 최대 2년, 법에 따라 필요한 경우 더 길게 보관',
               '악용 탐지를 위해 55일 보관',
               '문의 처리 후 3개월 뒤 운영자가 삭제',
+              GA_RETENTION,
             ],
             [
               'AI 학습 사용',
               '사용하지 않음 (상업 약관 기준)',
               '사용하지 않음 (유료 등급, 제품 개선에도 쓰지 않음)',
+              '해당 없음',
               '해당 없음',
             ],
           ],
@@ -448,6 +464,9 @@ export const PRIVACY_POLICY_DOCUMENT: PolicyDocument = {
     {
       title: '10. 쿠키',
       blocks: [
+        paragraph(
+          '운영자는 로그인에 꼭 필요한 쿠키 및 이와 유사한 기술(브라우저 저장소)만 씁니다. 광고용 쿠키는 쓰지 않고, 이용 통계 분석에 Google Analytics 쿠키를 씁니다.',
+        ),
         {
           kind: 'table',
           columns: ['이름', '목적', '보관 기간'],
@@ -467,6 +486,11 @@ export const PRIVACY_POLICY_DOCUMENT: PolicyDocument = {
               '브라우저 저장소(localStorage)의 로그인 토큰',
               '로그인한 상태에서 요청을 보낼 때 본인 확인',
               '짧은 시간 동안만 쓰고 자동으로 새로 발급',
+            ],
+            [
+              'Google Analytics 쿠키',
+              '방문자와 방문을 구분해 이용 통계를 냄',
+              '최대 2년',
             ],
           ],
         },

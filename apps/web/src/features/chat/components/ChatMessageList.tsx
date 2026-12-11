@@ -203,7 +203,8 @@ export function ChatMessageList({
     const keepTailAboveComposer = () => {
       const keyboardOpen = root.hasAttribute(KEYBOARD_OPEN_ATTRIBUTE);
       if (isEmpty || wasAtBottomRef.current) {
-        if (keyboardOpen && (!isEmpty || emptyHasIllustration))
+        // 맨 아래를 보던 대화는 키보드를 내릴 때도 다시 붙인다 — 내리면 칸이 늘었다가 하단 탭이 돌아와 다시 줄어, 탭 높이만큼 덜 내려온 채 남았다(iOS · WebKit)
+        if (!isEmpty || (keyboardOpen && emptyHasIllustration))
           scroll.scrollTop = scroll.scrollHeight;
       } else {
         // 칸 높이가 바뀌기 전 마지막 스크롤 기준으로 — 줄면 내려가고 늘면 올라간다
@@ -217,8 +218,9 @@ export function ChatMessageList({
         heightAtScrollRef.current !== scroll.clientHeight;
       scrollTopRef.current = scroll.scrollTop;
       heightAtScrollRef.current = scroll.clientHeight;
-      // 지킴은 이전 대화를 읽던 경우만 — 맨 아래 · 빈 대화에 걸면 0.4초 안에 붙은 새 답변을 따라 내려간 스크롤까지 옛 자리로 되돌린다
-      if (resized && !isEmpty && !wasAtBottomRef.current)
+      // 지킴은 이전 대화를 읽던 경우와 맨 아래에서 키보드를 내린 경우만 — 내린 직후 WebKit 이 스스로 하단 탭 높이만큼 올렸다.
+      // 키보드를 연 맨 아래 · 빈 대화에 걸면 0.4초 안에 붙은 새 답변을 따라 내려간 스크롤까지 옛 자리로 되돌린다
+      if (resized && !isEmpty && (!wasAtBottomRef.current || !keyboardOpen))
         settledRef.current = {
           top: scroll.scrollTop,
           until: performance.now() + SETTLE_GUARD_MS,

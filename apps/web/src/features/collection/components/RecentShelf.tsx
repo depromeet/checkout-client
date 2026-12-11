@@ -1,3 +1,5 @@
+'use client';
+
 /**
  * 최근 담아둔 정보 — 간판 아래 진열 칸 4개, 두 칸씩 선반 둘 (INSIGHT-03 · PRD 4-3 최근 저장한 정보 진열, 시안 "진열대 / G안 한 줄 · 흘려쓰기").
  * 저장물 유형과 관계없이 최근 저장순 최대 4개. 저장물을 누르면 상세로 간다 (INSIGHT-04).
@@ -12,6 +14,7 @@ import signCollection from '@/assets/collection/sign-collection.svg';
 import signOpen from '@/assets/collection/sign-open.svg';
 import { RecentShelfItem } from '@/features/collection/components/RecentShelfItem';
 import { ShelfFiller } from '@/features/collection/components/ShelfFiller';
+import { useShelfEntrance } from '@/features/collection/useShelfEntrance';
 import { fillShelfSlots, type ShelfSlot } from '@/features/collection/utils';
 import type { ItemCard } from '@/lib/api/collection-item.schema';
 
@@ -30,6 +33,7 @@ const ITEM_SLOT_CLASS = `flex ${SLOT_HEIGHT_CLASS} flex-col gap-6 overflow-hidde
 
 export function RecentShelf({ recent }: RecentShelfProps) {
   const titleId = useId();
+  const sceneRef = useShelfEntrance();
   const slots = fillShelfSlots(recent);
   const shelves = [
     slots.slice(0, SLOTS_PER_SHELF),
@@ -39,6 +43,7 @@ export function RecentShelf({ recent }: RecentShelfProps) {
 
   return (
     <section
+      ref={sceneRef}
       aria-labelledby={titleId}
       className="flex flex-col gap-12 px-20 pt-32 pb-12"
     >
@@ -50,12 +55,24 @@ export function RecentShelf({ recent }: RecentShelfProps) {
       </div>
       {/* ⚠️ C-56 예외: 진열대 아래 여백(36px) · 간판과 선반 사이(21px) */}
       <div className="flex flex-col rounded-12 bg-gray-0 px-12 pb-[36px]">
-        <Image src={sign} alt="" width={256} height={74} className="mx-auto" />
+        <div data-shelf-entrance-row className="overflow-hidden">
+          {/* 저장물이 생기면 대기 중인 OPEN 모션 상태도 버린다. DATA COLLECTION은 정적으로 보인다. */}
+          <Image
+            key={recent.length === 0 ? 'open' : 'collection'}
+            src={sign}
+            alt=""
+            width={256}
+            height={74}
+            loading="eager"
+            data-shelf-entrance-part={recent.length === 0 ? '' : undefined}
+            className="mx-auto motion-safe:data-[entrance=pending]:opacity-0 motion-safe:data-[entrance=playing]:animate-collection-sign"
+          />
+        </div>
         <div className="mt-[21px] flex flex-col gap-20">
           {shelves.map((shelf, shelfIndex) => (
             // 선반은 자리가 고정된 두 줄이라 자리 번호가 곧 키다
             <div key={shelfIndex} className="flex flex-col">
-              <ul className="flex items-end gap-12">
+              <ul data-shelf-entrance-row className="flex items-end gap-12">
                 {shelf.map((slot) => (
                   // 칸 폭을 썸네일 스택 크기의 기준(`cqw`)으로 쓴다
                   <li
