@@ -95,7 +95,8 @@ export const collectionQueries = {
     queryOptions({
       queryKey: collectionKeys.detail(itemId),
       queryFn: ({ signal }) => getItem(itemId, signal),
-      // 재분류 중 · 다시 정리 중(카테고리 있는 정리 실패)이면 끝날 때까지 5초마다 다시 받는다 (spec 6절 저장물 상세 5 · 6)
+      // 정리 전 · 정리 중 · 재분류 중 · 다시 정리 중(카테고리 있는 정리 실패)이면 끝날 때까지 5초마다 다시 받는다
+      // (spec 6절 저장물 상세 5 · 6, 정리 전 · 정리 중은 #269)
       refetchInterval: ({ state }) =>
         state.data !== undefined && isDetailInProgress(state.data)
           ? DETAIL_POLL_INTERVAL_MS

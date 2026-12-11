@@ -256,6 +256,19 @@ export const ReclassifyMemoNotChanged: Story = {
   },
 };
 
+/** 시안 "정리 전" (4056:22757) */
+export const Pending: Story = {
+  args: {
+    item: getItemSchema.parse({
+      ...ITEM,
+      processStatus: 'PENDING',
+      category: null,
+      reclassify: 'NOT_READY',
+    }),
+  },
+};
+
+/** 시안 "정리 중" (4056:22833) */
 export const Processing: Story = {
   args: {
     item: getItemSchema.parse({
