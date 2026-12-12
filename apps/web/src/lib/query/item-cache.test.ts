@@ -95,7 +95,11 @@ it('삭제한 저장물은 목록에서 빼고, 열린 상세는 다시 받지 �
     expect(client.getQueryData(collectionKey)).toMatchObject({
       pages: [{ count: 0, items: [] }],
     });
-    expect(client.getQueryData(collectionKeys.summary)).toMatchObject({
+    // 현황 개수도 다시 받기 전에 줄어 있다(#305) — 미확인이 0개면 썸네일 · 시각도 비운다
+    expect(client.getQueryData(collectionKeys.summary)).toEqual({
+      unconfirmed: { count: 0, lastSavedAt: null, thumbnailUrl: null },
+      total: { count: 0 },
+      bookmarked: { count: 0 },
       recent: [],
     });
     for (const key of importListKeys) {
