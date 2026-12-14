@@ -59,6 +59,8 @@ vi.mock('next/navigation', () => ({
 
 const SAVE_FAILED = '링크를 저장하지 못했어요. 다시 시도해주세요.';
 const RESET_AT = '2026-12-13T00:00:00+09:00';
+// 시험 안의 지금 — 리셋 시각 전으로 고정한다. 실제 시계를 쓰면 리셋 시각이 지난 날부터 한도를 다시 받으러 가 결과가 날짜에 따라 바뀐다(#309)
+const NOW = new Date('2026-12-12T12:00:00+09:00');
 
 const failedCard = {
   originalUrl: 'https://brunch.co.kr/@example/123',
@@ -164,6 +166,7 @@ const toastBox = () => {
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
+  vi.setSystemTime(NOW);
   mutations.saveError = new Error('끊김');
   mutations.save.mutate.mockReset();
   mutations.save.mutate.mockImplementation(
