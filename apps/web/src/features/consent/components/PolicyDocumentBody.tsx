@@ -1,7 +1,7 @@
 /**
  * 약관 · 동의 전문 본문 — 시안 `COMMON-03 / 외부 AI 처리 동의 전문`(2869:41328) · `COMMON-04 / 서비스 이용약관`(2869:41418) · `개인정보 처리방침`(2869:41450) 의 공통 모양.
- * 위 8 · 좌우 20 · 아래 64 · 칸 사이 24. 글은 모두 `Body 1 Reading/Regular` `gray/700`, 칸 제목만 굵게(`gray/800`) 바로 아래 본문이 붙는다. 표만 제목 아래 8 띄운다.
- * 동의 전문은 머리 문단 바로 아래 한 줄(동의한 날)을 본문과 같은 글자로 잇는다. 약관 · 처리방침은 머리 문단 없이 맨 아래 "부칙" 줄로 시행일을 알린다.
+ * 위 8 · 좌우 20 · 아래 64 · 칸 사이 24. 글은 모두 `Body 1 Reading/Regular` `gray/700`, 칸 제목만 굵게(`gray/800`) 바로 아래 본문이 붙는다. 표는 앞 덩어리와, 표 다음 문단은 표와 8 띄운다(시안 칸 간격 8).
+ * 동의 전문은 머리 문단 바로 아래 한 줄(동의한 날)을 본문과 같은 글자로 잇는다. 처리방침은 머리 문단에 시행일 · 서문을 두고(4383:8650), 약관은 머리 문단 없이 둘 다 맨 아래 "부칙" 줄로 시행일을 알린다.
  * ⚠️ 임시: 번호 · 점 목록 들여쓰기는 시안 사진에서 잰 값(번호 칸 24). 칸 제목 굵기는 시안 16 Bold(700) 인데 토큰 `Body 1 Reading/Bold` 가 600 이다.
  */
 import type { ReactNode } from 'react';
@@ -19,7 +19,7 @@ function renderBlock(block: PolicyBlock, index: number) {
   switch (block.kind) {
     case 'paragraph':
       return (
-        <p key={index} className="whitespace-pre-line">
+        <p key={index} className="whitespace-pre-line [table+&]:mt-8">
           {block.text}
         </p>
       );
@@ -60,7 +60,7 @@ export function PolicyDocumentBody({
     <div className="flex flex-col gap-24 px-20 pt-8 pb-64 typo-body-1-reading-regular text-gray-700">
       {document.intro === null ? null : (
         <div>
-          <p>{document.intro}</p>
+          <p className="whitespace-pre-line">{document.intro}</p>
           {/* 문단이 아닌 칸 — 동의 전문은 여기에 조회 경계(실패 문구 · 버튼)가 들어온다 */}
           <div>{meta}</div>
         </div>

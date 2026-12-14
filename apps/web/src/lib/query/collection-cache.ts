@@ -99,6 +99,70 @@ export function shiftListCount(
   };
 }
 
+/** 현황 개수를 정하는 저장물 상태 */
+type CountedState = Pick<ItemCard, 'confirmed' | 'bookmarked'>;
+
+/** 현황 개수에 더할 값 */
+interface SummaryShift {
+  unconfirmed: number;
+  total: number;
+  bookmarked: number;
+}
+
+/** 현황 개수를 움직인다. 미확인이 0개가 되면 서버처럼 최근 저장 시각 · 썸네일도 비운다 (S-1) */
+function shiftSummaryCounts(
+  summary: ItemSummary,
+  shift: SummaryShift,
+): ItemSummary {
+  const unconfirmed = Math.max(
+    0,
+    summary.unconfirmed.count + shift.unconfirmed,
+  );
+  return {
+    ...summary,
+    unconfirmed:
+      unconfirmed === 0
+        ? { count: 0, lastSavedAt: null, thumbnailUrl: null }
+        : { ...summary.unconfirmed, count: unconfirmed },
+    total: { count: Math.max(0, summary.total.count + shift.total) },
+    bookmarked: {
+      count: Math.max(0, summary.bookmarked.count + shift.bookmarked),
+    },
+  };
+}
+
+/**
+ * 현황 개수에 든 저장물의 확인 · 북마크 상태. 상태는 상세가 있으면 상세, 없으면 카드에서 읽는다.
+ * 컬렉션 카드(최근 저장한 정보 · 세 목록)에 없으면 null — 정리 중처럼 개수에 들지 않은 저장물일 수 있어 개수를 건드리지 않는다
+ */
+function findCountedItem(
+  queryClient: QueryClient,
+  itemId: number,
+): CountedState | null {
+  const summary = queryClient.getQueryData<ItemSummary>(collectionKeys.summary);
+  const lists = queryClient.getQueriesData<ItemListData>({
+    queryKey: collectionKeys.lists,
+  });
+  const cards = [
+    ...(summary === undefined ? [] : summary.recent),
+    ...lists.flatMap(([, data]) =>
+      data === undefined ? [] : data.pages.flatMap((page) => page.items),
+    ),
+  ];
+  const card = cards.find((item) => item.itemId === itemId);
+  if (card === undefined) return null;
+  const detail = queryClient.getQueryData<ItemDetail>(
+    collectionKeys.detail(itemId),
+  );
+  return detail === undefined ? card : detail;
+}
+
+function shiftSummary(queryClient: QueryClient, shift: SummaryShift) {
+  queryClient.setQueryData<ItemSummary>(collectionKeys.summary, (summary) =>
+    summary === undefined ? summary : shiftSummaryCounts(summary, shift),
+  );
+}
+
 /** 이 저장물이 보이는 모든 캐시(상세 · 최근 저장한 정보 · 세 목록)를 같은 값으로 고친다 */
 export function patchCollectionItem(
   queryClient: QueryClient,
@@ -131,6 +195,12 @@ export async function syncOpenedCollectionItem(
     }),
     queryClient.cancelQueries({ queryKey: collectionKeys.lists }),
   ]);
+  // 현황 미확인 개수도 바로 줄인다 — 다시 받기만 기다리면 메인에 돌아온 뒤 옛 숫자가 보였다 줄어든다(#305).
+  // 썸네일은 다음 미확인 저장물을 캐시로 알 수 없어 다시 받아 바꾼다
+  const counted = findCountedItem(queryClient, itemId);
+  if (counted !== null && !counted.confirmed) {
+    shiftSummary(queryClient, { unconfirmed: -1, total: 0, bookmarked: 0 });
+  }
   patchCollectionItem(queryClient, itemId, { confirmed: true });
   queryClient.setQueryData<ItemListData>(
     collectionKeys.list('UNCONFIRMED'),
@@ -144,10 +214,18 @@ export async function syncOpenedCollectionItem(
 }
 
 /**
- * 없어진 저장물을 컬렉션 캐시에서 뺀다 — 세 목록과 개수, 최근 저장한 정보. 현황 개수는 다시 받는다.
- * 상세 조회 404(S-3)와 삭제(S-10)가 같이 쓴다. 두 번 불러도 결과가 같다
+ * 없어진 저장물을 컬렉션 캐시에서 뺀다 — 세 목록과 개수, 최근 저장한 정보, 현황 개수(#305). 현황은 다시 받아 서버 값으로 맞춘다.
+ * 상세 조회 404(S-3)와 삭제(S-10)가 같이 쓴다. 두 번 불러도 결과가 같다 — 두 번째는 카드가 없어 개수를 건드리지 않는다
  */
 export function removeCollectionItem(queryClient: QueryClient, itemId: number) {
+  const counted = findCountedItem(queryClient, itemId);
+  if (counted !== null) {
+    shiftSummary(queryClient, {
+      unconfirmed: counted.confirmed ? 0 : -1,
+      total: -1,
+      bookmarked: counted.bookmarked ? -1 : 0,
+    });
+  }
   queryClient.setQueriesData<ItemListData>(
     { queryKey: collectionKeys.lists },
     (data) =>
