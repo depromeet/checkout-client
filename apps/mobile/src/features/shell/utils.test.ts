@@ -137,6 +137,16 @@ describe('toOtherAppSteps', () => {
     ]);
   });
 
+  it('intent 안에 숨긴 막힌 스킴(스크립트 · 문서 · 기기 파일)은 OS 에 넘기지 않는다', () => {
+    expect(
+      toOtherAppSteps('intent://etc/hosts#Intent;scheme=file;end'),
+    ).toEqual([]);
+    expect(toOtherAppSteps('intent://x#Intent;scheme=javascript;end')).toEqual(
+      [],
+    );
+    expect(toOtherAppSteps('intent://x#Intent;scheme=data;end')).toEqual([]);
+  });
+
   it('대체 주소가 없으면 앱 주소 → 스토어 차례다', () => {
     expect(
       toOtherAppSteps(

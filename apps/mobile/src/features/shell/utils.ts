@@ -72,6 +72,19 @@ function isIntentUrl(url: string) {
   return url.startsWith(INTENT_PROTOCOL);
 }
 
+/**
+ * intent 를 푼 앱 주소를 OS 에 넘겨도 되나 — 막는 스킴을 intent 안에 숨겨(`scheme=file` 등) 차단을 피하지 못하게 한 번 더 본다(C-53).
+ * 웹 주소(`scheme=https;package=…`)는 특정 앱에서 웹 주소를 여는 정상적인 쓰임이라 거르지 않는다.
+ */
+function isOpenableAppUrl(url: string) {
+  const parsed = parseUrl(url);
+  return (
+    parsed !== null &&
+    !BLOCKED_PROTOCOLS.includes(parsed.protocol) &&
+    !BLANK_PROTOCOLS.includes(parsed.protocol)
+  );
+}
+
 export interface OpenStep {
   /** `os` 는 OS 에 넘기고(다른 앱 · 스토어), `browser` 는 인앱 브라우저로 연다 */
   via: 'os' | 'browser';
@@ -86,7 +99,9 @@ export function toOtherAppSteps(url: string): OpenStep[] {
   if (!isIntentUrl(url)) return [{ via: 'os', url }];
   const { appUrl, fallbackUrl, packageName } = parseIntentUrl(url);
   const steps: OpenStep[] = [];
-  if (appUrl !== null) steps.push({ via: 'os', url: appUrl });
+  if (appUrl !== null && isOpenableAppUrl(appUrl)) {
+    steps.push({ via: 'os', url: appUrl });
+  }
   if (fallbackUrl !== null) {
     steps.push({ via: 'browser', url: fallbackUrl });
   } else if (packageName !== null) {
