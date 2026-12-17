@@ -23,7 +23,7 @@ type ShellWebView = WebView<object>;
 
 /**
  * 앱 화면 전체 — 웹(`apps/web`)을 웹뷰 하나로 띄운다. 화면 · 탭 · 세션은 웹이 맡는다(결정 기록 0011).
- * 셸이 하는 일은 셋: 웹뷰 밖으로 나갈 주소를 바깥으로 넘기기, Android 뒤로 가기를 웹 기록으로 돌리기, 위 안전 영역 비우기.
+ * 셸이 하는 일은 넷: 웹뷰 밖으로 나갈 주소를 바깥으로 넘기기, Android 뒤로 가기를 웹 기록으로 돌리기, 위 안전 영역 비우기, 죽은 웹뷰 되살리기.
  * 위 안전 영역(상태 표시줄 · 노치)은 웹이 비우지 않아서, 셸이 웹뷰를 그 아래부터 둔다. Android 웹뷰는 그래도 웹에 위 안전 영역을 상태 표시줄 높이로 주므로
  * 웹은 `env(safe-area-inset-top)` 을 쓰지 않는다(결정 기록 0019).
  * 아래 안전 영역(홈 바)은 웹이 `env(safe-area-inset-bottom)` 으로 하단 탭 · CTA 에서 비우므로 웹뷰를 끝까지 깐다.
@@ -31,6 +31,8 @@ type ShellWebView = WebView<object>;
 export function WebViewShell() {
   const webViewRef = useRef<ShellWebView>(null);
   const [canGoBack, setCanGoBack] = useState(false);
+  // Android 에서 웹뷰를 새로 만들 때 바꾼다 — 렌더 프로세스가 죽은 웹뷰는 다시 쓸 수 없다
+  const [webViewKey, setWebViewKey] = useState(0);
   const insets = useSafeAreaInsets();
 
   // Android 하드웨어 뒤로 가기 — 웹 기록이 있으면 뒤로 가고(웹의 열린 창 · 시트도 이 기록으로 닫힌다, #178), 없으면 기본 동작(앱 닫기)
@@ -50,6 +52,19 @@ export function WebViewShell() {
 
   function handleNavigationStateChange(navigation: WebViewNavigation) {
     setCanGoBack(navigation.canGoBack);
+  }
+
+  // 백그라운드에서 OS 가 웹뷰 프로세스를 정리하면 라이브러리는 이벤트만 보내 빈 화면이 남는다(react-native-webview 14.0.1, PR #319 리뷰)
+  // iOS 는 같은 웹뷰를 다시 불러오면 되고, Android 는 죽은 웹뷰를 버리고 새로 만든다(첫 주소부터 다시 연다)
+  function handleContentProcessDidTerminate() {
+    const webView = webViewRef.current;
+    if (webView === null) return;
+    webView.reload();
+  }
+
+  function handleRenderProcessGone() {
+    setCanGoBack(false);
+    setWebViewKey((key) => key + 1);
   }
 
   // 웹뷰가 주소를 열기 전마다 불린다. Android 는 첫 주소(WEB_URL)에는 부르지 않는다(react-native-webview 문서)
@@ -79,6 +94,7 @@ export function WebViewShell() {
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
       <WebView<object>
+        key={webViewKey}
         ref={webViewRef}
         source={{ uri: WEB_URL.href }}
         // 모든 스킴을 셸의 판정(handleShouldStartLoad)으로 받는다 — 기본값(http · https)이면 다른 앱 주소를 OS 가 먼저 가져간다
@@ -86,6 +102,8 @@ export function WebViewShell() {
         onShouldStartLoadWithRequest={handleShouldStartLoad}
         onOpenWindow={handleOpenWindow}
         onNavigationStateChange={handleNavigationStateChange}
+        onContentProcessDidTerminate={handleContentProcessDidTerminate}
+        onRenderProcessGone={handleRenderProcessGone}
         webviewDebuggingEnabled={__DEV__}
       />
     </View>
