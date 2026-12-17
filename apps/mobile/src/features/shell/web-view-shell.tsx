@@ -6,17 +6,16 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 import type {
   ShouldStartLoadRequest,
-  WebViewNavigation,
   WebViewOpenWindowEvent,
 } from 'react-native-webview/lib/WebViewTypes';
 
-import { WEB_URL } from './config';
 import {
-  isIntentUrl,
   type NavigationTarget,
-  parseIntentUrl,
+  type OpenStep,
   toNavigationTarget,
-} from './navigation-policy';
+  toOtherAppSteps,
+} from '@/features/shell/utils';
+import { WEB_URL } from '@/lib/config';
 
 // react-native-webview 14.0.1 의 타입은 추가 속성 제네릭 기본값이 `undefined` 라 속성 타입이 never 가 된다 — 빈 객체로 정한다
 type ShellWebView = WebView<object>;
@@ -50,10 +49,6 @@ export function WebViewShell() {
     return () => subscription.remove();
   }, [canGoBack]);
 
-  function handleNavigationStateChange(navigation: WebViewNavigation) {
-    setCanGoBack(navigation.canGoBack);
-  }
-
   // 백그라운드에서 OS 가 웹뷰 프로세스를 정리하면 라이브러리는 이벤트만 보내 빈 화면이 남는다(react-native-webview 14.0.1, PR #319 리뷰)
   // iOS 는 같은 웹뷰를 다시 불러오면 되고, Android 는 죽은 웹뷰를 버리고 새로 만든다(첫 주소부터 다시 연다)
   function handleContentProcessDidTerminate() {
@@ -71,7 +66,7 @@ export function WebViewShell() {
   function handleShouldStartLoad(request: ShouldStartLoadRequest) {
     const target = toNavigationTarget(request, WEB_URL.origin);
     if (target === 'webview') return true;
-    openOutside(request.url, target);
+    OPEN_OUTSIDE[target](request.url);
     return false;
   }
 
@@ -80,7 +75,7 @@ export function WebViewShell() {
     const url = event.nativeEvent.targetUrl;
     const target = toNavigationTarget({ url }, WEB_URL.origin);
     if (target !== 'webview') {
-      openOutside(url, target);
+      OPEN_OUTSIDE[target](url);
       return;
     }
     // 우리 웹을 새 창으로 열려는 경우 — 창을 늘리지 않고 지금 웹뷰에서 연다
@@ -101,7 +96,9 @@ export function WebViewShell() {
         originWhitelist={['*']}
         onShouldStartLoadWithRequest={handleShouldStartLoad}
         onOpenWindow={handleOpenWindow}
-        onNavigationStateChange={handleNavigationStateChange}
+        onNavigationStateChange={(navigation) =>
+          setCanGoBack(navigation.canGoBack)
+        }
         onContentProcessDidTerminate={handleContentProcessDidTerminate}
         onRenderProcessGone={handleRenderProcessGone}
         webviewDebuggingEnabled={__DEV__}
@@ -110,58 +107,58 @@ export function WebViewShell() {
   );
 }
 
-function openOutside(
-  url: string,
-  target: Exclude<NavigationTarget, 'webview'>,
-) {
-  if (target === 'block') return;
-  if (target === 'browser') {
-    void openInBrowser(url);
-    return;
-  }
-  void openInOtherApp(url);
-}
+// 바깥으로 여는 일이 실패해도 사용자에게 알리지 않는다(장부 C-25) — 셸은 화면 · 문구를 만들지 않고(앱 규칙),
+// 웹에 넘겨 띄울 안내 문구가 PRD · 시안에 아직 없다. 문구가 정해지면 웹에 알려 웹이 띄운다. 그때까지는 개발 로그로만 남긴다
 
-/** 인앱 브라우저로 연다 — 이미 하나가 열려 있으면 실패하므로 그 실패를 받아 둔다 */
+/** 인앱 브라우저로 연다. 열었으면 true — 이미 하나가 열려 있으면 실패한다 */
 async function openInBrowser(url: string) {
-  await WebBrowser.openBrowserAsync(url).catch(() => {
-    console.warn('인앱 브라우저를 열지 못했습니다', url);
-  });
+  return WebBrowser.openBrowserAsync(url).then(
+    () => true,
+    () => {
+      console.warn('인앱 브라우저를 열지 못했습니다', url);
+      return false;
+    },
+  );
 }
 
-/**
- * 다른 앱 주소를 연다. Android 의 `intent://` 는 앱 주소로 풀어 열고,
- * 앱이 없으면 대체 웹 주소 → 스토어 순으로 연다(크롬이 intent 주소를 다루는 순서).
- */
-async function openInOtherApp(url: string) {
-  if (!isIntentUrl(url)) {
-    await Linking.openURL(url).catch(() => {
-      console.warn('다른 앱 주소를 열지 못했습니다', url);
-    });
-    return;
-  }
-  const { appUrl, fallbackUrl, packageName } = parseIntentUrl(url);
-  if (appUrl !== null) {
-    const opened = await Linking.openURL(appUrl).then(
-      () => true,
-      () => false,
-    );
-    if (opened) return;
-  }
-  if (fallbackUrl !== null) {
-    await openInBrowser(fallbackUrl);
-    return;
-  }
-  if (packageName !== null) {
-    await Linking.openURL(`market://details?id=${packageName}`).catch(() => {
-      console.warn('스토어를 열지 못했습니다', packageName);
-    });
-  }
+/** OS 에 넘긴다(다른 앱 · 스토어). 열었으면 true */
+async function openWithOs(url: string) {
+  return Linking.openURL(url).then(
+    () => true,
+    () => false,
+  );
 }
+
+const OPEN_STEP: Record<OpenStep['via'], (url: string) => Promise<boolean>> = {
+  os: openWithOs,
+  browser: openInBrowser,
+};
+
+/** 다른 앱 주소를 연다 — 해 볼 차례(`toOtherAppSteps`)대로, 앞의 것이 열리면 멈춘다 */
+async function openInOtherApp(url: string) {
+  for (const step of toOtherAppSteps(url)) {
+    // 차례대로 하나씩 해 봐야 한다 — 앞이 열렸으면 뒤를 열지 않는다
+    if (await OPEN_STEP[step.via](step.url)) return;
+  }
+  console.warn('다른 앱 주소를 열지 못했습니다', url);
+}
+
+/** 웹뷰 밖으로 나갈 주소를 판정대로 연다 */
+const OPEN_OUTSIDE: Record<
+  Exclude<NavigationTarget, 'webview'>,
+  (url: string) => void
+> = {
+  block: () => undefined,
+  browser: (url) => void openInBrowser(url),
+  os: (url) => void openInOtherApp(url),
+};
+
+/** 웹 화면 배경색 — 셸이 비운 위 안전 영역이 웹과 이어져 보이게 같은 색으로 둔다 */
+const WEB_BACKGROUND_COLOR = '#fff';
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#fff',
+    backgroundColor: WEB_BACKGROUND_COLOR,
   },
 });

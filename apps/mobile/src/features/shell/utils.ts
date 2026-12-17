@@ -1,4 +1,4 @@
-// 웹뷰가 열려는 주소를 어디서 열지 정한다 — 셸(`WebViewShell`)이 이동마다 부른다.
+// 셸의 순수 함수 — 웹뷰가 열려는 주소를 어디서 열지, 다른 앱 주소를 어떤 차례로 열지 정한다(`web-view-shell.tsx` 가 부른다).
 // 화면은 웹이 맡으므로 우리 웹과 로그인에 필요한 곳만 웹뷰 안에 두고, 나머지는 바깥으로 넘긴다.
 
 /**
@@ -13,8 +13,11 @@ const WEB_PROTOCOLS = ['http:', 'https:'];
 /** 웹뷰 안에서 열어도 되는 웹 밖 스킴 — iframe 이 처음에 여는 빈 문서 */
 const BLANK_PROTOCOLS = ['about:'];
 
-/** 어디서도 열지 않는 스킴 — 주소창 스크립트 실행 */
-const BLOCKED_PROTOCOLS = ['javascript:'];
+/**
+ * 어디서도 열지 않는 스킴 — 스크립트 실행(`javascript:`), 주소에 담긴 문서(`data:`), 기기 파일(`file:`).
+ * 웹뷰 밖으로 넘기면 OS 가 열 수 있는 앱을 찾아 그대로 연다(장부 C-53).
+ */
+const BLOCKED_PROTOCOLS = ['javascript:', 'data:', 'file:'];
 
 export type NavigationTarget =
   /** 웹뷰가 그대로 연다 */
@@ -62,8 +65,34 @@ interface IntentUrl {
 const INTENT_PROTOCOL = 'intent:';
 const INTENT_PARAMS_START = '#Intent;';
 
-export function isIntentUrl(url: string) {
+/** Play 스토어 앱 페이지 주소 — 뒤에 패키지 이름을 붙인다 */
+const PLAY_STORE_URL = 'market://details?id=';
+
+function isIntentUrl(url: string) {
   return url.startsWith(INTENT_PROTOCOL);
+}
+
+export interface OpenStep {
+  /** `os` 는 OS 에 넘기고(다른 앱 · 스토어), `browser` 는 인앱 브라우저로 연다 */
+  via: 'os' | 'browser';
+  url: string;
+}
+
+/**
+ * 다른 앱 주소를 열 때 차례로 해 볼 일 — 앞의 것이 실패하면 다음으로 간다.
+ * Android 의 `intent://` 는 앱 주소 → 대체 웹 주소 → 스토어 순이다(크롬이 intent 주소를 다루는 순서). 대체 웹 주소가 있으면 스토어로 가지 않는다.
+ */
+export function toOtherAppSteps(url: string): OpenStep[] {
+  if (!isIntentUrl(url)) return [{ via: 'os', url }];
+  const { appUrl, fallbackUrl, packageName } = parseIntentUrl(url);
+  const steps: OpenStep[] = [];
+  if (appUrl !== null) steps.push({ via: 'os', url: appUrl });
+  if (fallbackUrl !== null) {
+    steps.push({ via: 'browser', url: fallbackUrl });
+  } else if (packageName !== null) {
+    steps.push({ via: 'os', url: `${PLAY_STORE_URL}${packageName}` });
+  }
+  return steps;
 }
 
 /**

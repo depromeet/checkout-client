@@ -115,12 +115,13 @@
 - 왜: 같은 저장물이 기기 시간대에 따라 화면마다 하루 앞뒤로 갈렸다. 하루 한도가 한국 자정에 새로 세지므로 날짜도 한국 시간에 맞춘다(결정 기록 0017).
 - 예시: `apps/web/src/lib/korea-date.ts` · 시험은 한국이 아닌 기기 시간대(`apps/web/vitest.setup.ts`)에서 돌고, 시각은 `+09:00` 또는 UTC 로 적는다.
 
-### C-09 웹은 상대 경로 없이 `@/` 절대 경로로 가져온다 · `기계`
+### C-09 웹 · 앱은 상대 경로 없이 `@/` 절대 경로로 가져온다 · `기계`
 
-- 기준: 웹(`apps/web/src`)은 같은 폴더도 `./` 대신 `@/` 로 가져온다(`@/components/icons/SvgIcon`). 상대 경로(`./` · `../`)를 쓰지 않는다.
-  예외: node 가 직접 돌리는 토큰 생성기(`styles/tokens/build-tokens.ts` · `token-names.ts`)는 `@/` 를 못 읽어 `./` 를 쓴다. 앱(`apps/mobile`)은 경로 별칭이 없어 위 폴더(`../`)만 막는다.
+- 기준: 웹(`apps/web/src`) · 앱(`apps/mobile/src`)은 같은 폴더도 `./` 대신 `@/` 로 가져온다(`@/components/icons/SvgIcon` · `@/features/shell/utils`). 상대 경로(`./` · `../`)를 쓰지 않는다.
+  예외: node 가 직접 돌리는 토큰 생성기(`styles/tokens/build-tokens.ts` · `token-names.ts`)는 `@/` 를 못 읽어 `./` 를 쓴다. 앱의 진입 파일(`index.ts` 가 `./App` 을 부르는 것)은 Expo 가 부르는 파일이라 `src` 밖에 그대로 둔다.
+  앱의 별칭은 tsconfig `paths` 로 두고 Expo CLI 가 그대로 읽는다(Expo 문서 "Path aliases" — 기본으로 켜짐).
 - 왜: `../../` 는 파일을 옮기면 깨지고, `./` 와 `@/` 가 섞이면 같은 파일을 두 모양으로 가져와 어디서 왔는지 한눈에 안 보인다.
-- 기계: `no-restricted-imports`(웹은 `./*` · `../*`, 공용 설정은 `../*`)
+- 기계: `no-restricted-imports`(웹 · 앱 `src/**` 는 `./*` · `../*`, 공용 설정은 `../*`)
 
 ### C-10 `export *` 를 쓰지 않는다 · `글`
 

@@ -1,9 +1,14 @@
 // 잡으려는 실패: 원문 · 고객센터 같은 남의 주소가 앱 웹뷰 안에서 열려 앱이 남의 사이트가 됨 ·
 // 카카오 로그인이 웹뷰 밖에서 열려 로그인 쿠키가 남지 않음 · 우리와 비슷한 도메인을 우리 웹으로 오인 ·
-// iframe 임베드가 바깥으로 튕김 · 카카오톡 앱 주소(intent)를 풀지 못해 로그인이 멈춤 · 스크립트 주소 실행
+// iframe 임베드가 바깥으로 튕김 · 카카오톡 앱 주소(intent)를 풀지 못해 로그인이 멈춤 · 스크립트 주소 실행 ·
+// 주소에 담긴 문서 · 기기 파일을 OS 에 넘김 · 앱이 없을 때 대체 주소 · 스토어로 못 가거나 엉뚱한 차례로 엶
 import { describe, expect, it } from 'vitest';
 
-import { parseIntentUrl, toNavigationTarget } from './navigation-policy';
+import {
+  parseIntentUrl,
+  toNavigationTarget,
+  toOtherAppSteps,
+} from '@/features/shell/utils';
 
 const WEB_ORIGIN = 'https://dev.check-out.dev';
 
@@ -94,11 +99,53 @@ describe('toNavigationTarget', () => {
     );
   });
 
-  it('스크립트 주소와 읽을 수 없는 주소는 열지 않는다', () => {
+  it('스크립트 주소는 열지 않는다', () => {
     expect(toNavigationTarget({ url: 'javascript:alert(1)' }, WEB_ORIGIN)).toBe(
       'block',
     );
+  });
+
+  it('주소에 담긴 문서 · 기기 파일은 OS 에 넘기지 않는다', () => {
+    expect(
+      toNavigationTarget({ url: 'data:text/html,<b>x</b>' }, WEB_ORIGIN),
+    ).toBe('block');
+    expect(toNavigationTarget({ url: 'file:///etc/hosts' }, WEB_ORIGIN)).toBe(
+      'block',
+    );
+  });
+
+  it('읽을 수 없는 주소는 열지 않는다', () => {
     expect(toNavigationTarget({ url: 'not a url' }, WEB_ORIGIN)).toBe('block');
+  });
+});
+
+describe('toOtherAppSteps', () => {
+  it('intent 가 아닌 다른 앱 주소는 OS 에 그대로 넘긴다', () => {
+    expect(toOtherAppSteps('kakaotalk://kakaologin?x=1')).toEqual([
+      { via: 'os', url: 'kakaotalk://kakaologin?x=1' },
+    ]);
+  });
+
+  it('intent 는 앱 주소 → 대체 웹 주소(인앱 브라우저) 차례이고, 대체 주소가 있으면 스토어로 가지 않는다', () => {
+    expect(
+      toOtherAppSteps(
+        'intent://kakaologin#Intent;scheme=kakaotalk;package=com.kakao.talk;S.browser_fallback_url=https%3A%2F%2Faccounts.kakao.com%2Flogin;end',
+      ),
+    ).toEqual([
+      { via: 'os', url: 'kakaotalk://kakaologin' },
+      { via: 'browser', url: 'https://accounts.kakao.com/login' },
+    ]);
+  });
+
+  it('대체 주소가 없으면 앱 주소 → 스토어 차례다', () => {
+    expect(
+      toOtherAppSteps(
+        'intent://kakaologin#Intent;scheme=kakaotalk;package=com.kakao.talk;end',
+      ),
+    ).toEqual([
+      { via: 'os', url: 'kakaotalk://kakaologin' },
+      { via: 'os', url: 'market://details?id=com.kakao.talk' },
+    ]);
   });
 });
 

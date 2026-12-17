@@ -1,7 +1,7 @@
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { WebViewShell } from './src/WebViewShell';
+import { WebViewShell } from '@/features/shell/web-view-shell';
 
 // 앱은 웹을 띄우는 셸이다 — 화면은 웹(apps/web)에서 만든다(.claude/rules/mobile.md)
 export default function App() {
