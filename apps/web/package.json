@@ -16,6 +16,7 @@
     "tokens": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON src/styles/tokens/build-tokens.ts"
   },
   "dependencies": {
+    "@checkout/shared": "workspace:*",
     "@hookform/resolvers": "^7.0.6",
     "@next/third-parties": "16.4.6",
     "@tanstack/react-query": "^5.107.1",
@@ -26,7 +27,7 @@
     "react-dom": "catalog:",
     "react-hook-form": "^7.92.0",
     "tailwind-merge": "^3.7.0",
-    "zod": "^4.6.7"
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@checkout/eslint-config": "workspace:*",
@@ -51,6 +52,6 @@
     "tailwindcss": "^4.3.5",
     "typescript": "catalog:",
     "vite": "^8.3.8",
-    "vitest": "^5.1.0"
+    "vitest": "catalog:"
   }
 }
