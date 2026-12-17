@@ -8,6 +8,20 @@ paths:
 `docs/code-standards.md` 에서 웹 몫을 한 줄씩 뽑은 색인이다. 번호는 장부 번호다. **이유와 코드 예시는 장부의 그 번호에 있다** — 판단이 애매하면 장부를 연다.
 옆 파일의 모양을 따르되, 옆 파일이 아래 기준과 다르면 기준을 따른다.
 
+## 만질 파일 → 장부 번호
+
+고치기 전에 그 파일 줄의 번호를 장부에서 연다. 여러 줄에 걸리면 모두 본다.
+
+| 만질 파일                                  | 장부 번호                                                    |
+| ------------------------------------------ | ------------------------------------------------------------ |
+| 모든 `.tsx`                                | C-13 · C-18 · C-19 · C-20 · C-21 · C-42 · C-43               |
+| `<기능>-api.ts` · `api/*.schema.ts`        | C-26 · C-51 · C-52 · C-53                                    |
+| `<기능>-queries.ts`                        | C-23 · C-24 · C-26 · C-27                                    |
+| 화면 컴포넌트 (`features/**` · `page.tsx`) | C-14 · C-16 · C-17 · C-22 · C-25 · C-55                      |
+| 공용 `src/components/`                     | C-47 · C-57 · C-58 · C-59 · C-60 · C-61 · C-62               |
+| 테스트 (`*.test.ts(x)` · `e2e/`)           | C-33 · C-34 · C-35 · C-36 · C-37 · C-44 · C-45 · C-46 · C-49 |
+| 스타일 (클래스 · `globals.css`)            | C-30 · C-56                                                  |
+
 ## Next 16 · cacheComponents
 
 - API 가 학습한 Next 와 다르다. `apps/web/node_modules/next/dist/docs/` 의 해당 문서를 먼저 읽는다.
@@ -61,10 +75,16 @@ paths:
 - 권한 분기는 서버 값을 믿고 `canXxx()` 순수 함수 + 테스트로 (C-28).
 - 외부 링크는 `rel="noopener noreferrer"`, 저장한 URL 은 `http(s):` 만, 사용자 글을 HTML 로 실행하지 않는다 (C-53).
 
+TanStack Query v5 에서 헷갈리는 것 — 장부 기준이 아니라 라이브러리 사실이다(`@tanstack/query-core` 5.107 타입).
+
+- `isLoading` 은 `isPending` 이 아니다. `isLoading` = 첫 조회가 도는 중(`isFetching && isPending`)이고, `skipToken` 으로 꺼 둔 조회는 `isPending` 이 `true` 인 채 `isLoading` 은 `false` 다.
+- 쿼리 옵션에는 `onSuccess` · `onError` · `onSettled` 콜백이 없다 — 뮤테이션에만 있다. 조회 결과마다 할 일은 C-18 의 캐시 구독.
+- `mutationFn` 은 `(variables, context)` 로 불린다. 함수를 그대로 넘기면(`mutationFn: deleteItem`) 둘째 인자로 context 가 따라 들어가니 `mutationFn: (id) => deleteItem(id)` 로 넘긴다.
+
 ## 스타일
 
 - Tailwind. 조건부 클래스는 `cn()` (`@/lib/cn`) 으로 합친다 (C-30). 클래스 순서는 Prettier 가 정렬한다.
-- 색 · 간격 · 반경 · 그림자 · 글자 · 크기는 시안 이름 그대로인 토큰 클래스로(`p-16` · `bg-gray-50` · `typo-body-1-normal-bold` · `size-dimension-24`). 임의값 · `var(--…)` 직접 참조 금지, `tokens.css` 는 생성 파일. 없는 토큰 클래스(`min-h-dimension-*`)는 오류 없이 무시되니 처음 쓰는 이름은 `tokens.css` 에서 확인 (C-56).
+- 색 · 간격 · 반경 · 그림자 · 글자 · 크기는 시안 이름 그대로인 토큰 클래스로(`p-16` · `bg-gray-50` · `typo-body-1-normal-bold` · `size-dimension-24`). 임의값 · `var(--…)` 직접 참조 금지, `tokens.css` 는 생성 파일. 없는 토큰 클래스(`max-w-dimension-*`)는 Tailwind 가 오류 없이 무시한다 — 처음 쓰는 이름은 `tokens.css` 에서 확인하고, `pnpm check:tokens` 가 막는다 (C-56).
 
 ## 접근성
 
