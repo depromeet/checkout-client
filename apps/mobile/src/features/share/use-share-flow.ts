@@ -19,6 +19,13 @@ import {
 import { prepareAppSession } from '@/lib/app-session/app-session';
 import { AppSessionEndedError } from '@/lib/app-session/app-session-error';
 
+/**
+ * 확장에서 앱을 열 때 넘기는 경로 — 앱 첫 화면(`checkoutapp:///`).
+ * 빈 문자열을 넘기면 확장이 죽는다: expo-share-extension 6.0.0-beta 의 Swift 쪽이 경로를 `?` 로 나눠 `[0]` 을 꺼내는데,
+ * Swift 는 빈 문자열을 나누면 빈 배열을 돌려준다(Index out of range, 12/17 시뮬레이터 크래시 기록).
+ */
+const HOST_APP_PATH = '/';
+
 function isSessionEnded(result: PromiseSettledResult<unknown>) {
   return (
     result.status === 'rejected' &&
@@ -110,7 +117,7 @@ export function useShareFlow(initialProps: InitialProps) {
     state,
     save,
     recheck,
-    openApp: () => openHostApp(''),
+    openApp: () => openHostApp(HOST_APP_PATH),
     close,
   };
 }
