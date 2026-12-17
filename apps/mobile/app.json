@@ -3,6 +3,7 @@
     "name": "CheckOut",
     "slug": "checkout",
     "owner": "checkoutdev",
+    "scheme": "checkoutapp",
     "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -40,6 +41,14 @@
         {
           "enforceContrast": false,
           "style": "dark"
+        }
+      ],
+      "./plugins/with-share-extension-deployment-target",
+      "expo-share-extension",
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": false
         }
       ]
     ]
