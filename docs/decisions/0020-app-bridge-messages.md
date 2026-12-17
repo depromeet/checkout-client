@@ -10,7 +10,7 @@
 - **봉투** — `{ type, payload? }`. 정의는 `packages/shared` 의 zod 스키마 한 곳(`app-bridge.ts`)이고 웹 · 앱이 같이 쓴다.
 - **받는 쪽 검사** — 셸은 우리 웹 출처(`EXPO_PUBLIC_WEB_URL` 의 origin)와 글자 그대로 같은 문서가 보낸 것만, 스키마를 통과한 것만 처리한다.
 - **옛 앱 대응** — 모르는 `type` 은 양쪽 다 무시한다. 메시지는 더하기만 하고 이름 · 모양을 바꾸지 않는다(바꿔야 하면 새 이름). 웹은 사용자 에이전트의 앱 버전(0021)으로 새 메시지를 받을 수 있는 앱인지 가린다.
-- **첫 메시지** — 웹 → 앱 `LOGOUT`(로그아웃 성공) · `WITHDRAW`(탈퇴 성공). 응답 없음.
+- **첫 메시지** — 웹 → 앱 `LOGOUT`(웹이 로그아웃됨) · `WITHDRAW`(탈퇴 성공). 응답 없음.
 - **싣지 않는 것** — 토큰 · 인가 코드 같은 비밀 값.
 - **응답 짝 맞추기는 나중에** — 답이 필요한 메시지(사진 · 권한 등)가 생기면 봉투에 `requestId` 를 선택 칸으로 더하고 제한 시간을 둔다. 기존 메시지는 바뀌지 않는다.
 
@@ -40,6 +40,6 @@
 
 - 셸에 `onMessage` 가 있어야 웹뷰가 페이지에 `window.ReactNativeWebView` 를 넣는다(공식 안내). 보낸 문서의 주소는 Android 는 출처만(`http://localhost:4274`), iOS 는 전체 주소로 온다(12/17 실측) — 셸은 주소에서 출처를 꺼내 비교한다. 웹의 `sendToApp` 은 그 값이 없으면(브라우저) 아무것도 하지 않는다.
 - 셸은 `LOGOUT` · `WITHDRAW` 를 받아도 아직 할 일이 없다 — 앱이 든 세션이 없어서다. 공유 저장의 앱 세션이 생기면 그 핸들러에서 끊는다.
-- `LOGOUT` 은 사용자가 직접 로그아웃해 성공했을 때만 간다. 리프레시가 만료돼 로그인 화면으로 밀려나는 경우에는 가지 않는다 — 앱 세션(#326)이 생길 때 그 경우에도 끊어야 하는지 정한다.
+- `LOGOUT` 은 사용자가 직접 로그아웃해 웹이 로그아웃됐을 때 간다 — 성공했을 때와, 서버 호출은 실패했지만 로그아웃 라우트가 쿠키를 지운 때(라우트가 실패를 답함). 라우트에 못 닿은 실패(네트워크 · 시간 초과)는 웹 로그인이 남아 있을 수 있어 보내지 않는다. 리프레시가 만료돼 로그인 화면으로 밀려나는 경우에는 가지 않는다 — 앱 세션(#326)이 생길 때 그 경우에도 끊어야 하는지 정한다.
 - 새 메시지는 만들기 전에 사람에게 묻는다(`.claude/rules/mobile.md`).
 - 참고한 공개 자료: [react-native-webview Guide](https://github.com/react-native-webview/react-native-webview/blob/master/docs/Guide.md) · [Close — Communicating with React Native Web Views](https://making.close.com/posts/react-native-webviews/) · [webview-bridge 하위 호환](https://gronxb.github.io/webview-bridge/backward-compatibility/new-method.html) · [sph.sh — WebView Communication Patterns](https://sph.sh/en/posts/mobile-micro-frontends-webview-communication-patterns/)
