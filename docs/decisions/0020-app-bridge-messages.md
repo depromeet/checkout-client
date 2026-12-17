@@ -1,0 +1,44 @@
+# 0020 웹 ↔ 앱 브리지는 메시지 하나의 통로와 공용 zod 정의로 주고받는다
+
+- 상태: 제안
+- 날짜: 2026-12-17
+- 정한 곳: 이슈 #321 · 12/17 논의(공식 문서 · 공개 사례 비교)
+
+## 정한 것
+
+- **통로** — 웹 → 앱은 `window.ReactNativeWebView.postMessage(<JSON 문자열>)` 하나, 앱 → 웹은 셸이 `injectJavaScript` 로 `window.CheckOutBridge.receive(<JSON 문자열>)` 하나를 부른다. 앱 → 웹은 필요한 메시지가 생길 때 만든다(지금은 없음).
+- **봉투** — `{ type, payload? }`. 정의는 `packages/shared` 의 zod 스키마 한 곳(`app-bridge.ts`)이고 웹 · 앱이 같이 쓴다.
+- **받는 쪽 검사** — 셸은 우리 웹 출처(`EXPO_PUBLIC_WEB_URL` 의 origin)와 글자 그대로 같은 문서가 보낸 것만, 스키마를 통과한 것만 처리한다.
+- **옛 앱 대응** — 모르는 `type` 은 양쪽 다 무시한다. 메시지는 더하기만 하고 이름 · 모양을 바꾸지 않는다(바꿔야 하면 새 이름). 웹은 사용자 에이전트의 앱 버전(0021)으로 새 메시지를 받을 수 있는 앱인지 가린다.
+- **첫 메시지** — 웹 → 앱 `LOGOUT`(로그아웃 성공) · `WITHDRAW`(탈퇴 성공). 응답 없음.
+- **싣지 않는 것** — 토큰 · 인가 코드 같은 비밀 값.
+- **응답 짝 맞추기는 나중에** — 답이 필요한 메시지(사진 · 권한 등)가 생기면 봉투에 `requestId` 를 선택 칸으로 더하고 제한 시간을 둔다. 기존 메시지는 바뀌지 않는다.
+
+## 왜
+
+- `postMessage` + `onMessage` · `injectJavaScript` 는 `react-native-webview` 공식 안내가 제시하는 통신 방법이고, 살펴본 공개 사례(Close 기술 블로그 · webview-bridge · sph.sh 글)도 모두 이 통로와 `type` + 내용 봉투를 쓴다. Expo 셸은 OS 와 상관없이 통로가 하나라 OS 별로 나눌 일이 없다.
+- 정의를 웹 · 앱이 따로 두면 이름이 어긋나도 모른다 — Close 는 타입 파일을 손으로 맞추다 "a real pain" 이었다고 적었다. 한 곳에 두면 컴파일에서 걸린다.
+- 타입은 컴파일 때만 지킨다. 웹뷰 안의 다른 문서도 `postMessage` 를 부를 수 있어(카카오 로그인 화면이 웹뷰 안에 뜬다), 받은 값은 런타임에 검사한다. 웹이 이미 쓰는 zod 를 쓴다.
+- 앱은 스토어에 나간 뒤에도 옛 버전이 몇 달씩 남고 웹은 배포하면 바로 바뀐다. 살펴본 사례 셋(Close · webview-bridge · sph.sh)이 모두 이 버전 차이를 설계에 넣었다.
+- 0011 에서 토큰은 웹(Next 가 심는 httpOnly 쿠키)이 들기로 했다. 공유 저장의 앱 세션도 셸이 카카오 인가를 따로 받아 만든다(#321 댓글, 12/17 확인) — 브리지로 토큰을 넘길 일이 없다.
+- 첫 메시지 둘은 답이 필요 없다. 쓰지 않는 응답 코드를 먼저 두지 않는다.
+
+## 버린 안
+
+- OS 별 통로(iOS `webkit.messageHandlers.<이름>` · Android `AndroidBridge.<이름>()`) — 셸이 Swift · Kotlin 일 때의 방식이다. RN 웹뷰는 통로가 하나다.
+- 메시지마다 앱 → 웹 전역 함수(`window.response.<이름>`) — 메시지가 늘수록 전역이 늘고 검사할 곳이 흩어진다.
+- 타입만 공유하고 런타임 검사 없이 받기 — 웹뷰 안 다른 문서의 메시지를 막지 못한다.
+- 라이브러리(webview-bridge 등) 도입 — 메서드 호출 · Promise 응답이 기본인 구조라 지금 필요한 것(응답 없는 알림 둘)보다 크다.
+
+## 다시 열 조건
+
+- 브리지로 비밀 값을 넘겨야 할 때 — 웹뷰 안의 다른 문서(iframe 임베드 · 카카오 로그인 화면)도 메시지를 보낼 수 있다. Android 는 iframe 이 보낸 메시지를 바깥 페이지와 구분하지 못한다는 보고가 있는데(sph.sh), 12/17 실측(react-native-webview 14.0.1, Android 13)에서는 X 임베드 iframe 이 보낸 메시지의 주소가 iframe 출처(`https://platform.twitter.com`)로 와서 출처 검사로 걸러졌다. 그래도 라이브러리 · OS 버전에 기대는 동작이라, 비밀 값을 넘길 때는 셸이 바깥 문서에만 넣는 값(`injectedJavaScriptBeforeContentLoaded`)을 메시지에 같이 싣게 하는 등 보낸 문서를 가리는 방법을 먼저 정한다.
+- 답이 필요한 메시지가 생길 때 — `requestId` · 제한 시간을 더한다.
+- 앱 → 웹 메시지가 생길 때 — 웹에 `window.CheckOutBridge` 받는 쪽을 만든다. '앱이 앞으로 옴'은 필요 없다 — 12/17 실측에서 앱을 내렸다 올리면 웹에 `visibilitychange`(`visible`)가 왔다(Android 직접 만든 빌드 · iOS 시뮬레이터), 웹의 탭 복귀 다시 받기(#302)가 그대로 돈다.
+
+## 알아 둘 것
+
+- 셸에 `onMessage` 가 있어야 웹뷰가 페이지에 `window.ReactNativeWebView` 를 넣는다(공식 안내). 보낸 문서의 주소는 Android 는 출처만(`http://localhost:4274`), iOS 는 전체 주소로 온다(12/17 실측) — 셸은 주소에서 출처를 꺼내 비교한다. 웹의 `sendToApp` 은 그 값이 없으면(브라우저) 아무것도 하지 않는다.
+- 셸은 `LOGOUT` · `WITHDRAW` 를 받아도 아직 할 일이 없다 — 앱이 든 세션이 없어서다. 공유 저장의 앱 세션이 생기면 그 핸들러에서 끊는다.
+- 새 메시지는 만들기 전에 사람에게 묻는다(`.claude/rules/mobile.md`).
+- 참고한 공개 자료: [react-native-webview Guide](https://github.com/react-native-webview/react-native-webview/blob/master/docs/Guide.md) · [Close — Communicating with React Native Web Views](https://making.close.com/posts/react-native-webviews/) · [webview-bridge 하위 호환](https://gronxb.github.io/webview-bridge/backward-compatibility/new-method.html) · [sph.sh — WebView Communication Patterns](https://sph.sh/en/posts/mobile-micro-frontends-webview-communication-patterns/)

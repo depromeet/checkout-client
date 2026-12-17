@@ -8,7 +8,7 @@ paths:
 앱은 웹뷰를 감싸는 셸이다. 화면은 웹(`apps/web`)에서 만든다.
 
 - 앱에 화면을 새로 만들지 않는다. 앱에 들어가는 것은 웹뷰 설정, 네이티브만 할 수 있는 기능(푸시·사진·공유 등), 그리고 웹과 주고받는 메시지다.
-- 웹 ↔ 앱 메시지 형식(브리지)은 아직 정하지 않았다. 새 메시지가 필요하면 만들기 전에 사람에게 묻는다.
+- 웹 ↔ 앱 메시지 형식(브리지)은 결정 기록 0020 — 정의는 `packages/shared` 의 `app-bridge.ts` 한 곳, 셸이 받는 곳은 `src/features/shell/utils.ts` 의 `handleWebMessage`(출처 · 스키마로 거름). 메시지는 더하기만 한다. 새 메시지가 필요하면 만들기 전에 사람에게 묻는다.
 - 패키지는 `apps/mobile` 에서 `npx expo install <패키지>` 로만 설치한다 — SDK 와 맞는 버전을 고른다.
   `expo install` 은 PATH 의 `pnpm` 을 부른다. `pnpm -v` 가 루트 `package.json` 의 `packageManager`(10.x)와 다르면 실패한다 — `corepack enable` 등으로 맞춘 뒤 쓴다. 그래도 못 쓰면 Expo 가 고른 버전 그대로 `corepack pnpm --filter @checkout/mobile add` 로 넣고 PR 리뷰 포인트에 적는다.
 - 폴더: 기능은 `src/features/<기능>/`(컴포넌트 · 그 기능의 순수 함수 `utils.ts` 하나 · `utils.test.ts`), 기능이 기대지만 소유하지 않는 기반(환경 값 등)은 `src/lib/`. 가져오기는 `@/` (C-06 · C-07 · C-09).
