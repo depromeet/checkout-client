@@ -8,6 +8,7 @@
 
 서버 응답과 폼 입력은 Zod 스키마로 검사하고, 타입은 스키마에서 꺼낸다. 폼은 React Hook Form + Zod(`zodResolver`)로 만든다.
 API 클라이언트(`apps/web/src/lib/api`)는 응답 스키마를 꼭 받는다.
+어떤 폼을 React Hook Form 으로, 어떤 폼을 `useState` + 순수 검사로 쓸지는 장부 C-65 가 정한다(#312) — 칸 하나 · 칸끼리 독립인 폼은 `useState` 로 쓴다.
 
 ## 왜
 
