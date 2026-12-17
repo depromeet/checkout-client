@@ -9,13 +9,13 @@
  * `SessionExpiredError` 는 재발급까지 실패해 API 클라이언트가 이미 로그인 화면으로 옮기는 중이다 — 화면별 오류 UI 도 그리지 않고 비워 둔다.
  * 그 밖의 401(재발급 뒤에도 401 인데 쿠키를 지우지 못함 — 연결 끊김 등)은 옮겨 가지 않으니 다른 실패처럼 문구와 [다시 시도하기]를 그린다(#67).
  */
-import { catchError, type ErrorInfo } from 'next/error';
+import { catchError } from 'next/error';
 import type { ReactNode } from 'react';
 
 import { QueryErrorResetBoundary } from '@tanstack/react-query';
 
-import { Button } from '@/components/button/Button';
-import { ApiError, SessionExpiredError } from '@/lib/api/api-error';
+import { QueryErrorFallback } from '@/components/query-boundary/QueryErrorFallback';
+import type { ApiError } from '@/lib/api/api-error';
 
 export interface QueryErrorContext {
   error: ApiError;
@@ -23,44 +23,6 @@ export interface QueryErrorContext {
 }
 
 export type QueryErrorRenderer = (context: QueryErrorContext) => ReactNode;
-
-interface QueryErrorFallbackProps {
-  /** 실패한 쿼리를 다시 받게 표시한다 — `QueryErrorResetBoundary` 의 `reset` */
-  onReset: () => void;
-  renderError?: QueryErrorRenderer;
-}
-
-function QueryErrorFallback(
-  { onReset, renderError }: QueryErrorFallbackProps,
-  { error, reset }: ErrorInfo,
-) {
-  if (!(error instanceof ApiError)) throw error;
-
-  // 쿼리의 실패 표시를 먼저 지워야 다시 그릴 때 실패를 그대로 다시 던지지 않고 새로 받는다
-  const retry = () => {
-    onReset();
-    reset();
-  };
-
-  const renderFallback =
-    renderError === undefined
-      ? () => (
-          <div className="flex flex-1 flex-col items-center justify-center gap-12 px-20 py-16">
-            <p
-              role="alert"
-              className="typo-body-2-normal-medium text-foreground-negative-primary"
-            >
-              {error.message}
-            </p>
-            <Button variant="outlined" size="medium" onClick={retry}>
-              다시 시도하기
-            </Button>
-          </div>
-        )
-      : () => renderError({ error, retry });
-
-  return !(error instanceof SessionExpiredError) && renderFallback();
-}
 
 const CatchQueryError = catchError(QueryErrorFallback);
 

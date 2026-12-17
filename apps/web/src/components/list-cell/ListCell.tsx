@@ -12,18 +12,14 @@
 import Link from 'next/link';
 import type { ComponentProps, ReactNode } from 'react';
 
-import { CaretRightIcon } from '@/components/icons/CaretRightIcon';
+import {
+  ListCellContent,
+  type ListCellSlots,
+} from '@/components/list-cell/ListCellContent';
 import { Switch } from '@/components/switch/Switch';
 import { cn } from '@/lib/cn';
 
 export type ListCellTrailing = 'chevron' | 'switch' | 'none';
-
-interface ListCellSlots {
-  /** 글자 앞 꾸밈 — 시안 "앞 아이콘" 자리 */
-  leading?: ReactNode;
-  /** 글자 아래 줄 — 시안 "보조 설명" 자리 */
-  description?: ReactNode;
-}
 
 interface ListCellLinkProps extends ComponentProps<typeof Link>, ListCellSlots {
   trailing: Exclude<ListCellTrailing, 'switch'>;
@@ -47,31 +43,6 @@ export type ListCellProps =
 
 const BASE_CLASS =
   'group flex w-full items-center gap-12 bg-white min-h-dimension-56 px-20 py-12 text-left typo-body-1-normal-medium text-gray-900 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gray-900';
-
-interface ListCellContentProps extends ListCellSlots {
-  children: ReactNode;
-  hasChevron: boolean;
-}
-
-function ListCellContent({
-  leading,
-  description,
-  children,
-  hasChevron,
-}: ListCellContentProps) {
-  return (
-    <>
-      {leading}
-      <span className="flex min-w-0 flex-1 flex-col gap-2">
-        <span>{children}</span>
-        {description}
-      </span>
-      {hasChevron && (
-        <CaretRightIcon className="size-dimension-20 shrink-0 text-gray-200 group-disabled:text-gray-200" />
-      )}
-    </>
-  );
-}
 
 export function ListCell(props: ListCellProps) {
   if (props.trailing === 'switch') {
