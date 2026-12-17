@@ -1,5 +1,6 @@
-// 셸의 순수 함수 — 웹뷰가 열려는 주소를 어디서 열지, 다른 앱 주소를 어떤 차례로 열지 정한다(`web-view-shell.tsx` 가 부른다).
+// 셸의 순수 함수 — 웹뷰가 열려는 주소를 어디서 열지, 다른 앱 주소를 어떤 차례로 열지, 웹이 보낸 메시지를 처리할지 정한다(`web-view-shell.tsx` 가 부른다).
 // 화면은 웹이 맡으므로 우리 웹과 로그인에 필요한 곳만 웹뷰 안에 두고, 나머지는 바깥으로 넘긴다.
+import { parseWebToAppMessage, type WebToAppMessage } from '@checkout/shared';
 
 /**
  * 웹뷰 안에서 열어야 하는 남의 주소 — 카카오 로그인.
@@ -144,6 +145,31 @@ export function parseIntentUrl(url: string): IntentUrl {
       fallbackUrl !== null && isWebUrl(fallbackUrl) ? fallbackUrl : null,
     packageName: params.get('package') ?? null,
   };
+}
+
+/** 웹 → 앱 메시지마다 셸이 할 일 — 메시지가 늘면 타입 오류로 빠진 곳이 드러난다 */
+export type BridgeHandlers = Record<WebToAppMessage['type'], () => void>;
+
+interface ReceivedMessage {
+  /** 메시지를 보낸 문서의 주소 */
+  url: string;
+  data: string;
+}
+
+/**
+ * 웹뷰가 보낸 메시지를 처리한다(결정 기록 0020). 우리 웹 출처에서 온 것만, 스키마를 통과한 것만 처리하고 나머지는 무시한다.
+ * 웹뷰 안에는 카카오 로그인 화면도 뜨고, 다른 페이지도 `window.ReactNativeWebView.postMessage` 를 부를 수 있다(장부 C-53).
+ */
+export function handleWebMessage(
+  { url, data }: ReceivedMessage,
+  webOrigin: string,
+  handlers: BridgeHandlers,
+) {
+  const sender = parseUrl(url);
+  if (sender === null || sender.origin !== webOrigin) return;
+  const message = parseWebToAppMessage(data);
+  if (message === null) return;
+  handlers[message.type]();
 }
 
 function isWebUrl(url: string) {

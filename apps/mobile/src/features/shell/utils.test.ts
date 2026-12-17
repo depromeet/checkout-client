@@ -1,10 +1,13 @@
 // 잡으려는 실패: 원문 · 고객센터 같은 남의 주소가 앱 웹뷰 안에서 열려 앱이 남의 사이트가 됨 ·
 // 카카오 로그인이 웹뷰 밖에서 열려 로그인 쿠키가 남지 않음 · 우리와 비슷한 도메인을 우리 웹으로 오인 ·
 // iframe 임베드가 바깥으로 튕김 · 카카오톡 앱 주소(intent)를 풀지 못해 로그인이 멈춤 · 스크립트 주소 실행 ·
-// 주소에 담긴 문서 · 기기 파일을 OS 에 넘김 · 앱이 없을 때 대체 주소 · 스토어로 못 가거나 엉뚱한 차례로 엶
-import { describe, expect, it } from 'vitest';
+// 주소에 담긴 문서 · 기기 파일을 OS 에 넘김 · 앱이 없을 때 대체 주소 · 스토어로 못 가거나 엉뚱한 차례로 엶 ·
+// 우리 웹이 아닌 페이지(카카오 로그인 화면 · 비슷한 도메인)가 보낸 메시지를 셸이 처리함 · 모양이 틀리거나 모르는 메시지에 셸이 깨짐 ·
+// 정해진 메시지가 맞는 할 일로 가지 않음
+import { describe, expect, it, vi } from 'vitest';
 
 import {
+  handleWebMessage,
   parseIntentUrl,
   toNavigationTarget,
   toOtherAppSteps,
@@ -194,5 +197,52 @@ describe('parseIntentUrl', () => {
       fallbackUrl: null,
       packageName: null,
     });
+  });
+});
+
+describe('handleWebMessage', () => {
+  function createHandlers() {
+    return { LOGOUT: vi.fn(), WITHDRAW: vi.fn() };
+  }
+
+  it('우리 웹이 보낸 메시지를 맞는 할 일로 보낸다', () => {
+    const handlers = createHandlers();
+    handleWebMessage(
+      { url: `${WEB_ORIGIN}/mypage`, data: '{"type":"LOGOUT"}' },
+      WEB_ORIGIN,
+      handlers,
+    );
+    expect(handlers.LOGOUT).toHaveBeenCalledOnce();
+    expect(handlers.WITHDRAW).not.toHaveBeenCalled();
+  });
+
+  it('다른 출처가 보낸 메시지는 무시한다 — 카카오 로그인 화면 · 비슷한 도메인', () => {
+    const handlers = createHandlers();
+    handleWebMessage(
+      { url: 'https://accounts.kakao.com/login', data: '{"type":"LOGOUT"}' },
+      WEB_ORIGIN,
+      handlers,
+    );
+    handleWebMessage(
+      {
+        url: 'https://dev.check-out.dev.evil.test/',
+        data: '{"type":"LOGOUT"}',
+      },
+      WEB_ORIGIN,
+      handlers,
+    );
+    expect(handlers.LOGOUT).not.toHaveBeenCalled();
+  });
+
+  it('모르는 메시지 · JSON 이 아닌 문자열은 무시한다', () => {
+    const handlers = createHandlers();
+    handleWebMessage(
+      { url: WEB_ORIGIN, data: '{"type":"OPEN_CAMERA"}' },
+      WEB_ORIGIN,
+      handlers,
+    );
+    handleWebMessage({ url: WEB_ORIGIN, data: 'hello' }, WEB_ORIGIN, handlers);
+    expect(handlers.LOGOUT).not.toHaveBeenCalled();
+    expect(handlers.WITHDRAW).not.toHaveBeenCalled();
   });
 });
