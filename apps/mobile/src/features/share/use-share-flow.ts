@@ -1,12 +1,13 @@
 import { useEffect, useReducer, useRef } from 'react';
 
-import { close, type InitialProps, openHostApp } from 'expo-share-extension';
+import type { InitialProps } from 'expo-share-extension';
 
 import {
   getImportLimits,
   getMyInfo,
   saveItem,
 } from '@/features/share/share-api';
+import { close, openHostApp } from '@/features/share/share-host';
 import {
   agreementBlockOf,
   INITIAL_SHARE_STATE,
