@@ -36,4 +36,4 @@
 
 실기기에서 메모리 한도를 넘으면, 라이브러리가 Expo SDK 업그레이드를 따라오지 못하면, `openHostApp` 이 막히면 — SwiftUI 타깃이나 `expo-sharing` 을 다시 본다.
 
-관련 기준: `docs/code-standards.md` C-41 · 결정 기록 0020
+관련 기준: `docs/code-standards.md` C-41 · 결정 기록 0020 · 0022(안드로이드 공유 시트)
