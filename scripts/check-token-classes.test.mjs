@@ -99,6 +99,11 @@ test('주석 속 예시는 걸지 않고 줄 번호는 그대로 둔다', () => 
   assert.equal(source.slice(0, hits[1].index).split('\n').length, 4);
 });
 
+test('한 줄 주석 속 슬래시 별표가 아래 코드를 가리지 않는다', () => {
+  const source = `// 예: features/*/index.ts\n<p className="typo-nope" />\n/** 설명 */`;
+  assert.deepEqual(classes(source), ['typo-nope']);
+});
+
 test('지금 웹 소스에는 토큰에 없는 클래스가 없다', () => {
   assert.deepEqual(check(), []);
 });

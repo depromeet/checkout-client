@@ -97,15 +97,17 @@ export function readTokens(cssTexts) {
   return { exact, functional, keys };
 }
 
-/** 주석을 같은 길이의 빈칸으로 바꾼다 — 줄 번호가 그대로 남는다. `https://` 처럼 앞이 빈칸이 아닌 `//` 는 주석으로 보지 않는다 */
+/**
+ * 주석을 같은 길이의 빈칸으로 바꾼다 — 줄 번호가 그대로 남는다. `https://` 처럼 앞이 빈칸이 아닌 `//` 는 주석으로 보지 않는다.
+ * 두 주석을 한 번에 훑어 먼저 나온 것부터 지운다 — 한 줄 주석 안의 경로 글롭(별표 앞 슬래시)을 여러 줄 주석 시작으로 읽지 않는다.
+ */
 export function blankComments(source) {
   const blank = (s) => s.replace(/[^\n]/g, ' ');
-  return source
-    .replace(/\/\*[\s\S]*?\*\//g, blank)
-    .replace(
-      /(^|\s)(\/\/[^\n]*)/gm,
-      (_, before, comment) => before + blank(comment),
-    );
+  return source.replace(
+    /\/\*[\s\S]*?\*\/|(^|\s)(\/\/[^\n]*)/gm,
+    (match, before, lineComment) =>
+      lineComment === undefined ? blank(match) : before + blank(lineComment),
+  );
 }
 
 /** 클래스 값의 `.` 은 토큰 이름에서 `_` 다 (`size-dimension-0.5` → `--dimension-0_5`) */
