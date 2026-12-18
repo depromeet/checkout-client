@@ -27,6 +27,7 @@
     "plugins": [
       "./plugins/with-share-extension-deployment-target",
       "expo-share-extension",
+      "./plugins/with-android-share-activity",
       [
         "expo-secure-store",
         {
