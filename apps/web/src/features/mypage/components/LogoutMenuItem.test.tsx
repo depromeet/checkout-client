@@ -189,6 +189,25 @@ describe('LogoutMenuItem', () => {
       expect(postMessage).toHaveBeenCalledWith('{"type":"LOGOUT"}');
     });
 
+    it('출처 거절(403)은 알리지 않는다 — 라우트가 쿠키를 지우기 전에 돌아갔다', async () => {
+      fetchMock.mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            code: 'AUTH_FORBIDDEN_ORIGIN',
+            message: '요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.',
+          }),
+          { status: 403 },
+        ),
+      );
+      const user = userEvent.setup();
+      renderItem();
+
+      const dialog = await openAndLogout(user);
+
+      await within(dialog).findByRole('alert');
+      expect(postMessage).not.toHaveBeenCalled();
+    });
+
     it('라우트에 못 닿은 실패(네트워크)는 알리지 않는다 — 웹 로그인이 남아 있을 수 있다', async () => {
       fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
       const user = userEvent.setup();
