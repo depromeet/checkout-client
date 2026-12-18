@@ -1,6 +1,7 @@
 // 잡으려는 실패: 로그아웃 확인 창의 안내 문구가 창 설명으로 읽히지 않는 것, [로그아웃]이 이 기기 로그인을 지우지 않거나
 // 끝나도 로그인 화면으로 가지 않거나 창이 쌓은 기록 칸을 남긴 채 가는 것, 보내는 사이 다시 눌리는 것, 실패했는데 창 안에 알리지 않거나 로그인 화면으로 가는 것, 취소가 로그아웃하는 것,
-// 보내는 중 Esc 로 닫은 뒤 도착한 실패가 다음에 연 창에 처음부터 떠 있는 것.
+// 보내는 중 Esc 로 닫은 뒤 도착한 실패가 다음에 연 창에 처음부터 떠 있는 것,
+// 앱 웹뷰에서 웹은 로그아웃됐는데(성공 · 라우트가 답한 실패) 앱에 LOGOUT 이 안 가거나, 라우트에 못 닿았는데(웹 로그인이 남음) 앱 세션만 끊는 것.
 // 우리 로그아웃 라우트(/auth/logout) 요청과 화면 이동만 바꿔치기한다 — 로그아웃을 어디서 부르든(세션 함수 · 뮤테이션 훅) 같은 동작을 본다
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, within } from '@testing-library/react';
@@ -44,6 +45,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  Reflect.deleteProperty(window, 'ReactNativeWebView');
   vi.unstubAllGlobals();
   fetchMock.mockReset();
   assignMock.mockReset();
@@ -151,5 +153,70 @@ describe('LogoutMenuItem', () => {
         screen.getByRole('dialog', { name: '로그아웃할까요?' }),
       ).queryByRole('alert'),
     ).not.toBeInTheDocument();
+  });
+
+  describe('앱 웹뷰면 앱에 LOGOUT 을 알린다', () => {
+    const postMessage = vi.fn();
+    beforeEach(() => {
+      postMessage.mockReset();
+      Reflect.set(window, 'ReactNativeWebView', { postMessage });
+    });
+
+    it('성공하면 알린다', async () => {
+      fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
+      const user = userEvent.setup();
+      renderItem();
+
+      await openAndLogout(user);
+
+      await vi.waitFor(() =>
+        expect(postMessage).toHaveBeenCalledWith('{"type":"LOGOUT"}'),
+      );
+    });
+
+    it('라우트가 답한 실패(서버 호출 실패)도 알린다 — 라우트가 쿠키를 이미 지웠다', async () => {
+      fetchMock.mockResolvedValueOnce(
+        new Response(JSON.stringify({ code: 'X', message: '실패했어요.' }), {
+          status: 502,
+        }),
+      );
+      const user = userEvent.setup();
+      renderItem();
+
+      const dialog = await openAndLogout(user);
+
+      await within(dialog).findByRole('alert');
+      expect(postMessage).toHaveBeenCalledWith('{"type":"LOGOUT"}');
+    });
+
+    it('출처 거절(403)은 알리지 않는다 — 라우트가 쿠키를 지우기 전에 돌아갔다', async () => {
+      fetchMock.mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            code: 'AUTH_FORBIDDEN_ORIGIN',
+            message: '요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.',
+          }),
+          { status: 403 },
+        ),
+      );
+      const user = userEvent.setup();
+      renderItem();
+
+      const dialog = await openAndLogout(user);
+
+      await within(dialog).findByRole('alert');
+      expect(postMessage).not.toHaveBeenCalled();
+    });
+
+    it('라우트에 못 닿은 실패(네트워크)는 알리지 않는다 — 웹 로그인이 남아 있을 수 있다', async () => {
+      fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+      const user = userEvent.setup();
+      renderItem();
+
+      const dialog = await openAndLogout(user);
+
+      await within(dialog).findByRole('alert');
+      expect(postMessage).not.toHaveBeenCalled();
+    });
   });
 });

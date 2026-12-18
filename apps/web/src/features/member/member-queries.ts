@@ -13,6 +13,7 @@ import {
 } from '@/features/member/member-api';
 import { isConsentRequiredError } from '@/features/member/utils';
 import { clearSession } from '@/lib/api/session';
+import { sendToApp } from '@/lib/app-bridge';
 import { useSingleFlightMutation } from '@/lib/query/useSingleFlightMutation';
 
 // 회원 조회 팩토리 · 뮤테이션 훅 — 서버 호출은 member-api.ts 에 있다.
@@ -88,7 +89,11 @@ export function useWithdrawMember() {
   return useSingleFlightMutation({
     mutationKey: memberMutationKeys.withdrawMember,
     mutationFn: withdrawMember,
-    // 쿠키 지우기가 실패해도 탈퇴는 끝났다 — 남은 쿠키는 서버에서 이미 죽어 다음 재발급이 401 로 끝나고 로그인 화면으로 간다
-    onSuccess: () => clearSession().catch(() => undefined),
+    // 쿠키 지우기가 실패해도 탈퇴는 끝났다 — 남은 쿠키는 서버에서 이미 죽어 다음 재발급이 401 로 끝나고 로그인 화면으로 간다.
+    // 앱 웹뷰면 앱에도 알린다 — 앱이 따로 든 세션(공유 저장)도 끊는다(결정 기록 0020)
+    onSuccess: () => {
+      sendToApp({ type: 'WITHDRAW' });
+      return clearSession().catch(() => undefined);
+    },
   });
 }

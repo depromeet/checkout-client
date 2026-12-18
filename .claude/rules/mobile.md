@@ -8,8 +8,12 @@ paths:
 앱은 웹뷰를 감싸는 셸이다. 화면은 웹(`apps/web`)에서 만든다.
 
 - 앱에 화면을 새로 만들지 않는다. 앱에 들어가는 것은 웹뷰 설정, 네이티브만 할 수 있는 기능(푸시·사진·공유 등), 그리고 웹과 주고받는 메시지다.
-- 웹 ↔ 앱 메시지 형식(브리지)은 아직 정하지 않았다. 새 메시지가 필요하면 만들기 전에 사람에게 묻는다.
+- 웹 ↔ 앱 메시지 형식(브리지)은 결정 기록 0020 — 정의는 `packages/shared` 의 `app-bridge.ts` 한 곳, 셸이 받는 곳은 `src/features/shell/utils.ts` 의 `handleWebMessage`(출처 · 스키마로 거름). 메시지는 더하기만 한다. 새 메시지가 필요하면 만들기 전에 사람에게 묻는다.
 - 패키지는 `apps/mobile` 에서 `npx expo install <패키지>` 로만 설치한다 — SDK 와 맞는 버전을 고른다.
+  `expo install` 은 PATH 의 `pnpm` 을 부른다. `pnpm -v` 가 루트 `package.json` 의 `packageManager`(10.x)와 다르면 실패한다 — `corepack enable` 등으로 맞춘 뒤 쓴다. 그래도 못 쓰면 Expo 가 고른 버전 그대로 `corepack pnpm --filter @checkout/mobile add` 로 넣고 PR 리뷰 포인트에 적는다.
+- 폴더: 기능은 `src/features/<기능>/`(컴포넌트 · 그 기능의 순수 함수 `utils.ts` 하나 · `utils.test.ts`), 기능이 기대지만 소유하지 않는 기반(환경 값 등)은 `src/lib/`. 가져오기는 `@/` (C-06 · C-07 · C-09).
+- 파일 이름은 컴포넌트 파일도 kebab-case(`web-view-shell.tsx`, 컴포넌트 이름은 `WebViewShell`) — Expo 기본 템플릿 · 문서와 같게. `StyleSheet.create` 결과는 `styles`(RN 관례). 색 같은 뜻 있는 값은 이름 붙은 상수(C-54).
+- 위 세 줄은 앱 코드 기준이 앱 장부로 옮겨지기 전까지의 기준이다(#322).
 - `ios/` · `android/` 폴더는 생성물이다. 손으로 만들거나 고치지 않고 `app.json` 과 config plugin 으로 설정한다.
 - 네이티브 코드가 있는 라이브러리를 더하면 Expo Go 로는 못 띄운다. 개발 빌드가 필요하다고 보고에 적는다.
 - Expo API 는 SDK 마다 바뀐다. `package.json` 의 `expo` 메이저 버전에 맞는 문서(`https://docs.expo.dev/versions/v<메이저>.0.0/`)를 본다.

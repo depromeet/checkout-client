@@ -2,14 +2,17 @@
   "expo": {
     "name": "CheckOut",
     "slug": "checkout",
+    "owner": "checkoutdev",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "dev.checkout.app"
     },
     "android": {
+      "package": "dev.checkout.app",
       "adaptiveIcon": {
         "backgroundColor": "#FF4524",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -20,6 +23,12 @@
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "373f0b62-d142-40de-b540-b751a967c12c"
+      }
+    },
+    "plugins": ["expo-status-bar"]
   }
 }
