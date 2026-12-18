@@ -26,6 +26,8 @@ const SESSION_KEY = 'app-session';
  */
 const ACCESS_GROUP = 'group.dev.checkout.app';
 
+// 두 옵션은 iOS 에서만 쓰인다. 안드로이드는 공유 시트가 앱과 같은 프로세스라 묶음이 필요 없고,
+// expo-secure-store 가 Android Keystore 로 암호화해 앱 저장소에 둔다(백업 제외는 app.json 의 expo-secure-store 플러그인 기본값).
 const STORE_OPTIONS: SecureStore.SecureStoreOptions = {
   accessGroup: ACCESS_GROUP,
   // 기기를 잠그면 읽지 않고(확장은 잠금이 풀린 뒤에만 뜬다), 백업으로 다른 기기에 옮기지 않는다
