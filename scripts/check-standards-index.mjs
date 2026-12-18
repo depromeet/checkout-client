@@ -92,10 +92,10 @@ function files(entry) {
     if (dirent.isDirectory()) {
       return SKIP_DIRS.has(dirent.name)
         ? []
-        : files(path.join(entry, dirent.name));
+        : files(path.posix.join(entry, dirent.name));
     }
     return EXTS.has(path.extname(dirent.name))
-      ? [path.join(entry, dirent.name)]
+      ? [path.posix.join(entry, dirent.name)]
       : [];
   });
 }
