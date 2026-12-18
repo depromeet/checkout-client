@@ -12,7 +12,9 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@checkout/shared": "workspace:*",
     "expo": "~58.0.25",
+    "expo-constants": "~58.0.16",
     "expo-status-bar": "~58.0.5",
     "expo-web-browser": "~58.1.0",
     "react": "catalog:",
@@ -25,6 +27,6 @@
     "@types/react": "catalog:",
     "eslint": "catalog:",
     "typescript": "catalog:",
-    "vitest": "^5.1.0"
+    "vitest": "catalog:"
   }
 }

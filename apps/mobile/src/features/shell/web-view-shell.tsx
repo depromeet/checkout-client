@@ -6,23 +6,27 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 import type {
   ShouldStartLoadRequest,
+  WebViewMessageEvent,
   WebViewOpenWindowEvent,
 } from 'react-native-webview/lib/WebViewTypes';
 
 import {
+  type BridgeHandlers,
+  handleWebMessage,
   type NavigationTarget,
   type OpenStep,
   toNavigationTarget,
   toOtherAppSteps,
 } from '@/features/shell/utils';
-import { WEB_URL } from '@/lib/config';
+import { APP_USER_AGENT, WEB_URL } from '@/lib/config';
 
 // react-native-webview 14.0.1 의 타입은 추가 속성 제네릭 기본값이 `undefined` 라 속성 타입이 never 가 된다 — 빈 객체로 정한다
 type ShellWebView = WebView<object>;
 
 /**
  * 앱 화면 전체 — 웹(`apps/web`)을 웹뷰 하나로 띄운다. 화면 · 탭 · 세션은 웹이 맡는다(결정 기록 0011).
- * 셸이 하는 일은 넷: 웹뷰 밖으로 나갈 주소를 바깥으로 넘기기, Android 뒤로 가기를 웹 기록으로 돌리기, 위 안전 영역 비우기, 죽은 웹뷰 되살리기.
+ * 셸이 하는 일은 다섯: 웹뷰 밖으로 나갈 주소를 바깥으로 넘기기, Android 뒤로 가기를 웹 기록으로 돌리기, 위 안전 영역 비우기, 죽은 웹뷰 되살리기,
+ * 웹이 보낸 메시지 받기(결정 기록 0020). 사용자 에이전트에 앱 표시를 덧붙여 웹이 앱 안인지 알게 한다(0021).
  * 위 안전 영역(상태 표시줄 · 노치)은 웹이 비우지 않아서, 셸이 웹뷰를 그 아래부터 둔다. Android 웹뷰는 그래도 웹에 위 안전 영역을 상태 표시줄 높이로 주므로
  * 웹은 `env(safe-area-inset-top)` 을 쓰지 않는다(결정 기록 0019).
  * 아래 안전 영역(홈 바)은 웹이 `env(safe-area-inset-bottom)` 으로 하단 탭 · CTA 에서 비우므로 웹뷰를 끝까지 깐다.
@@ -62,6 +66,11 @@ export function WebViewShell() {
     setWebViewKey((key) => key + 1);
   }
 
+  // 웹 → 앱 메시지 — 우리 웹이 보낸 것만 처리한다. `onMessage` 가 있어야 웹뷰가 페이지에 `window.ReactNativeWebView` 를 넣는다
+  function handleMessage(event: WebViewMessageEvent) {
+    handleWebMessage(event.nativeEvent, WEB_URL.origin, BRIDGE_HANDLERS);
+  }
+
   // 웹뷰가 주소를 열기 전마다 불린다. Android 는 첫 주소(WEB_URL)에는 부르지 않는다(react-native-webview 문서)
   function handleShouldStartLoad(request: ShouldStartLoadRequest) {
     const target = toNavigationTarget(request, WEB_URL.origin);
@@ -92,10 +101,12 @@ export function WebViewShell() {
         key={webViewKey}
         ref={webViewRef}
         source={{ uri: WEB_URL.href }}
+        applicationNameForUserAgent={APP_USER_AGENT}
         // 모든 스킴을 셸의 판정(handleShouldStartLoad)으로 받는다 — 기본값(http · https)이면 다른 앱 주소를 OS 가 먼저 가져간다
         originWhitelist={['*']}
         onShouldStartLoadWithRequest={handleShouldStartLoad}
         onOpenWindow={handleOpenWindow}
+        onMessage={handleMessage}
         onNavigationStateChange={(navigation) =>
           setCanGoBack(navigation.canGoBack)
         }
@@ -106,6 +117,15 @@ export function WebViewShell() {
     </View>
   );
 }
+
+/**
+ * 웹 → 앱 메시지마다 셸이 할 일. 지금 셸은 따로 든 세션이 없어 할 일이 없다 —
+ * 공유 저장의 앱 세션(#326)이 생기면 로그아웃 · 탈퇴 때 여기서 그 세션을 끊는다.
+ */
+const BRIDGE_HANDLERS: BridgeHandlers = {
+  LOGOUT: () => undefined,
+  WITHDRAW: () => undefined,
+};
 
 // 바깥으로 여는 일이 실패해도 사용자에게 알리지 않는다(장부 C-25) — 셸은 화면 · 문구를 만들지 않고(앱 규칙),
 // 웹에 넘겨 띄울 안내 문구가 PRD · 시안에 아직 없다. 문구가 정해지면 웹에 알려 웹이 띄운다. 그때까지는 개발 로그로만 남긴다
