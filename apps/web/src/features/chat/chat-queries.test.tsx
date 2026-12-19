@@ -20,6 +20,7 @@ import {
   useStartNewChat,
 } from '@/features/chat/chat-queries';
 import { flattenMessages } from '@/features/chat/utils';
+import { setAccessToken } from '@/lib/api/access-token';
 import { getCurrentChatSchema } from '@/lib/api/get-current-chat.schema';
 import { makeQueryClient } from '@/lib/query/get-query-client';
 
@@ -50,6 +51,8 @@ function renderWithClient<T>(
 
 beforeEach(() => {
   vi.stubGlobal('fetch', fetchMock);
+  // 로그인해 토큰이 있는 상태 — 토큰이 없으면 요청 전에 재발급부터 한다(client-auth.test.ts)
+  setAccessToken('test-token');
   holdResponses();
 });
 

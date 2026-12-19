@@ -12,6 +12,7 @@ import {
   useWithdrawAiTransfer,
   useWithdrawMember,
 } from '@/features/member/member-queries';
+import { setAccessToken } from '@/lib/api/access-token';
 import { getImportItemsSchema } from '@/lib/api/get-import-items.schema';
 import { makeQueryClient } from '@/lib/query/get-query-client';
 import { importKeys } from '@/lib/query/item-cache-keys';
@@ -43,6 +44,8 @@ function renderWithClient<T>(
 
 beforeEach(() => {
   vi.stubGlobal('fetch', fetchMock);
+  // 로그인해 토큰이 있는 상태 — 토큰이 없으면 요청 전에 재발급부터 한다(client-auth.test.ts)
+  setAccessToken('test-token');
   holdResponses();
 });
 
