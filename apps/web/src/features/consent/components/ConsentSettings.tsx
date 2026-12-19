@@ -4,6 +4,7 @@
  * 개인정보 및 데이터 관리 — 시안 `COMMON-03 / 개인정보 및 데이터 관리 (동의함)` · `(철회함)` 과 `동의 철회 확인` · `다시 동의 확인` 창.
  * 동의 상태 · 동의한 날은 동의 상태(A-6)의 외부 AI 전송 동의 줄. 창의 [철회하기]는 A-7, [동의하기]는 A-4(`AI_TRANSFER`)를 부른다.
  * 끝나면 내 정보 · 동의 상태를 다시 받아 화면이 바뀌고 창이 닫힌다. 창을 닫으면 저장 실패 문구를 지운다.
+ * 창 문구 · 보낼 요청은 창을 연 때의 상태로 고정한다 — 다시 받기가 창 닫기보다 먼저 끝나 열린 창이 반대 창으로 바뀌지 않게(#347).
  * 불러오는 중 · 불러오기 실패는 부르는 쪽의 `QueryBoundary` 가 맡는다(C-17).
  * 저장 실패 문구는 시안에 없어 로그아웃 창처럼 창 설명 아래에 띄운다.
  * 시안: 동의함 2869:40944 · 철회함 2869:41217 · 철회 확인 창 2869:38009 · 다시 동의 확인 창 2869:38006(3177:30040 · 3177:30057 은 같은 그림).
@@ -64,16 +65,18 @@ export function ConsentSettings() {
   const { data } = useSuspenseQuery(memberQueries.termsAgreements());
   const withdraw = useWithdrawAiTransfer();
   const agree = useAgreeTerms();
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  // 창을 연 때의 동의 상태 — 열려 있는 동안 창 문구와 [철회하기]·[동의하기]가 이 값을 따른다
+  const [dialogStatus, setDialogStatus] = useState<ConsentStatus | null>(null);
   const agreement = data.aiTransfer;
   const status: ConsentStatus = agreement.agreed ? 'agreed' : 'withdrawn';
   const action = ACTION[status];
+  const dialogAction = ACTION[dialogStatus ?? status];
   const isSaving = withdraw.isPending || agree.isPending;
   // 창이 열린 동안 실패한 쪽의 문구 — 닫으면 지운다
   const saveError = withdraw.error ?? agree.error;
 
   const handleDialogOpenChange = (open: boolean) => {
-    setIsDialogOpen(open);
+    setDialogStatus(open ? status : null);
     if (!open) {
       withdraw.reset();
       agree.reset();
@@ -82,7 +85,7 @@ export function ConsentSettings() {
 
   const handleConfirm = () => {
     const onSuccess = () => handleDialogOpenChange(false);
-    if (agreement.agreed) withdraw.mutate(undefined, { onSuccess });
+    if (dialogStatus === 'agreed') withdraw.mutate(undefined, { onSuccess });
     else agree.mutate(['AI_TRANSFER'], { onSuccess });
   };
 
@@ -105,11 +108,11 @@ export function ConsentSettings() {
         <CaretRightIcon className="size-dimension-20 shrink-0 text-gray-200" />
       </button>
       <Dialog
-        open={isDialogOpen}
+        open={dialogStatus !== null}
         onOpenChange={handleDialogOpenChange}
         tone="negative"
         variant="double"
-        title={action.dialogTitle}
+        title={dialogAction.dialogTitle}
         actions={
           <>
             <Button
@@ -126,12 +129,12 @@ export function ConsentSettings() {
               disabled={isSaving}
               onClick={handleConfirm}
             >
-              {action.confirmLabel}
+              {dialogAction.confirmLabel}
             </Button>
           </>
         }
       >
-        {action.dialogDescription.map((line) => (
+        {dialogAction.dialogDescription.map((line) => (
           <span key={line} className="block">
             {line}
           </span>
