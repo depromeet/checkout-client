@@ -48,9 +48,11 @@ function SheetFrame(props: InitialProps) {
   // RN 은 확장에서 키보드 높이를 0 으로 받아서 여기서는 키보드를 피하지 않는다
   return (
     <View style={styles.backdrop}>
-      {/* 카드 바깥을 누르면 닫는다. 화면 읽기에서는 숨긴다 — 화면 읽기는 문지르기(escape)로 닫는다(`ShareSheet`) */}
+      {/* 카드 바깥을 누르면 닫는다. 화면 읽기에서는 숨긴다 — 화면 읽기는 문지르기(escape)로 닫는다(`ShareSheet`).
+          배경 없는 View 는 Fabric 이 네이티브 뷰를 만들지 않을 수 있어서 뷰를 남긴다(collapsable) */}
       <Pressable
         accessible={false}
+        collapsable={false}
         importantForAccessibility="no"
         onPress={dismiss}
         style={StyleSheet.absoluteFill}
@@ -132,8 +134,13 @@ function useKeyboardShown(): boolean {
 }
 
 const styles = StyleSheet.create({
-  // 딤은 그리지 않는다 — iOS 가 시트 뒤를 이미 어둡게 덮는다. 여기서 또 칠하면 시트와 함께 밀려 올라오고 시트 윗변에 경계가 생긴다(12/19 시뮬레이터)
-  backdrop: { flex: 1, justifyContent: 'flex-end' },
+  // 딤은 그리지 않는다 — iOS 가 시트 뒤를 이미 어둡게 덮는다. 여기서 또 칠하면 시트와 함께 밀려 올라오고 시트 윗변에 경계가 생긴다(12/19 시뮬레이터).
+  // 바깥 누르기를 받으려고 보이지 않을 만큼만 칠한다(`iosTouchableBackdrop`)
+  backdrop: {
+    flex: 1,
+    justifyContent: 'flex-end',
+    backgroundColor: SHARE_COLORS.iosTouchableBackdrop,
+  },
   // 웹 담기 시트처럼 위 두 모서리만 둥글게(radius 12), 아래는 화면 끝까지
   sheet: {
     flexShrink: 1,

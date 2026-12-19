@@ -3,6 +3,11 @@ export const SHARE_COLORS = {
   background: '#FFFFFF',
   /** gray-900 52% — 웹 BottomSheet 딤(안드로이드 공유 시트 바깥) */
   backdrop: 'rgba(23, 23, 25, 0.52)',
+  /**
+   * iOS 공유 시트 바깥 — 눈에 보이지 않을 만큼만 칠한다. 완전히 투명한 곳은 iOS 가 터치를 확장에 넘기지 않아
+   * 바깥 누르기로 닫히지 않았다(12/20 시뮬레이터, 확장 창 제스처에도 터치가 오지 않음). 딤은 iOS 가 따로 그린다
+   */
+  iosTouchableBackdrop: 'rgba(0, 0, 0, 0.01)',
   /** gray-900 — 글자, 입력 칸 포커스 테두리 */
   text: '#171719',
   /** gray-500 — 보조 글자, 남은 횟수 */
