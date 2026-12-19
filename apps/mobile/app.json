@@ -3,7 +3,7 @@
     "name": "CheckOut",
     "slug": "checkout",
     "owner": "checkoutdev",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -11,7 +11,8 @@
       "supportsTablet": true,
       "bundleIdentifier": "dev.checkout.app",
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "LSApplicationQueriesSchemes": ["kakaotalk"]
       }
     },
     "android": {

@@ -3,12 +3,18 @@
 // iframe 임베드가 바깥으로 튕김 · 카카오톡 앱 주소(intent)를 풀지 못해 로그인이 멈춤 · 스크립트 주소 실행 ·
 // 주소에 담긴 문서 · 기기 파일을 OS 에 넘김 · 앱이 없을 때 대체 주소 · 스토어로 못 가거나 엉뚱한 차례로 엶 ·
 // 우리 웹이 아닌 페이지(카카오 로그인 화면 · 비슷한 도메인)가 보낸 메시지를 셸이 처리함 · 모양이 틀리거나 모르는 메시지에 셸이 깨짐 ·
-// 정해진 메시지가 맞는 할 일로 가지 않음
+// 정해진 메시지가 맞는 할 일로 가지 않음 ·
+// 카카오 JS SDK 의 카카오톡 로그인(Android 액션 intent · iOS 유니버설 링크)이 카카오톡을 못 엶 ·
+// 카카오톡이 없을 때 카카오 계정 화면이 웹뷰 밖에서 열려 로그인이 앱에 남지 않음(결정 기록 0024) ·
+// 앱 → 웹 메시지가 웹의 받는 쪽에 JSON 문자열로 닿지 않음 · 받는 쪽이 없는 페이지에서 오류가 남
 import { describe, expect, it, vi } from 'vitest';
 
 import {
   handleWebMessage,
   parseIntentUrl,
+  shouldHoldNavigation,
+  toAppToWebScript,
+  toLoadUrlScript,
   toNavigationTarget,
   toOtherAppSteps,
 } from '@/features/shell/utils';
@@ -96,6 +102,17 @@ describe('toNavigationTarget', () => {
     ).toBe('os');
   });
 
+  it('카카오톡을 여는 카카오 유니버설 링크는 OS 에 넘긴다', () => {
+    expect(
+      toNavigationTarget(
+        {
+          url: 'https://talk-apps.kakao.com/scheme/kakaotalk%3A%2F%2Finappbrowser%3Furl%3Dx&web=https%3A%2F%2Fkauth.kakao.com%2Foauth%2Fauthorize',
+        },
+        WEB_ORIGIN,
+      ),
+    ).toBe('os');
+  });
+
   it('빈 문서는 웹뷰에서 연다', () => {
     expect(toNavigationTarget({ url: 'about:blank' }, WEB_ORIGIN)).toBe(
       'webview',
@@ -129,14 +146,68 @@ describe('toOtherAppSteps', () => {
     ]);
   });
 
-  it('intent 는 앱 주소 → 대체 웹 주소(인앱 브라우저) 차례이고, 대체 주소가 있으면 스토어로 가지 않는다', () => {
+  it('intent 는 앱 주소 → 대체 웹 주소 차례이고, 대체 주소가 있으면 스토어로 가지 않는다', () => {
+    expect(
+      toOtherAppSteps(
+        'intent://open#Intent;scheme=other;package=com.other;S.browser_fallback_url=https%3A%2F%2Fother.example%2Fopen;end',
+      ),
+    ).toEqual([
+      { via: 'os', url: 'other://open' },
+      { via: 'browser', url: 'https://other.example/open' },
+    ]);
+  });
+
+  it('대체 주소가 카카오 로그인 화면이면 웹뷰 안에서 연다', () => {
     expect(
       toOtherAppSteps(
         'intent://kakaologin#Intent;scheme=kakaotalk;package=com.kakao.talk;S.browser_fallback_url=https%3A%2F%2Faccounts.kakao.com%2Flogin;end',
       ),
     ).toEqual([
       { via: 'os', url: 'kakaotalk://kakaologin' },
-      { via: 'browser', url: 'https://accounts.kakao.com/login' },
+      { via: 'webview', url: 'https://accounts.kakao.com/login' },
+    ]);
+  });
+
+  it('카카오 JS SDK 의 액션 intent 는 값을 풀어 보내고, 카카오톡이 없으면 카카오 계정 화면을 웹뷰 안에서 연다', () => {
+    expect(
+      toOtherAppSteps(
+        'intent:#Intent;action=com.kakao.talk.intent.action.CAPRI_LOGGED_IN_ACTIVITY;launchFlags=0x08880000;S.com.kakao.sdk.talk.appKey=abc;S.com.kakao.sdk.talk.extraparams=%7B%22a%22%3A1%7D;S.browser_fallback_url=https%3A%2F%2Fkauth.kakao.com%2Foauth%2Fauthorize%3Fx%3D1;end;',
+      ),
+    ).toEqual([
+      {
+        via: 'intent',
+        action: 'com.kakao.talk.intent.action.CAPRI_LOGGED_IN_ACTIVITY',
+        extras: [
+          { key: 'com.kakao.sdk.talk.appKey', value: 'abc' },
+          { key: 'com.kakao.sdk.talk.extraparams', value: '{"a":1}' },
+        ],
+      },
+      { via: 'webview', url: 'https://kauth.kakao.com/oauth/authorize?x=1' },
+    ]);
+  });
+
+  it('카카오톡 로그인이 아닌 액션 intent 는 보내지 않는다', () => {
+    expect(
+      toOtherAppSteps(
+        'intent:#Intent;action=android.intent.action.CALL;S.x=1;S.browser_fallback_url=https%3A%2F%2Fother.example%2F;end;',
+      ),
+    ).toEqual([{ via: 'browser', url: 'https://other.example/' }]);
+  });
+
+  it('카카오톡 유니버설 링크는 카카오톡이 있을 때만 OS 에 넘기고, 없으면 대체 주소를 웹뷰 안에서 연다', () => {
+    const link =
+      'https://talk-apps.kakao.com/scheme/kakaotalk%3A%2F%2Finappbrowser%3Furl%3Dx&web=https%3A%2F%2Fkauth.kakao.com%2Foauth%2Fauthorize%3Fx%3D1';
+    expect(toOtherAppSteps(link)).toEqual([
+      { via: 'installed', url: link, appScheme: 'kakaotalk://' },
+      { via: 'webview', url: 'https://kauth.kakao.com/oauth/authorize?x=1' },
+    ]);
+  });
+
+  it('카카오톡 유니버설 링크의 대체 주소가 웹 주소가 아니면 버린다', () => {
+    const link =
+      'https://talk-apps.kakao.com/scheme/kakaotalk%3A%2F%2Fx&web=javascript%3Aalert(1)';
+    expect(toOtherAppSteps(link)).toEqual([
+      { via: 'installed', url: link, appScheme: 'kakaotalk://' },
     ]);
   });
 
@@ -172,6 +243,8 @@ describe('parseIntentUrl', () => {
       appUrl: 'kakaotalk://kakaologin?x=1',
       fallbackUrl: 'https://accounts.kakao.com/login',
       packageName: 'com.kakao.talk',
+      action: null,
+      extras: [],
     });
   });
 
@@ -180,6 +253,8 @@ describe('parseIntentUrl', () => {
       appUrl: null,
       fallbackUrl: null,
       packageName: null,
+      action: null,
+      extras: [],
     });
   });
 
@@ -196,6 +271,8 @@ describe('parseIntentUrl', () => {
       appUrl: null,
       fallbackUrl: null,
       packageName: null,
+      action: null,
+      extras: [],
     });
   });
 });
@@ -244,5 +321,72 @@ describe('handleWebMessage', () => {
     handleWebMessage({ url: WEB_ORIGIN, data: 'hello' }, WEB_ORIGIN, handlers);
     expect(handlers.LOGOUT).not.toHaveBeenCalled();
     expect(handlers.WITHDRAW).not.toHaveBeenCalled();
+  });
+});
+
+describe('toAppToWebScript', () => {
+  // 셸이 웹뷰에 넣는 스크립트를 웹 페이지처럼 돌려 본다 — window 자리에 받는 쪽만 둔다
+  function runInPage(script: string, window: object) {
+    new Function('window', script)(window);
+  }
+
+  it('웹의 받는 쪽에 메시지를 JSON 문자열로 넘긴다', () => {
+    const receive = vi.fn();
+    runInPage(toAppToWebScript({ type: 'APP_ACTIVE' }), {
+      CheckOutBridge: { receive },
+    });
+    expect(receive).toHaveBeenCalledWith('{"type":"APP_ACTIVE"}');
+  });
+
+  it('받는 쪽이 없는 페이지에서는 아무 일도 없다', () => {
+    expect(() =>
+      runInPage(toAppToWebScript({ type: 'APP_ACTIVE' }), {}),
+    ).not.toThrow();
+  });
+});
+
+describe('shouldHoldNavigation', () => {
+  const background = {
+    platform: 'ios',
+    appState: 'background',
+    target: 'webview',
+    isTopFrame: true,
+  } as const;
+
+  it('iOS 에서 앱이 뒤에 있는 동안 우리 웹 문서로 넘어가려 하면 붙잡는다', () => {
+    expect(shouldHoldNavigation(background)).toBe(true);
+    expect(shouldHoldNavigation({ ...background, appState: 'inactive' })).toBe(
+      true,
+    );
+  });
+
+  it('앱이 앞에 있거나 아직 상태를 모르면(첫 실행) 붙잡지 않는다', () => {
+    expect(shouldHoldNavigation({ ...background, appState: 'active' })).toBe(
+      false,
+    );
+    expect(shouldHoldNavigation({ ...background, appState: 'unknown' })).toBe(
+      false,
+    );
+    expect(shouldHoldNavigation({ ...background, appState: null })).toBe(false);
+  });
+
+  it('Android · iframe 안 이동 · 웹뷰 밖 주소는 붙잡지 않는다', () => {
+    expect(shouldHoldNavigation({ ...background, platform: 'android' })).toBe(
+      false,
+    );
+    expect(shouldHoldNavigation({ ...background, isTopFrame: false })).toBe(
+      false,
+    );
+    expect(shouldHoldNavigation({ ...background, target: 'os' })).toBe(false);
+  });
+});
+
+describe('toLoadUrlScript', () => {
+  it('주소를 문자열 그대로 넘겨 웹뷰 문서를 옮긴다 — 따옴표가 든 주소도 스크립트를 깨지 않는다', () => {
+    const assign = vi.fn();
+    const url =
+      "https://dev.check-out.dev/auth/kakao/callback?code=a'b&state=c";
+    new Function('window', toLoadUrlScript(url))({ location: { assign } });
+    expect(assign).toHaveBeenCalledWith(url);
   });
 });
