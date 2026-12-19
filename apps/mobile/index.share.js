@@ -2,6 +2,6 @@
 // 등록 이름 "shareExtension" 은 expo-share-extension 이 정한 값이라 바꾸지 않는다.
 import { AppRegistry } from 'react-native';
 
-import { ShareSheet } from '@/features/share/components/share-sheet';
+import { IosShareSheet } from '@/features/share/components/ios-share-sheet';
 
-AppRegistry.registerComponent('shareExtension', () => ShareSheet);
+AppRegistry.registerComponent('shareExtension', () => IosShareSheet);
