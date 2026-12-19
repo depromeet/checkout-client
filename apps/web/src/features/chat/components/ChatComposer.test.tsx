@@ -7,8 +7,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { CHAT_COPY } from '@/features/chat/chat-copy';
 import { ChatComposer } from '@/features/chat/components/ChatComposer';
 
-const field = () =>
-  screen.getByRole('textbox', { name: CHAT_COPY.placeholder });
+const [PLACEHOLDER] = CHAT_COPY.placeholders;
+const field = () => screen.getByRole('textbox', { name: PLACEHOLDER });
 
 function renderComposer({ disabled = false, sendDisabled = false } = {}) {
   const onSend =
@@ -18,7 +18,7 @@ function renderComposer({ disabled = false, sendDisabled = false } = {}) {
     <ChatComposer
       disabled={disabled}
       sendDisabled={sendDisabled}
-      placeholder={CHAT_COPY.placeholder}
+      placeholder={PLACEHOLDER}
       onSend={onSend}
     />,
   );

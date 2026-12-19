@@ -1,7 +1,8 @@
 /**
  * 시안 `Chat Input` (1팀 파일 Design System 페이지) 을 따른다 — 전송 버튼이 붙은 채팅 입력창.
  * 시안 속성 Glass → `glass`(C-57). State 는 props 가 아니라 상태로(C-58):
- * - Default — 한 줄 배치(알약 모양), 전송 버튼은 꺼짐
+ * - Default — 한 줄 배치(알약 모양), 전송 버튼은 꺼짐. 안내 문구가 한 줄보다 길면(폭 360 기기 등) 끝을 줄임표로 줄인다(#332) —
+ *   입력창의 placeholder 는 줄임표가 먹지 않는 웹뷰가 있어, 글자는 투명하게 두고(화면 낭독기용) 같은 자리에 한 줄 문구를 겹쳐 그린다
  * - Filled — 내용(공백 아닌 글자)이 있으면 전송 버튼이 켜진다(시안 `Send Button` Default — `primary/500`)
  * - Multiline — 한 줄을 넘기면 세로 배치(전송 버튼 오른쪽 아래)로 바뀌고 모서리가 `radius/24`.
  *   4줄까지 보이고 그 이상은 입력창 안에서 스크롤한다
@@ -55,6 +56,7 @@ export function ChatInput({
   glass = false,
   sendDisabled = false,
   disabled = false,
+  placeholder,
   className,
   ...props
 }: ChatInputProps) {
@@ -62,9 +64,11 @@ export function ChatInput({
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const canSend = !disabled && !sendDisabled && value.trim() !== '';
   const isAtLimit = value.length >= MAX_LENGTH;
+  const isEmpty = value === '';
 
   // 값이 바뀔 때마다 한 줄 배치에서 재서 여러 줄인지 정하고, 입력창 높이를 4줄까지 늘린다.
-  // 배치는 React 상태가 아니라 `data-multiline` 으로 바꿔 한 번의 그리기 안에서 끝낸다
+  // 배치는 React 상태가 아니라 `data-multiline` 으로 바꿔 한 번의 그리기 안에서 끝낸다.
+  // 비어 있으면 늘 한 줄이다 — 재면 안내 문구가 접힌 높이까지 잡혀 빈 칸이 여러 줄 배치가 된다(#332)
   useLayoutEffect(() => {
     const field = fieldRef.current;
     const input = inputRef.current;
@@ -72,10 +76,14 @@ export function ChatInput({
 
     field.dataset.multiline = 'false';
     input.style.height = 'auto';
+    if (isEmpty) {
+      input.style.height = `${LINE_HEIGHT}px`;
+      return;
+    }
     field.dataset.multiline = String(input.scrollHeight > LINE_HEIGHT);
     input.style.height = 'auto';
     input.style.height = `${Math.min(input.scrollHeight, MAX_VISIBLE_HEIGHT)}px`;
-  }, [value]);
+  }, [value, isEmpty]);
 
   return (
     <div className={cn('flex flex-col gap-8', className)}>
@@ -104,16 +112,34 @@ export function ChatInput({
           !disabled && (glass ? 'bg-white/80' : 'bg-white'),
         )}
       >
-        <textarea
-          ref={inputRef}
-          rows={1}
-          value={value}
-          maxLength={MAX_LENGTH}
-          disabled={disabled}
-          // 세로 배치에서 flex-1 이면 높이가 0 에서 시작해 JS 로 준 높이를 잃는다 — 여러 줄일 땐 늘이지 않는다
-          className="scrollbar min-w-0 flex-1 resize-none bg-transparent typo-body-1-normal-regular text-gray-900 outline-none group-data-[multiline=true]:flex-none placeholder:text-gray-300 disabled:text-gray-200 disabled:placeholder:text-gray-200"
-          {...props}
-        />
+        {/* 세로 배치에서 flex-1 이면 높이가 0 에서 시작해 JS 로 준 높이를 잃는다 — 여러 줄일 땐 늘이지 않는다 */}
+        <div className="relative flex min-w-0 flex-1 group-data-[multiline=true]:flex-none">
+          <textarea
+            ref={inputRef}
+            rows={1}
+            value={value}
+            maxLength={MAX_LENGTH}
+            disabled={disabled}
+            placeholder={placeholder}
+            // 빈 칸은 넘침을 숨긴다 — 투명한 안내 문구가 한 줄로 길어져 WebKit 이 가로 스크롤 막대를 그린다(iPhone 375 폭)
+            className={cn(
+              'scrollbar w-full resize-none bg-transparent typo-body-1-normal-regular text-gray-900 outline-none placeholder:whitespace-nowrap placeholder:text-transparent disabled:text-gray-200',
+              isEmpty && 'overflow-hidden',
+            )}
+            {...props}
+          />
+          {isEmpty && placeholder !== undefined && (
+            <span
+              aria-hidden
+              className={cn(
+                'pointer-events-none absolute inset-0 truncate typo-body-1-normal-regular',
+                disabled ? 'text-gray-200' : 'text-gray-300',
+              )}
+            >
+              {placeholder}
+            </span>
+          )}
+        </div>
         <IconButton
           variant="solid"
           size="small"
