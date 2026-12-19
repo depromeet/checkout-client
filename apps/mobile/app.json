@@ -26,7 +26,13 @@
     },
     "plugins": [
       "./plugins/with-share-extension-deployment-target",
-      "expo-share-extension",
+      "./plugins/with-share-extension-clear-sheet",
+      [
+        "expo-share-extension",
+        {
+          "backgroundColor": { "red": 0, "green": 0, "blue": 0, "alpha": 0 }
+        }
+      ],
       "./plugins/with-android-share-activity",
       [
         "expo-secure-store",
