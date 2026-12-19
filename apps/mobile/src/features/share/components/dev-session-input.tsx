@@ -3,6 +3,7 @@ import { StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { ShareButton } from '@/features/share/components/share-button';
 import { SHARE_COLORS } from '@/features/share/components/share-colors';
+import { SHARE_FONT_SCALING } from '@/features/share/components/share-typography';
 import { ApiError } from '@/lib/api/api-error';
 import { startAppSession } from '@/lib/app-session/app-session';
 
@@ -45,9 +46,12 @@ export function DevSessionInput({ onStarted }: DevSessionInputProps) {
 
   return (
     <View style={styles.root}>
-      <Text style={styles.label}>[dev] 시험용 리프레시 토큰</Text>
+      <Text allowFontScaling={SHARE_FONT_SCALING} style={styles.label}>
+        [dev] 시험용 리프레시 토큰
+      </Text>
       <TextInput
         accessibilityLabel="시험용 리프레시 토큰"
+        allowFontScaling={SHARE_FONT_SCALING}
         autoCapitalize="none"
         autoCorrect={false}
         keyboardAppearance="light"
@@ -59,7 +63,7 @@ export function DevSessionInput({ onStarted }: DevSessionInputProps) {
         value={token}
       />
       {status === 'failed' && (
-        <Text style={styles.error}>
+        <Text allowFontScaling={SHARE_FONT_SCALING} style={styles.error}>
           세션을 넣지 못했어요 — 토큰이 맞는지, 서버 주소(EXPO_PUBLIC_API_URL)가
           맞는지 확인하세요.{'\n'}
           {failure}

@@ -7,7 +7,7 @@ import {
   getMyInfo,
   saveItem,
 } from '@/features/share/share-api';
-import { close, openHostApp } from '@/features/share/share-host';
+import { openHostApp } from '@/features/share/share-host';
 import {
   agreementBlockOf,
   INITIAL_SHARE_STATE,
@@ -74,10 +74,9 @@ async function toSaveFailedEvent(
 
 /**
  * 공유 시트의 흐름을 화면에 잇는다 — 상태와 할 수 있는 일만 주고, 무엇을 어떻게 그릴지는 화면이 정한다.
- * - `save(memo)`: 담기 영역에서만 보낸다. 보내는 중에 또 불러도 한 번만 보낸다
+ * - `save(url, memo)`: 담기 영역에서만 보낸다 — 링크 칸은 고칠 수 있어 칸의 값을 받는다. 보내는 중에 또 불러도 한 번만 보낸다
  * - `recheck()`: 막힌 상태에서 세션을 넣은 뒤 다시 확인한다(dev 빌드의 시험용 세션 넣기)
  * - `openApp()`: CheckOut 앱을 연다 — 로그인 · 가입 · 다시 동의는 앱에서 한다
- * - `close()`: 공유 시트를 닫는다
  */
 export function useShareFlow(initialProps: InitialProps) {
   const [state, dispatch] = useReducer(shareReducer, INITIAL_SHARE_STATE);
@@ -102,11 +101,11 @@ export function useShareFlow(initialProps: InitialProps) {
     );
   };
 
-  const save = (memo: string) => {
+  const save = (url: string, memo: string) => {
     if (state.kind !== 'ready' || savingRef.current) return;
     savingRef.current = true;
     dispatch({ type: 'saveRequested', memo });
-    saveItem({ url: state.form.link.value, memo })
+    saveItem({ url, memo })
       .then((result) => dispatch({ type: 'saveSucceeded', result }))
       .catch(async (error: unknown) => dispatch(await toSaveFailedEvent(error)))
       .finally(() => {
@@ -119,6 +118,5 @@ export function useShareFlow(initialProps: InitialProps) {
     save,
     recheck,
     openApp: () => openHostApp(HOST_APP_PATH),
-    close,
   };
 }
