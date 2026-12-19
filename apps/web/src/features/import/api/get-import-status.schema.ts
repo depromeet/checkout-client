@@ -6,7 +6,7 @@ import {
 } from '@/lib/api/import-card.schema';
 
 // I-5 `GET /api/v1/import/items/status?ids=` — 정리 상태 확인
-// 가져오기 탭을 보는 동안 정리 전 · 정리 중 카드의 ID 로 5초마다 부른다 (IMPORT-03)
+// 가져오기와 컬렉션에서 정리 상태가 바뀔 수 있는 카드의 ID 로 부른다 (IMPORT-03 · #349)
 export const getImportStatusSchema = z.object({
   /** 아직 정리 상태 목록에 있는 저장물의 카드. 요청한 ID 순서다 */
   items: z.array(importCardSchema),
