@@ -39,12 +39,36 @@ export function pickSharedLink(
   return null;
 }
 
+/** 링크 카드 위 줄(제목)과 아래 줄(링크) */
+export interface LinkPreview {
+  title: string;
+  link: string;
+}
+
+/** 주소의 호스트(`www.` 는 뺀다) — RN 의 `URL` 은 `hostname` 을 구현하지 않아 정규식으로 뽑는다 */
+const HOST_PATTERN = /^https?:\/\/(?:www\.)?([^/?#\s]+)/i;
+
+/**
+ * 링크 카드에 보일 제목 · 링크 — 확장은 페이지를 열어 보지 않아 진짜 제목을 모른다.
+ * 유튜브 · 인스타그램처럼 "제목 https://…" 글로 공유하면 글에서 링크를 뺀 나머지를 제목으로 쓰고,
+ * 주소만 오면(사파리 등) 호스트를 제목으로 쓴다.
+ */
+export function linkPreviewOf(
+  props: Pick<InitialProps, 'text'>,
+  link: string,
+): LinkPreview {
+  const sharedTitle = (props.text ?? '').replace(link, '').trim();
+  if (sharedTitle !== '') return { title: sharedTitle, link };
+  const host = HOST_PATTERN.exec(link);
+  return { title: host === null ? link : host[1], link };
+}
+
 /** 링크로 보는 길이 상한 — 스펙 I-1 `ITEM_URL_TOO_LONG`, 웹 담기 영역과 같다 */
 export const URL_MAX_LENGTH = 2_048;
 
 /**
  * 저장하기 전에 링크 칸을 서버와 같은 기준으로 본다(스펙 I-1) — 웹 담기 영역 `urlInputError` 와 같은 규칙.
- * 글이 섞여 있어도 링크가 있으면 통과시킨다(서버가 링크만 뽑는다). 비었으면 보지 않는다 — [링크 담기]가 꺼져 있다.
+ * 글이 섞여 있어도 링크가 있으면 통과시킨다(서버가 링크만 뽑는다). 비었으면 보지 않는다 — [담기]가 꺼져 있다.
  * 최종 판단은 서버다: 여기를 통과해도 서버가 400 을 주면 그 오류를 칸 아래에 보인다.
  */
 export function urlInputError(url: string): LinkInputError | null {
@@ -70,7 +94,7 @@ export function isMemoTooLong(memo: string): boolean {
 }
 
 /**
- * [링크 담기]를 끌지 — 링크가 비었거나 메모가 200자를 넘었거나 하루 한도를 다 썼으면 끈다(웹 담기 영역 `isSaveDisabled` 와 같다).
+ * [담기]를 끌지 — 링크가 비었거나 메모가 200자를 넘었거나 하루 한도를 다 썼으면 끈다(웹 담기 영역 `isSaveDisabled` 와 같다).
  * 링크 형식은 칸 아래 안내가 보일 때만 끈다 — 화면이 `urlInputError` 결과로 따로 정한다
  */
 export function isSaveDisabled(
@@ -121,7 +145,7 @@ export type ShareState =
   /** 담을 수 있다. 앞선 저장이 실패했으면 `failure` */
   | { kind: 'ready'; form: ShareForm; failure: SaveFailure | null }
   | { kind: 'saving'; form: ShareForm; memo: string }
-  /** 오늘 저장 한도를 다 썼다 — 입력과 [링크 담기]를 끈다(PRD 4-1 하루 한도) */
+  /** 오늘 저장 한도를 다 썼다 — 입력과 [담기]를 끈다(PRD 4-1 하루 한도) */
   | { kind: 'limitReached'; form: ShareForm }
   /** 새로 담았다(201) */
   | { kind: 'saved'; item: SavedCard }
@@ -230,7 +254,7 @@ function failedState(
 }
 
 /**
- * 다음 상태. 지금 상태에서 일어날 수 없는 사건은 무시한다 — 저장 중에 [링크 담기]를 또 누르거나,
+ * 다음 상태. 지금 상태에서 일어날 수 없는 사건은 무시한다 — 저장 중에 [담기]를 또 누르거나,
  * 화면이 바뀐 뒤 늦게 온 응답이 상태를 되돌리지 않게.
  */
 export function shareReducer(state: ShareState, event: ShareEvent): ShareState {

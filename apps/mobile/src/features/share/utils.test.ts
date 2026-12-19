@@ -15,6 +15,7 @@ import {
   INITIAL_SHARE_STATE,
   isRemainingEmphasized,
   isSaveDisabled,
+  linkPreviewOf,
   type OpenCheck,
   openedState,
   pickSharedLink,
@@ -102,8 +103,30 @@ describe('pickSharedLink', () => {
   });
 });
 
+describe('linkPreviewOf', () => {
+  it('"제목 링크" 글로 공유하면 링크를 뺀 글을 제목으로 쓴다', () => {
+    expect(
+      linkPreviewOf(
+        { text: '주말에 볼 영상 https://youtu.be/abc' },
+        'https://youtu.be/abc',
+      ),
+    ).toEqual({ title: '주말에 볼 영상', link: 'https://youtu.be/abc' });
+  });
+
+  it('주소만 오면 호스트를 제목으로 쓴다 — www. 는 뺀다', () => {
+    expect(linkPreviewOf({}, 'https://www.instagram.com/p/abc/')).toEqual({
+      title: 'instagram.com',
+      link: 'https://www.instagram.com/p/abc/',
+    });
+    expect(
+      linkPreviewOf({ text: 'https://youtu.be/abc' }, 'https://youtu.be/abc')
+        .title,
+    ).toBe('youtu.be');
+  });
+});
+
 describe('urlInputError', () => {
-  it('비었으면 보지 않는다 — [링크 담기]가 꺼져 있다', () => {
+  it('비었으면 보지 않는다 — [담기]가 꺼져 있다', () => {
     expect(urlInputError('  ')).toBeNull();
   });
 

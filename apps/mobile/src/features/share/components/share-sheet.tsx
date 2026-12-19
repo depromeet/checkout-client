@@ -23,6 +23,7 @@ import { SheetBody } from '@/features/share/components/sheet-body';
 import { BLOCKED_COPY, SHARE_COPY } from '@/features/share/share-messages';
 import { useShareFlow } from '@/features/share/use-share-flow';
 import {
+  linkPreviewOf,
   pickSharedLink,
   remainingSaves,
   type ShareState,
@@ -55,9 +56,9 @@ interface ShareSheetProps extends InitialProps {
 
 /**
  * 공유 시트(공유 확장의 첫 화면) — 다른 앱에서 공유하기로 CheckOut 을 고르면 뜬다.
- * 웹 챗봇 [첫 링크 담기] 시트(CHAT-05)와 같은 모양이다 — 손잡이 · 제목 "새로운 링크 담기" 와 '남은 횟수' · 입력 묶음 · [링크 담기].
- * 그 시트처럼 닫기 버튼은 두지 않는다(12/10 팀 결정) — iOS 는 시트를 아래로 쓸어, 안드로이드는 딤 · 뒤로 가기로 닫는다.
- * 화면 읽기에서는 문지르기(escape) 동작으로 닫는다. 담음 · 안내처럼 할 일이 끝난 상태는 맨 아래 [닫기]를 둔다.
+ * 손잡이 · 제목 "CheckOut에 담기" 와 '남은 횟수' · 링크 카드 · 메모 · [취소] [담기].
+ * 담기 영역은 [취소]로, 담음 · 안내처럼 할 일이 끝난 상태는 맨 아래 [닫기]로 닫는다. 카드 바깥 · 딤 · 뒤로 가기로도 닫히고,
+ * 화면 읽기에서는 문지르기(escape) 동작으로 닫는다.
  * 흐름은 `useShareFlow` 가 정하고 여기서는 상태마다 그리기만 한다.
  */
 export function ShareSheet({ onClose: close, ...props }: ShareSheetProps) {
@@ -86,6 +87,7 @@ export function ShareSheet({ onClose: close, ...props }: ShareSheetProps) {
       label={SHARE_COPY.close}
       leading={null}
       onPress={close}
+      size="large"
       variant="secondary"
     />
   );
@@ -104,7 +106,12 @@ export function ShareSheet({ onClose: close, ...props }: ShareSheetProps) {
             />
           </SheetBody>
         ) : (
-          <ShareForm initialLink={sharedLink} onSave={save} state={state} />
+          <ShareForm
+            onCancel={close}
+            onSave={save}
+            preview={linkPreviewOf(props, sharedLink)}
+            state={state}
+          />
         );
       break;
     case 'noLink':
@@ -124,6 +131,7 @@ export function ShareSheet({ onClose: close, ...props }: ShareSheetProps) {
                 label={SHARE_COPY.openApp}
                 leading={null}
                 onPress={openApp}
+                size="large"
                 variant="primary"
               />
               {closeButton}
@@ -141,7 +149,12 @@ export function ShareSheet({ onClose: close, ...props }: ShareSheetProps) {
     case 'saving':
     case 'limitReached':
       content = (
-        <ShareForm initialLink={state.form.link} onSave={save} state={state} />
+        <ShareForm
+          onCancel={close}
+          onSave={save}
+          preview={linkPreviewOf(props, state.form.link)}
+          state={state}
+        />
       );
       break;
     case 'saved':

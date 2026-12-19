@@ -4,28 +4,28 @@ import { type BlockedReason, MEMO_MAX_LENGTH } from '@/features/share/utils';
 // 웹에 이미 있는 문구는 그대로 옮기고 근거를 옆에 적었다. 근거가 `임시` 인 것은 공유 시트에만 필요해 새로 쓴 문구라 디자인 · 기획 확인이 필요하다.
 
 export const SHARE_COPY = {
-  /** 웹 담기 영역 · 챗봇 [첫 링크 담기] 시트 제목 */
-  title: '새로운 링크 담기',
+  /** 공유 시트 시안 제목 */
+  title: 'CheckOut에 담기',
   /** 임시 */
   close: '닫기',
+  /** 공유 시트 시안 — 담지 않고 닫는다 */
+  cancel: '취소',
   /** 임시 — 화면 읽기 프로그램이 읽는 확인 중 표시 */
   checking: '확인하는 중',
   /** 임시 — 로그인 · 가입 · 다시 동의는 앱에서 한다 */
   openApp: '앱 열기',
   /** 임시 — 공유받은 것에 링크가 없다 */
   noLink: '담을 수 있는 링크를 찾지 못했어요.',
-  /** 웹 담기 영역 CTA */
-  save: '링크 담기',
+  /** 공유 시트 시안 CTA */
+  save: '담기',
   /** 웹 담기 영역 CTA 저장 중 */
   saving: '담는 중',
-  /** 웹 담기 영역 링크 칸 이름 */
+  /** 화면 읽기 프로그램이 읽는 링크 카드 이름 */
   linkLabel: '링크',
-  /** 웹 담기 영역 링크 칸 안내 문구(IMPORT-01) */
-  linkPlaceholder: '담아둘 링크를 붙여넣어 주세요.',
   /** 웹 담기 영역 메모 칸 이름 */
   memoLabel: '메모',
-  /** PRD 4-1 담기 영역 메모 안내 문구 */
-  memoPlaceholder: '내용을 입력해주세요.',
+  /** 공유 시트 시안 메모 안내 문구 */
+  memoPlaceholder: '메모를 쓰면 분류가 더 정확해져요.',
   /** PRD 4-1 '메모가 200자에 닿음' */
   memoAtLimit: `메모는 ${MEMO_MAX_LENGTH}자까지 입력할 수 있어요.`,
   memoCount: (length: number) => `${length}/${MEMO_MAX_LENGTH}`,

@@ -47,6 +47,6 @@ const styles = StyleSheet.create({
   scroll: { flexGrow: 0, flexShrink: 1 },
   // 웹 담기 영역의 입력 묶음 자리(좌우 20 · 위 8)
   content: { paddingHorizontal: 20, paddingTop: 8, gap: 8 },
-  // 입력 묶음과 [링크 담기] 사이 20 — 웹 담기 영역(gap 20)
+  // 입력 묶음과 [취소] [담기] 사이 20 — 시안 · 웹 담기 영역(gap 20)
   footer: { paddingHorizontal: 20, paddingTop: 20, gap: 8 },
 });

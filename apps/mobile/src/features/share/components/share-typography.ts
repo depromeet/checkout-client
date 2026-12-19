@@ -32,6 +32,13 @@ export const SHARE_TYPO = {
     letterSpacing: 0.09,
     fontWeight: '400',
   },
+  /** typo-body-2-normal-bold — 중간 버튼, 링크 카드 제목 */
+  body2NormalBold: {
+    fontSize: 15,
+    lineHeight: 22,
+    letterSpacing: 0.14,
+    fontWeight: '600',
+  },
   /** typo-body-2-normal-regular — 남은 횟수 */
   body2NormalRegular: {
     fontSize: 15,

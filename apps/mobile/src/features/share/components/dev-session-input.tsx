@@ -74,6 +74,7 @@ export function DevSessionInput({ onStarted }: DevSessionInputProps) {
         label="세션 넣기"
         leading={null}
         onPress={handleStart}
+        size="large"
         variant="secondary"
       />
     </View>

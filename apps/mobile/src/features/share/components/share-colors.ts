@@ -14,13 +14,15 @@ export const SHARE_COLORS = {
   subText: '#70737C',
   /** gray-300 — 입력 칸 안내 글자 · 메모 글자 수 */
   placeholder: '#AEB0B6',
+  /** gray-400 — 링크 카드 아래 줄(링크) */
+  linkText: '#989BA2',
   /** gray-150 — 웹 TextField · TextArea 테두리 */
   fieldBorder: '#E1E2E4',
   /** primary-400 — 웹 입력 칸 오류 테두리 */
   fieldErrorBorder: '#FF7357',
   /** gray-100 — 꺼진 입력 칸 테두리, dev 입력 칸 */
   border: '#EAEBEC',
-  /** gray-0 — 꺼진 입력 칸 바탕 */
+  /** gray-0 — 꺼진 입력 칸 바탕, 링크 카드 바탕 */
   surface: '#F7F7F8',
   /** gray-200 — 웹 바텀시트 손잡이 */
   handle: '#C2C4C8',
