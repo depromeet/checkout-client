@@ -3,6 +3,7 @@
 // 보내지 못한 질문의 실패 안내가 다음 질문을 보내면 사라지거나, 그 뒤 질문보다 아래로 가는 것,
 // 다음 질문이 서버에 막혀 앞 질문이 다시 마지막인데 [다시 시도하기]가 없거나, 막힌 다음 질문의 실패 토스트가 가려지는 것(CHAT-06).
 // 다른 탭에 갔다(화면이 <Activity> 로 숨겨짐) 돌아오면 이미 알린 실패 토스트가 다시 뜨거나, 숨겨진 동안 막힌 질문이 입력창에 돌아오지 않는 것(#170),
+// 돌아와도 입력칸 문구가 그대로인 것(#332),
 // 제목 없이 온 관련 저장물 하나 때문에 대화 응답 전체를 받지 못하는 것(#181).
 // 대화는 캐시에 심고 뮤테이션 훅만 흉내 낸다 (C-44). 진짜 서버로 못 만드는 상태(실패 · 0개 등)를 여기서 본다
 import { Activity } from 'react';
@@ -168,8 +169,11 @@ function renderScreen({
   return { user: userEvent.setup(), queryClient, show };
 }
 
+// 입력칸 문구는 들어올 때마다 다섯 중 하나다
 const input = () =>
-  screen.getByRole('textbox', { name: CHAT_COPY.placeholder });
+  screen.getByRole('textbox', {
+    name: (name) => CHAT_COPY.placeholders.some((option) => option === name),
+  });
 const sendButton = () =>
   screen.getByRole('button', { name: CHAT_COPY.sendLabel });
 
@@ -252,6 +256,16 @@ describe('첫 진입 (CHAT-05)', () => {
     show('visible');
 
     await waitFor(() => expect(input()).toHaveValue('회의록 템플릿'));
+  });
+
+  it('다른 탭에 갔다 돌아오면 입력칸 문구가 바뀐다', () => {
+    const { show } = renderScreen();
+    const before = input().getAttribute('placeholder');
+
+    show('hidden');
+    show('visible');
+
+    expect(input().getAttribute('placeholder')).not.toBe(before);
   });
 
   it('저장물이 0개면 담기 안내와 [첫 링크 담기]를 보이고, 입력창은 두고 보내기만 막는다', async () => {

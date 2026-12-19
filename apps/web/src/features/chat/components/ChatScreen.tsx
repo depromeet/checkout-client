@@ -42,6 +42,7 @@ import {
   findGeneratingMessage,
   isUnknownOutcome,
   lastMessageId,
+  pickPlaceholder,
   shouldShowProcessingNotice,
   toChatView,
 } from '@/features/chat/utils';
@@ -85,6 +86,10 @@ export function ChatScreen() {
   const [consentDialog, setConsentDialog] = useState<ConsentDialog>(null);
   // [첫 링크 담기] 시트에서 새로 담은 뒤 인사 화면 위 토스트 (시안 3425:8963)
   const [isFirstLinkSaved, setIsFirstLinkSaved] = useState(false);
+  // 입력칸 문구 — 들어올 때마다 다른 것 하나. 다른 탭에 가도 화면은 숨겨질 뿐 상태가 남아(<Activity>) 숨겨질 때 다음 것을 골라 둔다
+  const [placeholder, setPlaceholder] = useState(() =>
+    pickPlaceholder(CHAT_COPY.placeholders, null),
+  );
 
   // 토스트 내리기 타이머라 효과에서 한다(C-18). 떠 있는 시간은 가져오기 탭의 일반 토스트와 같다
   useEffect(() => {
@@ -162,6 +167,9 @@ export function ChatScreen() {
   // 돌아왔을 때 그 결과(보내지 못한 질문 · 실패 토스트)가 사라지고, 보내지 못한 질문은 대화에 남아야 해서 그 실패는 둔다
   useCloseOnHide(() => {
     setIsFirstLinkSaved(false);
+    setPlaceholder((current) =>
+      pickPlaceholder(CHAT_COPY.placeholders, current),
+    );
     if (chat.isFetchNextPageError)
       setClosedOlderErrorCount(chat.errorUpdateCount);
     if (retryAnswer.isError) retryAnswer.reset();
@@ -331,7 +339,7 @@ export function ChatScreen() {
               placeholder={
                 isConsentWithdrawn
                   ? CHAT_COPY.consentWithdrawnPlaceholder
-                  : CHAT_COPY.placeholder
+                  : placeholder
               }
               notice={composerNotice()}
               onSend={handleSend}

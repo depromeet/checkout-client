@@ -1,5 +1,5 @@
 // 잡으려는 실패: 답변 글 · 원문 주소 · 버튼 켜짐 판단, 보내기 실패 가르기 · 다시 부르기 상한 · 대화 캐시 고치기가
-// 스펙(PRD 4-4 · 채팅 API)과 다르게 나뉘는 것 — 진짜 서버로는 만들기 어렵고 틀려도 화면이 조용히 어긋나는 분기들이다
+// 스펙(PRD 4-4 · 채팅 API)과 다르게 나뉘는 것 — 진짜 서버로는 만들기 어렵고 틀려도 화면이 조용히 어긋나는 분기들이다. 입력칸 문구가 돌아와도 같은 것으로 되풀이되는 것(#332)
 import type { InfiniteData } from '@tanstack/react-query';
 import { describe, expect, it } from 'vitest';
 
@@ -19,6 +19,7 @@ import {
   isUnknownOutcome,
   MAX_QUESTION_LENGTH,
   parseAnswerContent,
+  pickPlaceholder,
   pollAttempts,
   replaceMessageIn,
   settledAnswerPollAction,
@@ -288,6 +289,20 @@ describe('대화 상태 판단', () => {
       ),
     ).toBe(true);
     expect(hasQuestionAfter([], null)).toBe(false);
+  });
+});
+
+describe('입력칸 문구', () => {
+  const options = ['가', '나', '다'] as const;
+
+  it('지금 문구는 빼고 나머지에서 고른다', () => {
+    expect(pickPlaceholder(options, '가', () => 0)).toBe('나');
+    expect(pickPlaceholder(options, '가', () => 0.99)).toBe('다');
+  });
+
+  it('처음엔 모든 문구에서 고른다', () => {
+    expect(pickPlaceholder(options, null, () => 0)).toBe('가');
+    expect(pickPlaceholder(options, null, () => 0.99)).toBe('다');
   });
 });
 

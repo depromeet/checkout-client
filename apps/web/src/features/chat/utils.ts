@@ -17,6 +17,19 @@ export function isSendableQuestion(text: string) {
   return length > 0 && length <= MAX_QUESTION_LENGTH;
 }
 
+/**
+ * 다음에 보여 줄 입력칸 문구 — 지금 문구는 빼고 나머지에서 하나 고른다. 들어올 때마다 문구가 달라 보이게 한다(#332).
+ * `random` 은 0 이상 1 미만 — 시험에서 고정한다
+ */
+export function pickPlaceholder(
+  options: readonly [string, ...string[]],
+  current: string | null,
+  random = Math.random,
+) {
+  const rest = options.filter((option) => option !== current);
+  return rest[Math.floor(random() * rest.length)] ?? options[0];
+}
+
 // ── 대화 ─────────────────────────────────────────────
 
 /**
