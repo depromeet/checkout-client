@@ -41,7 +41,7 @@ export function opensDetail(chip: ImportChip | null) {
   return chip !== 'PENDING' && chip !== 'PROCESSING';
 }
 
-/** 가져오기 탭을 보는 동안 확인할 카드를 확인하는 간격 (IMPORT-03) */
+/** 가져오기와 컬렉션의 기본 정리 상태 확인 간격 (IMPORT-03 · #349) */
 export const STATUS_POLL_INTERVAL_MS = 5_000;
 /** 링크를 저장한 직후의 확인 간격 — 방금 담은 카드의 정리 시작을 빨리 보인다 (서버 파트 확인) */
 export const FAST_STATUS_POLL_INTERVAL_MS = 1_000;
