@@ -1,9 +1,14 @@
 // 잡으려는 실패: 버튼을 연타하면 같은 변경 요청(링크 저장 · 다시 정리하기)이 서버로 두 번 간다 — 같은 링크가 두 번 저장되거나 한도가 두 번 깎인다.
 // 연타 시험은 fetch 에서 받은 요청을 세고 409 로 끝낸다.
+// 가져오기 탭에 다시 들어와도 전에 받은 목록을 그대로 써 정리 상태 칩이 옛 값으로 남는 것도 본다(#348).
 // 정리 완료 뒤 컬렉션이, 새 링크 저장 뒤 채팅이 기존 캐시를 계속 쓰는 것도 확인한다.
 import type { ReactNode } from 'react';
 
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  QueryClient,
+  QueryClientProvider,
+  useInfiniteQuery,
+} from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -12,7 +17,7 @@ import {
   useApplyImportStatus,
   useSaveItem,
 } from '@/features/import/import-queries';
-import { countsOf } from '@/features/import/utils';
+import { countsOf, STATUS_POLL_INTERVAL_MS } from '@/features/import/utils';
 import { getCurrentChatSchema } from '@/lib/api/get-current-chat.schema';
 import { getImportItemsSchema } from '@/lib/api/get-import-items.schema';
 import { getItemSummarySchema } from '@/lib/api/get-item-summary.schema';
@@ -124,6 +129,29 @@ describe('가져오기 변경 요청', () => {
     });
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+  });
+});
+
+describe('가져오기 탭에 다시 들어올 때', () => {
+  it('목록을 받은 지 상태 확인 간격이 지났으면 다시 받는다', async () => {
+    const client = makeQueryClient();
+    const page = getImportItemsSchema.parse({
+      counts: { all: 1, unclassified: 0 },
+      items: [{ ...pendingCard, chip: 'PROCESSING' }],
+      nextCursor: null,
+    });
+    client.setQueryData(
+      importQueries.items('ALL').queryKey,
+      { pages: [page], pageParams: [null] },
+      { updatedAt: Date.now() - STATUS_POLL_INTERVAL_MS },
+    );
+
+    renderWithClient(
+      () => useInfiniteQuery(importQueries.items('ALL')),
+      client,
+    );
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
   });
 });
 

@@ -19,6 +19,7 @@ import {
 } from '@/features/import/import-api';
 import {
   prependToPages,
+  STATUS_POLL_INTERVAL_MS,
   statusChanges,
   statusPollInterval,
   toSaveErrorKind,
@@ -60,7 +61,12 @@ const NOTHING_CHECKED: ImportStatus = {
 
 export const importQueries = {
   all: importKeys.all,
-  /** I-2 정리 상태 목록. 최근 저장순, `fetchNextPage` 가 다음 쪽을 받는다 */
+  /**
+   * I-2 정리 상태 목록. 최근 저장순, `fetchNextPage` 가 다음 쪽을 받는다.
+   * 상태 확인 간격보다 오래된 목록은 탭에 다시 들어올 때 새로 받는다 — 다른 화면에 있는 동안, 또 동의를 철회한 동안은
+   * 상태 확인(I-5)이 멈춰 그사이 바뀐 칩이 옛 값으로 남는다(#348, PRD 4-1 제약).
+   * 0 으로 두면 처음 받은 바로 뒤에 같은 목록을 읽는 컴포넌트가 붙으며 한 번 더 받는다
+   */
   items: (filter: ImportFilter) =>
     infiniteQueryOptions({
       queryKey: importKeys.items(filter),
@@ -71,6 +77,7 @@ export const importQueries = {
         getImportItems({ filter, cursor: pageParam, signal }),
       initialPageParam: FIRST_PAGE,
       getNextPageParam: (page) => page.nextCursor,
+      staleTime: STATUS_POLL_INTERVAL_MS,
     }),
   /**
    * I-5 정리 상태 확인. 확인할 카드의 ID(`pollingItemIds`)를 넘기면 5초마다 확인한다.
