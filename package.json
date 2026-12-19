@@ -19,6 +19,7 @@
     "storybook": "pnpm --filter @checkout/web storybook",
     "test:hooks": "node --test \"scripts/**/*.test.mjs\"",
     "sync:skills": "node scripts/sync-skills.mjs",
+    "check:tokens": "node scripts/check-token-classes.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
