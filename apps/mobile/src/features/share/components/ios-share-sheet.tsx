@@ -12,6 +12,7 @@ import {
 import type { InitialProps } from 'expo-share-extension';
 import {
   initialWindowMetrics,
+  SafeAreaInsetsContext,
   SafeAreaProvider,
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
@@ -38,21 +39,15 @@ export function IosShareSheet(props: InitialProps) {
 
 function SheetFrame(props: InitialProps) {
   const insets = useSafeAreaInsets();
-  const keyboard = useKeyboard();
-  // 확장 화면은 화면 아래 끝까지 닿아 키보드 높이만큼 가려진다. 카드 아래 안전 영역 몫은 키보드 뒤로 들어가도 된다
-  const lift = Math.max(keyboard.height - insets.bottom, 0);
-  // 키보드가 떴는데 높이가 0 이면(12/19 시뮬레이터 iOS 27.3. 실기기 iOS 27.2.1 은 높이가 온다) 카드를 위로 올려 입력 칸을 가리지 않게 한다
-  const unknownKeyboard = keyboard.shown && keyboard.height === 0;
-  const { slide, onCardLayout, dismiss } = useSlideDownClose(lift);
+  const keyboardShown = useKeyboardShown();
+  const { slide, onCardLayout, dismiss } = useSlideDownClose();
+  // 키보드가 뜨면 카드 아래 안전 영역 여백을 뺀다 — 카드가 키보드 위에 붙어 기기 아래 끝에 닿지 않는다
+  const cardInsets = keyboardShown ? { ...insets, bottom: 0 } : insets;
 
+  // 키보드가 뜨면 네이티브가 이 화면 전체를 키보드가 가리는 만큼 올린다(`plugins/with-share-extension-clear-sheet`) —
+  // RN 은 확장에서 키보드 높이를 0 으로 받아서 여기서는 키보드를 피하지 않는다
   return (
-    <View
-      style={[
-        styles.backdrop,
-        unknownKeyboard && styles.backdropTop,
-        { paddingBottom: lift },
-      ]}
-    >
+    <View style={styles.backdrop}>
       {/* 카드 바깥을 누르면 닫는다. 화면 읽기에서는 숨긴다 — 화면 읽기는 문지르기(escape)로 닫는다(`ShareSheet`) */}
       <Pressable
         accessible={false}
@@ -64,7 +59,18 @@ function SheetFrame(props: InitialProps) {
         onLayout={onCardLayout}
         style={[styles.sheet, { transform: [{ translateY: slide }] }]}
       >
-        <ShareSheet {...props} onClose={dismiss} />
+        {/* 카드 안 빈 곳(제목 줄 · 버튼 둘레)을 누르면 키보드만 내린다 — 입력 칸 사이는 ScrollView 가 내린다.
+            한글 키보드에는 내리기 키가 없고, 카드 바깥을 누르면 시트가 닫힌다 */}
+        <Pressable
+          accessible={false}
+          importantForAccessibility="no"
+          onPress={Keyboard.dismiss}
+          style={styles.cardTouch}
+        >
+          <SafeAreaInsetsContext.Provider value={cardInsets}>
+            <ShareSheet {...props} onClose={dismiss} />
+          </SafeAreaInsetsContext.Provider>
+        </Pressable>
       </Animated.View>
     </View>
   );
@@ -73,10 +79,9 @@ function SheetFrame(props: InitialProps) {
 /**
  * 카드를 화면 아래로 내린 뒤 닫는다. 바로 닫으면 카드가 한 번에 사라지고, iOS 닫힘 애니메이션이 화면 높이의 시트를
  * 그려 내려서 시트가 불쑥 올라왔다 내려가는 것처럼 보인다(12/19 실기기 · 시뮬레이터 녹화). 그 시트는 막지 못해서,
- * Picknic 처럼 카드를 먼저 내려 덜 보이게 한다.
- * @param lift 카드 아래 여백(키보드 몫) — 이만큼 더 내려야 화면 밖으로 나간다
+ * Picknic 처럼 카드를 먼저 내려 덜 보이게 한다. 키보드가 떠 있으면 키보드도 함께 내려간다.
  */
-function useSlideDownClose(lift: number) {
+function useSlideDownClose() {
   const [slide] = useState(() => new Animated.Value(0));
   const cardHeight = useRef(0);
   const closing = useRef(false);
@@ -91,7 +96,7 @@ function useSlideDownClose(lift: number) {
     closing.current = true;
     Keyboard.dismiss();
     Animated.timing(slide, {
-      toValue: cardHeight.current + lift,
+      toValue: cardHeight.current,
       duration: CLOSE_SLIDE_MS,
       easing: Easing.in(Easing.quad),
       useNativeDriver: true,
@@ -101,41 +106,34 @@ function useSlideDownClose(lift: number) {
   return { slide, onCardLayout, dismiss };
 }
 
-interface KeyboardState {
-  shown: boolean;
-  /** 키보드 높이(pt). 공유 확장에서는 0 으로 올 때가 있다 */
-  height: number;
-}
-
-const HIDDEN_KEYBOARD: KeyboardState = { shown: false, height: 0 };
-
 /**
- * 키보드가 떠 있나 · 높이. 위치(screenY)는 쓰지 않는다 — 확장 화면이 화면 맨 위가 아니라 시트 자리(59pt 아래)에서 시작해서,
- * KeyboardAvoidingView 처럼 위치로 겹침을 재면 그만큼 덜 올린다(12/19 실기기).
+ * 키보드가 떠 있나 — 확장에서도 알림은 오지만 위치 · 높이는 0 이라 쓰지 않는다(RN `RCTKeyWindow()` 가 확장에서 nil).
+ * 바뀔 때 카드 여백도 키보드와 같은 시간으로 움직인다.
  */
-function useKeyboard(): KeyboardState {
-  const [state, setState] = useState(HIDDEN_KEYBOARD);
+function useKeyboardShown(): boolean {
+  const [shown, setShown] = useState(false);
 
   useEffect(() => {
-    const show = Keyboard.addListener('keyboardWillShow', (event) =>
-      setState({ shown: true, height: event.endCoordinates.height }),
-    );
-    const hide = Keyboard.addListener('keyboardWillHide', () =>
-      setState(HIDDEN_KEYBOARD),
-    );
+    const show = Keyboard.addListener('keyboardWillShow', (event) => {
+      Keyboard.scheduleLayoutAnimation(event);
+      setShown(true);
+    });
+    const hide = Keyboard.addListener('keyboardWillHide', (event) => {
+      Keyboard.scheduleLayoutAnimation(event);
+      setShown(false);
+    });
     return () => {
       show.remove();
       hide.remove();
     };
   }, []);
 
-  return state;
+  return shown;
 }
 
 const styles = StyleSheet.create({
   // 딤은 그리지 않는다 — iOS 가 시트 뒤를 이미 어둡게 덮는다. 여기서 또 칠하면 시트와 함께 밀려 올라오고 시트 윗변에 경계가 생긴다(12/19 시뮬레이터)
   backdrop: { flex: 1, justifyContent: 'flex-end' },
-  backdropTop: { justifyContent: 'flex-start' },
   // 웹 담기 시트처럼 위 두 모서리만 둥글게(radius 12), 아래는 화면 끝까지
   sheet: {
     flexShrink: 1,
@@ -144,4 +142,6 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 12,
     backgroundColor: SHARE_COLORS.background,
   },
+  // 카드가 줄면 안도 같이 준다
+  cardTouch: { flexShrink: 1 },
 });

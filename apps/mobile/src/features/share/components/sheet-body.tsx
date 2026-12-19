@@ -15,7 +15,7 @@ interface SheetBodyProps {
 
 /**
  * 시트 본문 — 위는 내용, 아래는 버튼 줄이다. 카드가 내용 높이만큼만 커지고(웹 담기 시트와 같게),
- * 화면에 다 들어가지 않을 때(키보드가 떴을 때 등)는 내용만 줄어 스크롤되고 버튼 줄은 남는다.
+ * 화면에 다 들어가지 않을 때는 내용만 줄어 스크롤되고 버튼 줄은 남는다.
  */
 export function SheetBody({ children, footer }: SheetBodyProps) {
   const insets = useSafeAreaInsets();
