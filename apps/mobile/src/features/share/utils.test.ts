@@ -1,5 +1,6 @@
 // 잡으려는 실패:
 // - 공유받은 글에 섞인 링크를 못 찾거나, 링크 없는 공유를 서버로 보낸다
+// - 사파리 사전 처리를 켠 뒤 주소 · 글 제목을 못 받거나, 모양이 다른 값을 믿는다
 // - 고친 링크 · 메모를 웹 담기 영역과 다른 기준으로 막거나 통과시킨다
 // - 열 때 막힌 이유(로그인 · 가입 · 동의 · 한도)를 엉뚱한 순서로 보여, 메모를 다 쓴 뒤에야 막힌 걸 안다
 // - 저장 실패 코드를 다른 상태로 보낸다(동의 철회를 저장 실패로, 세션 끝을 다시 시도로)
@@ -97,6 +98,23 @@ describe('pickSharedLink', () => {
     ).toBe('https://a.com/x');
   });
 
+  it('사파리 사전 처리를 켜 주소가 오지 않으면 사전 처리의 페이지 주소를 쓴다', () => {
+    expect(
+      pickSharedLink({
+        preprocessingResults: {
+          url: 'https://blog.example.com/a',
+          title: '글',
+        },
+      }),
+    ).toBe('https://blog.example.com/a');
+  });
+
+  it('사전 처리 결과의 모양이 다르면 없는 것으로 본다', () => {
+    expect(
+      pickSharedLink({ preprocessingResults: { href: 'https://a.com' } }),
+    ).toBeNull();
+  });
+
   it('링크가 없으면 null — 서버를 부르지 않는다', () => {
     expect(pickSharedLink({ text: '장보기 목록' })).toBeNull();
     expect(pickSharedLink({})).toBeNull();
@@ -104,6 +122,37 @@ describe('pickSharedLink', () => {
 });
 
 describe('linkPreviewOf', () => {
+  it('사파리에서 공유하면 사전 처리가 읽은 글 제목을 쓴다', () => {
+    expect(
+      linkPreviewOf(
+        {
+          preprocessingResults: {
+            url: 'https://blog.example.com/a',
+            title: '  리액트 렌더링 정리  ',
+          },
+        },
+        'https://blog.example.com/a',
+      ),
+    ).toEqual({
+      title: '리액트 렌더링 정리',
+      link: 'https://blog.example.com/a',
+    });
+  });
+
+  it('사전 처리 제목이 비었으면 호스트로 대신한다', () => {
+    expect(
+      linkPreviewOf(
+        {
+          preprocessingResults: {
+            url: 'https://blog.example.com/a',
+            title: '',
+          },
+        },
+        'https://blog.example.com/a',
+      ).title,
+    ).toBe('blog.example.com');
+  });
+
   it('"제목 링크" 글로 공유하면 링크를 뺀 글을 제목으로 쓴다', () => {
     expect(
       linkPreviewOf(

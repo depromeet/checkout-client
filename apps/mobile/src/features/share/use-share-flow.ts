@@ -39,10 +39,7 @@ function isSessionEnded(result: PromiseSettledResult<unknown>) {
  * 세션을 먼저 맞춘 뒤(만료면 재발급) 두 API 를 같이 불러 기다리는 시간을 줄인다.
  * 한도 · 내 정보를 못 받아도(연결 끊김 등) 담기 영역은 연다 — 저장할 때 서버가 다시 판정한다(웹과 같다).
  */
-async function checkOnOpen(
-  props: Pick<InitialProps, 'url' | 'text'>,
-): Promise<OpenCheck> {
-  const link = pickSharedLink(props);
+async function checkOnOpen(link: string | null): Promise<OpenCheck> {
   if (link === null)
     return { link, sessionEnded: false, me: null, saveLimit: null };
 
@@ -81,24 +78,23 @@ async function toSaveFailedEvent(
 export function useShareFlow(initialProps: InitialProps) {
   const [state, dispatch] = useReducer(shareReducer, INITIAL_SHARE_STATE);
   const savingRef = useRef(false);
-  const { url, text } = initialProps;
+  // 공유받은 값(주소 · 글 · 사파리 사전 처리 결과)에서 링크를 한 번 고른다 — 글자라 효과 의존성으로 그대로 쓴다
+  const link = pickSharedLink(initialProps);
 
   // 열 때 확인 — 확장은 React Query 없이 요청 세 개만 보내서(메모리 한도) 그리기 뒤 한 번 시작한다(C-18 예외, PR 리뷰 포인트)
   useEffect(() => {
     let active = true;
-    void checkOnOpen({ url, text }).then((check) => {
+    void checkOnOpen(link).then((check) => {
       if (active) dispatch({ type: 'opened', check });
     });
     return () => {
       active = false;
     };
-  }, [url, text]);
+  }, [link]);
 
   const recheck = () => {
     dispatch({ type: 'checkStarted' });
-    void checkOnOpen({ url, text }).then((check) =>
-      dispatch({ type: 'opened', check }),
-    );
+    void checkOnOpen(link).then((check) => dispatch({ type: 'opened', check }));
   };
 
   const save = (url: string, memo: string) => {

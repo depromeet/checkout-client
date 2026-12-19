@@ -6,6 +6,10 @@ import type {
   SavedCard,
   SaveItemResult,
 } from '@/features/share/api/save-item.schema';
+import {
+  type PreprocessingResults,
+  preprocessingResultsSchema,
+} from '@/features/share/preprocessing-results.schema';
 import { ApiError } from '@/lib/api/api-error';
 import { AppSessionEndedError } from '@/lib/app-session/app-session-error';
 
@@ -23,15 +27,31 @@ function firstLink(text: string): string | null {
   return match === null ? null : match[0];
 }
 
+/** 사파리 사전 처리 결과(`share-preprocessing.js`) — 모양이 다르면(다른 앱에서 공유 · 페이지가 막음) null */
+function preprocessedPage(
+  props: Pick<InitialProps, 'preprocessingResults'>,
+): PreprocessingResults | null {
+  const parsed = preprocessingResultsSchema.safeParse(
+    props.preprocessingResults,
+  );
+  return parsed.success ? parsed.data : null;
+}
+
 /**
- * 공유받은 것에서 담을 링크를 고른다 — 링크 칸에 채워 둘 값이다. 주소(`url`)가 오면 그것을, 없으면 함께 온 글(`text`)에서 찾는다.
+ * 공유받은 것에서 담을 링크를 고른다. 주소(`url`)가 오면 그것을, 없으면 사파리 사전 처리 결과의 페이지 주소를,
+ * 그것도 없으면 함께 온 글(`text`)에서 찾는다 — 사전 처리를 켜면 사파리가 `url` 을 주지 않을 수 있다(expo-share-extension 문서).
  * 유튜브 · 인스타그램처럼 "제목 https://…" 글로 공유하는 앱은 글에서 서버와 같은 기준으로 첫 링크를 뽑는다(I-1).
- * 둘 다 링크가 없으면(메모 앱의 글 · 사진만 등) null — 서버를 부르지 않고 '링크 없음'을 보인다.
+ * 모두 링크가 없으면(메모 앱의 글 · 사진만 등) null — 서버를 부르지 않고 '링크 없음'을 보인다.
  */
 export function pickSharedLink(
-  props: Pick<InitialProps, 'url' | 'text'>,
+  props: Pick<InitialProps, 'url' | 'text' | 'preprocessingResults'>,
 ): string | null {
-  for (const candidate of [props.url, props.text]) {
+  const page = preprocessedPage(props);
+  for (const candidate of [
+    props.url,
+    page === null ? undefined : page.url,
+    props.text,
+  ]) {
     if (candidate === undefined) continue;
     const link = firstLink(candidate);
     if (link !== null) return link;
@@ -49,14 +69,18 @@ export interface LinkPreview {
 const HOST_PATTERN = /^https?:\/\/(?:www\.)?([^/?#\s]+)/i;
 
 /**
- * 링크 카드에 보일 제목 · 링크 — 확장은 페이지를 열어 보지 않아 진짜 제목을 모른다.
- * 유튜브 · 인스타그램처럼 "제목 https://…" 글로 공유하면 글에서 링크를 뺀 나머지를 제목으로 쓰고,
- * 주소만 오면(사파리 등) 호스트를 제목으로 쓴다.
+ * 링크 카드에 보일 제목 · 링크 — 확장은 페이지를 열어 보지 않는다.
+ * 사파리에서 공유하면 사전 처리가 페이지에서 읽은 글 제목을 쓴다.
+ * 유튜브 · 인스타그램 앱처럼 "제목 https://…" 글로 공유하면 글에서 링크를 뺀 나머지를 쓰고,
+ * 주소만 오면(크롬 등 다른 앱) 호스트를 제목으로 쓴다.
  */
 export function linkPreviewOf(
-  props: Pick<InitialProps, 'text'>,
+  props: Pick<InitialProps, 'text' | 'preprocessingResults'>,
   link: string,
 ): LinkPreview {
+  const page = preprocessedPage(props);
+  const pageTitle = page === null ? '' : page.title.trim();
+  if (pageTitle !== '') return { title: pageTitle, link };
   const sharedTitle = (props.text ?? '').replace(link, '').trim();
   if (sharedTitle !== '') return { title: sharedTitle, link };
   const host = HOST_PATTERN.exec(link);
