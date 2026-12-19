@@ -32,6 +32,15 @@
         "projectId": "373f0b62-d142-40de-b540-b751a967c12c"
       }
     },
-    "plugins": ["expo-status-bar"]
+    "plugins": [
+      "expo-status-bar",
+      [
+        "expo-navigation-bar",
+        {
+          "enforceContrast": false,
+          "style": "dark"
+        }
+      ]
+    ]
   }
 }
