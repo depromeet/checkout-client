@@ -17,7 +17,7 @@ paths:
 | 모든 `.tsx`                                | C-13 · C-18 · C-19 · C-20 · C-21 · C-42 · C-43               |
 | `<기능>-api.ts` · `api/*.schema.ts`        | C-26 · C-51 · C-52 · C-53                                    |
 | `<기능>-queries.ts`                        | C-23 · C-24 · C-26 · C-27                                    |
-| 화면 컴포넌트 (`features/**` · `page.tsx`) | C-14 · C-16 · C-17 · C-22 · C-25 · C-55                      |
+| 화면 컴포넌트 (`features/**` · `page.tsx`) | C-14 · C-16 · C-17 · C-22 · C-25 · C-55 · C-65 · C-66        |
 | 공용 `src/components/`                     | C-47 · C-57 · C-58 · C-59 · C-60 · C-61 · C-62               |
 | 테스트 (`*.test.ts(x)` · `e2e/`)           | C-33 · C-34 · C-35 · C-36 · C-37 · C-44 · C-45 · C-46 · C-49 |
 | 스타일 (클래스 · `globals.css`)            | C-30 · C-56                                                  |
