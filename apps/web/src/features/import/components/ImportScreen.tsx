@@ -144,6 +144,7 @@ export function ImportScreen() {
       {/* 5초 상태 확인 — 그리는 것이 없어 로딩 자리도 비운다. 경계 안이라 브라우저에서만 돈다 */}
       <QueryBoundary fallback={null}>
         <ImportStatusWatcher
+          source="import"
           onCompleted={([itemId]) => {
             if (itemId === undefined) return;
             setCompletedItemId(itemId);

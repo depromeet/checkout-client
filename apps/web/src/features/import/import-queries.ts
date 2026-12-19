@@ -48,12 +48,18 @@ import { useSingleFlightMutation } from '@/lib/query/useSingleFlightMutation';
 type ImportPageParam = string | null;
 const FIRST_PAGE: ImportPageParam = null;
 
+interface CheckedStatus extends ImportStatus {
+  /** 요청 뒤에 추가된 카드와 서버에서 지워진 카드를 구별한다. */
+  requestedIds: readonly number[];
+}
+
 /**
  * 확인할 ID 가 바뀌어 새로 생긴 상태 확인 쿼리가 처음 갖는 값. 빈 결과라 받은 것이 없다.
  * 이 값을 "방금 받은 것"으로 두어(`initialDataUpdatedAt` · `staleTime`) 새 쿼리가 바로 부르지 않고 확인 간격(`statusPollInterval`) 뒤에 처음 부른다 —
  * 저장 직후에는 1초, 그 밖에는 5초. 서버 명세 I-5 웹 흐름 "간격은 앞 응답을 받은 때부터 센다" — ID 는 응답을 받거나 목록이 바뀐 바로 뒤에 바뀐다
  */
-const NOTHING_CHECKED: ImportStatus = {
+const NOTHING_CHECKED: CheckedStatus = {
+  requestedIds: [],
   items: [],
   completedItemIds: [],
   counts: null,
@@ -81,10 +87,10 @@ export const importQueries = {
     }),
   /**
    * I-5 정리 상태 확인. 확인할 카드의 ID(`pollingItemIds`)를 넘기면 5초마다 확인한다.
-   * 링크를 저장한 뒤 10초 동안은 1초마다 확인한다 — 방금 담은 카드의 정리 시작을 빨리 보인다(서버 파트 확인).
+   * 가져오기에서 링크를 저장한 뒤 10초 동안은 1초마다 확인한다 — 방금 담은 카드의 정리 시작을 빨리 보인다(서버 파트 확인).
    * `lastSavedAt` 은 마지막으로 링크를 저장한 시각, 없으면 null. 간격은 부를 때마다 지금 시각으로 다시 정해 10초가 지나면 저절로 5초가 된다
    * 확인할 카드가 없으면 빈 배열 — 키에 ID 없이 조회를 끈다(C-23).
-   * 화면을 떠나면 쿼리가 꺼지면서 확인도 멈춘다. 돌아오면 다시 시작한다 (스펙 I-5, PRD 4-1 제약).
+   * 컬렉션에서는 마지막 저장 시각을 null 로 넘겨 처음부터 5초 간격을 쓴다(#349).
    * ID 가 바뀌면 키가 바뀌어 앞 쿼리의 보내는 중인 요청은 취소된다 — 한 번에 하나만 보낸다.
    * 받은 카드를 목록에 넣고 정리 완료를 알리는 일은 `useApplyImportStatus` 가 한다 — queryFn 은 값만 돌려준다
    */
@@ -97,11 +103,17 @@ export const importQueries = {
       queryFn:
         itemIds.length === 0
           ? skipToken
-          : ({ signal }) => getImportStatus(itemIds, signal),
+          : async ({ signal }): Promise<CheckedStatus> => ({
+              ...(await getImportStatus(itemIds, signal)),
+              requestedIds: itemIds,
+            }),
       initialData: NOTHING_CHECKED,
       initialDataUpdatedAt: () => Date.now(),
       staleTime: () => statusPollInterval(lastSavedAt, Date.now()),
-      refetchInterval: () => statusPollInterval(lastSavedAt, Date.now()),
+      refetchInterval:
+        itemIds.length === 0
+          ? false
+          : () => statusPollInterval(lastSavedAt, Date.now()),
       // 실패해도 다음 간격 뒤 확인이 이어진다 — 앱 기본 재시도까지 받으면 실패 직후 1 · 2초 간격으로 더 부른다.
       // 스펙 I-5 웹 흐름 "간격은 앞 응답(실패 포함)을 받은 때부터 센다"
       retry: false,
@@ -132,10 +144,15 @@ function prependCard(queryClient: QueryClient, card: ImportCard) {
  * 상태 확인 응답을 목록 캐시에 넣는다. 고르기 전에 지금 목록과 비교해, 이번 응답으로 새로 끝난 카드만 돌려준다(`statusChanges`).
  * 목록에 없는 카드는 더하지 않고, 끝난 카드는 두 목록에서 뺀다. 탭 개수는 받은 `counts` 로 바꾼다
  */
-function applyStatus(queryClient: QueryClient, status: ImportStatus) {
+function applyStatus(queryClient: QueryClient, status: CheckedStatus) {
   const changes = statusChanges(cachedCards(queryClient), status);
   replaceImportCards(queryClient, status.items);
-  removeImportCards(queryClient, status.completedItemIds);
+  // I-5 에서 지운 ID 는 items 와 completedItemIds 양쪽에 없다. 확인을 멈추되 완료로 알리지 않는다.
+  const remainingIds = new Set(status.items.map((card) => card.itemId));
+  removeImportCards(
+    queryClient,
+    status.requestedIds.filter((id) => !remainingIds.has(id)),
+  );
   const { counts } = status;
   if (counts !== null)
     for (const filter of IMPORT_FILTERS)
@@ -178,7 +195,7 @@ export function useApplyImportStatus(onCompleted: (itemIds: number[]) => void) {
         if (event.type !== 'updated' || event.action.type !== 'success') return;
         if (event.action.manual === true) return;
         if (!matchQuery(STATUS_QUERIES, event.query)) return;
-        const status = queryClient.getQueryData<ImportStatus>(
+        const status = queryClient.getQueryData<CheckedStatus>(
           event.query.queryKey,
         );
         if (status === undefined) return;
