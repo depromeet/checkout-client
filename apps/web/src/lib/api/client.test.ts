@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
+import { setAccessToken } from '@/lib/api/access-token';
 import { ApiError } from '@/lib/api/api-error';
 import { api } from '@/lib/api/client';
 
@@ -37,6 +38,8 @@ function rejectOnAbort(
 beforeEach(() => {
   vi.stubEnv('API_URL', 'https://api.test');
   vi.stubGlobal('fetch', fetchMock);
+  // 로그인해 토큰이 있는 상태 — 토큰이 없으면 요청 전에 재발급부터 한다(client-auth.test.ts)
+  setAccessToken('test-token');
 });
 
 afterEach(() => {

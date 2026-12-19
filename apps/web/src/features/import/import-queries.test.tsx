@@ -18,6 +18,7 @@ import {
   useSaveItem,
 } from '@/features/import/import-queries';
 import { countsOf, STATUS_POLL_INTERVAL_MS } from '@/features/import/utils';
+import { setAccessToken } from '@/lib/api/access-token';
 import { getCurrentChatSchema } from '@/lib/api/get-current-chat.schema';
 import { getImportItemsSchema } from '@/lib/api/get-import-items.schema';
 import { getItemSummarySchema } from '@/lib/api/get-item-summary.schema';
@@ -54,6 +55,8 @@ function renderWithClient<T>(
 
 beforeEach(() => {
   vi.stubGlobal('fetch', fetchMock);
+  // 로그인해 토큰이 있는 상태 — 토큰이 없으면 요청 전에 재발급부터 한다(client-auth.test.ts)
+  setAccessToken('test-token');
   holdResponses();
 });
 
