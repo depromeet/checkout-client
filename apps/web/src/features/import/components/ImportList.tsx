@@ -3,7 +3,7 @@
 /**
  * 정리 상태 목록 하나(전체 · 미분류) — 시안 `IMPORT-04 정리 현황 · 전체 / 미분류 · 빈 목록`.
  * 최근 저장순 카드를 쌓고, 끝에 닿으면 다음 쪽을 받는다(스펙 I-2). 바뀐 카드는 5초 확인(I-5)이 캐시를 고쳐 그대로 보인다.
- * 처음 받는 중 · 받지 못함은 부르는 쪽의 `QueryBoundary` 가 그린다(C-63). 다음 쪽을 받지 못하면 목록 아래에 같은 안내를 둔다.
+ * 처음 받는 중 · 받지 못함은 부르는 쪽의 `QueryBoundary` 가 그린다(C-17). 다음 쪽을 받지 못하면 목록 아래에 같은 안내를 둔다.
  * 미분류 목록에는 위에 안내 한 줄을 둔다(시안). 비었으면 목록마다 다른 빈 안내를 보인다.
  * 외부 AI 전송 동의를 철회한 동안 [다시 정리]는 다시 정리하지 않고 `onConsentRequired` 로 알린다(PRD COMMON-03). 모르고 보냈다가 403 이 와도 같다.
  */
@@ -131,7 +131,7 @@ export function ImportList({ filter, onConsentRequired }: ImportListProps) {
               <ImportCard
                 card={card}
                 // 1분마다 갱신되는 지금 시각으로 센다 — 확인할 카드가 없어도 "N분 전"이 멈추지 않는다.
-                // 경계(QueryBoundary) 안이라 브라우저에서만 그려져 미리 그리기에 걸리지 않는다(C-63)
+                // 경계(QueryBoundary) 안이라 브라우저에서만 그려져 미리 그리기에 걸리지 않는다(C-17)
                 now={now}
                 retrying={
                   retryItem.isPending && retryItem.variables === card.itemId
