@@ -8,11 +8,17 @@ import { z } from 'zod';
 const apiUrlSchema = z.url();
 /** 카카오 REST API 키 — 인가 화면 주소의 `client_id` */
 const kakaoRestApiKeySchema = z.string().min(1);
+/**
+ * 카카오 JavaScript 키 — 앱 웹뷰의 카카오톡 로그인(카카오 JS SDK)에 쓴다(결정 기록 0024).
+ * 브라우저에 그대로 실리는 공개용 키지만, dev · 운영 앱이 달라 빌드에 박지 않고 서버가 로그인을 시작할 때 내려 준다.
+ */
+const kakaoJavascriptKeySchema = z.string().min(1);
 /** GTM 컨테이너 ID(`GTM-` 로 시작) — 운영 배포에만 넣는다 */
 const gtmIdSchema = z.string().startsWith('GTM-');
 
 let cachedApiUrl: string | undefined;
 let cachedKakaoRestApiKey: string | undefined;
+let cachedKakaoJavascriptKey: string | undefined;
 
 export function getApiUrl(): string {
   cachedApiUrl ??= apiUrlSchema.parse(process.env.API_URL);
@@ -24,6 +30,13 @@ export function getKakaoRestApiKey(): string {
     process.env.KAKAO_REST_API_KEY,
   );
   return cachedKakaoRestApiKey;
+}
+
+export function getKakaoJavascriptKey(): string {
+  cachedKakaoJavascriptKey ??= kakaoJavascriptKeySchema.parse(
+    process.env.KAKAO_JAVASCRIPT_KEY,
+  );
+  return cachedKakaoJavascriptKey;
 }
 
 /**
