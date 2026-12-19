@@ -30,6 +30,33 @@ export function parseWebToAppMessage(data: string): WebToAppMessage | null {
 }
 
 /**
+ * 앱 → 웹. 셸이 `window.<APP_TO_WEB_RECEIVER>.receive(<JSON 문자열>)` 로 부른다(0020 통로). 응답은 없다.
+ * 웹이 받는 쪽을 아직 두지 않은 화면 · 남의 페이지에서는 아무 일도 없다 — 셸은 받는 쪽이 있을 때만 부른다.
+ */
+export const appToWebMessageSchema = z.discriminatedUnion('type', [
+  // 앱이 다시 앞으로 왔다(다른 앱 · 홈 화면에서 돌아옴). Android 웹뷰는 이때 페이지에 가려짐 · 보임 신호를 주지 않아(12/19 실기기)
+  // 카카오톡에서 돌아온 순간을 웹이 스스로 모른다(결정 기록 0024)
+  z.object({ type: z.literal('APP_ACTIVE') }),
+]);
+
+export type AppToWebMessage = z.infer<typeof appToWebMessageSchema>;
+
+/** 웹이 앱 → 웹 메시지를 받으려고 `window` 에 두는 객체 이름 */
+export const APP_TO_WEB_RECEIVER = 'CheckOutBridge';
+
+/** 받은 문자열을 앱 → 웹 메시지로 읽는다. JSON 이 아니거나 모르는 메시지면 `null` */
+export function parseAppToWebMessage(data: string): AppToWebMessage | null {
+  let json: unknown;
+  try {
+    json = JSON.parse(data);
+  } catch {
+    return null;
+  }
+  const result = appToWebMessageSchema.safeParse(json);
+  return result.success ? result.data : null;
+}
+
+/**
  * 앱 웹뷰가 사용자 에이전트 끝에 덧붙이는 이름 — `CheckOutApp/<앱 버전>` (결정 기록 0021).
  * 웹은 이것으로 앱 안인지, 몇 버전 앱인지 안다. 서버 렌더링에서도 요청 머리말로 읽을 수 있다.
  */
@@ -47,4 +74,27 @@ const APP_USER_AGENT_PATTERN = new RegExp(
 export function readAppVersion(userAgent: string): string | null {
   const match = APP_USER_AGENT_PATTERN.exec(userAgent);
   return match === null ? null : (match[1] ?? null);
+}
+
+/**
+ * 앱 버전이 `minimum` 이상인가 — 새 셸 기능에 기대는 웹 갈래를 옛 앱에서 끄는 데 쓴다(결정 기록 0020 옛 앱 대응).
+ * `major.minor.patch` 숫자만 비교한다. 모양이 다르면(숫자가 아닌 칸 등) 옛 앱으로 본다 — 모르는 앱에 새 갈래를 켜지 않는다.
+ */
+export function isAppVersionAtLeast(version: string, minimum: string): boolean {
+  const current = parseAppVersion(version);
+  const required = parseAppVersion(minimum);
+  if (current === null || required === null) return false;
+  for (let i = 0; i < required.length; i++) {
+    const a = current[i] ?? 0;
+    const b = required[i] ?? 0;
+    if (a !== b) return a > b;
+  }
+  return true;
+}
+
+const APP_VERSION_PATTERN = /^\d+(?:\.\d+){0,2}$/;
+
+function parseAppVersion(version: string): number[] | null {
+  if (!APP_VERSION_PATTERN.test(version)) return null;
+  return version.split('.').map(Number);
 }
