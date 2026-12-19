@@ -2,6 +2,10 @@ import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
 
 import { SHARE_COLORS } from '@/features/share/components/share-colors';
+import {
+  SHARE_FONT_SCALING,
+  SHARE_TYPO,
+} from '@/features/share/components/share-typography';
 
 type ShareButtonVariant = 'primary' | 'secondary';
 
@@ -14,7 +18,7 @@ interface ShareButtonProps {
   onPress: () => void;
 }
 
-/** 공유 시트 임시 버튼 — 웹 Button primary · secondary 색을 따른다. 시안이 나오면 바꾼다 */
+/** 공유 시트 버튼 — 웹 Button large(높이 56 · 모서리 12) primary · secondary 와 같은 모양이다 */
 export function ShareButton({
   variant,
   label,
@@ -33,11 +37,13 @@ export function ShareButton({
         variant === 'primary' && styles.primary,
         variant === 'primary' && pressed && styles.primaryPressed,
         variant === 'secondary' && styles.secondary,
+        variant === 'secondary' && pressed && styles.secondaryPressed,
         disabled && styles.disabled,
       ]}
     >
       {leading}
       <Text
+        allowFontScaling={SHARE_FONT_SCALING}
         style={[
           styles.label,
           variant === 'primary' && styles.primaryLabel,
@@ -52,9 +58,9 @@ export function ShareButton({
 
 const styles = StyleSheet.create({
   base: {
-    minHeight: 52,
+    minHeight: 56,
     borderRadius: 12,
-    paddingHorizontal: 16,
+    paddingHorizontal: 20,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -62,9 +68,10 @@ const styles = StyleSheet.create({
   },
   primary: { backgroundColor: SHARE_COLORS.primary },
   primaryPressed: { backgroundColor: SHARE_COLORS.primaryPressed },
-  secondary: { backgroundColor: SHARE_COLORS.surface },
+  secondary: { backgroundColor: SHARE_COLORS.secondary },
+  secondaryPressed: { backgroundColor: SHARE_COLORS.secondaryPressed },
   disabled: { backgroundColor: SHARE_COLORS.disabledBackground },
-  label: { fontSize: 16, fontWeight: '600', color: SHARE_COLORS.text },
+  label: { ...SHARE_TYPO.body1NormalBold, color: SHARE_COLORS.text },
   primaryLabel: { color: SHARE_COLORS.background },
   disabledLabel: { color: SHARE_COLORS.disabledText },
 });

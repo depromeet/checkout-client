@@ -1,5 +1,6 @@
 // 잡으려는 실패:
 // - 공유받은 글에 섞인 링크를 못 찾거나, 링크 없는 공유를 서버로 보낸다
+// - 고친 링크 · 메모를 웹 담기 영역과 다른 기준으로 막거나 통과시킨다
 // - 열 때 막힌 이유(로그인 · 가입 · 동의 · 한도)를 엉뚱한 순서로 보여, 메모를 다 쓴 뒤에야 막힌 걸 안다
 // - 저장 실패 코드를 다른 상태로 보낸다(동의 철회를 저장 실패로, 세션 끝을 다시 시도로)
 // - 저장 중 · 끝난 뒤 늦게 온 사건이 상태를 되돌리거나, 실패한 뒤 다시 담을 수 없다
@@ -12,12 +13,16 @@ import { saveItemSchema } from '@/features/share/api/save-item.schema';
 import {
   agreementBlockOf,
   INITIAL_SHARE_STATE,
+  isRemainingEmphasized,
+  isSaveDisabled,
   type OpenCheck,
   openedState,
   pickSharedLink,
   shareReducer,
   type ShareState,
   toSaveErrorKind,
+  URL_MAX_LENGTH,
+  urlInputError,
 } from '@/features/share/utils';
 import { ApiError } from '@/lib/api/api-error';
 import { AppSessionEndedError } from '@/lib/app-session/app-session-error';
@@ -71,41 +76,70 @@ function savingWith(memo: string): ShareState {
 }
 
 describe('pickSharedLink', () => {
-  it('주소가 오면 그 주소를 보내고 사이트 주소를 뽑는다', () => {
-    expect(pickSharedLink({ url: 'https://youtu.be/abc?t=90' })).toEqual({
-      value: 'https://youtu.be/abc?t=90',
-      link: 'https://youtu.be/abc?t=90',
-      host: 'youtu.be',
-    });
+  it('주소가 오면 그 주소를 링크 칸에 채운다', () => {
+    expect(pickSharedLink({ url: 'https://youtu.be/abc?t=90' })).toBe(
+      'https://youtu.be/abc?t=90',
+    );
   });
 
-  it('주소 없이 글만 오면 글을 통째로 보내고, 보여 줄 링크는 첫 링크다', () => {
+  it('주소 없이 글만 오면 글의 첫 링크를 채운다 — 서버가 뽑는 기준과 같다', () => {
     expect(
       pickSharedLink({
         text: '주말에 볼 영상 https://youtu.be/abc 그리고 https://b.com',
       }),
-    ).toEqual({
-      value: '주말에 볼 영상 https://youtu.be/abc 그리고 https://b.com',
-      link: 'https://youtu.be/abc',
-      host: 'youtu.be',
-    });
+    ).toBe('https://youtu.be/abc');
   });
 
   it('주소가 링크가 아니면 함께 온 글에서 찾는다', () => {
     expect(
       pickSharedLink({ url: 'file:///tmp/a.png', text: 'https://a.com/x' }),
-    ).toMatchObject({ value: 'https://a.com/x' });
+    ).toBe('https://a.com/x');
   });
 
   it('링크가 없으면 null — 서버를 부르지 않는다', () => {
     expect(pickSharedLink({ text: '장보기 목록' })).toBeNull();
     expect(pickSharedLink({})).toBeNull();
   });
+});
 
-  it('사이트 주소는 계정 부분을 떼고 소문자로 보인다', () => {
+describe('urlInputError', () => {
+  it('비었으면 보지 않는다 — [링크 담기]가 꺼져 있다', () => {
+    expect(urlInputError('  ')).toBeNull();
+  });
+
+  it('링크가 없으면 형식 오류, 글이 섞여도 링크가 있으면 통과다', () => {
+    expect(urlInputError('youtu.be/abc')).toBe('invalidUrl');
+    expect(urlInputError('볼 영상 https://youtu.be/abc')).toBeNull();
+  });
+
+  it('링크가 2048자를 넘으면 너무 긺이다', () => {
+    const base = 'https://a.com/';
+    const atLimit = base + 'x'.repeat(URL_MAX_LENGTH - base.length);
+    expect(urlInputError(atLimit)).toBeNull();
+    expect(urlInputError(`${atLimit}x`)).toBe('urlTooLong');
+  });
+});
+
+describe('isSaveDisabled', () => {
+  it('링크가 비었거나 한도를 다 썼으면 끈다', () => {
+    expect(isSaveDisabled(' ', '', false)).toBe(true);
+    expect(isSaveDisabled('https://a.com', '', true)).toBe(true);
+    expect(isSaveDisabled('https://a.com', '', false)).toBe(false);
+  });
+
+  it('메모는 앞뒤 공백을 뺀 길이가 200자를 넘을 때만 끈다', () => {
     expect(
-      pickSharedLink({ url: 'HTTPS://user:pw@Example.COM/path' }),
-    ).toMatchObject({ host: 'example.com' });
+      isSaveDisabled('https://a.com', ` ${'가'.repeat(200)} `, false),
+    ).toBe(false);
+    expect(isSaveDisabled('https://a.com', '가'.repeat(201), false)).toBe(true);
+  });
+});
+
+describe('isRemainingEmphasized', () => {
+  it('3개 이하로 남거나 다 쓰면 강조한다', () => {
+    expect(isRemainingEmphasized(4)).toBe(false);
+    expect(isRemainingEmphasized(3)).toBe(true);
+    expect(isRemainingEmphasized(0)).toBe(true);
   });
 });
 
@@ -242,7 +276,7 @@ describe('shareReducer', () => {
     ).toMatchObject({ kind: 'saving', memo: '메모' });
   });
 
-  it('저장할 때 막히면 앱에서 할 일 · 한도 · 링크 오류로 간다', () => {
+  it('저장할 때 막히면 앱에서 할 일 · 한도로 간다', () => {
     expect(
       shareReducer(savingWith(''), {
         type: 'saveFailed',
@@ -255,9 +289,15 @@ describe('shareReducer', () => {
         kind: 'limitExceeded',
       }),
     ).toMatchObject({ kind: 'limitReached' });
+  });
+
+  it('서버가 링크를 받지 않으면 담기 영역으로 돌아와 칸 아래에 알린다 — 링크를 고쳐 다시 담는다', () => {
     expect(
       shareReducer(savingWith(''), { type: 'saveFailed', kind: 'urlTooLong' }),
-    ).toEqual({ kind: 'invalidLink', reason: 'urlTooLong' });
+    ).toEqual({ ...READY, failure: 'urlTooLong' });
+    expect(
+      shareReducer(savingWith(''), { type: 'saveFailed', kind: 'invalidUrl' }),
+    ).toEqual({ ...READY, failure: 'invalidUrl' });
   });
 
   it('막힌 상태에서만 다시 확인한다 — 담은 뒤에 확인 중으로 돌아가지 않는다', () => {

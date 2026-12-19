@@ -1,0 +1,115 @@
+import { useState } from 'react';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
+
+import { SHARE_COLORS } from '@/features/share/components/share-colors';
+import {
+  SHARE_FONT_SCALING,
+  SHARE_TYPO,
+} from '@/features/share/components/share-typography';
+import { SHARE_COPY } from '@/features/share/share-messages';
+import { MEMO_MAX_LENGTH } from '@/features/share/utils';
+
+interface MemoFieldProps {
+  value: string;
+  onChangeText: (value: string) => void;
+  /** 칸 아래 빨간 안내. 없으면 null */
+  error: string | null;
+  /** 하루 한도를 다 써 꺼진 모양으로 입력을 막는다 */
+  disabled: boolean;
+  /** 저장 중처럼 모양은 그대로 두고 잠깐 입력만 막을 때 false */
+  editable: boolean;
+}
+
+/**
+ * 메모 칸 — 웹 담기 영역의 메모 TextArea 와 같은 모양(모서리 12 · 안쪽 16/12, 칸 안 오른쪽 아래 글자 수, 칸 아래 안내).
+ * 200자에서 더 입력되지 않고, 쓰는 만큼 칸이 늘어난다. 키보드는 저절로 올리지 않는다 — 메모를 쓰지 않으면 [링크 담기] 한 번으로 끝난다.
+ */
+export function MemoField({
+  value,
+  onChangeText,
+  error,
+  disabled,
+  editable,
+}: MemoFieldProps) {
+  const [focused, setFocused] = useState(false);
+  const hasError = error !== null;
+
+  return (
+    <View style={styles.root}>
+      <View
+        style={[
+          styles.box,
+          focused && !hasError && styles.boxFocused,
+          hasError && styles.boxError,
+          disabled && styles.boxDisabled,
+        ]}
+      >
+        <TextInput
+          accessibilityLabel={SHARE_COPY.memoLabel}
+          allowFontScaling={SHARE_FONT_SCALING}
+          editable={editable && !disabled}
+          keyboardAppearance="light"
+          maxLength={MEMO_MAX_LENGTH}
+          multiline
+          onBlur={() => setFocused(false)}
+          onChangeText={onChangeText}
+          onFocus={() => setFocused(true)}
+          placeholder={SHARE_COPY.memoPlaceholder}
+          placeholderTextColor={SHARE_COLORS.placeholder}
+          scrollEnabled={false}
+          style={[styles.input, disabled && styles.inputDisabled]}
+          value={value}
+        />
+        <Text
+          allowFontScaling={SHARE_FONT_SCALING}
+          style={[styles.count, disabled && styles.countDisabled]}
+        >
+          {SHARE_COPY.memoCount(value.length)}
+        </Text>
+      </View>
+      {hasError && (
+        <Text
+          accessibilityLiveRegion="polite"
+          allowFontScaling={SHARE_FONT_SCALING}
+          style={styles.error}
+        >
+          {error}
+        </Text>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { gap: 8 },
+  box: {
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: SHARE_COLORS.fieldBorder,
+    backgroundColor: SHARE_COLORS.background,
+  },
+  boxFocused: { borderWidth: 1.5, borderColor: SHARE_COLORS.text },
+  boxError: { borderWidth: 1.5, borderColor: SHARE_COLORS.fieldErrorBorder },
+  boxDisabled: {
+    borderColor: SHARE_COLORS.border,
+    backgroundColor: SHARE_COLORS.surface,
+  },
+  input: {
+    ...SHARE_TYPO.body1NormalRegular,
+    minHeight: SHARE_TYPO.body1NormalRegular.lineHeight,
+    color: SHARE_COLORS.text,
+    padding: 0,
+    textAlignVertical: 'top',
+  },
+  inputDisabled: { color: SHARE_COLORS.placeholder },
+  count: {
+    ...SHARE_TYPO.caption1Regular,
+    textAlign: 'right',
+    color: SHARE_COLORS.placeholder,
+  },
+  countDisabled: { color: SHARE_COLORS.disabledText },
+  error: { ...SHARE_TYPO.caption1Regular, color: SHARE_COLORS.primary },
+});

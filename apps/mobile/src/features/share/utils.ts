@@ -11,49 +11,47 @@ import { AppSessionEndedError } from '@/lib/app-session/app-session-error';
 
 // 공유 시트의 흐름 — 화면 없이 상태와 이동만 정한다. 화면(`components/`)은 상태를 그리기만 하고, 문구는 `share-messages.ts` 가 붙인다.
 // 시안이 바뀌어도(배치 · 문구 · 메모를 받을지 바로 저장할지) 이 파일은 그대로 두는 것이 목표다 —
-// 메모를 받지 않고 바로 저장하게 되면 화면이 열리자마자 `save('')` 를 부르면 된다.
+// 메모를 받지 않고 바로 저장하게 되면 화면이 열리자마자 `save(link, '')` 를 부르면 된다.
 
 // ── 공유받은 내용 ──────────────────────────────────────────
 
 /** 링크로 보는 것 — `http://` · `https://` 로 시작하는 주소(대소문자 무관). 서버 `SaveInput` · 웹 담기 영역과 같다(스펙 I-1) */
 const URL_PATTERN = /https?:\/\/\S+/i;
-const HOST_PATTERN = /^https?:\/\/([^/?#\s]+)/i;
-
-export interface SharedLink {
-  /** I-1 `url` 로 보낼 값 — 공유받은 주소, 없으면 공유받은 글 통째(서버가 첫 링크를 뽑는다) */
-  value: string;
-  /** 보여 줄 링크 — `value` 에서 서버와 같은 기준으로 뽑은 첫 링크 */
-  link: string;
-  /** 보여 줄 사이트 주소(예: `www.instagram.com`) */
-  host: string;
-}
 
 function firstLink(text: string): string | null {
   const match = URL_PATTERN.exec(text);
   return match === null ? null : match[0];
 }
 
-function hostOf(link: string): string {
-  const match = HOST_PATTERN.exec(link);
-  if (match === null) return link;
-  // `user:pass@host` 모양이면 계정 부분을 떼고 보인다
-  return match[1].slice(match[1].lastIndexOf('@') + 1).toLowerCase();
-}
-
 /**
- * 공유받은 것에서 담을 링크를 고른다. 주소(`url`)가 오면 그것을, 없으면 함께 온 글(`text`)을 쓴다.
- * 유튜브 · 인스타그램처럼 "제목 https://…" 글로 공유하는 앱도 글을 통째로 보내면 서버가 첫 링크를 뽑는다(I-1).
+ * 공유받은 것에서 담을 링크를 고른다 — 링크 칸에 채워 둘 값이다. 주소(`url`)가 오면 그것을, 없으면 함께 온 글(`text`)에서 찾는다.
+ * 유튜브 · 인스타그램처럼 "제목 https://…" 글로 공유하는 앱은 글에서 서버와 같은 기준으로 첫 링크를 뽑는다(I-1).
  * 둘 다 링크가 없으면(메모 앱의 글 · 사진만 등) null — 서버를 부르지 않고 '링크 없음'을 보인다.
  */
 export function pickSharedLink(
   props: Pick<InitialProps, 'url' | 'text'>,
-): SharedLink | null {
+): string | null {
   for (const candidate of [props.url, props.text]) {
     if (candidate === undefined) continue;
     const link = firstLink(candidate);
-    if (link !== null) return { value: candidate, link, host: hostOf(link) };
+    if (link !== null) return link;
   }
   return null;
+}
+
+/** 링크로 보는 길이 상한 — 스펙 I-1 `ITEM_URL_TOO_LONG`, 웹 담기 영역과 같다 */
+export const URL_MAX_LENGTH = 2_048;
+
+/**
+ * 저장하기 전에 링크 칸을 서버와 같은 기준으로 본다(스펙 I-1) — 웹 담기 영역 `urlInputError` 와 같은 규칙.
+ * 글이 섞여 있어도 링크가 있으면 통과시킨다(서버가 링크만 뽑는다). 비었으면 보지 않는다 — [링크 담기]가 꺼져 있다.
+ * 최종 판단은 서버다: 여기를 통과해도 서버가 400 을 주면 그 오류를 칸 아래에 보인다.
+ */
+export function urlInputError(url: string): LinkInputError | null {
+  if (url.trim() === '') return null;
+  const link = firstLink(url);
+  if (link === null) return 'invalidUrl';
+  return link.length > URL_MAX_LENGTH ? 'urlTooLong' : null;
 }
 
 // ── 메모 · 한도 ────────────────────────────────────────────
@@ -66,22 +64,50 @@ export function isMemoAtLimit(memo: string): boolean {
   return memo.length >= MEMO_MAX_LENGTH;
 }
 
+/** 메모가 200자를 넘었나 — 서버와 같이 앞뒤 공백을 뺀 길이로 센다(웹 담기 영역과 같다). 칸이 200자에서 막아 직접 입력으로는 넘지 않는다 */
+export function isMemoTooLong(memo: string): boolean {
+  return memo.trim().length > MEMO_MAX_LENGTH;
+}
+
+/**
+ * [링크 담기]를 끌지 — 링크가 비었거나 메모가 200자를 넘었거나 하루 한도를 다 썼으면 끈다(웹 담기 영역 `isSaveDisabled` 와 같다).
+ * 링크 형식은 칸 아래 안내가 보일 때만 끈다 — 화면이 `urlInputError` 결과로 따로 정한다
+ */
+export function isSaveDisabled(
+  url: string,
+  memo: string,
+  exhausted: boolean,
+): boolean {
+  return url.trim() === '' || isMemoTooLong(memo) || exhausted;
+}
+
 /** 오늘 남은 저장 횟수 */
 export function remainingSaves(limit: DailyLimit): number {
   return Math.max(limit.limit - limit.used, 0);
+}
+
+/** 이만큼 이하로 남으면 남은 횟수를 강조한다 — 웹 담기 영역과 같다(PRD 4-1 하루 한도 "1~3개 남으면", 다 쓴 때 포함) */
+export const SAVE_LIMIT_WARNING = 3;
+
+export function isRemainingEmphasized(remaining: number): boolean {
+  return remaining <= SAVE_LIMIT_WARNING;
 }
 
 // ── 상태 ───────────────────────────────────────────────────
 
 /** 담기 영역에 그릴 것 — 열 때 확인한 값 */
 export interface ShareForm {
-  link: SharedLink;
+  /** 링크 칸에 처음 채울 값 — 사용자가 고칠 수 있다 */
+  link: string;
   /** 오늘 남은 한도. 받지 못했으면 null — 입력은 켜 두고 저장할 때 서버가 다시 판정한다(429) */
   saveLimit: DailyLimit | null;
 }
 
-/** 담기 영역에 남는 실패 — 입력과 메모를 그대로 두고 다시 담을 수 있다 */
-export type SaveFailure = 'memoTooLong' | 'unknown';
+/** 링크 칸 아래에 보이는 오류 — 웹 담기 영역과 같다 */
+export type LinkInputError = 'invalidUrl' | 'urlTooLong';
+
+/** 담기 영역에 남는 실패 — 입력과 메모를 그대로 두고 고쳐서 다시 담을 수 있다. `unknown` 말고는 칸 아래에 보인다 */
+export type SaveFailure = LinkInputError | 'memoTooLong' | 'unknown';
 
 /** 링크를 담을 수 없는 이유 — 앱을 열어 해결한다 */
 export type BlockedReason = 'signedOut' | 'signupRequired' | 'consentRequired';
@@ -100,15 +126,13 @@ export type ShareState =
   /** 새로 담았다(201) */
   | { kind: 'saved'; item: SavedCard }
   /** 이미 담은 링크다(200 `alreadySaved`). 메모를 썼으면 서버가 기존 메모를 바꾸지 않아 버려진다 */
-  | { kind: 'duplicate'; item: SavedCard; memoDropped: boolean }
-  /** 서버가 링크를 받지 않았다(400) — 공유받은 링크를 고칠 수 없어 다시 담지 않는다 */
-  | { kind: 'invalidLink'; reason: 'invalidUrl' | 'urlTooLong' };
+  | { kind: 'duplicate'; item: SavedCard; memoDropped: boolean };
 
 export const INITIAL_SHARE_STATE: ShareState = { kind: 'checking' };
 
 /** 열 때 확인한 결과 */
 export interface OpenCheck {
-  link: SharedLink | null;
+  link: string | null;
   /** 앱 세션이 없거나 서버가 거절했다 */
   sessionEnded: boolean;
   /** 내 정보(A-5). 받지 못했으면 null — 막힌 회원이면 저장할 때 403 으로 알게 된다 */
@@ -191,15 +215,14 @@ function failedState(
   kind: Extract<ShareEvent, { type: 'saveFailed' }>['kind'],
 ): ShareState {
   switch (kind) {
-    case 'invalidUrl':
-    case 'urlTooLong':
-      return { kind: 'invalidLink', reason: kind };
     case 'limitExceeded':
       return { kind: 'limitReached', form };
     case 'signedOut':
     case 'signupRequired':
     case 'consentRequired':
       return { kind: 'blocked', reason: kind };
+    case 'invalidUrl':
+    case 'urlTooLong':
     case 'memoTooLong':
     case 'unknown':
       return { kind: 'ready', form, failure: kind };

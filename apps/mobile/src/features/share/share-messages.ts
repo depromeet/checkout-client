@@ -4,8 +4,8 @@ import { type BlockedReason, MEMO_MAX_LENGTH } from '@/features/share/utils';
 // 웹에 이미 있는 문구는 그대로 옮기고 근거를 옆에 적었다. 근거가 `임시` 인 것은 공유 시트에만 필요해 새로 쓴 문구라 디자인 · 기획 확인이 필요하다.
 
 export const SHARE_COPY = {
-  /** 임시 */
-  title: 'CheckOut에 담기',
+  /** 웹 담기 영역 · 챗봇 [첫 링크 담기] 시트 제목 */
+  title: '새로운 링크 담기',
   /** 임시 */
   close: '닫기',
   /** 임시 — 화면 읽기 프로그램이 읽는 확인 중 표시 */
@@ -18,6 +18,10 @@ export const SHARE_COPY = {
   save: '링크 담기',
   /** 웹 담기 영역 CTA 저장 중 */
   saving: '담는 중',
+  /** 웹 담기 영역 링크 칸 이름 */
+  linkLabel: '링크',
+  /** 웹 담기 영역 링크 칸 안내 문구(IMPORT-01) */
+  linkPlaceholder: '담아둘 링크를 붙여넣어 주세요.',
   /** 웹 담기 영역 메모 칸 이름 */
   memoLabel: '메모',
   /** PRD 4-1 담기 영역 메모 안내 문구 */
