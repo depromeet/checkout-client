@@ -31,6 +31,7 @@ import {
   toOtherAppSteps,
 } from '@/features/shell/utils';
 import { APP_USER_AGENT, WEB_URL } from '@/lib/config';
+import { sharePathFromUrl } from '@/lib/share-routes';
 import { flushWebViewCookies } from '@/lib/webview-cookies';
 
 // react-native-webview 14.0.1 의 타입은 추가 속성 제네릭 기본값이 `undefined` 라 속성 타입이 never 가 된다 — 빈 객체로 정한다
@@ -38,8 +39,8 @@ type ShellWebView = WebView<object>;
 
 /**
  * 앱 화면 전체 — 웹(`apps/web`)을 웹뷰 하나로 띄운다. 화면 · 탭 · 세션은 웹이 맡는다(결정 기록 0011).
- * 셸이 하는 일은 다섯: 웹뷰 밖으로 나갈 주소를 바깥으로 넘기기, Android 뒤로 가기를 웹 기록으로 돌리기, 위 안전 영역 비우기, 죽은 웹뷰 되살리기,
- * 웹이 보낸 메시지 받기(결정 기록 0020). 사용자 에이전트에 앱 표시를 덧붙여 웹이 앱 안인지 알게 한다(0021).
+ * 공유 시트가 지정한 화면 열기, 외부 주소 넘기기, Android 뒤로 가기, 위 안전 영역, 죽은 웹뷰 복구를 맡는다.
+ * 웹이 보낸 메시지를 받고(결정 기록 0020) 사용자 에이전트에 앱 표시를 덧붙여 웹이 앱 안인지 알게 한다(0021).
  * 위 안전 영역(상태 표시줄 · 노치)은 웹이 비우지 않아서, 셸이 웹뷰를 그 아래부터 둔다. Android 웹뷰는 그래도 웹에 위 안전 영역을 상태 표시줄 높이로 주므로
  * 웹은 `env(safe-area-inset-top)` 을 쓰지 않는다(결정 기록 0019).
  * 아래 안전 영역(홈 바)은 웹이 `env(safe-area-inset-bottom)` 으로 하단 탭 · CTA 에서 비우므로 웹뷰를 끝까지 깐다.
@@ -47,11 +48,39 @@ type ShellWebView = WebView<object>;
 export function WebViewShell() {
   const webViewRef = useRef<ShellWebView>(null);
   const [canGoBack, setCanGoBack] = useState(false);
-  // Android 에서 웹뷰를 새로 만들 때 바꾼다 — 렌더 프로세스가 죽은 웹뷰는 다시 쓸 수 없다
+  const [startUrl, setStartUrl] = useState<string | null>(null);
+  // 렌더 프로세스가 죽었거나 공유 시트에서 같은 경로를 다시 열 때도 웹뷰를 새로 띄운다
   const [webViewKey, setWebViewKey] = useState(0);
   const insets = useSafeAreaInsets();
   // 앱이 뒤에 있는 동안 붙잡아 둔 이동 주소 — 앞으로 오면 연다(shouldHoldNavigation)
   const heldUrlRef = useRef<string | null>(null);
+
+  // 앱이 꺼져 있으면 첫 주소부터 공유 시트가 요청한 화면으로 연다.
+  // 이미 떠 있는 앱에 새 요청이 먼저 도착하면 늦게 온 첫 주소로 덮어쓰지 않는다.
+  useEffect(() => {
+    let active = true;
+    const subscription = Linking.addEventListener('url', ({ url }) => {
+      const path = sharePathFromUrl(url);
+      if (path === null) return;
+      // 이전 웹뷰에서 보류한 이동이 앱 복귀 시 공유 시트의 새 목적지를 덮지 않게 한다.
+      heldUrlRef.current = null;
+      setCanGoBack(false);
+      setStartUrl(WEB_URL.origin + path);
+      setWebViewKey((key) => key + 1);
+    });
+    void Linking.getInitialURL()
+      .catch(() => null)
+      .then((url) => {
+        if (!active) return;
+        const path = sharePathFromUrl(url ?? null);
+        const initialUrl = path === null ? WEB_URL.href : WEB_URL.origin + path;
+        setStartUrl((current) => current ?? initialUrl);
+      });
+    return () => {
+      active = false;
+      subscription.remove();
+    };
+  }, []);
 
   // Android 하드웨어 뒤로 가기 — 웹 기록이 있으면 뒤로 가고(웹의 열린 창 · 시트도 이 기록으로 닫힌다, #178), 없으면 기본 동작(앱 닫기)
   useEffect(() => {
@@ -121,7 +150,7 @@ export function WebViewShell() {
     webView.injectJavaScript(toLoadUrlScript(url));
   }
 
-  // 웹뷰가 주소를 열기 전마다 불린다. Android 는 첫 주소(WEB_URL)에는 부르지 않는다(react-native-webview 문서)
+  // 웹뷰가 주소를 열기 전마다 불린다. Android 는 첫 주소(startUrl)에는 부르지 않는다(react-native-webview 문서)
   function handleShouldStartLoad(request: ShouldStartLoadRequest) {
     const target = toNavigationTarget(request, WEB_URL.origin);
     const hold = shouldHoldNavigation({
@@ -151,12 +180,14 @@ export function WebViewShell() {
     loadInWebView(url);
   }
 
+  if (startUrl === null) return null;
+
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
       <WebView<object>
         key={webViewKey}
         ref={webViewRef}
-        source={{ uri: WEB_URL.href }}
+        source={{ uri: startUrl }}
         applicationNameForUserAgent={APP_USER_AGENT}
         // 모든 스킴을 셸의 판정(handleShouldStartLoad)으로 받는다 — 기본값(http · https)이면 다른 앱 주소를 OS 가 먼저 가져간다
         originWhitelist={['*']}
