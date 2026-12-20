@@ -57,7 +57,9 @@ export async function startKakaoTalkLogin(
     redirectUri: data.redirectUri,
     state: data.state,
   });
-  if (result instanceof Promise) result.then(onAuthorized, () => undefined);
+  // 그 약속은 브라우저 Promise 가 아니라 SDK 에 묶인 es6-promise 라 `instanceof Promise` 로는 못 가린다(2.7.6 원문) — `then` 이 있는지로 본다
+  if (typeof result === 'object' && result !== null && 'then' in result)
+    Promise.resolve(result).then(onAuthorized, () => undefined);
 }
 
 function loadKakaoSdk(signal: AbortSignal): Promise<KakaoSdk> {
