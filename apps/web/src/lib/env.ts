@@ -32,11 +32,15 @@ export function getKakaoRestApiKey(): string {
   return cachedKakaoRestApiKey;
 }
 
-export function getKakaoJavascriptKey(): string {
-  cachedKakaoJavascriptKey ??= kakaoJavascriptKeySchema.parse(
+/**
+ * 카카오 JavaScript 키. 없으면 null — 키를 넣기 전 배포에서도 앱 웹뷰는 지금 링크 방식으로 로그인한다(결정 기록 0024).
+ * 없다는 결과는 기억하지 않는다 — 값이 있을 때만 붙잡아 둔다.
+ */
+export function getKakaoJavascriptKey(): string | null {
+  cachedKakaoJavascriptKey ??= kakaoJavascriptKeySchema.safeParse(
     process.env.KAKAO_JAVASCRIPT_KEY,
-  );
-  return cachedKakaoJavascriptKey;
+  ).data;
+  return cachedKakaoJavascriptKey ?? null;
 }
 
 /**

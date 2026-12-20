@@ -60,7 +60,8 @@ export function LoginPanel() {
   // 뒤로 가기 캐시로 이 화면이 되살아나면 로딩이 남는다 — 로그인 화면으로 되돌린다
   useEffect(() => {
     const handleShow = (event: PageTransitionEvent) => {
-      if (event.persisted) setKakaoTalkPhase('idle');
+      if (event.persisted)
+        setKakaoTalkPhase((phase) => nextKakaoTalkLoginPhase(phase, 'restore'));
     };
     window.addEventListener('pageshow', handleShow);
     return () => window.removeEventListener('pageshow', handleShow);

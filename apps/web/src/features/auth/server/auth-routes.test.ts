@@ -1,15 +1,18 @@
 // @vitest-environment node
 // 잡으려는 실패: state 가 다른 콜백의 코드를 서버에 보냄(로그인 CSRF), 리프레시 쿠키가 httpOnly · Path=/auth 가 아님,
 // 쓸 수 없는 리프레시 쿠키가 남음, 다른 출처의 POST 로 재발급 · 로그아웃이 됨, 카카오 인가 주소의 값이 틀림,
-// 로그인됨 표시 쿠키가 리프레시 쿠키와 같이 심기거나 지워지지 않아 proxy 가 로그인 여부를 잘못 가름
+// 로그인됨 표시 쿠키가 리프레시 쿠키와 같이 심기거나 지워지지 않아 proxy 가 로그인 여부를 잘못 가름,
+// 카카오 JavaScript 키가 없는 배포에서 카카오톡 로그인 시작이 던져 서버 오류가 남거나 쓰이지 않을 state 쿠키를 심음
 import { NextRequest } from 'next/server';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { GET as kakaoCallback } from '@/app/auth/kakao/callback/route';
 import { GET as kakaoLogin } from '@/app/auth/kakao/login/route';
+import { POST as kakaoSdkLogin } from '@/app/auth/kakao/sdk-login/route';
 import { POST as logout } from '@/app/auth/logout/route';
 import { POST as refresh } from '@/app/auth/refresh/route';
+import { kakaoSdkLoginResponseSchema } from '@/features/auth/api/kakao-sdk-login.schema';
 
 const ORIGIN = 'https://web.test';
 const fetchMock = vi.fn<typeof fetch>();
@@ -105,6 +108,35 @@ describe('GET /auth/kakao/login', () => {
     if (saved === undefined) throw new Error('state 쿠키를 심지 않았다');
     expect(JSON.parse(saved.value)).toEqual({ state, next: '/items' });
     expect(setCookieOf(response)).toMatch(/HttpOnly/i);
+  });
+});
+
+describe('POST /auth/kakao/sdk-login', () => {
+  it('키가 없으면 state 쿠키 없이 503 이다 — 버튼이 링크 방식으로 간다', () => {
+    const response = kakaoSdkLogin(
+      request('/auth/kakao/sdk-login?next=/items', { method: 'POST' }),
+    );
+
+    expect(response.status).toBe(503);
+    expect(response.cookies.get('checkout_oauth_state')).toBeUndefined();
+  });
+
+  it('SDK 에 넘길 값을 주고, 같은 state 와 돌아갈 곳을 쿠키에 남긴다', async () => {
+    vi.stubEnv('KAKAO_JAVASCRIPT_KEY', 'kakao-js-key');
+
+    const response = kakaoSdkLogin(
+      request('/auth/kakao/sdk-login?next=/items', { method: 'POST' }),
+    );
+
+    const { data } = kakaoSdkLoginResponseSchema.parse(await response.json());
+    expect(data.javascriptKey).toBe('kakao-js-key');
+    expect(data.redirectUri).toBe(`${ORIGIN}/auth/kakao/callback`);
+    const saved = response.cookies.get('checkout_oauth_state');
+    if (saved === undefined) throw new Error('state 쿠키를 심지 않았다');
+    expect(JSON.parse(saved.value)).toEqual({
+      state: data.state,
+      next: '/items',
+    });
   });
 });
 
