@@ -12,7 +12,7 @@
 - 버튼을 누르면 웹이 `POST /auth/kakao/sdk-login` 을 부른다. 라우트가 인가 화면 이동과 같은 state 쿠키를 심고 JavaScript 키 · 복귀 주소 · state 를 돌려주면, 웹이 SDK 를 불러 `authorize()` 를 부른다. 시작 값을 못 받거나 SDK 를 못 불러오면 링크 주소(카카오 계정 화면)로 간다.
 - SDK 는 카카오 CDN 의 고정 버전(2.7.6)을 무결성 값(sha384)과 함께 버튼을 누를 때 불러온다. 카카오가 npm 패키지를 내지 않고 CDN 을 공식 안내로 둔다. 버전을 올리면 주소와 무결성 값을 같이 바꾼다.
 - JavaScript 키는 서버 환경 변수 `KAKAO_JAVASCRIPT_KEY` 에 두고 라우트가 내려 준다. 공개용 키지만 dev · 운영 앱이 달라 빌드에 박지 않는다.
-- 셸은 SDK 가 카카오톡을 여는 주소를 OS 에 넘긴다 — Android 는 스킴 없는 액션 intent(`com.kakao.talk.intent.action.CAPRI_LOGGED_IN_ACTIVITY`)를 값을 풀어 `Linking.sendIntent` 로 보내고(Android 11 부터는 받을 앱이 매니페스트 `<queries>` 에 있어야 찾으므로 config plugin `plugins/with-kakao-talk-queries.js` 가 `com.kakao.talk` 을 더한다), iOS 는 카카오톡 유니버설 링크(`talk-apps.kakao.com`)를 카카오톡이 깔려 있을 때(`canOpenURL('kakaotalk://')`, `LSApplicationQueriesSchemes`) OS 로 연다.
+- 셸은 SDK 가 카카오톡을 여는 주소를 OS 에 넘긴다 — Android 는 스킴 없는 액션 intent(`com.kakao.talk.intent.action.CAPRI_LOGGED_IN_ACTIVITY`)를 값과 실행 방식(`launchFlags`)을 풀어 `expo-intent-launcher` 로 연다 — RN `Linking.sendIntent` 는 실행 방식을 넘기지 못해 카카오톡의 원래 작업 위에 열려 승인 뒤 채팅방이 남았고, 받을 앱을 먼저 찾아(`resolveActivity`) Android 11 의 앱 보임 제한에도 걸린다(12/20 SM-G781N 개발용 빌드). iOS 는 카카오톡 유니버설 링크(`talk-apps.kakao.com`)를 카카오톡이 깔려 있을 때(`canOpenURL('kakaotalk://')`, `LSApplicationQueriesSchemes`) OS 로 연다.
 - 카카오톡이 없으면 SDK 가 붙인 대체 주소(카카오 계정 화면)를 인앱 브라우저가 아니라 웹뷰 안에서 연다 — 로그인 쿠키가 웹뷰에 남게. 웹뷰 안에 두는 카카오 로그인 호스트(`kauth` · `accounts`)가 대체 주소면 다른 intent 도 같다.
 - 카카오톡에서 돌아온 뒤에는 로그인 화면 대신 다음 화면(회원 입구 `MemberGate`)과 같은 로딩(`LoadingStatus`)을 보인다. 돌아온 순간은 셸이 앱 → 웹 메시지 `APP_ACTIVE` 로 알린다(0020). 3초 안에 코드가 안 오면(승인 없이 돌아옴) 로그인 화면으로 되돌린다 — SDK 가 1초마다 결과를 물어 세 번을 기다린다.
 - iOS 셸은 앱이 뒤에 있는 동안 웹뷰가 우리 웹의 다른 문서로 넘어가려 하면 막고 주소를 붙잡아 둔다. 앱이 앞으로 오면 `APP_ACTIVE` 를 먼저 보낸 뒤 그 주소를 연다(`shouldHoldNavigation`). Android 는 붙잡지 않는다.
@@ -35,6 +35,7 @@
 
 - 사용자 에이전트 바꾸기(0021 의 두 길) — 12/17 에 두 OS 모두 왕복 · 자동 복귀까지 됐지만, 카카오가 웹뷰를 골라 숨긴 것을 속이는 일이라 규칙이 바뀌면 예고 없이 깨진다. Android 는 기기마다 원래 값을 알아내 통째로 바꿔야 한다.
 - 카카오 네이티브 SDK 로그인 — 두 OS 모두 앱으로 저절로 돌아오는 가장 매끄러운 길이지만 서버가 바뀐다. 네이티브 카카오톡 로그인의 복귀 주소는 `kakao<네이티브 앱 키>://oauth` 인데, 서버는 허용 목록(`KAKAO_ALLOWED_REDIRECT_URIS`)과 글자 그대로 같은 주소만 받는다(`KakaoProperties.isAllowedRedirectUri`). 네이티브 SDK 가 인가 코드 대신 카카오 토큰을 주는 경우에는 토큰으로 로그인하는 서버 입구가 새로 필요하다. 앱에 네이티브 모듈 · 개발 빌드도 더해진다.
+- Android 카카오톡을 RN `Linking.sendIntent` 로 열기(처음 구현) — 실행 방식(`launchFlags`)을 넘길 수 없어 카카오톡에 채팅방이 열려 있으면 승인 뒤 그 방이 남고 앱으로 돌아오지 않았다. 그래서 Expo 공식 `expo-intent-launcher`(`flags` 를 받음)를 들였다. 직접 네이티브 모듈을 만드는 길은 같은 일에 관리할 코드만 는다.
 - 그대로 두기(웹뷰 안 카카오 계정 화면) — 첫 로그인마다 아이디 · 비밀번호를 쳐야 한다.
 
 ## 다시 열 조건

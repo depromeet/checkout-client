@@ -8,6 +8,7 @@ import {
   View,
 } from 'react-native';
 
+import * as IntentLauncher from 'expo-intent-launcher';
 import * as WebBrowser from 'expo-web-browser';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
@@ -200,10 +201,23 @@ async function openIfInstalled(url: string, appScheme: string) {
   return installed ? openWithOs(url) : false;
 }
 
-/** Android 액션 intent 를 보낸다(카카오 JS SDK 의 카카오톡 로그인). 열었으면 true — 받을 앱이 없으면 실패한다 */
-async function sendIntent(action: string, extras: IntentExtra[]) {
+/**
+ * Android 액션 intent 를 연다(카카오 JS SDK 의 카카오톡 로그인). 열었으면 true — 받을 앱이 없으면 실패한다.
+ * RN 의 `Linking.sendIntent` 는 실행 방식(`launchFlags`)을 넘기지 못해 카카오톡의 원래 작업 위에 열리고, 승인 뒤 채팅방이 남았다(결정 기록 0024).
+ */
+async function sendIntent(
+  action: string,
+  extras: IntentExtra[],
+  launchFlags: number,
+) {
   if (Platform.OS !== 'android') return false;
-  return Linking.sendIntent(action, extras).then(
+  const extra = Object.fromEntries(
+    extras.map(({ key, value }) => [key, value]),
+  );
+  return IntentLauncher.startActivityAsync(action, {
+    extra,
+    flags: launchFlags,
+  }).then(
     () => true,
     () => false,
   );
@@ -219,7 +233,7 @@ function openStep(step: OpenStep, loadInWebView: (url: string) => void) {
     case 'installed':
       return openIfInstalled(step.url, step.appScheme);
     case 'intent':
-      return sendIntent(step.action, step.extras);
+      return sendIntent(step.action, step.extras, step.launchFlags);
     case 'webview':
       loadInWebView(step.url);
       return Promise.resolve(true);

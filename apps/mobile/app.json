@@ -41,8 +41,7 @@
           "enforceContrast": false,
           "style": "dark"
         }
-      ],
-      "./plugins/with-kakao-talk-queries"
+      ]
     ]
   }
 }

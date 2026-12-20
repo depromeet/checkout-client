@@ -6,6 +6,7 @@
 // 정해진 메시지가 맞는 할 일로 가지 않음 ·
 // 카카오 JS SDK 의 카카오톡 로그인(Android 액션 intent · iOS 유니버설 링크)이 카카오톡을 못 엶 ·
 // 카카오톡이 없을 때 카카오 계정 화면이 웹뷰 밖에서 열려 로그인이 앱에 남지 않음(결정 기록 0024) ·
+// 카카오톡 로그인 화면이 카카오톡의 원래 작업 위에 열려 승인 뒤 채팅방이 남음 · 페이지가 고른 다른 실행 방식(권한 넘기기 등)을 그대로 씀 ·
 // 앱 → 웹 메시지가 웹의 받는 쪽에 JSON 문자열로 닿지 않음 · 받는 쪽이 없는 페이지에서 오류가 남
 import { describe, expect, it, vi } from 'vitest';
 
@@ -181,6 +182,7 @@ describe('toOtherAppSteps', () => {
           { key: 'com.kakao.sdk.talk.appKey', value: 'abc' },
           { key: 'com.kakao.sdk.talk.extraparams', value: '{"a":1}' },
         ],
+        launchFlags: 0x08880000,
       },
       { via: 'webview', url: 'https://kauth.kakao.com/oauth/authorize?x=1' },
     ]);
@@ -245,6 +247,7 @@ describe('parseIntentUrl', () => {
       packageName: 'com.kakao.talk',
       action: null,
       extras: [],
+      launchFlags: 0,
     });
   });
 
@@ -255,7 +258,23 @@ describe('parseIntentUrl', () => {
       packageName: null,
       action: null,
       extras: [],
+      launchFlags: 0,
     });
+  });
+
+  it('실행 방식은 카카오톡 로그인 화면을 따로 여는 값만 남긴다 — 그 밖의 값 · 숫자가 아닌 값은 버린다', () => {
+    expect(
+      parseIntentUrl('intent:#Intent;action=a;launchFlags=0x08880000;end')
+        .launchFlags,
+    ).toBe(0x08880000);
+    // 0x00000001 은 주소 읽기 권한을 넘기는 값(FLAG_GRANT_READ_URI_PERMISSION)
+    expect(
+      parseIntentUrl('intent:#Intent;action=a;launchFlags=0x08880001;end')
+        .launchFlags,
+    ).toBe(0x08880000);
+    expect(
+      parseIntentUrl('intent:#Intent;action=a;launchFlags=abc;end').launchFlags,
+    ).toBe(0);
   });
 
   it('웹 주소가 아닌 대체 주소는 버린다', () => {
@@ -273,6 +292,7 @@ describe('parseIntentUrl', () => {
       packageName: null,
       action: null,
       extras: [],
+      launchFlags: 0,
     });
   });
 });

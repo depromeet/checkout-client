@@ -88,6 +88,8 @@ interface IntentUrl {
   action: string | null;
   /** 액션 intent 에 실을 문자열 값(`S.<키>=<값>`, 대체 주소는 뺌). 크롬처럼 값을 풀어서 싣는다 */
   extras: IntentExtra[];
+  /** 액션 intent 를 열 때 줄 실행 방식(`launchFlags`) 중 허용한 것 — 없으면 0 */
+  launchFlags: number;
 }
 
 export interface IntentExtra {
@@ -106,6 +108,19 @@ const INTENT_PARAMS_START = '#Intent;';
 const ALLOWED_INTENT_ACTIONS = [
   'com.kakao.talk.intent.action.CAPRI_LOGGED_IN_ACTIVITY',
 ];
+
+/**
+ * 액션 intent 에 넘겨도 되는 실행 방식 — 카카오 SDK 가 주는 값(`launchFlags=0x08880000`) 그대로.
+ * 카카오톡 로그인 화면을 카카오톡의 원래 작업과 따로 열어, 승인 뒤 화면이 닫히면 우리 앱으로 돌아오게 한다.
+ * 없으면 카카오톡에 열려 있던 채팅방이 남는다(12/20 SM-G781N). 그 밖의 값은 버린다(C-53).
+ */
+const FLAG_ACTIVITY_NEW_DOCUMENT = 0x00080000;
+const FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS = 0x00800000;
+const FLAG_ACTIVITY_MULTIPLE_TASK = 0x08000000;
+const ALLOWED_LAUNCH_FLAGS =
+  FLAG_ACTIVITY_NEW_DOCUMENT |
+  FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS |
+  FLAG_ACTIVITY_MULTIPLE_TASK;
 
 /** intent 의 문자열 값 표시와, 그중 앱이 없을 때 열 웹 주소 */
 const INTENT_STRING_EXTRA_PREFIX = 'S.';
@@ -137,7 +152,12 @@ export type OpenStep =
   /** 앱(`appScheme`)이 깔려 있을 때만 OS 에 넘긴다 — 유니버설 링크는 앱이 없으면 OS 가 사파리로 열어 버린다 */
   | { via: 'installed'; url: string; appScheme: string }
   /** Android 액션 intent 를 보낸다 */
-  | { via: 'intent'; action: string; extras: IntentExtra[] };
+  | {
+      via: 'intent';
+      action: string;
+      extras: IntentExtra[];
+      launchFlags: number;
+    };
 
 /**
  * 다른 앱이 없을 때 열 웹 주소를 어디서 열까 — 로그인 화면(웹뷰 안에 둬야 하는 곳)이면 웹뷰 안에서, 나머지는 인앱 브라우저로.
@@ -165,7 +185,7 @@ export function toOtherAppSteps(url: string): OpenStep[] {
     return steps;
   }
   if (!isIntentUrl(url)) return [{ via: 'os', url }];
-  const { appUrl, fallbackUrl, packageName, action, extras } =
+  const { appUrl, fallbackUrl, packageName, action, extras, launchFlags } =
     parseIntentUrl(url);
   const steps: OpenStep[] = [];
   if (appUrl !== null && isOpenableAppUrl(appUrl)) {
@@ -175,7 +195,7 @@ export function toOtherAppSteps(url: string): OpenStep[] {
     action !== null &&
     ALLOWED_INTENT_ACTIONS.includes(action)
   ) {
-    steps.push({ via: 'intent', action, extras });
+    steps.push({ via: 'intent', action, extras, launchFlags });
   }
   if (fallbackUrl !== null) {
     steps.push(toFallbackStep(fallbackUrl));
@@ -196,6 +216,7 @@ export function parseIntentUrl(url: string): IntentUrl {
     packageName: null,
     action: null,
     extras: [],
+    launchFlags: 0,
   };
   if (!isIntentUrl(url)) return empty;
   const paramsIndex = url.indexOf(INTENT_PARAMS_START);
@@ -231,7 +252,15 @@ export function parseIntentUrl(url: string): IntentUrl {
         key: key.slice(INTENT_STRING_EXTRA_PREFIX.length),
         value: safeDecode(value) ?? value,
       })),
+    launchFlags: toLaunchFlags(params.get('launchFlags')),
   };
+}
+
+/** `launchFlags=0x…` 를 숫자로 — 허용한 실행 방식만 남긴다. 없거나 숫자가 아니면 0 */
+function toLaunchFlags(value: string | undefined): number {
+  if (value === undefined) return 0;
+  const flags = Number(value);
+  return Number.isInteger(flags) ? flags & ALLOWED_LAUNCH_FLAGS : 0;
 }
 
 /** 카카오톡 유니버설 링크를 푼다 — 아니면 null. 대체 주소는 웹 주소일 때만 쓴다 */
