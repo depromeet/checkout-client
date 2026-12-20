@@ -25,4 +25,15 @@ description: dev 를 main 으로 올리는 배포 PR 을 만든다. 지난 배�
    ```
    - "포함된 PR" — 1번 목록의 PR 번호와 제목. 사용자가 겪는 변화가 있는 것을 위로.
    - "배포 전 확인" — 2·3번에서 한 것만 체크한다. 안 한 것은 비워 둔다.
-5. **보고** — PR 링크, 포함된 PR 수, dev 확인 결과, 사람이 할 일(환경 변수, 병합 시점). 병합 뒤에는 `verify-prod` 로 운영을 확인한다.
+   - **열린 배포 PR 이 이미 있으면**(`gh pr list --base main --head dev --state open`) 새로 만들지 않는다. 그사이 `dev` 에 더 들어온 것까지 1번 목록 전체(`origin/main..origin/dev`)로 제목 · 본문을 다시 쓴다 — `gh pr edit <번호> --title "release: <배포 내용>" --body-file <채운 본문>`.
+5. **병합 가능한지** — PR 을 만들거나 고친 뒤 본다.
+   ```bash
+   gh pr view <번호> --json mergeable,mergeStateStatus
+   ```
+   - `UNKNOWN` — GitHub 이 아직 계산 중이다. 잠시 뒤 다시 본다. 몇 번 봐도 그대로면 그 상태로 보고한다.
+   - `CONFLICTING` — `main` 에만 있고 `dev` 에 없는 커밋이 있다는 뜻이다(`main` 에 직접 들어간 수정 등). 찾아서 보고하고 멈춘다. `dev` 로 가져올지는 사람이 정한다 — `dev` 나 `main` 을 rebase · 강제 푸시하지 않는다.
+     ```bash
+     git log --no-merges --oneline origin/dev..origin/main
+     ```
+   - `MERGEABLE` — `mergeStateStatus` 를 보고에 적는다. `BLOCKED`(리뷰 · 필수 검사 대기)는 정상, 그 밖의 값은 그대로 알린다.
+6. **보고** — PR 링크, 포함된 PR 수, dev 확인 결과, 병합 가능 상태, 사람이 할 일(환경 변수, 병합 시점). 병합 뒤에는 `verify-prod` 로 운영을 확인한다.

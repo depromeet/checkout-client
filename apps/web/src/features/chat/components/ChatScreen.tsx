@@ -2,7 +2,7 @@
 
 /**
  * 챗봇 탭 채팅 방 — 대화를 불러와(C-1) 보내기 · 다시 묻기 · 새 대화를 잇는다 (서버 스펙 6절 "웹이 따르는 흐름").
- * 불러오는 중 · 실패는 부르는 쪽의 QueryBoundary 가 맡는다 (C-17 · C-63).
+ * 불러오는 중 · 실패는 부르는 쪽의 QueryBoundary 가 맡는다 (C-17).
  * 결과를 아는 실패는 대화 안에 그리고(실패 답변 · 보내지 못한 질문), 그 밖의 실패는 입력창 위 토스트로 알린다 (C-25).
  * 외부 AI 전송 동의를 철회했으면(내 정보 A-5) 이전 대화만 보이고 입력창은 꺼지며, 입력창 위 안내의 [다시 동의하기]는 이 화면에서 다시 동의 창을 띄운다.
  * 막은 버튼([다시 시도하기])은 숨기지 않고 누르면 안내 창을 띄운다 (PRD COMMON-03, 서버 채팅 스펙 6절 "동의를 철회한 동안").
@@ -42,6 +42,7 @@ import {
   findGeneratingMessage,
   isUnknownOutcome,
   lastMessageId,
+  pickPlaceholder,
   shouldShowProcessingNotice,
   toChatView,
 } from '@/features/chat/utils';
@@ -85,6 +86,10 @@ export function ChatScreen() {
   const [consentDialog, setConsentDialog] = useState<ConsentDialog>(null);
   // [첫 링크 담기] 시트에서 새로 담은 뒤 인사 화면 위 토스트 (시안 3425:8963)
   const [isFirstLinkSaved, setIsFirstLinkSaved] = useState(false);
+  // 입력칸 문구 — 들어올 때마다 다른 것 하나. 다른 탭에 가도 화면은 숨겨질 뿐 상태가 남아(<Activity>) 숨겨질 때 다음 것을 골라 둔다
+  const [placeholder, setPlaceholder] = useState(() =>
+    pickPlaceholder(CHAT_COPY.placeholders, null),
+  );
 
   // 토스트 내리기 타이머라 효과에서 한다(C-18). 떠 있는 시간은 가져오기 탭의 일반 토스트와 같다
   useEffect(() => {
@@ -162,6 +167,9 @@ export function ChatScreen() {
   // 돌아왔을 때 그 결과(보내지 못한 질문 · 실패 토스트)가 사라지고, 보내지 못한 질문은 대화에 남아야 해서 그 실패는 둔다
   useCloseOnHide(() => {
     setIsFirstLinkSaved(false);
+    setPlaceholder((current) =>
+      pickPlaceholder(CHAT_COPY.placeholders, current),
+    );
     if (chat.isFetchNextPageError)
       setClosedOlderErrorCount(chat.errorUpdateCount);
     if (retryAnswer.isError) retryAnswer.reset();
@@ -331,7 +339,7 @@ export function ChatScreen() {
               placeholder={
                 isConsentWithdrawn
                   ? CHAT_COPY.consentWithdrawnPlaceholder
-                  : CHAT_COPY.placeholder
+                  : placeholder
               }
               notice={composerNotice()}
               onSend={handleSend}

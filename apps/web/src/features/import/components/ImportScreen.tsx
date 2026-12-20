@@ -80,7 +80,7 @@ export function ImportScreen() {
     null,
   );
   // 내 정보는 화면 입구(MemberGate)가 받아 두고, 받기 전에는 안쪽을 가린다. 여기는 틀(경계 밖)이라 기다리지 않고 캐시를 읽기만 한다 —
-  // 서버에서 미리 그릴 때 기다리거나 조회하지 않게(C-17 예외 · C-63). 받기 전이면 철회가 아닌 것으로 그린다
+  // 서버에서 미리 그릴 때 기다리거나 조회하지 않게(C-17 예외). 받기 전이면 철회가 아닌 것으로 그린다
   const { data: me } = useQuery(memberQueries.me());
   const isConsentWithdrawn = me !== undefined && isAiConsentWithdrawn(me);
   const [isToastHovered, setIsToastHovered] = useState(false);
@@ -144,6 +144,7 @@ export function ImportScreen() {
       {/* 5초 상태 확인 — 그리는 것이 없어 로딩 자리도 비운다. 경계 안이라 브라우저에서만 돈다 */}
       <QueryBoundary fallback={null}>
         <ImportStatusWatcher
+          source="import"
           onCompleted={([itemId]) => {
             if (itemId === undefined) return;
             setCompletedItemId(itemId);

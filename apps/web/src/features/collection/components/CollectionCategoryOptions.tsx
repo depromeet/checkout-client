@@ -16,7 +16,7 @@ interface CollectionCategoryOptionsProps {
 
 /**
  * 카테고리 고르기 시트의 목록 — S-8 이 주는 고정 8개를 그 순서대로 (spec S-8). 시안 `Radio` Medium.
- * 시트에서만 받는 조회라 경계는 시트가 둔다(C-63)
+ * 시트에서만 받는 조회라 경계는 시트가 둔다(C-17)
  * 라디오 묶음 이름은 시트마다 따로 만든다 — 다른 화면에 갔다 와도 앞 상세가 숨어 살아 있어(cacheComponents 의 <Activity>)
  * 이름이 같으면 숨은 앞 상세의 라디오와 한 묶음이 되어 선택 표시를 빼앗긴다(QA).
  */

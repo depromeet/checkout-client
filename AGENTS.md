@@ -49,7 +49,7 @@ GitHub 에서 읽거나(`gh api repos/depromeet/<레포>/contents/<경로>`) 옆
 | `pnpm --filter @checkout/web <명령>`         | 웹만 (예: `pnpm --filter @checkout/web test`)  |
 | `pnpm test:e2e`                              | 웹 E2E (Playwright)                            |
 | `pnpm storybook` · `pnpm test:stories`       | 공용 컴포넌트 Storybook · 스토리 브라우저 시험 |
-| `pnpm test:hooks`                            | 위험 명령 막기 훅 시험                         |
+| `pnpm test:hooks`                            | 위험 명령 막기 훅 · 장부 번호 인용 검사        |
 
 - 웹 패키지 추가: `pnpm --filter @checkout/web add <패키지>`. 앱 패키지는 `apps/mobile` 에서 `npx expo install <패키지>`.
 - npm·yarn·bun 은 쓰지 않는다 (훅이 막는다).
@@ -81,7 +81,7 @@ GitHub 에서 읽거나(`gh api repos/depromeet/<레포>/contents/<경로>`) 옆
 ## 코드 기준
 
 기준 정본은 `docs/code-standards.md` (번호 `C-xx`). 장부를 고치는 PR 이 병합되면 정해진 것이다.
-기계(ESLint·훅·CI)가 막는 것은 여기 다시 쓰지 않는다 — `any` · `!` · 이중 단언 · 옵셔널 체이닝(`?.`) · 객체 모양 `type` · `@ts-ignore` · 상위 폴더 상대 경로(웹 · 앱 `src` 는 같은 폴더 `./` 도) · `process.env` 직접 접근 · import 순서 · `<div onClick>`·이름 없는 아이콘 버튼 · React 훅 규칙(효과 안 setState · 의존성 · 순수성 등, eslint-config-next 경유) · React Query 규칙. 경고도 `--max-warnings=0` 이라 막힌다.
+기계(ESLint·훅·CI)가 막는 것은 여기 다시 쓰지 않는다 — `any` · `!` · 이중 단언 · 옵셔널 체이닝(`?.`) · 객체 모양 `type` · `@ts-ignore` · 상위 폴더 상대 경로(웹 · 앱 `src` 는 같은 폴더 `./` 도) · `process.env` 직접 접근 · import 순서 · `<div onClick>`·이름 없는 아이콘 버튼 · React 훅 규칙(효과 안 setState · 의존성 · 순수성 등, eslint-config-next 경유) · React Query 규칙 · 토큰에 없는 Tailwind 클래스(`pnpm check:tokens`). 경고도 `--max-warnings=0` 이라 막힌다.
 이 중 `@ts-ignore` · import 순서 · `console.log` 는 장부 번호 없이 린트 메시지로 충분하다. 긴 설명과 코드 예시는 장부에 있다. 경로별 룰은 번호와 한 줄만 둔다.
 
 | 파일                          | 언제 읽나                                   |

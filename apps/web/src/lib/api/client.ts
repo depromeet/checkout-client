@@ -7,6 +7,7 @@ import {
   expireSession,
   refreshAccessToken,
 } from '@/lib/api/session';
+import { AUTH_ROUTES } from '@/lib/api/session-routes';
 import { getApiUrl } from '@/lib/env';
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
@@ -143,9 +144,37 @@ async function endSessionAfterRetry(error: ApiError): Promise<never> {
 }
 
 /**
- * 브라우저에서는 액세스 토큰을 싣고, 401 이면 재발급을 한 번 한 뒤(동시에 여러 401 이 와도 재발급은 하나) 다시 보낸다.
- * 재발급할 수 없으면(로그인이 끝남) 로그인 화면으로 보내고 `SessionExpiredError` 를 던진다.
+ * 재발급한 토큰으로 보낸다(동시에 여러 요청이 와도 재발급은 하나).
+ * 재발급할 수 없으면(로그인이 끝남) 로그인 화면으로 보내고 `SessionExpiredError` 를 던진다 — `unauthorized` 는 그 원인,
+ * 토큰 없이 먼저 재발급했으면 재발급의 401 이다.
  * 다시 보낸 요청도 401 이면 쿠키까지 지우고 로그인 화면으로 보낸다(`endSessionAfterRetry`, #67).
+ */
+async function sendWithRefreshedToken(
+  method: Method,
+  url: string,
+  options: RequestOptions,
+  unauthorized: ApiError | null,
+): Promise<RawResponse> {
+  const accessToken = await refreshAccessToken();
+  if (accessToken === null) {
+    expireSession();
+    throw new SessionExpiredError(
+      unauthorized ?? ApiError.fromResponse(401, null, AUTH_ROUTES.refresh),
+    );
+  }
+  try {
+    return await send(method, url, options, accessToken);
+  } catch (retryError) {
+    if (!(retryError instanceof ApiError) || retryError.status !== 401)
+      throw retryError;
+    return endSessionAfterRetry(retryError);
+  }
+}
+
+/**
+ * 브라우저에서는 액세스 토큰을 싣고, 401 이면 재발급한 토큰으로 한 번 다시 보낸다.
+ * 토큰이 없으면 보내기 전에 재발급부터 한다 — 브라우저가 부르는 서버 API 는 모두 토큰이 있어야 해 토큰 없이 보내면 401 이 정해져 있다.
+ * 로그인 직후(콜백은 리프레시 쿠키만 심는다, 결정 기록 0011) · 저장소가 막힌 때 첫 조회가 401 로 한 번 헛돌지 않게 한다(#354).
  * Next 서버에서는 토큰이 없다 — 인증 라우트가 서버의 로그인 · 재발급 API 를 부를 때만 쓴다.
  */
 async function sendWithAuth(
@@ -154,22 +183,14 @@ async function sendWithAuth(
   options: RequestOptions,
 ): Promise<RawResponse> {
   if (typeof window === 'undefined') return send(method, url, options, null);
+  const storedToken = getAccessToken();
+  if (storedToken === null)
+    return sendWithRefreshedToken(method, url, options, null);
   try {
-    return await send(method, url, options, getAccessToken());
+    return await send(method, url, options, storedToken);
   } catch (error) {
     if (!(error instanceof ApiError) || error.status !== 401) throw error;
-    const accessToken = await refreshAccessToken();
-    if (accessToken === null) {
-      expireSession();
-      throw new SessionExpiredError(error);
-    }
-    try {
-      return await send(method, url, options, accessToken);
-    } catch (retryError) {
-      if (!(retryError instanceof ApiError) || retryError.status !== 401)
-        throw retryError;
-      return endSessionAfterRetry(retryError);
-    }
+    return sendWithRefreshedToken(method, url, options, error);
   }
 }
 

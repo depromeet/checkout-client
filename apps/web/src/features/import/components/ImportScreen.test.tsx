@@ -17,6 +17,7 @@ import { ImportScreen } from '@/features/import/components/ImportScreen';
 import { importQueries } from '@/features/import/import-queries';
 import { myInfoSchema } from '@/features/member/api/get-my-info.schema';
 import { memberQueries } from '@/features/member/member-queries';
+import { setAccessToken } from '@/lib/api/access-token';
 import { ApiError } from '@/lib/api/api-error';
 import { getImportItemsSchema } from '@/lib/api/get-import-items.schema';
 import { getImportLimitsSchema } from '@/lib/api/get-import-limits.schema';
@@ -175,6 +176,8 @@ beforeEach(() => {
   );
   mutations.retry.mutate.mockReset();
   push.mockReset();
+  // 로그인해 토큰이 있는 상태 — 토큰이 없으면 요청 전에 재발급부터 한다(client-auth.test.ts)
+  setAccessToken('test-token');
   // jsdom 은 dialog 의 showModal · close 가 없다 — open 속성만 바꾸는 흉내로 채운다(공용 Dialog 테스트와 같음)
   HTMLDialogElement.prototype.showModal = vi.fn(function (
     this: HTMLDialogElement,
