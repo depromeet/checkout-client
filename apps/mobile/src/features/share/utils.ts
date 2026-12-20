@@ -206,6 +206,11 @@ export function shareAppPath(state: ShareState): string {
   return SHARE_ROUTES.home;
 }
 
+// 입력 오류는 각 칸에 알리고, 연결 끊김 · 시간 초과 등은 제목 아래 안내와 [다시 담기]를 함께 보인다.
+export function isRetryableSaveFailure(state: ShareState): boolean {
+  return state.kind === 'ready' && state.failure === 'unknown';
+}
+
 export const INITIAL_SHARE_STATE: ShareState = { kind: 'checking' };
 
 /** 열 때 확인한 결과 */

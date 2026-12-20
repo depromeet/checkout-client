@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text } from 'react-native';
+import { ActivityIndicator } from 'react-native';
 
 import { LinkPreviewCard } from '@/features/share/components/link-preview-card';
 import { MemoField } from '@/features/share/components/memo-field';
@@ -8,14 +8,11 @@ import {
   ShareButtonRow,
 } from '@/features/share/components/share-button';
 import { SHARE_COLORS } from '@/features/share/components/share-colors';
-import {
-  SHARE_FONT_SCALING,
-  SHARE_TYPO,
-} from '@/features/share/components/share-typography';
 import { SheetBody } from '@/features/share/components/sheet-body';
 import { SHARE_COPY } from '@/features/share/share-messages';
 import {
   isMemoAtLimit,
+  isRetryableSaveFailure,
   isSaveDisabled,
   type LinkInputError,
   type LinkPreview,
@@ -59,7 +56,7 @@ export function ShareForm({
   onCancel,
 }: ShareFormProps) {
   const [memo, setMemo] = useState('');
-  // 메모를 고친 뒤에는 그때의 저장 실패를 지운다 — 다시 실패하면 새 상태가 와서 다시 보인다
+  // 메모를 고치면 칸 아래의 입력 오류만 지운다. 저장 실패 안내와 [다시 담기]는 재시도까지 유지한다.
   const [editedAfter, setEditedAfter] = useState<FormState | null>(null);
 
   const failure =
@@ -68,6 +65,9 @@ export function ShareForm({
   const editable = state.kind === 'ready';
   const saving = state.kind === 'saving';
   const checking = state.kind === 'checking';
+  const saveLabel = isRetryableSaveFailure(state)
+    ? SHARE_COPY.retrySave
+    : SHARE_COPY.save;
 
   const linkCheckError = urlInputError(preview.link);
   const linkError =
@@ -101,7 +101,7 @@ export function ShareForm({
           />
           <ShareButton
             disabled={disabled}
-            label={saving ? SHARE_COPY.saving : SHARE_COPY.save}
+            label={saving ? SHARE_COPY.saving : saveLabel}
             leading={
               saving || checking ? (
                 <ActivityIndicator
@@ -131,19 +131,6 @@ export function ShareForm({
         onChangeText={handleMemoChange}
         value={memo}
       />
-      {failure === 'unknown' && (
-        <Text
-          accessibilityRole="alert"
-          allowFontScaling={SHARE_FONT_SCALING}
-          style={styles.error}
-        >
-          {SHARE_COPY.saveFailed}
-        </Text>
-      )}
     </SheetBody>
   );
 }
-
-const styles = StyleSheet.create({
-  error: { ...SHARE_TYPO.caption1Regular, color: SHARE_COLORS.primary },
-});

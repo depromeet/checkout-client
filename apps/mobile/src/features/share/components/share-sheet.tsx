@@ -27,6 +27,7 @@ import { BLOCKED_COPY, SHARE_COPY } from '@/features/share/share-messages';
 import { useShareFlow } from '@/features/share/use-share-flow';
 import {
   duplicatePreviewOf,
+  isRetryableSaveFailure,
   linkPreviewOf,
   pickSharedLink,
   remainingSaves,
@@ -217,6 +218,7 @@ export function ShareSheet({ onClose: close, ...props }: ShareSheetProps) {
   }
 
   const remaining = remainingOf(state);
+  const showSaveFailure = isRetryableSaveFailure(state);
 
   return (
     // 키보드는 여기서 피하지 않는다 — 카드를 그리는 바깥(`IosShareSheet` · `AndroidShareSheet`)이 카드를 키보드 위로 올린다
@@ -230,19 +232,31 @@ export function ShareSheet({ onClose: close, ...props }: ShareSheetProps) {
         <View style={styles.handle} />
       </View>
       {!hasNotice && (
-        <View style={styles.header}>
-          <Text
-            accessibilityRole="header"
-            allowFontScaling={SHARE_FONT_SCALING}
-            style={styles.title}
-          >
-            {SHARE_COPY.title}
-          </Text>
-          {remaining !== null && (
-            <RemainingLabel
-              limit={remaining.limit}
-              remaining={remaining.remaining}
-            />
+        <View style={[styles.header, showSaveFailure && styles.failureHeader]}>
+          <View style={styles.titleRow}>
+            <Text
+              accessibilityRole="header"
+              allowFontScaling={SHARE_FONT_SCALING}
+              style={styles.title}
+            >
+              {SHARE_COPY.title}
+            </Text>
+            {remaining !== null && (
+              <RemainingLabel
+                limit={remaining.limit}
+                remaining={remaining.remaining}
+              />
+            )}
+          </View>
+          {showSaveFailure && (
+            <Text
+              accessibilityLiveRegion="polite"
+              accessibilityRole="alert"
+              allowFontScaling={SHARE_FONT_SCALING}
+              style={styles.saveFailure}
+            >
+              {SHARE_COPY.saveFailed}
+            </Text>
           )}
         </View>
       )}
@@ -262,13 +276,12 @@ const styles = StyleSheet.create({
     borderRadius: 2,
     backgroundColor: SHARE_COLORS.handle,
   },
-  // 웹 담기 영역 제목 줄 — 높이 56 · 좌우 20
-  header: {
-    height: 56,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 20,
+  header: { minHeight: 56, justifyContent: 'center', paddingHorizontal: 20 },
+  failureHeader: { paddingVertical: 12, gap: 4 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  saveFailure: {
+    ...SHARE_TYPO.label1NormalRegular,
+    color: SHARE_COLORS.subText,
   },
   title: { ...SHARE_TYPO.heading2Bold, flex: 1, color: SHARE_COLORS.text },
   message: {

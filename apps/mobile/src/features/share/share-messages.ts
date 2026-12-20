@@ -17,6 +17,7 @@ export const SHARE_COPY = {
   noLink: '담을 수 있는 링크를 찾지 못했어요.',
   /** 공유 시트 시안 CTA */
   save: '담기',
+  retrySave: '다시 담기',
   /** 웹 담기 영역 CTA 저장 중 */
   saving: '담는 중',
   /** 화면 읽기 프로그램이 읽는 링크 카드 이름 */

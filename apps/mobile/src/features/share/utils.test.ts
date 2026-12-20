@@ -16,6 +16,7 @@ import {
   duplicatePreviewOf,
   INITIAL_SHARE_STATE,
   isRemainingEmphasized,
+  isRetryableSaveFailure,
   isSaveDisabled,
   linkPreviewOf,
   type OpenCheck,
@@ -389,9 +390,44 @@ describe('shareReducer', () => {
       kind: 'unknown',
     });
     expect(failed).toEqual({ ...READY, failure: 'unknown' });
+    expect(isRetryableSaveFailure(failed)).toBe(true);
+    const retry = shareReducer(failed, {
+      type: 'saveRequested',
+      memo: '고친 메모',
+    });
+    expect(retry).toEqual(savingWith('고친 메모'));
+    expect(isRetryableSaveFailure(retry)).toBe(false);
+    const saved = shareReducer(retry, {
+      type: 'saveSucceeded',
+      result: saveResult(false),
+    });
+    expect(saved.kind).toBe('saved');
+    expect(isRetryableSaveFailure(saved)).toBe(false);
+  });
+
+  it.each([
+    'invalidUrl',
+    'urlTooLong',
+    'memoTooLong',
+    'limitExceeded',
+    'signedOut',
+  ] as const)(
+    '%s 오류에는 일반 저장 실패 안내와 다시 담기를 표시하지 않는다',
+    (kind) => {
+      const state = shareReducer(savingWith(''), { type: 'saveFailed', kind });
+      expect(isRetryableSaveFailure(state)).toBe(false);
+    },
+  );
+
+  it('재시도도 실패하면 다시 담기 상태로 돌아온다', () => {
+    const failed = shareReducer(savingWith(''), {
+      type: 'saveFailed',
+      kind: 'unknown',
+    });
+    const retry = shareReducer(failed, { type: 'saveRequested', memo: '' });
     expect(
-      shareReducer(failed, { type: 'saveRequested', memo: '메모' }),
-    ).toMatchObject({ kind: 'saving', memo: '메모' });
+      shareReducer(retry, { type: 'saveFailed', kind: 'unknown' }),
+    ).toEqual(failed);
   });
 
   it('저장할 때 막히면 앱에서 할 일 · 한도로 간다', () => {
