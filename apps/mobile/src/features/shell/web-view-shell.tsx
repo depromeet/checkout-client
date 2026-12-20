@@ -31,6 +31,7 @@ import {
   toOtherAppSteps,
 } from '@/features/shell/utils';
 import { APP_USER_AGENT, WEB_URL } from '@/lib/config';
+import { flushWebViewCookies } from '@/lib/webview-cookies';
 
 // react-native-webview 14.0.1 의 타입은 추가 속성 제네릭 기본값이 `undefined` 라 속성 타입이 never 가 된다 — 빈 객체로 정한다
 type ShellWebView = WebView<object>;
@@ -82,6 +83,15 @@ export function WebViewShell() {
       if (heldUrl === null) return;
       heldUrlRef.current = null;
       webView.injectJavaScript(toLoadUrlScript(heldUrl));
+    });
+    return () => subscription.remove();
+  }, []);
+
+  // 백그라운드로 갈 때 웹뷰 쿠키를 디스크에 바로 쓴다 — 웹이 fetch 로 재발급해 바뀐 리프레시 쿠키는 웹뷰가 스스로 쓰기 전(약 30초)에
+  // 앱이 죽으면 옛 토큰이 남아, 다음 실행의 재발급이 401 로 로그아웃된다(#337, Android 만 — iOS 는 남는다)
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'background') flushWebViewCookies();
     });
     return () => subscription.remove();
   }, []);

@@ -1,0 +1,22 @@
+package expo.modules.webviewcookies
+
+import android.webkit.CookieManager
+import expo.modules.kotlin.functions.Queues
+import expo.modules.kotlin.modules.Module
+import expo.modules.kotlin.modules.ModuleDefinition
+
+/**
+ * Android 웹뷰 쿠키를 디스크에 바로 쓴다 — 셸이 백그라운드로 갈 때 부른다(#337).
+ * react-native-webview 14.0.1 은 페이지 로드가 끝날 때(onPageFinished)만 flush 해서,
+ * 그 뒤 fetch 재발급으로 바뀐 리프레시 쿠키는 웹뷰가 스스로 쓸 때까지(약 30초) 메모리에만 있다.
+ */
+class WebViewCookiesModule : Module() {
+  override fun definition() = ModuleDefinition {
+    Name("WebViewCookies")
+
+    // CookieManager 는 웹뷰와 같은 메인 스레드에서 다룬다
+    AsyncFunction("flush") {
+      CookieManager.getInstance().flush()
+    }.runOnQueue(Queues.MAIN)
+  }
+}
