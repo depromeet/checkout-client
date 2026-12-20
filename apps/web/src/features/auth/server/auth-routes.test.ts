@@ -2,7 +2,8 @@
 // 잡으려는 실패: state 가 다른 콜백의 코드를 서버에 보냄(로그인 CSRF), 리프레시 쿠키가 httpOnly · Path=/auth 가 아님,
 // 쓸 수 없는 리프레시 쿠키가 남음, 다른 출처의 POST 로 재발급 · 로그아웃이 됨, 카카오 인가 주소의 값이 틀림,
 // 로그인됨 표시 쿠키가 리프레시 쿠키와 같이 심기거나 지워지지 않아 proxy 가 로그인 여부를 잘못 가름,
-// 카카오 JavaScript 키가 없는 배포에서 카카오톡 로그인 시작이 던져 서버 오류가 남거나 쓰이지 않을 state 쿠키를 심음
+// 카카오 JavaScript 키가 없는 배포에서 카카오톡 로그인 시작이 던져 서버 오류가 남거나 쓰이지 않을 state 쿠키를 심음,
+// 다른 출처의 POST 가 카카오톡 로그인 state 를 덮어씀
 import { NextRequest } from 'next/server';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -112,9 +113,26 @@ describe('GET /auth/kakao/login', () => {
 });
 
 describe('POST /auth/kakao/sdk-login', () => {
+  it('다른 출처에서 온 요청은 state 쿠키 없이 403', () => {
+    vi.stubEnv('KAKAO_JAVASCRIPT_KEY', 'kakao-js-key');
+
+    const response = kakaoSdkLogin(
+      request('/auth/kakao/sdk-login?next=/items', {
+        method: 'POST',
+        origin: 'https://evil.com',
+      }),
+    );
+
+    expect(response.status).toBe(403);
+    expect(response.cookies.get('checkout_oauth_state')).toBeUndefined();
+  });
+
   it('키가 없으면 state 쿠키 없이 503 이다 — 버튼이 링크 방식으로 간다', () => {
     const response = kakaoSdkLogin(
-      request('/auth/kakao/sdk-login?next=/items', { method: 'POST' }),
+      request('/auth/kakao/sdk-login?next=/items', {
+        method: 'POST',
+        origin: ORIGIN,
+      }),
     );
 
     expect(response.status).toBe(503);
@@ -125,7 +143,10 @@ describe('POST /auth/kakao/sdk-login', () => {
     vi.stubEnv('KAKAO_JAVASCRIPT_KEY', 'kakao-js-key');
 
     const response = kakaoSdkLogin(
-      request('/auth/kakao/sdk-login?next=/items', { method: 'POST' }),
+      request('/auth/kakao/sdk-login?next=/items', {
+        method: 'POST',
+        origin: ORIGIN,
+      }),
     );
 
     const { data } = kakaoSdkLoginResponseSchema.parse(await response.json());
