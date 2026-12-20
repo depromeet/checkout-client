@@ -18,7 +18,6 @@ const gtmIdSchema = z.string().startsWith('GTM-');
 
 let cachedApiUrl: string | undefined;
 let cachedKakaoRestApiKey: string | undefined;
-let cachedKakaoJavascriptKey: string | undefined;
 
 export function getApiUrl(): string {
   cachedApiUrl ??= apiUrlSchema.parse(process.env.API_URL);
@@ -34,13 +33,13 @@ export function getKakaoRestApiKey(): string {
 
 /**
  * 카카오 JavaScript 키. 없으면 null — 키를 넣기 전 배포에서도 앱 웹뷰는 지금 링크 방식으로 로그인한다(결정 기록 0024).
- * 없다는 결과는 기억하지 않는다 — 값이 있을 때만 붙잡아 둔다.
+ * 다른 값과 달리 붙잡아 두지 않고 부를 때마다 읽는다 — 없을 수 있는 값이라 기억해 둘 이유가 없고, 로그인을 시작할 때만 불린다.
  */
 export function getKakaoJavascriptKey(): string | null {
-  cachedKakaoJavascriptKey ??= kakaoJavascriptKeySchema.safeParse(
-    process.env.KAKAO_JAVASCRIPT_KEY,
-  ).data;
-  return cachedKakaoJavascriptKey ?? null;
+  return (
+    kakaoJavascriptKeySchema.safeParse(process.env.KAKAO_JAVASCRIPT_KEY).data ??
+    null
+  );
 }
 
 /**
