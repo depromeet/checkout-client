@@ -205,7 +205,7 @@ async function openIfInstalled(url: string, appScheme: string) {
  * Android 액션 intent 를 연다(카카오 JS SDK 의 카카오톡 로그인). 열었으면 true — 받을 앱이 없으면 실패한다.
  * RN 의 `Linking.sendIntent` 는 실행 방식(`launchFlags`)을 넘기지 못해 카카오톡의 원래 작업 위에 열리고, 승인 뒤 채팅방이 남았다(결정 기록 0024).
  */
-async function sendIntent(
+async function openActionIntent(
   action: string,
   extras: IntentExtra[],
   launchFlags: number,
@@ -233,7 +233,7 @@ function openStep(step: OpenStep, loadInWebView: (url: string) => void) {
     case 'installed':
       return openIfInstalled(step.url, step.appScheme);
     case 'intent':
-      return sendIntent(step.action, step.extras, step.launchFlags);
+      return openActionIntent(step.action, step.extras, step.launchFlags);
     case 'webview':
       loadInWebView(step.url);
       return Promise.resolve(true);
