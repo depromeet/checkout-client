@@ -13,6 +13,7 @@ import { myInfoSchema } from '@/features/share/api/get-my-info.schema';
 import { saveItemSchema } from '@/features/share/api/save-item.schema';
 import {
   agreementBlockOf,
+  duplicatePreviewOf,
   INITIAL_SHARE_STATE,
   isRemainingEmphasized,
   isSaveDisabled,
@@ -20,6 +21,7 @@ import {
   type OpenCheck,
   openedState,
   pickSharedLink,
+  shareAppPath,
   shareReducer,
   type ShareState,
   toSaveErrorKind,
@@ -76,6 +78,50 @@ const READY = openedState(check({}));
 function savingWith(memo: string): ShareState {
   return shareReducer(READY, { type: 'saveRequested', memo });
 }
+
+describe('duplicatePreviewOf', () => {
+  const props = { text: '공유한 제목 https://example.com/new' };
+  const originalUrl = 'https://example.com/original';
+
+  it('공유받은 제목 · 주소보다 이미 저장한 제목 · 주소를 우선한다', () => {
+    expect(
+      duplicatePreviewOf(props, { title: '저장한 제목', originalUrl }),
+    ).toEqual({ title: '저장한 제목', link: originalUrl });
+  });
+
+  it.each([null, '   '])(
+    '저장한 제목이 %s이면 공유받은 제목과 저장한 주소를 보인다',
+    (title) => {
+      expect(duplicatePreviewOf(props, { title, originalUrl })).toEqual({
+        title: '공유한 제목',
+        link: originalUrl,
+      });
+    },
+  );
+});
+
+describe('shareAppPath', () => {
+  it('보러 가기는 컬렉션에 있으면 상세로, 없으면 가져오기 목록으로 간다', () => {
+    const item = saveResult(true).item;
+    const state = { kind: 'duplicate', item, memoDropped: false } as const;
+    expect(shareAppPath(state)).toBe('/import');
+    expect(
+      shareAppPath({ ...state, item: { ...item, inCollection: true } }),
+    ).toBe('/collection/items/41?from=import');
+  });
+
+  it('로그인하기는 로그인 화면으로 가고 가입 · 동의는 기존 앱 열기를 유지한다', () => {
+    expect(shareAppPath({ kind: 'blocked', reason: 'signedOut' })).toBe(
+      '/login',
+    );
+    expect(shareAppPath({ kind: 'blocked', reason: 'signupRequired' })).toBe(
+      '/',
+    );
+    expect(shareAppPath({ kind: 'blocked', reason: 'consentRequired' })).toBe(
+      '/',
+    );
+  });
+});
 
 describe('pickSharedLink', () => {
   it('주소가 오면 그 주소를 링크 칸에 채운다', () => {

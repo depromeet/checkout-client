@@ -14,8 +14,8 @@ export const SHARE_COLORS = {
   subText: '#70737C',
   /** gray-300 — 입력 칸 안내 글자 · 메모 글자 수 */
   placeholder: '#AEB0B6',
-  /** gray-400 — 링크 카드 아래 줄(링크) */
-  linkText: '#989BA2',
+  /** gray-300 — 링크 카드 아래 줄(링크) */
+  linkText: '#AEB0B6',
   /** gray-150 — 웹 TextField · TextArea 테두리 */
   fieldBorder: '#E1E2E4',
   /** primary-400 — 웹 입력 칸 오류 테두리 */

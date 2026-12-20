@@ -64,8 +64,8 @@ const styles = StyleSheet.create({
   sheet: {
     flexShrink: 1,
     overflow: 'hidden',
-    borderTopLeftRadius: 12,
-    borderTopRightRadius: 12,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
     backgroundColor: SHARE_COLORS.background,
   },
 });

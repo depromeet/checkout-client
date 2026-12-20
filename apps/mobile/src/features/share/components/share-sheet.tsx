@@ -11,7 +11,10 @@ import type { InitialProps } from 'expo-share-extension';
 
 import { DevSessionInput } from '@/features/share/components/dev-session-input';
 import { RemainingLabel } from '@/features/share/components/remaining-label';
-import { ShareButton } from '@/features/share/components/share-button';
+import {
+  ShareButton,
+  ShareButtonRow,
+} from '@/features/share/components/share-button';
 import { SHARE_COLORS } from '@/features/share/components/share-colors';
 import { ShareForm } from '@/features/share/components/share-form';
 import { ShareNotice } from '@/features/share/components/share-notice';
@@ -23,6 +26,7 @@ import { SheetBody } from '@/features/share/components/sheet-body';
 import { BLOCKED_COPY, SHARE_COPY } from '@/features/share/share-messages';
 import { useShareFlow } from '@/features/share/use-share-flow';
 import {
+  duplicatePreviewOf,
   linkPreviewOf,
   pickSharedLink,
   remainingSaves,
@@ -65,13 +69,19 @@ export function ShareSheet({ onClose: close, ...props }: ShareSheetProps) {
   const { state, save, recheck, openApp } = useShareFlow(props);
   const sharedLink = pickSharedLink(props);
   const saved = state.kind === 'saved';
+  const hasNotice =
+    saved ||
+    state.kind === 'duplicate' ||
+    (state.kind === 'blocked' && state.reason === 'signedOut');
 
   // 새로 담았으면 결과를 읽어 주고 잠시 뒤 닫는다. 화면 읽기 프로그램을 쓰면 닫지 않는다 — 다 듣기 전에 사라지지 않게
   useEffect(() => {
     if (!saved) return;
     let active = true;
     let timer: ReturnType<typeof setTimeout> | null = null;
-    AccessibilityInfo.announceForAccessibility(SHARE_COPY.saved);
+    AccessibilityInfo.announceForAccessibility(
+      `${SHARE_COPY.saved}. ${SHARE_COPY.savedDescription}`,
+    );
     void AccessibilityInfo.isScreenReaderEnabled().then((enabled) => {
       if (active && !enabled) timer = setTimeout(close, AUTO_CLOSE_MS);
     });
@@ -87,9 +97,23 @@ export function ShareSheet({ onClose: close, ...props }: ShareSheetProps) {
       label={SHARE_COPY.close}
       leading={null}
       onPress={close}
-      size="large"
+      size={hasNotice ? 'mediumRounded' : 'large'}
       variant="secondary"
     />
+  );
+
+  const noticeActions = (label: string) => (
+    <ShareButtonRow>
+      {closeButton}
+      <ShareButton
+        disabled={false}
+        label={label}
+        leading={null}
+        onPress={openApp}
+        size="mediumRounded"
+        variant="primary"
+      />
+    </ShareButtonRow>
   );
 
   let content: ReactNode;
@@ -117,11 +141,25 @@ export function ShareSheet({ onClose: close, ...props }: ShareSheetProps) {
     case 'noLink':
       content = (
         <SheetBody footer={closeButton}>
-          <ShareNotice detail={null} message={SHARE_COPY.noLink} />
+          <Text allowFontScaling={SHARE_FONT_SCALING} style={styles.message}>
+            {SHARE_COPY.noLink}
+          </Text>
         </SheetBody>
       );
       break;
     case 'blocked':
+      if (state.reason === 'signedOut') {
+        content = (
+          <SheetBody footer={noticeActions(SHARE_COPY.login)}>
+            <ShareNotice
+              detail={BLOCKED_COPY.signedOut}
+              title={SHARE_COPY.loginRequired}
+            />
+            {__DEV__ && <DevSessionInput onStarted={recheck} />}
+          </SheetBody>
+        );
+        break;
+      }
       content = (
         <SheetBody
           footer={
@@ -138,10 +176,9 @@ export function ShareSheet({ onClose: close, ...props }: ShareSheetProps) {
             </>
           }
         >
-          <ShareNotice detail={null} message={BLOCKED_COPY[state.reason]} />
-          {__DEV__ && state.reason === 'signedOut' && (
-            <DevSessionInput onStarted={recheck} />
-          )}
+          <Text allowFontScaling={SHARE_FONT_SCALING} style={styles.message}>
+            {BLOCKED_COPY[state.reason]}
+          </Text>
         </SheetBody>
       );
       break;
@@ -160,16 +197,19 @@ export function ShareSheet({ onClose: close, ...props }: ShareSheetProps) {
     case 'saved':
       content = (
         <SheetBody footer={closeButton}>
-          <ShareNotice detail={state.item.title} message={SHARE_COPY.saved} />
+          <ShareNotice
+            detail={SHARE_COPY.savedDescription}
+            title={SHARE_COPY.saved}
+          />
         </SheetBody>
       );
       break;
     case 'duplicate':
       content = (
-        <SheetBody footer={closeButton}>
+        <SheetBody footer={noticeActions(SHARE_COPY.view)}>
           <ShareNotice
-            detail={state.item.title}
-            message={SHARE_COPY.duplicate}
+            detail={duplicatePreviewOf(props, state.item)}
+            title={SHARE_COPY.duplicate}
           />
         </SheetBody>
       );
@@ -189,21 +229,23 @@ export function ShareSheet({ onClose: close, ...props }: ShareSheetProps) {
       >
         <View style={styles.handle} />
       </View>
-      <View style={styles.header}>
-        <Text
-          accessibilityRole="header"
-          allowFontScaling={SHARE_FONT_SCALING}
-          style={styles.title}
-        >
-          {SHARE_COPY.title}
-        </Text>
-        {remaining !== null && (
-          <RemainingLabel
-            limit={remaining.limit}
-            remaining={remaining.remaining}
-          />
-        )}
-      </View>
+      {!hasNotice && (
+        <View style={styles.header}>
+          <Text
+            accessibilityRole="header"
+            allowFontScaling={SHARE_FONT_SCALING}
+            style={styles.title}
+          >
+            {SHARE_COPY.title}
+          </Text>
+          {remaining !== null && (
+            <RemainingLabel
+              limit={remaining.limit}
+              remaining={remaining.remaining}
+            />
+          )}
+        </View>
+      )}
       {content}
     </View>
   );
@@ -229,5 +271,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
   title: { ...SHARE_TYPO.heading2Bold, flex: 1, color: SHARE_COLORS.text },
+  message: {
+    ...SHARE_TYPO.body1NormalBold,
+    color: SHARE_COLORS.text,
+    paddingTop: 8,
+  },
   checking: { paddingVertical: 48 },
 });

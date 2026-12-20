@@ -141,12 +141,12 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
     backgroundColor: SHARE_COLORS.iosTouchableBackdrop,
   },
-  // 웹 담기 시트처럼 위 두 모서리만 둥글게(radius 12), 아래는 화면 끝까지
+  // 공유 시트 시안처럼 위 두 모서리만 둥글게(radius 20), 아래는 화면 끝까지
   sheet: {
     flexShrink: 1,
     overflow: 'hidden',
-    borderTopLeftRadius: 12,
-    borderTopRightRadius: 12,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
     backgroundColor: SHARE_COLORS.background,
   },
   // 카드가 줄면 안도 같이 준다

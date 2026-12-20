@@ -12,6 +12,7 @@ import {
 } from '@/features/share/preprocessing-results.schema';
 import { ApiError } from '@/lib/api/api-error';
 import { AppSessionEndedError } from '@/lib/app-session/app-session-error';
+import { SHARE_ROUTES } from '@/lib/share-routes';
 
 // 공유 시트의 흐름 — 화면 없이 상태와 이동만 정한다. 화면(`components/`)은 상태를 그리기만 하고, 문구는 `share-messages.ts` 가 붙인다.
 // 시안이 바뀌어도(배치 · 문구 · 메모를 받을지 바로 저장할지) 이 파일은 그대로 두는 것이 목표다 —
@@ -87,6 +88,23 @@ export function linkPreviewOf(
   return { title: host === null ? link : host[1], link };
 }
 
+/**
+ * 이미 담은 링크는 저장한 제목과 원본 주소를 보여 준다. 아직 제목이 없으면 담기 폼의 제목을 쓴다.
+ * 서버가 같은 링크로 판단한 주소가 공유 주소와 다를 수 있으므로 공유 글에서는 공유 주소를 뺀다.
+ */
+export function duplicatePreviewOf(
+  props: Pick<InitialProps, 'url' | 'text' | 'preprocessingResults'>,
+  item: Pick<SavedCard, 'title' | 'originalUrl'>,
+): LinkPreview {
+  const title = (item.title ?? '').trim();
+  if (title !== '') return { title, link: item.originalUrl };
+  const preview = linkPreviewOf(
+    props,
+    pickSharedLink(props) ?? item.originalUrl,
+  );
+  return { title: preview.title, link: item.originalUrl };
+}
+
 /** 링크로 보는 길이 상한 — 스펙 I-1 `ITEM_URL_TOO_LONG`, 웹 담기 영역과 같다 */
 export const URL_MAX_LENGTH = 2_048;
 
@@ -145,7 +163,7 @@ export function isRemainingEmphasized(remaining: number): boolean {
 
 /** 담기 영역에 그릴 것 — 열 때 확인한 값 */
 export interface ShareForm {
-  /** 링크 칸에 처음 채울 값 — 사용자가 고칠 수 있다 */
+  /** 링크 카드에 보이는 공유 주소 */
   link: string;
   /** 오늘 남은 한도. 받지 못했으면 null — 입력은 켜 두고 저장할 때 서버가 다시 판정한다(429) */
   saveLimit: DailyLimit | null;
@@ -175,6 +193,18 @@ export type ShareState =
   | { kind: 'saved'; item: SavedCard }
   /** 이미 담은 링크다(200 `alreadySaved`). 메모를 썼으면 서버가 기존 메모를 바꾸지 않아 버려진다 */
   | { kind: 'duplicate'; item: SavedCard; memoDropped: boolean };
+
+/** [보러 가기]는 웹과 같이 컬렉션에 있는 저장물만 상세로 보낸다. 가입 · 동의는 앱 첫 화면에서 처리한다. */
+export function shareAppPath(state: ShareState): string {
+  if (state.kind === 'duplicate') {
+    return state.item.inCollection
+      ? SHARE_ROUTES.item(state.item.itemId)
+      : SHARE_ROUTES.import;
+  }
+  if (state.kind === 'blocked' && state.reason === 'signedOut')
+    return SHARE_ROUTES.login;
+  return SHARE_ROUTES.home;
+}
 
 export const INITIAL_SHARE_STATE: ShareState = { kind: 'checking' };
 

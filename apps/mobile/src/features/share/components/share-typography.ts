@@ -46,6 +46,13 @@ export const SHARE_TYPO = {
     letterSpacing: 0.14,
     fontWeight: '400',
   },
+  /** typo-label-1-normal-regular — 안내 제목 아래 설명 */
+  label1NormalRegular: {
+    fontSize: 14,
+    lineHeight: 20,
+    letterSpacing: 0.2,
+    fontWeight: '400',
+  },
   /** typo-caption-1-regular — 칸 아래 안내 · 메모 글자 수 */
   caption1Regular: {
     fontSize: 12,

@@ -14,18 +14,12 @@ import {
   type OpenCheck,
   pickSharedLink,
   type ShareEvent,
+  shareAppPath,
   shareReducer,
   toSaveErrorKind,
 } from '@/features/share/utils';
 import { prepareAppSession } from '@/lib/app-session/app-session';
 import { AppSessionEndedError } from '@/lib/app-session/app-session-error';
-
-/**
- * 확장에서 앱을 열 때 넘기는 경로 — 앱 첫 화면(`checkoutapp:///`).
- * 빈 문자열을 넘기면 확장이 죽는다: expo-share-extension 6.0.0-beta 의 Swift 쪽이 경로를 `?` 로 나눠 `[0]` 을 꺼내는데,
- * Swift 는 빈 문자열을 나누면 빈 배열을 돌려준다(Index out of range, 12/17 시뮬레이터 크래시 기록).
- */
-const HOST_APP_PATH = '/';
 
 function isSessionEnded(result: PromiseSettledResult<unknown>) {
   return (
@@ -71,9 +65,9 @@ async function toSaveFailedEvent(
 
 /**
  * 공유 시트의 흐름을 화면에 잇는다 — 상태와 할 수 있는 일만 주고, 무엇을 어떻게 그릴지는 화면이 정한다.
- * - `save(url, memo)`: 담기 영역에서만 보낸다 — 링크 칸은 고칠 수 있어 칸의 값을 받는다. 보내는 중에 또 불러도 한 번만 보낸다
+ * - `save(url, memo)`: 담기 영역에서만 보낸다 — 공유받은 링크와 메모를 저장한다. 보내는 중에 또 불러도 한 번만 보낸다
  * - `recheck()`: 막힌 상태에서 세션을 넣은 뒤 다시 확인한다(dev 빌드의 시험용 세션 넣기)
- * - `openApp()`: CheckOut 앱을 연다 — 로그인 · 가입 · 다시 동의는 앱에서 한다
+ * - `openApp()`: CheckOut 앱을 연다 — 로그인 · 가입 · 다시 동의 또는 이미 담은 링크 보기
  */
 export function useShareFlow(initialProps: InitialProps) {
   const [state, dispatch] = useReducer(shareReducer, INITIAL_SHARE_STATE);
@@ -113,6 +107,6 @@ export function useShareFlow(initialProps: InitialProps) {
     state,
     save,
     recheck,
-    openApp: () => openHostApp(HOST_APP_PATH),
+    openApp: () => openHostApp(shareAppPath(state)),
   };
 }

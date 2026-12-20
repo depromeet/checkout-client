@@ -1,9 +1,12 @@
 import { useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text } from 'react-native';
 
 import { LinkPreviewCard } from '@/features/share/components/link-preview-card';
 import { MemoField } from '@/features/share/components/memo-field';
-import { ShareButton } from '@/features/share/components/share-button';
+import {
+  ShareButton,
+  ShareButtonRow,
+} from '@/features/share/components/share-button';
 import { SHARE_COLORS } from '@/features/share/components/share-colors';
 import {
   SHARE_FONT_SCALING,
@@ -87,38 +90,33 @@ export function ShareForm({
   return (
     <SheetBody
       footer={
-        // 웹 `Cta` Double — 나란히 같은 폭, 사이 8. 버튼은 웹 `Button` Medium
-        <View style={styles.actions}>
-          <View style={styles.action}>
-            <ShareButton
-              disabled={saving}
-              label={SHARE_COPY.cancel}
-              leading={null}
-              onPress={onCancel}
-              size="medium"
-              variant="secondary"
-            />
-          </View>
-          <View style={styles.action}>
-            <ShareButton
-              disabled={disabled}
-              label={saving ? SHARE_COPY.saving : SHARE_COPY.save}
-              leading={
-                saving || checking ? (
-                  <ActivityIndicator
-                    accessibilityLabel={
-                      checking ? SHARE_COPY.checking : undefined
-                    }
-                    color={SHARE_COLORS.disabledText}
-                  />
-                ) : null
-              }
-              onPress={() => onSave(preview.link, memo)}
-              size="medium"
-              variant="primary"
-            />
-          </View>
-        </View>
+        <ShareButtonRow>
+          <ShareButton
+            disabled={saving}
+            label={SHARE_COPY.cancel}
+            leading={null}
+            onPress={onCancel}
+            size="medium"
+            variant="secondary"
+          />
+          <ShareButton
+            disabled={disabled}
+            label={saving ? SHARE_COPY.saving : SHARE_COPY.save}
+            leading={
+              saving || checking ? (
+                <ActivityIndicator
+                  accessibilityLabel={
+                    checking ? SHARE_COPY.checking : undefined
+                  }
+                  color={SHARE_COLORS.disabledText}
+                />
+              ) : null
+            }
+            onPress={() => onSave(preview.link, memo)}
+            size="medium"
+            variant="primary"
+          />
+        </ShareButtonRow>
       }
     >
       <LinkPreviewCard
@@ -147,7 +145,5 @@ export function ShareForm({
 }
 
 const styles = StyleSheet.create({
-  actions: { flexDirection: 'row', gap: 8 },
-  action: { flex: 1 },
   error: { ...SHARE_TYPO.caption1Regular, color: SHARE_COLORS.primary },
 });

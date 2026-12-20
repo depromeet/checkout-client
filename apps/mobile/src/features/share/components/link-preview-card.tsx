@@ -64,7 +64,6 @@ export function LinkPreviewCard({
 const styles = StyleSheet.create({
   root: { gap: 8 },
   card: {
-    gap: 2,
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderRadius: 12,
