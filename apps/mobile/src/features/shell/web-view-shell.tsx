@@ -168,6 +168,8 @@ export function WebViewShell() {
         }
         onContentProcessDidTerminate={handleContentProcessDidTerminate}
         onRenderProcessGone={handleRenderProcessGone}
+        // iOS 키보드 위 이전 · 다음 · 완료 막대를 숨긴다 — 웹에서는 못 끄고, 그만큼 입력 화면이 가려졌다(#367)
+        hideKeyboardAccessoryView
         webviewDebuggingEnabled={__DEV__}
       />
     </View>
