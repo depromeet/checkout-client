@@ -6,11 +6,12 @@
 
 ## 정한 것
 
-- **통로** — 웹 → 앱은 `window.ReactNativeWebView.postMessage(<JSON 문자열>)` 하나, 앱 → 웹은 셸이 `injectJavaScript` 로 `window.CheckOutBridge.receive(<JSON 문자열>)` 하나를 부른다. 앱 → 웹은 필요한 메시지가 생길 때 만든다(지금은 없음).
+- **통로** — 웹 → 앱은 `window.ReactNativeWebView.postMessage(<JSON 문자열>)` 하나, 앱 → 웹은 셸이 `injectJavaScript` 로 `window.CheckOutBridge.receive(<JSON 문자열>)` 하나를 부른다. 앱 → 웹은 필요한 메시지가 생길 때 만든다. 웹은 받는 쪽을 쓰는 화면에서 `subscribeAppMessages`(`lib/app-bridge.ts`)로 `window.CheckOutBridge` 를 두고, 셸은 그것이 있을 때만 부른다.
 - **봉투** — `{ type, payload? }`. 정의는 `packages/shared` 의 zod 스키마 한 곳(`app-bridge.ts`)이고 웹 · 앱이 같이 쓴다.
 - **받는 쪽 검사** — 셸은 우리 웹 출처(`EXPO_PUBLIC_WEB_URL` 의 origin)와 글자 그대로 같은 문서가 보낸 것만, 스키마를 통과한 것만 처리한다.
 - **옛 앱 대응** — 모르는 `type` 은 양쪽 다 무시한다. 메시지는 더하기만 하고 이름 · 모양을 바꾸지 않는다(바꿔야 하면 새 이름). 웹은 사용자 에이전트의 앱 버전(0021)으로 새 메시지를 받을 수 있는 앱인지 가린다.
 - **첫 메시지** — 웹 → 앱 `LOGOUT`(웹이 로그아웃됨) · `WITHDRAW`(탈퇴 성공). 응답 없음.
+- **앱 → 웹 첫 메시지(12/19, 0024)** — `APP_ACTIVE`(앱이 다시 앞으로 옴). Android 웹뷰는 다른 앱에 다녀와도 페이지에 가려짐 · 보임 신호를 주지 않아, 셸이 `AppState` 로 알린다. 응답 없음.
 - **싣지 않는 것** — 토큰 · 인가 코드 같은 비밀 값.
 - **응답 짝 맞추기는 나중에** — 답이 필요한 메시지(사진 · 권한 등)가 생기면 봉투에 `requestId` 를 선택 칸으로 더하고 제한 시간을 둔다. 기존 메시지는 바뀌지 않는다.
 

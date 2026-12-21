@@ -1,8 +1,12 @@
 // 잡으려는 실패: 카카오 로그인을 마친 뒤 원래 보던 곳으로 못 돌아옴, 다른 사이트 주소를 next 로 실어 보냄,
 // 로그인 실패 안내 뒤 주소에서 error 를 지우며 next 까지 지움 · 빈 ? 를 남김,
 // 진입 모션 부품이 Figma 정지 화면 자리에서 벗어남(장면 위쪽을 빼지 않음 · 폭과 높이 기준을 바꿔 씀 ·
-// 집과 로고를 한 배율로 줄여 집이 시안보다 큼)
+// 집과 로고를 한 배율로 줄여 집이 시안보다 큼),
+// 옛 앱(셸이 카카오톡 주소를 못 넘김) · 브라우저에서 카카오톡 로그인(JS SDK)을 켜 로그인이 앱에 남지 않음,
+// 카카오톡에서 돌아와도 로그인 화면이 남음 · 승인 없이 돌아왔는데 로딩이 계속 남음 · 시작 전 화면 전환에 로딩이 뜸
 import { describe, expect, it } from 'vitest';
+
+import { toAppUserAgent } from '@checkout/shared';
 
 import {
   LOGIN_INTRO_BODY,
@@ -13,7 +17,13 @@ import {
   LOGIN_INTRO_SCENE,
 } from '@/features/auth/login-intro';
 import {
+  canUseKakaoTalkLogin,
+  isKakaoTalkLoginLoading,
+  type KakaoTalkLoginEvent,
+  type KakaoTalkLoginPhase,
+  nextKakaoTalkLoginPhase,
   toKakaoLoginPath,
+  toKakaoSdkLoginPath,
   toLoginIntroStyle,
   withoutLoginErrorPath,
 } from '@/features/auth/utils';
@@ -25,6 +35,69 @@ describe('toKakaoLoginPath', () => {
 
   it('돌아갈 곳이 안전하지 않으면 next 를 붙이지 않는다', () => {
     expect(toKakaoLoginPath('https://evil.com')).toBe('/auth/kakao/login');
+  });
+});
+
+describe('toKakaoSdkLoginPath', () => {
+  it('로그인 뒤 갈 곳을 싣고, 다른 사이트 주소는 싣지 않는다', () => {
+    expect(toKakaoSdkLoginPath('/items')).toBe(
+      '/auth/kakao/sdk-login?next=%2Fitems',
+    );
+    expect(toKakaoSdkLoginPath('https://evil.com')).toBe(
+      '/auth/kakao/sdk-login',
+    );
+  });
+});
+
+describe('canUseKakaoTalkLogin', () => {
+  const ANDROID_WEBVIEW =
+    'Mozilla/5.0 (Linux; Android 13; SM-G781N Build/TP1A.220624.014; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/154.0.8037.106 Mobile Safari/537.36';
+
+  it('카카오톡 주소를 넘기는 셸(1.1.0 부터)이면 쓴다', () => {
+    expect(
+      canUseKakaoTalkLogin(`${ANDROID_WEBVIEW} ${toAppUserAgent('1.1.0')}`),
+    ).toBe(true);
+  });
+
+  it('옛 앱 · 브라우저에서는 쓰지 않는다', () => {
+    expect(
+      canUseKakaoTalkLogin(`${ANDROID_WEBVIEW} ${toAppUserAgent('1.0.0')}`),
+    ).toBe(false);
+    expect(canUseKakaoTalkLogin(ANDROID_WEBVIEW)).toBe(false);
+  });
+});
+
+describe('nextKakaoTalkLoginPhase', () => {
+  const run = (events: KakaoTalkLoginEvent[]) =>
+    events.reduce<KakaoTalkLoginPhase>(nextKakaoTalkLoginPhase, 'idle');
+
+  it('시작한 뒤 앱이 다시 앞으로 오면 로딩이다', () => {
+    expect(isKakaoTalkLoginLoading(run(['start', 'appActive']))).toBe(true);
+  });
+
+  it('시작하기 전에 앱이 앞으로 와도 로딩을 보이지 않는다', () => {
+    expect(run(['appActive'])).toBe('idle');
+  });
+
+  it('돌아왔는데 코드가 안 오면 로그인 화면으로 돌아가고, 다시 다녀오면 또 로딩이다', () => {
+    expect(
+      isKakaoTalkLoginLoading(run(['start', 'appActive', 'timeout'])),
+    ).toBe(false);
+    expect(
+      isKakaoTalkLoginLoading(
+        run(['start', 'appActive', 'timeout', 'appActive']),
+      ),
+    ).toBe(true);
+  });
+
+  it('코드를 받으면 시간이 지나도 로딩이다', () => {
+    expect(run(['start', 'appActive', 'authorized', 'timeout'])).toBe(
+      'authorized',
+    );
+  });
+
+  it('뒤로 가기 캐시로 되살아나면 처음으로 돌아간다', () => {
+    expect(run(['start', 'appActive', 'authorized', 'restore'])).toBe('idle');
   });
 });
 

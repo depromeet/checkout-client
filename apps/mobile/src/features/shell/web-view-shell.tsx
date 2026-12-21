@@ -1,6 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { BackHandler, Linking, Platform, StyleSheet, View } from 'react-native';
+import {
+  AppState,
+  BackHandler,
+  Linking,
+  Platform,
+  StyleSheet,
+  View,
+} from 'react-native';
 
+import * as IntentLauncher from 'expo-intent-launcher';
 import * as WebBrowser from 'expo-web-browser';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
@@ -13,8 +21,12 @@ import type {
 import {
   type BridgeHandlers,
   handleWebMessage,
+  type IntentExtra,
   type NavigationTarget,
   type OpenStep,
+  shouldHoldNavigation,
+  toAppToWebScript,
+  toLoadUrlScript,
   toNavigationTarget,
   toOtherAppSteps,
 } from '@/features/shell/utils';
@@ -37,6 +49,8 @@ export function WebViewShell() {
   // Android 에서 웹뷰를 새로 만들 때 바꾼다 — 렌더 프로세스가 죽은 웹뷰는 다시 쓸 수 없다
   const [webViewKey, setWebViewKey] = useState(0);
   const insets = useSafeAreaInsets();
+  // 앱이 뒤에 있는 동안 붙잡아 둔 이동 주소 — 앞으로 오면 연다(shouldHoldNavigation)
+  const heldUrlRef = useRef<string | null>(null);
 
   // Android 하드웨어 뒤로 가기 — 웹 기록이 있으면 뒤로 가고(웹의 열린 창 · 시트도 이 기록으로 닫힌다, #178), 없으면 기본 동작(앱 닫기)
   useEffect(() => {
@@ -52,6 +66,25 @@ export function WebViewShell() {
     );
     return () => subscription.remove();
   }, [canGoBack]);
+
+  // 앱이 다시 앞으로 오면(다른 앱 · 홈에서 돌아옴) 웹에 알린다 — Android 웹뷰는 이때 페이지에 가려짐 · 보임 신호를 주지 않아
+  // 웹이 카카오톡에서 돌아온 순간을 모른다(결정 기록 0024). 처음 켤 때는 알리지 않는다
+  // 뒤에 있는 동안 붙잡아 둔 이동이 있으면 알린 다음에 연다 — 웹이 로딩 화면을 먼저 그린 채 넘어가게
+  useEffect(() => {
+    let previous = AppState.currentState;
+    const subscription = AppState.addEventListener('change', (next) => {
+      const cameBack = previous !== 'active' && next === 'active';
+      previous = next;
+      const webView = webViewRef.current;
+      if (!cameBack || webView === null) return;
+      webView.injectJavaScript(toAppToWebScript({ type: 'APP_ACTIVE' }));
+      const heldUrl = heldUrlRef.current;
+      if (heldUrl === null) return;
+      heldUrlRef.current = null;
+      webView.injectJavaScript(toLoadUrlScript(heldUrl));
+    });
+    return () => subscription.remove();
+  }, []);
 
   // 백그라운드에서 OS 가 웹뷰 프로세스를 정리하면 라이브러리는 이벤트만 보내 빈 화면이 남는다(react-native-webview 14.0.1, PR #319 리뷰)
   // iOS 는 같은 웹뷰를 다시 불러오면 되고, Android 는 죽은 웹뷰를 버리고 새로 만든다(첫 주소부터 다시 연다)
@@ -71,11 +104,28 @@ export function WebViewShell() {
     handleWebMessage(event.nativeEvent, WEB_URL.origin, BRIDGE_HANDLERS);
   }
 
+  // 다른 앱이 없을 때의 대체 주소(카카오 계정 화면)를 이 웹뷰에서 연다 — 로그인 쿠키가 웹뷰에 남게(결정 기록 0024)
+  function loadInWebView(url: string) {
+    const webView = webViewRef.current;
+    if (webView === null) return;
+    webView.injectJavaScript(toLoadUrlScript(url));
+  }
+
   // 웹뷰가 주소를 열기 전마다 불린다. Android 는 첫 주소(WEB_URL)에는 부르지 않는다(react-native-webview 문서)
   function handleShouldStartLoad(request: ShouldStartLoadRequest) {
     const target = toNavigationTarget(request, WEB_URL.origin);
+    const hold = shouldHoldNavigation({
+      platform: Platform.OS,
+      appState: AppState.currentState,
+      target,
+      isTopFrame: request.isTopFrame,
+    });
+    if (hold) {
+      heldUrlRef.current = request.url;
+      return false;
+    }
     if (target === 'webview') return true;
-    OPEN_OUTSIDE[target](request.url);
+    openOutside(target, request.url, loadInWebView);
     return false;
   }
 
@@ -84,15 +134,11 @@ export function WebViewShell() {
     const url = event.nativeEvent.targetUrl;
     const target = toNavigationTarget({ url }, WEB_URL.origin);
     if (target !== 'webview') {
-      OPEN_OUTSIDE[target](url);
+      openOutside(target, url, loadInWebView);
       return;
     }
     // 우리 웹을 새 창으로 열려는 경우 — 창을 늘리지 않고 지금 웹뷰에서 연다
-    const webView = webViewRef.current;
-    if (webView === null) return;
-    webView.injectJavaScript(
-      `window.location.assign(${JSON.stringify(url)}); true;`,
-    );
+    loadInWebView(url);
   }
 
   return (
@@ -149,29 +195,72 @@ async function openWithOs(url: string) {
   );
 }
 
-const OPEN_STEP: Record<OpenStep['via'], (url: string) => Promise<boolean>> = {
-  os: openWithOs,
-  browser: openInBrowser,
-};
+/** 앱(`appScheme`)이 깔려 있을 때만 OS 에 넘긴다. 열었으면 true — 물어볼 수 없으면(스킴 미등록 등) 없는 것으로 본다 */
+async function openIfInstalled(url: string, appScheme: string) {
+  const installed = await Linking.canOpenURL(appScheme).catch(() => false);
+  return installed ? openWithOs(url) : false;
+}
+
+/**
+ * Android 액션 intent 를 연다(카카오 JS SDK 의 카카오톡 로그인). 열었으면 true — 받을 앱이 없으면 실패한다.
+ * RN 의 `Linking.sendIntent` 는 실행 방식(`launchFlags`)을 넘기지 못해 카카오톡의 원래 작업 위에 열리고, 승인 뒤 채팅방이 남았다(결정 기록 0024).
+ */
+async function openActionIntent(
+  action: string,
+  extras: IntentExtra[],
+  launchFlags: number,
+) {
+  if (Platform.OS !== 'android') return false;
+  const extra = Object.fromEntries(
+    extras.map(({ key, value }) => [key, value]),
+  );
+  return IntentLauncher.startActivityAsync(action, {
+    extra,
+    flags: launchFlags,
+  }).then(
+    () => true,
+    () => false,
+  );
+}
+
+/** 해 볼 일 하나를 한다. 열었으면 true */
+function openStep(step: OpenStep, loadInWebView: (url: string) => void) {
+  switch (step.via) {
+    case 'os':
+      return openWithOs(step.url);
+    case 'browser':
+      return openInBrowser(step.url);
+    case 'installed':
+      return openIfInstalled(step.url, step.appScheme);
+    case 'intent':
+      return openActionIntent(step.action, step.extras, step.launchFlags);
+    case 'webview':
+      loadInWebView(step.url);
+      return Promise.resolve(true);
+  }
+}
 
 /** 다른 앱 주소를 연다 — 해 볼 차례(`toOtherAppSteps`)대로, 앞의 것이 열리면 멈춘다 */
-async function openInOtherApp(url: string) {
+async function openInOtherApp(
+  url: string,
+  loadInWebView: (url: string) => void,
+) {
   for (const step of toOtherAppSteps(url)) {
     // 차례대로 하나씩 해 봐야 한다 — 앞이 열렸으면 뒤를 열지 않는다
-    if (await OPEN_STEP[step.via](step.url)) return;
+    if (await openStep(step, loadInWebView)) return;
   }
   console.warn('다른 앱 주소를 열지 못했습니다', url);
 }
 
 /** 웹뷰 밖으로 나갈 주소를 판정대로 연다 */
-const OPEN_OUTSIDE: Record<
-  Exclude<NavigationTarget, 'webview'>,
-  (url: string) => void
-> = {
-  block: () => undefined,
-  browser: (url) => void openInBrowser(url),
-  os: (url) => void openInOtherApp(url),
-};
+function openOutside(
+  target: Exclude<NavigationTarget, 'webview'>,
+  url: string,
+  loadInWebView: (url: string) => void,
+) {
+  if (target === 'browser') void openInBrowser(url);
+  if (target === 'os') void openInOtherApp(url, loadInWebView);
+}
 
 /** 웹 화면 배경색 — 셸이 비운 위 안전 영역이 웹과 이어져 보이게 같은 색으로 둔다 */
 const WEB_BACKGROUND_COLOR = '#fff';

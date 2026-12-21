@@ -2,9 +2,11 @@
 // - 웹뷰 안 다른 페이지 · iframe 이 보낸 엉뚱한 문자열을 앱이 메시지로 처리한다
 // - 새 웹이 보낸 모르는 메시지에 옛 앱이 깨진다
 // - 사용자 에이전트의 앱 표시를 못 읽거나, 비슷한 이름을 앱으로 잘못 읽는다
+// - 옛 앱 버전을 새 버전으로 잘못 비교해(문자열 비교 · 모르는 모양) 새 셸에 기대는 웹 갈래를 옛 앱에서 켠다
 import { describe, expect, it } from 'vitest';
 
 import {
+  isAppVersionAtLeast,
   parseWebToAppMessage,
   readAppVersion,
   toAppUserAgent,
@@ -46,5 +48,23 @@ describe('readAppVersion', () => {
 
   it('이름이 붙어 이어진 다른 표시는 앱으로 보지 않는다', () => {
     expect(readAppVersion(`${IOS_WEBVIEW} NotCheckOutApp/1.0.0`)).toBeNull();
+  });
+});
+
+describe('isAppVersionAtLeast', () => {
+  it('같거나 높은 버전이면 true 다', () => {
+    expect(isAppVersionAtLeast('1.1.0', '1.1.0')).toBe(true);
+    expect(isAppVersionAtLeast('1.2.0', '1.1.0')).toBe(true);
+    expect(isAppVersionAtLeast('2.0.0', '1.10.0')).toBe(true);
+  });
+
+  it('낮은 버전이면 false 다 — 칸마다 숫자로 비교한다', () => {
+    expect(isAppVersionAtLeast('1.0.0', '1.1.0')).toBe(false);
+    expect(isAppVersionAtLeast('1.9.0', '1.10.0')).toBe(false);
+  });
+
+  it('모양이 다른 버전은 옛 앱으로 본다', () => {
+    expect(isAppVersionAtLeast('1.1.0-beta', '1.1.0')).toBe(false);
+    expect(isAppVersionAtLeast('', '1.1.0')).toBe(false);
   });
 });
