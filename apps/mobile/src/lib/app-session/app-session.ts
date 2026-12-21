@@ -13,7 +13,7 @@ import {
   parseStoredSession,
 } from '@/lib/app-session/utils';
 
-// 앱 전용 세션 — 웹뷰가 없는 공유 확장이 서버를 부를 때 쓴다(결정 기록 0020).
+// 앱 전용 세션 — 웹뷰가 없는 공유 확장이 서버를 부를 때 쓴다(결정 기록 0025).
 // 웹 세션(웹뷰의 httpOnly 쿠키)과 따로 둔 두 번째 로그인 묶음이라, 재발급해도 웹 세션의 토큰은 바뀌지 않는다.
 // 토큰은 앱과 확장이 같이 읽는 키체인에만 두고 웹(JS 브리지)으로 넘기지 않는다.
 
@@ -161,7 +161,7 @@ export async function authorizedRequest<T extends z.ZodType>(
 
 /**
  * 리프레시 토큰 하나로 앱 세션을 시작한다 — 곧바로 재발급해 받은 쌍을 둔다.
- * 지금은 dev 빌드의 시험용 세션 넣기만 쓴다. 셸이 로그인 뒤 세션을 받게 되면(결정 기록 0020 "받기") 그쪽은 `saveAppSession` 을 쓴다.
+ * 지금은 dev 빌드의 시험용 세션 넣기만 쓴다. 셸이 로그인 뒤 세션을 받게 되면(결정 기록 0025 "받기") 그쪽은 `saveAppSession` 을 쓴다.
  */
 export async function startAppSession(refreshToken: string): Promise<void> {
   await reissue(refreshToken);

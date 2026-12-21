@@ -1,4 +1,4 @@
-// 안드로이드 공유 시트 — 다른 앱의 공유하기에서 CheckOut 을 고르면, 앱으로 넘어가지 않고 창이 투명한 Activity 가 그 앱 위에 뜬다(결정 기록 0022).
+// 안드로이드 공유 시트 — 다른 앱의 공유하기에서 CheckOut 을 고르면, 앱으로 넘어가지 않고 창이 투명한 Activity 가 그 앱 위에 뜬다(결정 기록 0027).
 // 화면은 iOS 공유 확장과 같은 React Native 컴포넌트(`shareExtension`, src/features/share/register-share-sheet.android.ts)를 앱 번들에서 그린다.
 // - 매니페스트: ShareActivity + SEND text/plain 받기
 // - 스타일: 창 배경을 투명하게 — 딤과 시트는 JS(components/android-share-sheet.tsx)가 그린다

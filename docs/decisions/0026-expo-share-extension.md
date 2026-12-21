@@ -1,4 +1,4 @@
-# 0021 iOS 공유 확장은 expo-share-extension 으로 React Native 화면을 띄운다
+# 0026 iOS 공유 확장은 expo-share-extension 으로 React Native 화면을 띄운다
 
 - 상태: 제안
 - 날짜: 2026-12-17
@@ -7,7 +7,7 @@
 ## 정한 것
 
 - iOS 공유 확장은 `expo-share-extension` **6.0.0-beta** 로 만든다. 확장 안에서 React Native 화면(`index.share.js`)을 띄우고, 공유 시트를 떠나지 않고 그 자리에서 저장한다.
-- 앱 세션 토큰(0020)은 Expo 공식 `expo-secure-store` 로 키체인에 둔다.
+- 앱 세션 토큰(0025)은 Expo 공식 `expo-secure-store` 로 키체인에 둔다.
 - 앱에서도 서버 응답은 웹과 같이 `zod` 로 검사한다(0001, C-51).
 - 라이브러리가 확장의 최소 iOS 를 15.1 로 박아 SDK 58(16.4 이상)에서 빌드가 깨지는 것은 로컬 config plugin(`apps/mobile/plugins/with-share-extension-deployment-target.js`)으로 맞춘다.
 - 공유 시트는 웹뷰를 띄울 수 없는 곳이라 앱에 네이티브 화면을 둔다 — `.claude/rules/mobile.md` 의 "네이티브만 할 수 있는 기능(공유)" 예외다.
@@ -36,4 +36,4 @@
 
 실기기에서 메모리 한도를 넘으면, 라이브러리가 Expo SDK 업그레이드를 따라오지 못하면, `openHostApp` 이 막히면 — SwiftUI 타깃이나 `expo-sharing` 을 다시 본다.
 
-관련 기준: `docs/code-standards.md` C-41 · 결정 기록 0020 · 0022(안드로이드 공유 시트)
+관련 기준: `docs/code-standards.md` C-41 · 결정 기록 0025 · 0027(안드로이드 공유 시트)

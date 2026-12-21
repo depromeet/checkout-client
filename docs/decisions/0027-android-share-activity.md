@@ -1,4 +1,4 @@
-# 0022 안드로이드 공유 시트는 창이 투명한 Activity 에 iOS 와 같은 React Native 화면을 띄운다
+# 0027 안드로이드 공유 시트는 창이 투명한 Activity 에 iOS 와 같은 React Native 화면을 띄운다
 
 - 상태: 제안
 - 날짜: 2026-12-18
@@ -6,11 +6,11 @@
 
 ## 정한 것
 
-- 안드로이드에서도 공유하기로 CheckOut 을 고르면 앱으로 넘어가지 않고, 공유한 앱 위에 뜬 시트에서 바로 담는다(iOS 0021 과 같은 경험).
+- 안드로이드에서도 공유하기로 CheckOut 을 고르면 앱으로 넘어가지 않고, 공유한 앱 위에 뜬 시트에서 바로 담는다(iOS 0026 과 같은 경험).
 - 로컬 config plugin(`apps/mobile/plugins/with-android-share-activity.js`)이 창이 투명한 `ShareActivity`(SEND `text/plain` 받기)를 더한다. 새 라이브러리는 없다.
 - 시트 안 화면은 iOS 와 같은 `ShareSheet` 를 앱 번들에 `shareExtension` 이름으로 등록해 쓴다. 딤과 아래 시트 틀만 안드로이드 전용이다(`components/android-share-sheet.tsx`).
 - 닫기는 `BackHandler.exitApp()` → ShareActivity 가 `finish()`, 앱 열기는 `Linking.openURL('checkoutapp:///')` 다(`share-host.android.ts`). iOS 는 같은 이름의 `share-host.ts` 가 expo-share-extension 을 부른다.
-- 앱 세션(0020)은 앱과 같은 프로세스라 `expo-secure-store` 항목을 그대로 쓴다.
+- 앱 세션(0025)은 앱과 같은 프로세스라 `expo-secure-store` 항목을 그대로 쓴다.
 
 ## 왜
 
@@ -20,7 +20,7 @@
 
 ## 버린 안
 
-- `expo-sharing` 공유 받기 — 공유할 때마다 CheckOut 앱으로 넘어간다(0021 에서 iOS 를 버린 이유와 같다).
+- `expo-sharing` 공유 받기 — 공유할 때마다 CheckOut 앱으로 넘어간다(0026 에서 iOS 를 버린 이유와 같다).
 - 서드파티 공유 받기 라이브러리(`expo-share-intent` 등) — 이것도 앱을 여는 방식이고 의존성이 는다.
 - iOS 처럼 공유 화면만 따로 번들하기 — 안드로이드는 따로 React Native 를 띄우는 네이티브 코드가 늘어난다. 같은 앱 프로세스라 iOS 확장 같은 메모리 한도도 없다.
 
@@ -37,4 +37,4 @@
 
 투명 Activity 가 제조사 · OS 버전에서 깨지면, Expo 가 공유한 앱 위에서 받는 공식 방법을 내면 — `expo-sharing` 이나 공식 방법을 다시 본다.
 
-관련: 0019(웹뷰 셸) · 0020(앱 전용 세션) · 0021(iOS 공유 확장), C-41
+관련: 0019(웹뷰 셸) · 0025(앱 전용 세션) · 0026(iOS 공유 확장), C-41
