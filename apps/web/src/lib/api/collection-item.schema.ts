@@ -9,11 +9,11 @@ export const itemCardTypeSchema = z.enum(['A', 'B', 'C']);
 
 /**
  * 화면에 보이는 플랫폼 이름(예: "유튜브", "쿠팡"). 서버의 표에 없는 사이트면 주소의 사이트 이름 부분이다.
- * IP 주소처럼 도메인이 없는 주소는 null — 무엇으로 부를지는 spec 5절 3번 (논의)
+ * IP 주소처럼 도메인이 없는 주소는 null — 무엇으로 부를지는 PRD INSIGHT-05 `결정 필요` (be/api-collection.md 5절 3번)
  */
 export const platformNameSchema = z.string().nullable();
 
-/** S-8 의 `code`. 구성은 PRD PROCESS-02 '구성 논의'가 닫힐 때까지 임시다 */
+/** S-8 의 `code`. 구성은 PRD PROCESS-02 '구성 · 분류 오류 카테고리 결정 필요'가 정해질 때까지 임시다 */
 export const categoryCodeSchema = z.enum([
   'PLACE',
   'SHOPPING',
