@@ -10,11 +10,10 @@ import { isRemainingEmphasized } from '@/features/share/utils';
 
 interface RemainingLabelProps {
   remaining: number;
-  limit: number;
 }
 
-/** 제목 줄 오른쪽 '남은 횟수 N/20' — 웹 담기 영역과 같이 3개 이하로 남거나 다 쓰면 primary-500, 그 밖에는 gray-500 */
-export function RemainingLabel({ remaining, limit }: RemainingLabelProps) {
+/** 남은 개수가 3개 이하일 때는 웹 담기 영역처럼 강조한다. */
+export function RemainingLabel({ remaining }: RemainingLabelProps) {
   return (
     <Text
       allowFontScaling={SHARE_FONT_SCALING}
@@ -23,12 +22,12 @@ export function RemainingLabel({ remaining, limit }: RemainingLabelProps) {
         isRemainingEmphasized(remaining) && styles.emphasized,
       ]}
     >
-      {SHARE_COPY.remaining(remaining, limit)}
+      {SHARE_COPY.remaining(remaining)}
     </Text>
   );
 }
 
 const styles = StyleSheet.create({
-  label: { ...SHARE_TYPO.body2NormalRegular, color: SHARE_COLORS.subText },
+  label: { ...SHARE_TYPO.body2NormalMedium, color: SHARE_COLORS.remaining },
   emphasized: { color: SHARE_COLORS.primary },
 });

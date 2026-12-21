@@ -1,0 +1,220 @@
+import { useEffect, useRef } from 'react';
+import {
+  AccessibilityInfo,
+  Animated,
+  Easing,
+  Pressable,
+  StyleSheet,
+  Text,
+  useAnimatedValue,
+  View,
+} from 'react-native';
+
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { ShareButton } from '@/features/share/components/share-button';
+import { SHARE_COLORS } from '@/features/share/components/share-colors';
+import {
+  SHARE_FONT_SCALING,
+  SHARE_TYPO,
+} from '@/features/share/components/share-typography';
+import { close } from '@/features/share/share-host';
+import { SHARE_COPY } from '@/features/share/share-messages';
+import {
+  type ShareToastKind,
+  shareToastDuration,
+} from '@/features/share/utils';
+
+// 웹 CollectionFloatingToast의 등장 · 퇴장 모션. 보러가기가 있는 중복 안내는 조금 더 오래 둔다.
+const ENTER_MS = 220;
+const EXIT_MS = 160;
+const TOAST_BOTTOM_GAP = 72;
+
+interface ShareToastProps {
+  kind: ShareToastKind;
+  onView: () => void;
+}
+
+export function ShareToast({ kind, onView }: ShareToastProps) {
+  const { bottom } = useSafeAreaInsets();
+  const progress = useAnimatedValue(0);
+  const finished = useRef(false);
+  const message = SHARE_COPY[kind];
+
+  // 앱 이동 뒤에 타이머가 닫기를 부르면 안드로이드에서는 방금 연 앱이 닫힌다.
+  const finish = (action: () => void) => {
+    if (finished.current) return;
+    finished.current = true;
+    action();
+  };
+
+  useEffect(() => {
+    const motion = Animated.timing(progress, {
+      toValue: 1,
+      duration: ENTER_MS,
+      easing: Easing.out(Easing.quad),
+      useNativeDriver: true,
+    });
+    motion.start();
+    AccessibilityInfo.announceForAccessibility(message);
+
+    // 화면 읽기 사용자는 본문을 누르거나 문지르기(escape)로 직접 닫을 수 있다.
+    let active = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    async function scheduleClose() {
+      const timeout = shareToastDuration(
+        kind,
+        await AccessibilityInfo.isScreenReaderEnabled(),
+      );
+      if (!active || timeout === null) return;
+      const duration =
+        await AccessibilityInfo.getRecommendedTimeoutMillis(timeout);
+      if (!active) return;
+      timer = setTimeout(() => {
+        if (finished.current) return;
+        Animated.timing(progress, {
+          toValue: 0,
+          duration: EXIT_MS,
+          easing: Easing.in(Easing.quad),
+          useNativeDriver: true,
+        }).start(({ finished: ended }) => {
+          if (active && ended) finish(close);
+        });
+      }, duration);
+    }
+    void scheduleClose();
+    return () => {
+      active = false;
+      clearTimeout(timer);
+      motion.stop();
+    };
+  }, [kind, message, progress]);
+
+  const dismiss = () => finish(close);
+  return (
+    <>
+      <Pressable
+        accessible={false}
+        importantForAccessibility="no"
+        onPress={dismiss}
+        style={StyleSheet.absoluteFill}
+      />
+      <Animated.View
+        onAccessibilityEscape={dismiss}
+        style={[
+          styles.toast,
+          {
+            bottom: bottom + TOAST_BOTTOM_GAP,
+            opacity: progress,
+            transform: [
+              {
+                translateY: progress.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [12, 0],
+                }),
+              },
+            ],
+          },
+        ]}
+      >
+        <Pressable
+          accessibilityLabel={`${message}, ${SHARE_COPY.close}`}
+          accessibilityRole="button"
+          onPress={dismiss}
+          style={styles.message}
+        >
+          <View
+            style={[
+              styles.icon,
+              kind === 'saved' ? styles.positive : styles.warning,
+            ]}
+          >
+            {kind === 'saved' ? (
+              <View style={styles.check} />
+            ) : (
+              <>
+                <View style={styles.line} />
+                <View style={styles.dot} />
+              </>
+            )}
+          </View>
+          <Text allowFontScaling={SHARE_FONT_SCALING} style={styles.text}>
+            {message}
+          </Text>
+        </Pressable>
+        {kind === 'duplicate' && (
+          <ShareButton
+            disabled={false}
+            label={SHARE_COPY.view}
+            leading={null}
+            onPress={() => finish(onView)}
+            size="small"
+            variant="secondary"
+          />
+        )}
+      </Animated.View>
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  toast: {
+    position: 'absolute',
+    left: 20,
+    right: 20,
+    minHeight: 54,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingLeft: 16,
+    paddingRight: 12,
+    borderRadius: 16,
+    backgroundColor: SHARE_COLORS.toast,
+    // shadow-normal-medium
+    boxShadow: '0px 4px 6px -2px #17171712, 0px 10px 15px -3px #17171712',
+  },
+  message: {
+    flex: 1,
+    alignSelf: 'stretch',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 16,
+  },
+  text: {
+    flex: 1,
+    ...SHARE_TYPO.body2NormalMedium,
+    color: SHARE_COLORS.secondaryText,
+  },
+  icon: {
+    width: 18,
+    height: 18,
+    marginHorizontal: 1,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  positive: { backgroundColor: SHARE_COLORS.positive },
+  warning: { backgroundColor: SHARE_COLORS.primary, gap: 2 },
+  check: {
+    width: 5,
+    height: 9,
+    marginBottom: 2,
+    borderRightWidth: 2,
+    borderBottomWidth: 2,
+    borderColor: SHARE_COLORS.background,
+    transform: [{ rotate: '45deg' }],
+  },
+  line: {
+    width: 2,
+    height: 5,
+    borderRadius: 1,
+    backgroundColor: SHARE_COLORS.background,
+  },
+  dot: {
+    width: 2,
+    height: 2,
+    borderRadius: 1,
+    backgroundColor: SHARE_COLORS.background,
+  },
+});

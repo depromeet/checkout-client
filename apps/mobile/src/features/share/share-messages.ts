@@ -29,14 +29,12 @@ export const SHARE_COPY = {
   /** PRD 4-1 '메모가 200자에 닿음' */
   memoAtLimit: `메모는 ${MEMO_MAX_LENGTH}자까지 입력할 수 있어요.`,
   memoCount: (length: number) => `${length}/${MEMO_MAX_LENGTH}`,
-  /** PRD 4-1 하루 한도 — 담기 영역 제목 줄 */
-  remaining: (left: number, limit: number) => `남은 횟수 ${left}/${limit}`,
+  remaining: (left: number) => `남은 개수 ${left}`,
   /** PRD 4-1 '저장 실패' */
   saveFailed: '링크를 저장하지 못했어요. 다시 시도해주세요.',
   saved: '링크를 담았어요',
-  savedDescription: '정리가 끝나면 컬렉션에서 꺼내 볼 수 있어요.',
-  duplicate: '이미 담아 둔 링크예요',
-  view: '보러 가기',
+  duplicate: '이미 담아둔 정보예요.',
+  view: '보러가기',
   loginRequired: '로그인이 필요해요',
   login: '로그인하기',
   /** 웹 담기 영역 입력 오류(IMPORT-01) */

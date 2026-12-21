@@ -1,12 +1,10 @@
 import { useState } from 'react';
-import { ActivityIndicator } from 'react-native';
+import { ActivityIndicator, Keyboard } from 'react-native';
 
 import { LinkPreviewCard } from '@/features/share/components/link-preview-card';
 import { MemoField } from '@/features/share/components/memo-field';
-import {
-  ShareButton,
-  ShareButtonRow,
-} from '@/features/share/components/share-button';
+import { ShareButton } from '@/features/share/components/share-button';
+import { ShareButtonRow } from '@/features/share/components/share-button-row';
 import { SHARE_COLORS } from '@/features/share/components/share-colors';
 import { SheetBody } from '@/features/share/components/sheet-body';
 import { SHARE_COPY } from '@/features/share/share-messages';
@@ -17,6 +15,7 @@ import {
   type LinkInputError,
   type LinkPreview,
   type ShareState,
+  shareToastOf,
   urlInputError,
 } from '@/features/share/utils';
 
@@ -25,6 +24,8 @@ type FormState = Extract<
   | { kind: 'checking' }
   | { kind: 'ready' }
   | { kind: 'saving' }
+  | { kind: 'saved' }
+  | { kind: 'duplicate' }
   | { kind: 'limitReached' }
 >;
 
@@ -63,7 +64,8 @@ export function ShareForm({
     state.kind === 'ready' && state !== editedAfter ? state.failure : null;
   const exhausted = state.kind === 'limitReached';
   const editable = state.kind === 'ready';
-  const saving = state.kind === 'saving';
+  // 시트가 다 내려갈 때까지 저장 중 모양을 유지한다.
+  const saving = state.kind === 'saving' || shareToastOf(state) !== null;
   const checking = state.kind === 'checking';
   const saveLabel = isRetryableSaveFailure(state)
     ? SHARE_COPY.retrySave
@@ -96,7 +98,7 @@ export function ShareForm({
             label={SHARE_COPY.cancel}
             leading={null}
             onPress={onCancel}
-            size="medium"
+            size="large"
             variant="secondary"
           />
           <ShareButton
@@ -112,8 +114,11 @@ export function ShareForm({
                 />
               ) : null
             }
-            onPress={() => onSave(preview.link, memo)}
-            size="medium"
+            onPress={() => {
+              Keyboard.dismiss();
+              onSave(preview.link, memo);
+            }}
+            size="large"
             variant="primary"
           />
         </ShareButtonRow>

@@ -1,0 +1,139 @@
+import { useEffect, useRef, useState } from 'react';
+import {
+  Animated,
+  Easing,
+  Keyboard,
+  Platform,
+  Pressable,
+  StyleSheet,
+  useAnimatedValue,
+  useWindowDimensions,
+} from 'react-native';
+
+import type { InitialProps } from 'expo-share-extension';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { SHARE_COLORS } from '@/features/share/components/share-colors';
+import { ShareSheet } from '@/features/share/components/share-sheet';
+import { ShareToast } from '@/features/share/components/share-toast';
+import { close } from '@/features/share/share-host';
+import { useShareFlow } from '@/features/share/use-share-flow';
+import { shareToastOf } from '@/features/share/utils';
+
+const CLOSE_SLIDE_MS = 200;
+const MAX_SHEET_RATIO = 0.8;
+const SHEET_MARGIN = 10;
+
+/** iOS의 투명한 공유 확장과 안드로이드의 ShareActivity에 같은 시트와 결과 토스트를 그린다. */
+export function ShareOverlay(props: InitialProps) {
+  const flow = useShareFlow(props);
+  const result = shareToastOf(flow.state);
+  const { bottom } = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
+  const keyboardShown = useKeyboardShown();
+  const slide = useAnimatedValue(0);
+  const cardHeight = useRef(0);
+  const [phase, setPhase] = useState<'sheet' | 'closing' | 'toast'>('sheet');
+  const dismiss = () => setPhase('closing');
+  const leaving = phase === 'closing' || result !== null;
+  const bottomSpace = Math.max(bottom, SHEET_MARGIN);
+
+  // 시스템 시트를 바로 닫으면 iOS에서 시트가 튀어 보인다. 취소는 카드를 내린 뒤 종료하고,
+  // 저장 결과가 있으면 같은 위치에서 확장을 유지한 채 토스트로 바꾼다.
+  useEffect(() => {
+    if (!leaving || phase === 'toast') return;
+    Keyboard.dismiss();
+    const animation = Animated.timing(slide, {
+      toValue: cardHeight.current + bottomSpace,
+      duration: CLOSE_SLIDE_MS,
+      easing: Easing.in(Easing.quad),
+      useNativeDriver: true,
+    });
+    animation.start(({ finished }) => {
+      if (!finished) return;
+      if (phase === 'closing') close();
+      else setPhase('toast');
+    });
+    return () => animation.stop();
+  }, [leaving, phase, slide, bottomSpace]);
+
+  if (phase === 'toast' && result !== null) {
+    return <ShareToast kind={result} onView={flow.openApp} />;
+  }
+
+  return (
+    <>
+      <Pressable
+        accessible={false}
+        collapsable={false}
+        disabled={leaving}
+        importantForAccessibility="no"
+        onPress={dismiss}
+        style={StyleSheet.absoluteFill}
+      />
+      <Animated.View
+        onLayout={(event) => {
+          cardHeight.current = event.nativeEvent.layout.height;
+        }}
+        pointerEvents={leaving ? 'none' : 'auto'}
+        style={[
+          styles.sheet,
+          {
+            marginBottom: keyboardShown ? 0 : bottomSpace,
+            maxHeight: height * MAX_SHEET_RATIO,
+            transform: [{ translateY: slide }],
+          },
+        ]}
+      >
+        <Pressable
+          accessible={false}
+          importantForAccessibility="no"
+          onPress={Keyboard.dismiss}
+          style={styles.cardTouch}
+        >
+          <ShareSheet flow={flow} onClose={dismiss} source={props} />
+        </Pressable>
+      </Animated.View>
+    </>
+  );
+}
+
+/** 키보드 위에서는 카드 아래 안전 영역 여백을 뺀다. */
+function useKeyboardShown(): boolean {
+  const [shown, setShown] = useState(false);
+
+  useEffect(() => {
+    const ios = Platform.OS === 'ios';
+    const show = Keyboard.addListener(
+      ios ? 'keyboardWillShow' : 'keyboardDidShow',
+      (event) => {
+        if (ios) Keyboard.scheduleLayoutAnimation(event);
+        setShown(true);
+      },
+    );
+    const hide = Keyboard.addListener(
+      ios ? 'keyboardWillHide' : 'keyboardDidHide',
+      (event) => {
+        if (ios) Keyboard.scheduleLayoutAnimation(event);
+        setShown(false);
+      },
+    );
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+
+  return shown;
+}
+
+const styles = StyleSheet.create({
+  sheet: {
+    marginHorizontal: SHEET_MARGIN,
+    flexShrink: 1,
+    overflow: 'hidden',
+    borderRadius: 24,
+    backgroundColor: SHARE_COLORS.background,
+  },
+  cardTouch: { flexShrink: 1 },
+});

@@ -32,26 +32,33 @@ export const SHARE_TYPO = {
     letterSpacing: 0.09,
     fontWeight: '400',
   },
-  /** typo-body-2-normal-bold — 중간 버튼, 링크 카드 제목 */
+  /** typo-body-2-normal-bold — 링크 카드 제목 */
   body2NormalBold: {
     fontSize: 15,
     lineHeight: 22,
     letterSpacing: 0.14,
     fontWeight: '600',
   },
-  /** typo-body-2-normal-regular — 남은 횟수 */
+  /** typo-body-2-normal-medium — 남은 개수 · 토스트 */
+  body2NormalMedium: {
+    fontSize: 15,
+    lineHeight: 22,
+    letterSpacing: 0.14,
+    fontWeight: '500',
+  },
+  /** typo-body-2-normal-regular — 로그인 설명 · 실패 안내 */
   body2NormalRegular: {
     fontSize: 15,
     lineHeight: 22,
     letterSpacing: 0.14,
     fontWeight: '400',
   },
-  /** typo-label-1-normal-regular — 안내 제목 아래 설명 */
-  label1NormalRegular: {
+  /** typo-label-1-normal-bold — 작은 버튼 */
+  label1NormalBold: {
     fontSize: 14,
     lineHeight: 20,
     letterSpacing: 0.2,
-    fontWeight: '400',
+    fontWeight: '600',
   },
   /** typo-caption-1-regular — 칸 아래 안내 · 메모 글자 수 */
   caption1Regular: {

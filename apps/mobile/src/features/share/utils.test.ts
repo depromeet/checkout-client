@@ -13,7 +13,6 @@ import { myInfoSchema } from '@/features/share/api/get-my-info.schema';
 import { saveItemSchema } from '@/features/share/api/save-item.schema';
 import {
   agreementBlockOf,
-  duplicatePreviewOf,
   INITIAL_SHARE_STATE,
   isRemainingEmphasized,
   isRetryableSaveFailure,
@@ -25,6 +24,8 @@ import {
   shareAppPath,
   shareReducer,
   type ShareState,
+  shareToastDuration,
+  shareToastOf,
   toSaveErrorKind,
   URL_MAX_LENGTH,
   urlInputError,
@@ -80,35 +81,59 @@ function savingWith(memo: string): ShareState {
   return shareReducer(READY, { type: 'saveRequested', memo });
 }
 
-describe('duplicatePreviewOf', () => {
-  const props = { text: '공유한 제목 https://example.com/new' };
-  const originalUrl = 'https://example.com/original';
-
-  it('공유받은 제목 · 주소보다 이미 저장한 제목 · 주소를 우선한다', () => {
-    expect(
-      duplicatePreviewOf(props, { title: '저장한 제목', originalUrl }),
-    ).toEqual({ title: '저장한 제목', link: originalUrl });
-  });
-
-  it.each([null, '   '])(
-    '저장한 제목이 %s이면 공유받은 제목과 저장한 주소를 보인다',
-    (title) => {
-      expect(duplicatePreviewOf(props, { title, originalUrl })).toEqual({
-        title: '공유한 제목',
-        link: originalUrl,
+describe('shareToastOf', () => {
+  it.each([
+    [false, 'saved'],
+    [true, 'duplicate'],
+  ] as const)(
+    'alreadySaved가 %s이면 시트가 내려가는 동안 기존 폼을 유지하고 %s 토스트를 띄운다',
+    (alreadySaved, expected) => {
+      const saving = savingWith('메모');
+      const result = shareReducer(saving, {
+        type: 'saveSucceeded',
+        result: saveResult(alreadySaved),
+      });
+      expect(shareToastOf(result)).toBe(expected);
+      expect(result).toMatchObject({
+        form: { link: LINK, saveLimit: limit(3) },
       });
     },
   );
+
+  it('저장 중 · 실패 · 로그인 필요 상태에서는 토스트로 전환하지 않는다', () => {
+    const saving = savingWith('메모');
+    expect(shareToastOf(saving)).toBeNull();
+    for (const kind of ['unknown', 'signedOut'] as const) {
+      const failed = shareReducer(saving, { type: 'saveFailed', kind });
+      expect(shareToastOf(failed)).toBeNull();
+    }
+  });
+});
+
+describe('shareToastDuration', () => {
+  it('완료는 1.5초, 보러가기가 있는 중복은 2초 동안 보인다', () => {
+    expect(shareToastDuration('saved', false)).toBe(1_500);
+    expect(shareToastDuration('duplicate', false)).toBe(2_000);
+  });
+
+  it('화면 읽기 기능을 사용하면 직접 닫을 때까지 기다린다', () => {
+    expect(shareToastDuration('saved', true)).toBeNull();
+    expect(shareToastDuration('duplicate', true)).toBeNull();
+  });
 });
 
 describe('shareAppPath', () => {
-  it('보러 가기는 컬렉션에 있으면 상세로, 없으면 가져오기 목록으로 간다', () => {
-    const item = saveResult(true).item;
-    const state = { kind: 'duplicate', item, memoDropped: false } as const;
-    expect(shareAppPath(state)).toBe('/import');
-    expect(
-      shareAppPath({ ...state, item: { ...item, inCollection: true } }),
-    ).toBe('/collection/items/41?from=import');
+  it('보러가기는 컬렉션에 있으면 상세로, 없으면 가져오기 목록으로 간다', () => {
+    const result = saveResult(true);
+    const path = (inCollection: boolean) =>
+      shareAppPath(
+        shareReducer(savingWith(''), {
+          type: 'saveSucceeded',
+          result: { ...result, item: { ...result.item, inCollection } },
+        }),
+      );
+    expect(path(false)).toBe('/import');
+    expect(path(true)).toBe('/collection/items/41?from=import');
   });
 
   it('로그인하기는 로그인 화면으로 가고 가입 · 동의는 기존 앱 열기를 유지한다', () => {
@@ -273,6 +298,19 @@ describe('openedState', () => {
     expect(
       openedState(check({ sessionEnded: true, me: me(true, false) })),
     ).toEqual({ kind: 'blocked', reason: 'signedOut' });
+  });
+
+  it('로그아웃 상태이거나 저장 도중 세션이 끝나면 다시 담기를 막고 로그인으로 보낸다', () => {
+    const signedOut = openedState(check({ sessionEnded: true }));
+    const expired = shareReducer(savingWith('메모'), {
+      type: 'saveFailed',
+      kind: 'signedOut',
+    });
+    expect(expired).toEqual(signedOut);
+    expect(shareReducer(expired, { type: 'saveRequested', memo: '' })).toBe(
+      expired,
+    );
+    expect(shareAppPath(expired)).toBe('/login');
   });
 
   it('약관 동의가 남았으면 동의 철회보다 가입이 먼저다', () => {

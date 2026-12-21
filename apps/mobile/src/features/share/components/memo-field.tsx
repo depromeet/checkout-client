@@ -21,7 +21,7 @@ interface MemoFieldProps {
 }
 
 /**
- * 메모 칸 — 웹 담기 영역의 메모 TextArea 와 같은 모양(모서리 12 · 안쪽 16/12, 칸 안 오른쪽 아래 글자 수, 칸 아래 안내).
+ * 메모 칸 — 웹 담기 영역의 메모 TextArea 와 같은 모양(모서리 12 · 안쪽 16/12, 칸 안 왼쪽 아래 글자 수, 칸 아래 안내).
  * 200자에서 더 입력되지 않고, 쓰는 만큼 칸이 늘어난다. 키보드는 저절로 올리지 않는다 — 메모를 쓰지 않으면 [담기] 한 번으로 끝난다.
  */
 export function MemoField({
@@ -83,18 +83,19 @@ export function MemoField({
 const styles = StyleSheet.create({
   root: { gap: 8 },
   box: {
+    minHeight: 80,
     gap: 8,
+    justifyContent: 'space-between',
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: SHARE_COLORS.fieldBorder,
+    borderColor: SHARE_COLORS.border,
     backgroundColor: SHARE_COLORS.background,
   },
   boxFocused: { borderWidth: 1.5, borderColor: SHARE_COLORS.text },
   boxError: { borderWidth: 1.5, borderColor: SHARE_COLORS.fieldErrorBorder },
   boxDisabled: {
-    borderColor: SHARE_COLORS.border,
     backgroundColor: SHARE_COLORS.surface,
   },
   input: {
@@ -107,7 +108,6 @@ const styles = StyleSheet.create({
   inputDisabled: { color: SHARE_COLORS.placeholder },
   count: {
     ...SHARE_TYPO.caption1Regular,
-    textAlign: 'right',
     color: SHARE_COLORS.placeholder,
   },
   countDisabled: { color: SHARE_COLORS.disabledText },

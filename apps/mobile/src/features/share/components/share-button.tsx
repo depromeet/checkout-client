@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text } from 'react-native';
 
 import { SHARE_COLORS } from '@/features/share/components/share-colors';
 import {
@@ -8,7 +8,7 @@ import {
 } from '@/features/share/components/share-typography';
 
 type ShareButtonVariant = 'primary' | 'secondary';
-type ShareButtonSize = 'large' | 'medium' | 'mediumRounded';
+type ShareButtonSize = 'large' | 'small';
 
 interface ShareButtonProps {
   variant: ShareButtonVariant;
@@ -22,7 +22,7 @@ interface ShareButtonProps {
 
 /**
  * 공유 시트 버튼 — 웹 `Button` 의 primary · secondary 와 같은 모양이다.
- * 웹 large(높이 56) · medium(높이 48) 크기를 쓴다. 안내 시안은 medium 에서 모서리만 12로 바꾼다.
+ * 시트는 Large(56), 토스트는 Small(36)을 쓰고 모서리와 글자 색은 공유 시트 시안을 따른다.
  */
 export function ShareButton({
   variant,
@@ -40,8 +40,8 @@ export function ShareButton({
       onPress={onPress}
       style={({ pressed }) => [
         styles.base,
-        SIZE_STYLE[size],
-        variant === 'primary' && styles.primary,
+        styles[size],
+        variant === 'primary' && !disabled && !pressed && styles.primary,
         variant === 'primary' && pressed && styles.primaryPressed,
         variant === 'secondary' && styles.secondary,
         variant === 'secondary' && pressed && styles.secondaryPressed,
@@ -52,7 +52,7 @@ export function ShareButton({
       <Text
         allowFontScaling={SHARE_FONT_SCALING}
         style={[
-          LABEL_STYLE[size],
+          size === 'large' ? styles.largeLabel : styles.smallLabel,
           variant === 'primary' && styles.primaryLabel,
           disabled && styles.disabledLabel,
         ]}
@@ -63,50 +63,30 @@ export function ShareButton({
   );
 }
 
-interface ShareButtonRowProps {
-  children: [ReactNode, ReactNode];
-}
-
-/** 웹 Cta Double — 왼쪽 보조 버튼과 오른쪽 기본 버튼을 같은 폭으로 둔다. */
-export function ShareButtonRow({ children }: ShareButtonRowProps) {
-  return (
-    <View style={styles.row}>
-      <View style={styles.action}>{children[0]}</View>
-      <View style={styles.action}>{children[1]}</View>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', gap: 8 },
-  action: { flex: 1 },
   base: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  large: { minHeight: 56, borderRadius: 12, paddingHorizontal: 20, gap: 6 },
-  medium: { minHeight: 48, borderRadius: 10, paddingHorizontal: 16, gap: 4 },
-  rounded: { borderRadius: 12 },
-  primary: { backgroundColor: SHARE_COLORS.primary },
+  large: { minHeight: 56, borderRadius: 16, paddingHorizontal: 20, gap: 6 },
+  small: { minHeight: 36, borderRadius: 8, paddingHorizontal: 12 },
+  primary: {
+    backgroundColor: SHARE_COLORS.primary,
+    backgroundImage: `radial-gradient(circle 72px at left bottom, ${SHARE_COLORS.primaryHighlight}, ${SHARE_COLORS.primary})`,
+  },
   primaryPressed: { backgroundColor: SHARE_COLORS.primaryPressed },
   secondary: { backgroundColor: SHARE_COLORS.secondary },
   secondaryPressed: { backgroundColor: SHARE_COLORS.secondaryPressed },
   disabled: { backgroundColor: SHARE_COLORS.disabledBackground },
-  largeLabel: { ...SHARE_TYPO.body1NormalBold, color: SHARE_COLORS.text },
-  mediumLabel: { ...SHARE_TYPO.body2NormalBold, color: SHARE_COLORS.text },
+  largeLabel: {
+    ...SHARE_TYPO.body1NormalBold,
+    color: SHARE_COLORS.secondaryText,
+  },
+  smallLabel: {
+    ...SHARE_TYPO.label1NormalBold,
+    color: SHARE_COLORS.toastAction,
+  },
   primaryLabel: { color: SHARE_COLORS.background },
   disabledLabel: { color: SHARE_COLORS.disabledText },
 });
-
-const SIZE_STYLE = {
-  large: styles.large,
-  medium: styles.medium,
-  mediumRounded: [styles.medium, styles.rounded],
-} as const satisfies Record<ShareButtonSize, unknown>;
-
-const LABEL_STYLE = {
-  large: styles.largeLabel,
-  medium: styles.mediumLabel,
-  mediumRounded: styles.mediumLabel,
-} as const satisfies Record<ShareButtonSize, unknown>;

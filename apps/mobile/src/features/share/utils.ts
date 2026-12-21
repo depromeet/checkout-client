@@ -88,23 +88,6 @@ export function linkPreviewOf(
   return { title: host === null ? link : host[1], link };
 }
 
-/**
- * 이미 담은 링크는 저장한 제목과 원본 주소를 보여 준다. 아직 제목이 없으면 담기 폼의 제목을 쓴다.
- * 서버가 같은 링크로 판단한 주소가 공유 주소와 다를 수 있으므로 공유 글에서는 공유 주소를 뺀다.
- */
-export function duplicatePreviewOf(
-  props: Pick<InitialProps, 'url' | 'text' | 'preprocessingResults'>,
-  item: Pick<SavedCard, 'title' | 'originalUrl'>,
-): LinkPreview {
-  const title = (item.title ?? '').trim();
-  if (title !== '') return { title, link: item.originalUrl };
-  const preview = linkPreviewOf(
-    props,
-    pickSharedLink(props) ?? item.originalUrl,
-  );
-  return { title: preview.title, link: item.originalUrl };
-}
-
 /** 링크로 보는 길이 상한 — 스펙 I-1 `ITEM_URL_TOO_LONG`, 웹 담기 영역과 같다 */
 export const URL_MAX_LENGTH = 2_048;
 
@@ -189,12 +172,35 @@ export type ShareState =
   | { kind: 'saving'; form: ShareForm; memo: string }
   /** 오늘 저장 한도를 다 썼다 — 입력과 [담기]를 끈다(PRD 4-1 하루 한도) */
   | { kind: 'limitReached'; form: ShareForm }
-  /** 새로 담았다(201) */
-  | { kind: 'saved'; item: SavedCard }
+  /** 결과 토스트로 전환할 때 시트가 내려가는 동안은 기존 폼을 유지한다. */
+  | { kind: 'saved'; form: ShareForm; item: SavedCard }
   /** 이미 담은 링크다(200 `alreadySaved`). 메모를 썼으면 서버가 기존 메모를 바꾸지 않아 버려진다 */
-  | { kind: 'duplicate'; item: SavedCard; memoDropped: boolean };
+  | {
+      kind: 'duplicate';
+      form: ShareForm;
+      item: SavedCard;
+      memoDropped: boolean;
+    };
 
-/** [보러 가기]는 웹과 같이 컬렉션에 있는 저장물만 상세로 보낸다. 가입 · 동의는 앱 첫 화면에서 처리한다. */
+export type ShareToastKind = 'saved' | 'duplicate';
+
+export function shareToastOf(state: ShareState): ShareToastKind | null {
+  return state.kind === 'saved' || state.kind === 'duplicate'
+    ? state.kind
+    : null;
+}
+
+// 웹 컬렉션 토스트와 같은 1.5초를 기본으로 두고 보러가기 버튼이 있으면 2초까지 기다린다.
+const TOAST_DURATION_MS = { saved: 1_500, duplicate: 2_000 } as const;
+
+export function shareToastDuration(
+  kind: ShareToastKind,
+  screenReaderEnabled: boolean,
+): number | null {
+  return screenReaderEnabled ? null : TOAST_DURATION_MS[kind];
+}
+
+/** [보러가기]는 웹과 같이 컬렉션에 있는 저장물만 상세로 보낸다. 가입 · 동의는 앱 첫 화면에서 처리한다. */
 export function shareAppPath(state: ShareState): string {
   if (state.kind === 'duplicate') {
     return state.item.inCollection
@@ -331,10 +337,11 @@ export function shareReducer(state: ShareState, event: ShareEvent): ShareState {
       if (event.result.alreadySaved)
         return {
           kind: 'duplicate',
+          form: state.form,
           item: event.result.item,
           memoDropped: state.memo.trim() !== '',
         };
-      return { kind: 'saved', item: event.result.item };
+      return { kind: 'saved', form: state.form, item: event.result.item };
     case 'saveFailed':
       return state.kind === 'saving'
         ? failedState(state.form, event.kind)
