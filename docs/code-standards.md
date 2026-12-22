@@ -119,7 +119,7 @@
 ### C-09 웹 · 앱은 상대 경로 없이 `@/` 절대 경로로 가져온다 · `기계`
 
 - 기준: 웹(`apps/web/src`) · 앱(`apps/mobile/src`)은 같은 폴더도 `./` 대신 `@/` 로 가져온다(`@/components/icons/SvgIcon` · `@/features/shell/utils`). 상대 경로(`./` · `../`)를 쓰지 않는다.
-  예외: node 가 직접 돌리는 토큰 생성기(`styles/tokens/build-tokens.ts` · `token-names.ts`)는 `@/` 를 못 읽어 `./` 를 쓴다. 앱의 진입 파일(`index.ts` 가 `./App` 을 부르는 것)은 Expo 가 부르는 파일이라 `src` 밖에 그대로 둔다.
+  예외: node 가 직접 돌리는 토큰 생성기(`styles/tokens/build-tokens.ts` · `token-names.ts` · `app-tokens.ts`)는 `@/` 를 못 읽어 `./` 를 쓴다. 앱의 진입 파일(`index.ts` 가 `./App` 을 부르는 것)은 Expo 가 부르는 파일이라 `src` 밖에 그대로 둔다.
   앱의 별칭은 tsconfig `paths` 로 두고 Expo CLI 가 그대로 읽는다(Expo 문서 "Path aliases" — 기본으로 켜짐).
 - 왜: `../../` 는 파일을 옮기면 깨지고, `./` 와 `@/` 가 섞이면 같은 파일을 두 모양으로 가져와 어디서 왔는지 한눈에 안 보인다.
 - 기계: `no-restricted-imports`(웹 · 앱 `src/**` 는 `./*` · `../*`, 공용 설정은 `../*`)
@@ -486,7 +486,7 @@
 
 - 기준: 시안의 토큰 이름 그대로인 클래스를 쓴다 — `p-16` · `rounded-12` · `bg-gray-50` · `text-foreground-negative-primary` · `shadow-normal-small` · `typo-body-1-normal-bold`. 아이콘 · 컨트롤 크기는 `size-dimension-24` · `w-dimension-18` · `h-dimension-48`. 임의값(`p-[13px]` · `bg-[#fff]`)과 `var(--…)` 직접 참조를 쓰지 않는다. 시안에 없는 값이 필요하면 디자인 파트에 묻는다.
   시안에는 있는데 토큰 파일에 없는 값은 `⚠️ C-56 예외: <시안 토큰 이름>(<값>)` 주석과 함께 임의값을 쓰고, 디자인 파트에 토큰 추가를 요청한다. 토큰이 생기면 예외를 지운다.
-  토큰은 `apps/web/src/styles/tokens/tokens.css` 에 있고 손으로 고치지 않는다 — Figma 에서 내보낸 `figma-tokens.json` 을 바꾼 뒤 `pnpm --filter @checkout/web tokens` 로 다시 만든다.
+  토큰은 `apps/web/src/styles/tokens/tokens.css` 에 있고 손으로 고치지 않는다 — Figma 에서 내보낸 `figma-tokens.json` 을 바꾼 뒤 `pnpm --filter @checkout/web tokens` 로 다시 만든다. 같은 명령이 앱(React Native)용 `packages/shared/src/design-tokens.ts` 도 만든다(결정 기록 0028).
   `tokens.css` 에 정의되지 않은 토큰 클래스는 오류 없이 CSS 가 생기지 않는다 — 린트 · 타입 검사 · 빌드가 모두 통과한다. 크기 토큰 유틸리티는 `tokens.css` 의 `@utility` 에 있는 것(`size` · `w` · `h` · `min-h` 의 `-dimension-*`)뿐이라 `max-w-dimension-24` 는 아무 일도 하지 않는다(#15 에서 그때 없던 `min-h-dimension-*` 로 입력 칸 · 글자 버튼 높이가 빠져 있었다). 처음 쓰는 토큰 클래스는 `tokens.css` 에서 이름을 찾는다 — 없으면 아래 검사가 막는다. Prettier 가 그 클래스를 맨 앞으로 보내면 Tailwind 가 모르는 클래스라는 신호다.
 - 왜: 숫자가 시안의 px 과 같아(`p-16` = 16px) 시안을 보고 그대로 옮길 수 있고, 시안이 바뀌면 토큰 한 곳만 바뀐다.
 - 기계(일부): 시안이 정하는 종류의 Tailwind 기본값(색 · 간격 · 반경 · 글자 크기 · 굵기 · 자간 · 행간 · 그림자)을 꺼서 시안 밖 값(`p-13` · `bg-red-500` · `rounded-lg` · `text-2xl` · `font-bold` · `shadow-md`)은 클래스가 생기지 않는다. 글자 크기 · 굵기 · 자간 · 행간은 `typo-*` 한 클래스로만 쓴다. 임의값과 Tailwind 가 따로 만드는 `leading-<간격>` · `leading-none` 은 막지 못한다. 정의되지 않은 토큰 클래스(`typo-*` · `*-dimension-*` · `border-width-*` · 토큰 색 이름)는 `scripts/check-token-classes.mjs`(`pnpm check:tokens`, CI)가 막는다 — 간격 · 반경 · 그림자 숫자(`p-13` · `rounded-lg`)는 보지 않는다.
