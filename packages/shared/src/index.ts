@@ -11,3 +11,4 @@ export {
   type WebToAppMessage,
   webToAppMessageSchema,
 } from './app-bridge';
+export { designTokens } from './design-tokens';
