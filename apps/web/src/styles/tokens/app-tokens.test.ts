@@ -1,6 +1,6 @@
 // 잡으려는 실패:
 // - JSON 만 바꾸고 앱 토큰(`packages/shared/src/design-tokens.ts`)을 다시 만들지 않아 앱 값이 웹과 어긋나는 것
-// - 앱 토큰의 색 키 · 값이 웹 `tokens.css` 와 다른 것(같은 이름이 다른 색)
+// - 앱 토큰의 색(원색 · 의미 색)이 웹 `tokens.css` 와 다른 것(같은 이름이 다른 값, 한쪽에만 있는 이름)
 // - 의미 색이 원색을 가리킬 때 앱에 `var()` 나 별칭 이름이 그대로 들어가는 것
 // - 웹 단위(em · %)를 RN 단위(pt · 0~1)로 옮기지 않은 것
 import { describe, expect, it } from 'vitest';
@@ -163,16 +163,38 @@ describe('packages/shared/src/design-tokens.ts', () => {
     expect(readAppTokensTs()).toBe(buildAppTokensTs(readFigmaTokens()));
   });
 
-  it('원색 값이 웹 tokens.css 의 같은 이름 색과 같다', () => {
-    const cssColors = Object.fromEntries(
-      [...readTokensCss().matchAll(/--color-([\w-]+): (#[0-9A-Fa-f]+);/g)].map(
-        ([, name, value]) => [name, value],
-      ),
-    );
+  // 생성기를 거치지 않고 웹 결과물(tokens.css)과 맞대 본다 — 위 시험은 앱 쪽 방식이 웹과 갈라져도 통과한다
+  it('원색 · 의미 색이 웹 tokens.css 의 색과 이름 · 값까지 모두 같다', () => {
+    const cssColors = cssTokens('--color-');
 
-    expect(Object.keys(cssColors).length).toBeGreaterThan(0);
-    for (const [name, value] of Object.entries(cssColors)) {
-      expect(designTokens.colors).toHaveProperty([name], value);
-    }
+    expect(Object.keys(cssColors)).toContain('foreground-inactive-primary');
+    expect(designTokens.colors).toEqual(cssColors);
   });
 });
+
+/** 웹 tokens.css 에서 앞말이 같은 변수를 모은다 — `var(--…)` 는 끝까지 따라가 실제 값으로 */
+function cssTokens(prefix: string) {
+  const values = new Map<string, string>();
+  for (const [, name, value] of readTokensCss().matchAll(
+    /^ {2}(--[\w-]+): (.+);$/gm,
+  )) {
+    // 먼저 나온 값이 기본(Light) 값이다 — 뒤의 Dark · On Brand 블록이 같은 이름을 다시 정한다
+    if (!values.has(name)) values.set(name, value);
+  }
+
+  function follow(value: string): string {
+    const reference = value.match(/^var\((--[\w-]+)\)$/);
+    if (reference === null) return value;
+    const target = values.get(reference[1]);
+    if (target === undefined) {
+      throw new Error(`tokens.css 에 ${reference[1]} 가 없다`);
+    }
+    return follow(target);
+  }
+
+  return Object.fromEntries(
+    [...values]
+      .filter(([name]) => name.startsWith(prefix))
+      .map(([name, value]) => [name.slice(prefix.length), follow(value)]),
+  );
+}
