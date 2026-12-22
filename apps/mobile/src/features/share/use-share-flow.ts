@@ -3,20 +3,19 @@ import { useEffect, useReducer, useRef } from 'react';
 import type { InitialProps } from 'expo-share-extension';
 
 import {
+  agreeToAiTransfer,
   getImportLimits,
   getMyInfo,
+  resolveSaveFailure,
   saveItem,
 } from '@/features/share/share-api';
 import { openHostApp } from '@/features/share/share-host';
 import {
-  agreementBlockOf,
   INITIAL_SHARE_STATE,
   type OpenCheck,
   pickSharedLink,
-  type ShareEvent,
   shareAppPath,
   shareReducer,
-  toSaveErrorKind,
 } from '@/features/share/utils';
 import { prepareAppSession } from '@/lib/app-session/app-session';
 import { AppSessionEndedError } from '@/lib/app-session/app-session-error';
@@ -53,25 +52,17 @@ async function checkOnOpen(link: string | null): Promise<OpenCheck> {
   };
 }
 
-/** 저장 실패를 화면 상태로 — 403 이면 내 정보를 다시 받아 가입 · 동의 중 무엇이 막았는지 가른다 */
-async function toSaveFailedEvent(
-  error: unknown,
-): Promise<Extract<ShareEvent, { type: 'saveFailed' }>> {
-  const kind = toSaveErrorKind(error);
-  if (kind !== 'agreementRequired') return { type: 'saveFailed', kind };
-  const me = await getMyInfo().catch(() => null);
-  return { type: 'saveFailed', kind: agreementBlockOf(me) };
-}
-
 /**
  * 공유 시트의 흐름을 화면에 잇는다 — 상태와 할 수 있는 일만 주고, 무엇을 어떻게 그릴지는 화면이 정한다.
  * - `save(url, memo)`: 담기 영역에서만 보낸다 — 공유받은 링크와 메모를 저장한다. 보내는 중에 또 불러도 한 번만 보낸다
+ * - `agree()`: 동의 안내에서만 보낸다 — 외부 AI 전송에 다시 동의한다. [담기]를 누른 뒤 막혔던 것이면 이어서 그 메모로 저장한다
  * - `recheck()`: 막힌 상태에서 세션을 넣은 뒤 다시 확인한다(dev 빌드의 시험용 세션 넣기)
- * - `openApp()`: CheckOut 앱을 연다 — 로그인 · 가입 · 다시 동의 또는 이미 담은 링크 보기
+ * - `openApp()`: CheckOut 앱을 연다 — 로그인 · 가입 또는 이미 담은 링크 보기
  */
 export function useShareFlow(initialProps: InitialProps) {
   const [state, dispatch] = useReducer(shareReducer, INITIAL_SHARE_STATE);
-  const savingRef = useRef(false);
+  // 저장 · 동의 요청은 한 번에 하나만 보낸다 — 다시 그리기 전에 두 번 눌러도 한 번이다
+  const requestingRef = useRef(false);
   // 공유받은 값(주소 · 글 · 사파리 사전 처리 결과)에서 링크를 한 번 고른다 — 글자라 효과 의존성으로 그대로 쓴다
   const link = pickSharedLink(initialProps);
 
@@ -91,21 +82,39 @@ export function useShareFlow(initialProps: InitialProps) {
     void checkOnOpen(link).then((check) => dispatch({ type: 'opened', check }));
   };
 
-  const save = (url: string, memo: string) => {
-    if (state.kind !== 'ready' || savingRef.current) return;
-    savingRef.current = true;
+  const requestSave = async (url: string, memo: string) => {
+    try {
+      const result = await saveItem({ url, memo });
+      dispatch({ type: 'saveSucceeded', result });
+    } catch (error) {
+      dispatch({ type: 'saveFailed', kind: await resolveSaveFailure(error) });
+    }
+  };
+
+  const save = async (url: string, memo: string) => {
+    if (state.kind !== 'ready' || requestingRef.current) return;
+    requestingRef.current = true;
     dispatch({ type: 'saveRequested', memo });
-    saveItem({ url, memo })
-      .then((result) => dispatch({ type: 'saveSucceeded', result }))
-      .catch(async (error: unknown) => dispatch(await toSaveFailedEvent(error)))
-      .finally(() => {
-        savingRef.current = false;
-      });
+    await requestSave(url, memo);
+    requestingRef.current = false;
+  };
+
+  const agree = async () => {
+    if (state.kind !== 'consentRequired' || requestingRef.current) return;
+    const { form, pendingMemo } = state;
+    requestingRef.current = true;
+    dispatch({ type: 'consentSubmitted' });
+    const result = await agreeToAiTransfer();
+    dispatch({ type: 'consentFinished', result });
+    if (result === 'agreed' && pendingMemo !== null)
+      await requestSave(form.link, pendingMemo);
+    requestingRef.current = false;
   };
 
   return {
     state,
     save,
+    agree,
     recheck,
     openApp: () => openHostApp(shareAppPath(state)),
   };

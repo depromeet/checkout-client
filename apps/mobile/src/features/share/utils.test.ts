@@ -6,14 +6,16 @@
 // - 저장 실패 코드를 다른 상태로 보낸다(동의 철회를 저장 실패로, 세션 끝을 다시 시도로)
 // - 저장 중 · 끝난 뒤 늦게 온 사건이 상태를 되돌리거나, 실패한 뒤 다시 담을 수 없다
 // - 이미 담은 링크에 쓴 메모가 버려졌는지 잘못 알린다
+// - 다시 동의한 뒤 누르지 않은 저장을 하거나, [담기]를 누른 메모를 잃는다
 import { describe, expect, it } from 'vitest';
 
 import { dailyLimitSchema } from '@/features/share/api/daily-limit.schema';
 import { myInfoSchema } from '@/features/share/api/get-my-info.schema';
 import { saveItemSchema } from '@/features/share/api/save-item.schema';
 import {
-  agreementBlockOf,
+  type ConsentResult,
   INITIAL_SHARE_STATE,
+  isConsentPending,
   isRemainingEmphasized,
   isRetryableSaveFailure,
   isSaveDisabled,
@@ -22,6 +24,7 @@ import {
   openedState,
   pickSharedLink,
   shareAppPath,
+  sharePanelOf,
   shareReducer,
   type ShareState,
   shareToastDuration,
@@ -136,14 +139,11 @@ describe('shareAppPath', () => {
     expect(path(true)).toBe('/collection/items/41?from=import');
   });
 
-  it('로그인하기는 로그인 화면으로 가고 가입 · 동의는 기존 앱 열기를 유지한다', () => {
+  it('로그인하기는 로그인 화면으로 가고 가입은 앱 첫 화면으로 간다', () => {
     expect(shareAppPath({ kind: 'blocked', reason: 'signedOut' })).toBe(
       '/login',
     );
     expect(shareAppPath({ kind: 'blocked', reason: 'signupRequired' })).toBe(
-      '/',
-    );
-    expect(shareAppPath({ kind: 'blocked', reason: 'consentRequired' })).toBe(
       '/',
     );
   });
@@ -320,10 +320,18 @@ describe('openedState', () => {
     });
   });
 
-  it('외부 AI 전송 동의를 철회했으면 한도보다 동의가 먼저다', () => {
+  it('외부 AI 전송 동의를 철회했으면 동의를 먼저 받는다', () => {
+    expect(openedState(check({ me: me(false, false) }))).toMatchObject({
+      kind: 'consentRequired',
+      pendingMemo: null,
+      phase: 'idle',
+    });
+  });
+
+  it('철회했어도 한도를 다 썼으면 한도가 먼저다 — 동의해도 바로 담을 수 없다', () => {
     expect(
       openedState(check({ me: me(false, false), saveLimit: limit(20) })),
-    ).toEqual({ kind: 'blocked', reason: 'consentRequired' });
+    ).toMatchObject({ kind: 'limitReached' });
   });
 
   it('한도를 다 썼으면 입력을 끈 담기 영역이다', () => {
@@ -368,12 +376,100 @@ describe('toSaveErrorKind', () => {
   });
 });
 
-describe('agreementBlockOf', () => {
-  it('403 뒤 내 정보에 약관 동의가 남았으면 가입, 아니면 동의 철회다', () => {
-    expect(agreementBlockOf(me(true, false))).toBe('signupRequired');
-    expect(agreementBlockOf(me(false, false))).toBe('consentRequired');
-    expect(agreementBlockOf(null)).toBe('consentRequired');
+describe('IMPORT-07 공유 시트 안에서 다시 동의', () => {
+  const onOpen = openedState(check({ me: me(false, false) }));
+  const onSave = shareReducer(savingWith('주말에 볼 것'), {
+    type: 'saveFailed',
+    kind: 'consentRequired',
   });
+  const submit = (state: ShareState) =>
+    shareReducer(state, { type: 'consentSubmitted' });
+  const finish = (state: ShareState, result: ConsentResult) =>
+    shareReducer(submit(state), { type: 'consentFinished', result });
+
+  it('열 때 철회 상태였으면 동의한 뒤 담기 화면에서 [담기]를 기다린다', () => {
+    expect(sharePanelOf(onOpen)).toBe('consent');
+    const agreed = finish(onOpen, 'agreed');
+    expect(agreed).toEqual(READY);
+    expect(sharePanelOf(agreed)).toBe('form');
+  });
+
+  it('[담기]를 누른 뒤 막혔으면 동의에 이어 그 메모로 바로 저장한다', () => {
+    expect(onSave).toMatchObject({
+      kind: 'consentRequired',
+      pendingMemo: '주말에 볼 것',
+      phase: 'idle',
+    });
+    const saving = finish(onSave, 'agreed');
+    expect(saving).toMatchObject({ kind: 'saving', memo: '주말에 볼 것' });
+    const saved = shareReducer(saving, {
+      type: 'saveSucceeded',
+      result: saveResult(false),
+    });
+    expect(shareToastOf(saved)).toBe('saved');
+    // 저장하는 동안과 시트가 내려가는 동안 담기 화면이 잠깐 비치지 않는다
+    expect([saving, saved].map(sharePanelOf)).toEqual(['consent', 'consent']);
+  });
+
+  it('동의한 뒤 저장에 실패하면 담기 화면에서 다시 담는다', () => {
+    const failed = shareReducer(finish(onSave, 'agreed'), {
+      type: 'saveFailed',
+      kind: 'unknown',
+    });
+    expect(isRetryableSaveFailure(failed)).toBe(true);
+    expect(sharePanelOf(failed)).toBe('form');
+  });
+
+  it('동의한 뒤에도 서버가 동의를 요구하면 동의 안내에서 실패를 알리고 메모를 지킨다', () => {
+    expect(
+      shareReducer(finish(onSave, 'agreed'), {
+        type: 'saveFailed',
+        kind: 'consentRequired',
+      }),
+    ).toMatchObject({ phase: 'failed', pendingMemo: '주말에 볼 것' });
+  });
+
+  it('동의하지 못하면 메모를 지킨 채 다시 동의할 수 있다', () => {
+    const failed = finish(onSave, 'failed');
+    expect(failed).toMatchObject({
+      phase: 'failed',
+      pendingMemo: '주말에 볼 것',
+    });
+    expect(submit(failed)).toEqual(submit(onSave));
+  });
+
+  it('동의를 처리하고 이어서 저장하는 동안에만 시트를 닫지 못하게 막는다', () => {
+    expect(
+      [submit(onOpen), submit(onSave), finish(onSave, 'agreed')].map(
+        isConsentPending,
+      ),
+    ).toEqual([true, true, true]);
+    expect(
+      [onOpen, finish(onOpen, 'agreed'), savingWith('')].map(isConsentPending),
+    ).toEqual([false, false, false]);
+  });
+
+  it('동의 전에는 저장할 수 없고, 누르지 않은 동의의 결과는 무시한다', () => {
+    for (const state of [onOpen, submit(onOpen)]) {
+      expect(shareReducer(state, { type: 'saveRequested', memo: '' })).toBe(
+        state,
+      );
+    }
+    expect(submit(submit(onOpen))).toEqual(submit(onOpen));
+    expect(
+      shareReducer(onOpen, { type: 'consentFinished', result: 'agreed' }),
+    ).toBe(onOpen);
+  });
+
+  it.each(['signedOut', 'signupRequired'] as const)(
+    '다시 동의하는 중 %s이면 앱 안내로 바뀐다',
+    (result) => {
+      expect(finish(onOpen, result)).toEqual({
+        kind: 'blocked',
+        reason: result,
+      });
+    },
+  );
 });
 
 describe('shareReducer', () => {
@@ -474,7 +570,10 @@ describe('shareReducer', () => {
         type: 'saveFailed',
         kind: 'consentRequired',
       }),
-    ).toEqual({ kind: 'blocked', reason: 'consentRequired' });
+    ).toMatchObject({
+      kind: 'consentRequired',
+      form: { link: LINK },
+    });
     expect(
       shareReducer(savingWith(''), {
         type: 'saveFailed',

@@ -1,22 +1,46 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import {
+  ActivityIndicator,
+  Animated,
+  Pressable,
+  StyleSheet,
+  Text,
+} from 'react-native';
 
 import { SHARE_COLORS } from '@/features/share/components/share-colors';
 import {
   SHARE_FONT_SCALING,
   SHARE_TYPO,
 } from '@/features/share/components/share-typography';
+import type { PanelOpacity } from '@/features/share/use-panel-motion';
 
 type ShareButtonVariant = 'primary' | 'secondary';
 type ShareButtonSize = 'large' | 'small';
 
+/** 버튼 안에 그리는 것 */
+export interface ShareButtonFace {
+  label: string;
+  /** 글자 옆에 그릴 것(저장 중 로딩 등). 없으면 null */
+  leading: ReactNode;
+  /** 버튼 색은 그대로 두고 글자 대신 로딩만 보인다. 누를 수 없다 */
+  busy: boolean;
+}
+
+/** 버튼 배경은 두고 글자만 바꾸는 동안의 앞 글자와 두 글자의 투명도(IMPORT-07 전환 모션) */
+interface ShareButtonSwap {
+  from: ShareButtonFace;
+  fromOpacity: PanelOpacity;
+  toOpacity: PanelOpacity;
+}
+
 interface ShareButtonProps {
   variant: ShareButtonVariant;
   size: ShareButtonSize;
-  /** 버튼 글자. 저장 중 표시처럼 글자 옆에 그릴 것이 있으면 `leading` */
   label: string;
   leading: ReactNode;
+  busy?: boolean;
   disabled: boolean;
+  swap?: ShareButtonSwap | null;
   onPress: () => void;
 }
 
@@ -29,14 +53,27 @@ export function ShareButton({
   size,
   label,
   leading,
+  busy = false,
   disabled,
+  swap = null,
   onPress,
 }: ShareButtonProps) {
+  const current = { key: 'current', label, leading, busy };
+  const faces =
+    swap === null
+      ? [{ ...current, opacity: 1 }]
+      : [
+          { ...current, opacity: swap.toOpacity },
+          { ...swap.from, key: 'from', opacity: swap.fromOpacity },
+        ];
+
   return (
     <Pressable
+      // 글자가 로딩으로 가려졌거나 두 글자가 겹쳐 있을 때만 정한다. 평소에는 안에 보이는 것을 그대로 읽는다
+      accessibilityLabel={busy || swap !== null ? label : undefined}
       accessibilityRole="button"
-      accessibilityState={{ disabled }}
-      disabled={disabled}
+      accessibilityState={{ disabled: disabled || busy, busy }}
+      disabled={disabled || busy}
       onPress={onPress}
       style={({ pressed }) => [
         styles.base,
@@ -48,28 +85,59 @@ export function ShareButton({
         disabled && styles.disabled,
       ]}
     >
-      {leading}
-      <Text
-        allowFontScaling={SHARE_FONT_SCALING}
-        style={[
-          size === 'large' ? styles.largeLabel : styles.smallLabel,
-          variant === 'primary' && styles.primaryLabel,
-          disabled && styles.disabledLabel,
-        ]}
-      >
-        {label}
-      </Text>
+      {faces.map((face) => (
+        <Animated.View
+          key={face.key}
+          style={[
+            styles.face,
+            face.key === 'from' && styles.fromFace,
+            { opacity: face.opacity },
+          ]}
+        >
+          {face.busy ? (
+            <ActivityIndicator color={SHARE_COLORS.background} />
+          ) : (
+            <>
+              {face.leading}
+              <Text
+                allowFontScaling={SHARE_FONT_SCALING}
+                style={[
+                  styles.label,
+                  size === 'large' ? styles.largeLabel : styles.smallLabel,
+                  variant === 'primary' && styles.primaryLabel,
+                  disabled && styles.disabledLabel,
+                ]}
+              >
+                {face.label}
+              </Text>
+            </>
+          )}
+        </Animated.View>
+      ))}
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  base: {
+  base: { alignItems: 'center', justifyContent: 'center' },
+  face: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 6,
   },
-  large: { minHeight: 56, borderRadius: 16, paddingHorizontal: 20, gap: 6 },
+  fromFace: StyleSheet.absoluteFill,
+  label: { flexShrink: 1, textAlign: 'center' },
+  // 시안 안쪽 여백은 20 이지만 폭 360 화면에서 "동의하고 계속하기"가 두 줄이 돼 8 로 줄였다. 글자가 가운데라 넓은 화면에서는 같아 보인다.
+  // 세로 여백은 글자를 키워 두 줄이 될 때만 버튼을 늘린다
+  large: {
+    minHeight: 56,
+    borderRadius: 16,
+    paddingHorizontal: 8,
+    paddingVertical: 8,
+    // 나란한 버튼 하나가 두 줄이 되면 옆 버튼도 같은 높이로 맞춘다
+    flexGrow: 1,
+  },
   small: { minHeight: 36, borderRadius: 8, paddingHorizontal: 12 },
   primary: {
     backgroundColor: SHARE_COLORS.primary,

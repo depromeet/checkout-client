@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   Animated,
+  BackHandler,
   Easing,
   Keyboard,
   Platform,
@@ -18,7 +19,7 @@ import { ShareSheet } from '@/features/share/components/share-sheet';
 import { ShareToast } from '@/features/share/components/share-toast';
 import { close } from '@/features/share/share-host';
 import { useShareFlow } from '@/features/share/use-share-flow';
-import { shareToastOf } from '@/features/share/utils';
+import { isConsentPending, shareToastOf } from '@/features/share/utils';
 
 const CLOSE_SLIDE_MS = 200;
 const MAX_SHEET_RATIO = 0.8;
@@ -34,9 +35,22 @@ export function ShareOverlay(props: InitialProps) {
   const slide = useAnimatedValue(0);
   const cardHeight = useRef(0);
   const [phase, setPhase] = useState<'sheet' | 'closing' | 'toast'>('sheet');
-  const dismiss = () => setPhase('closing');
+  // 동의를 보낸 뒤 닫으면 취소한 줄 알지만 동의는 남는다 — 끝날 때까지 닫지 않는다(안드로이드 뒤로 가기 포함)
+  const consentPending = isConsentPending(flow.state);
+  const dismiss = () => {
+    if (!consentPending) setPhase('closing');
+  };
   const leaving = phase === 'closing' || result !== null;
   const bottomSpace = Math.max(bottom, SHEET_MARGIN);
+
+  useEffect(() => {
+    if (!consentPending) return;
+    const subscription = BackHandler.addEventListener(
+      'hardwareBackPress',
+      () => true,
+    );
+    return () => subscription.remove();
+  }, [consentPending]);
 
   // 시스템 시트를 바로 닫으면 iOS에서 시트가 튀어 보인다. 취소는 카드를 내린 뒤 종료하고,
   // 저장 결과가 있으면 같은 위치에서 확장을 유지한 채 토스트로 바꾼다.

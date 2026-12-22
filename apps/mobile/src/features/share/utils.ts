@@ -159,7 +159,10 @@ export type LinkInputError = 'invalidUrl' | 'urlTooLong';
 export type SaveFailure = LinkInputError | 'memoTooLong' | 'unknown';
 
 /** 링크를 담을 수 없는 이유 — 앱을 열어 해결한다 */
-export type BlockedReason = 'signedOut' | 'signupRequired' | 'consentRequired';
+export type BlockedReason = 'signedOut' | 'signupRequired';
+
+/** 시트 안에서 번갈아 보이는 두 내용 — 담기 화면과 외부 AI 전송 동의 안내(IMPORT-07) */
+export type SharePanel = 'form' | 'consent';
 
 export type ShareState =
   /** 열자마자 세션 · 한도 · 회원 상태를 확인하는 중 */
@@ -167,20 +170,48 @@ export type ShareState =
   /** 공유받은 것에 링크가 없다 */
   | { kind: 'noLink' }
   | { kind: 'blocked'; reason: BlockedReason }
+  /** 외부 AI 전송 동의를 철회했다 — 같은 시트에서 동의를 받는다 */
+  | {
+      kind: 'consentRequired';
+      form: ShareForm;
+      /** [담기]를 누른 뒤 막혔으면 그때 쓴 메모 — 동의하면 바로 저장한다. 열 때부터 막혔으면 null */
+      pendingMemo: string | null;
+      phase: 'idle' | 'submitting' | 'failed';
+    }
   /** 담을 수 있다. 앞선 저장이 실패했으면 `failure` */
   | { kind: 'ready'; form: ShareForm; failure: SaveFailure | null }
-  | { kind: 'saving'; form: ShareForm; memo: string }
+  /** `panel` — [동의하고 담기]로 저장하면 결과가 나올 때까지 동의 안내를 그대로 보인다 */
+  | { kind: 'saving'; form: ShareForm; memo: string; panel: SharePanel }
   /** 오늘 저장 한도를 다 썼다 — 입력과 [담기]를 끈다(PRD 4-1 하루 한도) */
   | { kind: 'limitReached'; form: ShareForm }
-  /** 결과 토스트로 전환할 때 시트가 내려가는 동안은 기존 폼을 유지한다. */
-  | { kind: 'saved'; form: ShareForm; item: SavedCard }
+  /** 결과 토스트로 전환할 때 시트가 내려가는 동안은 보이던 내용을 유지한다. */
+  | { kind: 'saved'; form: ShareForm; panel: SharePanel; item: SavedCard }
   /** 이미 담은 링크다(200 `alreadySaved`). 메모를 썼으면 서버가 기존 메모를 바꾸지 않아 버려진다 */
   | {
       kind: 'duplicate';
       form: ShareForm;
+      panel: SharePanel;
       item: SavedCard;
       memoDropped: boolean;
     };
+
+/** 시트에 보일 내용 */
+export function sharePanelOf(state: ShareState): SharePanel {
+  if (state.kind === 'consentRequired') return 'consent';
+  return 'panel' in state ? state.panel : 'form';
+}
+
+/** 동의를 처리하는 중이거나, 동의에 이어 저장하는 중 — 시트를 닫지 못하게 막는다 */
+export function isConsentPending(state: ShareState): boolean {
+  if (state.kind === 'consentRequired') return state.phase === 'submitting';
+  return state.kind === 'saving' && state.panel === 'consent';
+}
+
+/** 담기 화면 · 동의 안내로 그리는 상태 — 링크가 없거나 앱에서 풀어야 하는 상태는 뺀다 */
+export type ShareSheetState = Exclude<
+  ShareState,
+  { kind: 'noLink' } | { kind: 'blocked' }
+>;
 
 export type ShareToastKind = 'saved' | 'duplicate';
 
@@ -200,7 +231,7 @@ export function shareToastDuration(
   return screenReaderEnabled ? null : TOAST_DURATION_MS[kind];
 }
 
-/** [보러가기]는 웹과 같이 컬렉션에 있는 저장물만 상세로 보낸다. 가입 · 동의는 앱 첫 화면에서 처리한다. */
+/** [보러가기]는 웹과 같이 컬렉션에 있는 저장물만 상세로 보낸다. 가입은 앱 첫 화면에서 처리한다. */
 export function shareAppPath(state: ShareState): string {
   if (state.kind === 'duplicate') {
     return state.item.inCollection
@@ -233,7 +264,9 @@ export interface OpenCheck {
  * 저장이 막히는 회원 상태 — 약관 동의(가입)를 먼저 보고, 끝났으면 외부 AI 전송 동의 철회를 본다(서버 A-5 '웹이 보는 순서').
  * 동의 기록이 없는 회원은 `termsAgreementRequired` 가 참이라 가입 쪽이다.
  */
-export function blockedReasonOf(me: MyInfo): BlockedReason | null {
+export function blockedReasonOf(
+  me: MyInfo,
+): 'signupRequired' | 'consentRequired' | null {
   if (me.termsAgreementRequired) return 'signupRequired';
   if (!me.aiTransferAgreed) return 'consentRequired';
   return null;
@@ -241,22 +274,25 @@ export function blockedReasonOf(me: MyInfo): BlockedReason | null {
 
 /**
  * 열 때 보일 상태. 사용자가 메모를 쓰기 전에 막힌 것을 먼저 알린다 —
- * 링크 없음 → 로그인 필요 → 가입 · 동의 → 한도 순서다. 앞의 것이 풀려야 뒤의 것이 의미가 있다.
+ * 링크 없음 → 로그인 필요 → 가입 → 한도 → 외부 AI 전송 동의 순서다. 앞의 것이 풀려야 뒤의 것이 의미가 있다.
+ * 한도를 다 썼으면 동의해도 바로 담을 수 없어 동의보다 먼저 알린다(IMPORT-07).
  */
 export function openedState(check: OpenCheck): ShareState {
   if (check.link === null) return { kind: 'noLink' };
   if (check.sessionEnded) return { kind: 'blocked', reason: 'signedOut' };
   const blocked = check.me === null ? null : blockedReasonOf(check.me);
-  if (blocked !== null) return { kind: 'blocked', reason: blocked };
+  if (blocked === 'signupRequired') return { kind: 'blocked', reason: blocked };
   const form: ShareForm = { link: check.link, saveLimit: check.saveLimit };
-  if (check.saveLimit !== null && remainingSaves(check.saveLimit) === 0)
+  if (form.saveLimit !== null && remainingSaves(form.saveLimit) === 0)
     return { kind: 'limitReached', form };
+  if (blocked === 'consentRequired')
+    return { kind: blocked, form, pendingMemo: null, phase: 'idle' };
   return { kind: 'ready', form, failure: null };
 }
 
 /**
  * 저장(I-1) 실패를 나눈 값. `agreementRequired`(403)는 가입이 남았는지 동의를 철회했는지 코드로 가를 수 없어
- * 훅이 내 정보(A-5)를 다시 받아 `signupRequired` · `consentRequired` 로 바꾼 뒤 넘긴다(서버 인증 문서 4절 1번).
+ * resolveSaveFailure가 내 정보(A-5)를 다시 받아 `signupRequired` · `consentRequired` 로 바꾼 뒤 넘긴다(서버 인증 문서 4절 1번).
  */
 export type SaveErrorKind =
   | 'invalidUrl'
@@ -273,43 +309,50 @@ const SAVE_ERROR_BY_CODE = new Map<string, SaveErrorKind>([
   ['ITEM_URL_TOO_LONG', 'urlTooLong'],
   ['ITEM_MEMO_TOO_LONG', 'memoTooLong'],
   ['ITEM_SAVE_LIMIT_EXCEEDED', 'limitExceeded'],
-  ['AUTH_TERMS_AGREEMENT_REQUIRED', 'agreementRequired'],
 ]);
 
 /** 저장 실패를 나눈다. 앱 세션이 끝났으면 `signedOut`, 코드가 없거나(연결 끊김 · 시간 초과) 모르는 코드면 `unknown` */
 export function toSaveErrorKind(error: unknown): SaveErrorKind {
   if (error instanceof AppSessionEndedError) return 'signedOut';
   if (!(error instanceof ApiError) || error.code === null) return 'unknown';
+  if (error.status === 403 && error.code === 'AUTH_TERMS_AGREEMENT_REQUIRED')
+    return 'agreementRequired';
   return SAVE_ERROR_BY_CODE.get(error.code) ?? 'unknown';
 }
 
-/** 403 뒤 다시 받은 내 정보로 막힌 이유를 고른다. 받지 못했으면 동의 철회로 본다 — 가입이 남은 회원은 앱에 들어가면 가입 화면으로 간다 */
-export function agreementBlockOf(me: MyInfo | null): BlockedReason {
-  if (me !== null && me.termsAgreementRequired) return 'signupRequired';
-  return 'consentRequired';
-}
+export type SaveFailureKind =
+  | Exclude<SaveErrorKind, 'agreementRequired'>
+  | 'signupRequired'
+  | 'consentRequired';
+export type ConsentResult = 'agreed' | BlockedReason | 'failed';
 
 export type ShareEvent =
   | { type: 'checkStarted' }
   | { type: 'opened'; check: OpenCheck }
   | { type: 'saveRequested'; memo: string }
   | { type: 'saveSucceeded'; result: SaveItemResult }
-  | {
-      type: 'saveFailed';
-      kind: Exclude<SaveErrorKind, 'agreementRequired'> | BlockedReason;
-    };
+  | { type: 'saveFailed'; kind: SaveFailureKind }
+  | { type: 'consentSubmitted' }
+  | { type: 'consentFinished'; result: ConsentResult };
 
 function failedState(
-  form: ShareForm,
-  kind: Extract<ShareEvent, { type: 'saveFailed' }>['kind'],
+  { form, memo, panel }: Extract<ShareState, { kind: 'saving' }>,
+  kind: SaveFailureKind,
 ): ShareState {
   switch (kind) {
     case 'limitExceeded':
       return { kind: 'limitReached', form };
     case 'signedOut':
     case 'signupRequired':
-    case 'consentRequired':
       return { kind: 'blocked', reason: kind };
+    case 'consentRequired':
+      // 방금 동의했는데 또 막혔으면 말없이 버튼만 되돌리지 않고 실패를 알린다.
+      return {
+        kind,
+        form,
+        pendingMemo: memo,
+        phase: panel === 'consent' ? 'failed' : 'idle',
+      };
     case 'invalidUrl':
     case 'urlTooLong':
     case 'memoTooLong':
@@ -324,13 +367,33 @@ function failedState(
  */
 export function shareReducer(state: ShareState, event: ShareEvent): ShareState {
   switch (event.type) {
+    case 'consentSubmitted':
+      return state.kind === 'consentRequired' && state.phase !== 'submitting'
+        ? { ...state, phase: 'submitting' }
+        : state;
+    case 'consentFinished': {
+      if (state.kind !== 'consentRequired' || state.phase !== 'submitting')
+        return state;
+      const { form, pendingMemo } = state;
+      if (event.result === 'failed') return { ...state, phase: 'failed' };
+      if (event.result !== 'agreed')
+        return { kind: 'blocked', reason: event.result };
+      return pendingMemo === null
+        ? { kind: 'ready', form, failure: null }
+        : { kind: 'saving', form, memo: pendingMemo, panel: 'consent' };
+    }
     case 'checkStarted':
       return state.kind === 'blocked' ? { kind: 'checking' } : state;
     case 'opened':
       return state.kind === 'checking' ? openedState(event.check) : state;
     case 'saveRequested':
       return state.kind === 'ready'
-        ? { kind: 'saving', form: state.form, memo: event.memo }
+        ? {
+            kind: 'saving',
+            form: state.form,
+            memo: event.memo,
+            panel: 'form',
+          }
         : state;
     case 'saveSucceeded':
       if (state.kind !== 'saving') return state;
@@ -338,13 +401,17 @@ export function shareReducer(state: ShareState, event: ShareEvent): ShareState {
         return {
           kind: 'duplicate',
           form: state.form,
+          panel: state.panel,
           item: event.result.item,
           memoDropped: state.memo.trim() !== '',
         };
-      return { kind: 'saved', form: state.form, item: event.result.item };
+      return {
+        kind: 'saved',
+        form: state.form,
+        panel: state.panel,
+        item: event.result.item,
+      };
     case 'saveFailed':
-      return state.kind === 'saving'
-        ? failedState(state.form, event.kind)
-        : state;
+      return state.kind === 'saving' ? failedState(state, event.kind) : state;
   }
 }
