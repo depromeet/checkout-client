@@ -1,4 +1,4 @@
-// iOS 공유 확장의 뷰 컨트롤러(expo-share-extension 이 만든 Swift 파일)를 두 군데 고친다.
+// iOS 공유 확장의 뷰 컨트롤러(expo-share-extension 이 만든 Swift 파일)를 세 군데 고친다.
 //
 // 1. 시스템 시트 배경을 투명하게 한다 — 뒤의 공유한 앱이 비치고, 시트 안(RN)이 아래 카드를 직접 그린다.
 //    iOS 는 공유 확장을 화면 높이의 시트로 띄우고 높이 옵션(`height` · `.medium` · `preferredContentSize` · `.overFullScreen`)을 따르지 않는다.
@@ -9,6 +9,8 @@
 //    RN 은 앱 확장에서 키보드 위치를 늘 0 으로 보낸다(`RCTKeyboardObserver` 가 쓰는 `RCTKeyWindow()` 가 확장에서는 nil, RN 0.88).
 //    그래서 JS 는 키보드가 떴는지만 알고 높이는 모른다. 키보드 알림은 네이티브에서 직접 받는다(12/20 실기기 · 시뮬레이터 실험 앱은 높이가 왔다).
 //    화면 크기를 줄이지 않고 옮긴다(transform) — 크기를 바꾸면 RN 이 다시 배치하느라 카드가 키보드 애니메이션을 따라가지 못한다.
+// 3. 저장 · 동의를 처리하는 동안 끌어내려 닫지 못하게 한다 — 끌어내리기는 시스템 시트가 받아 JS 에서 막을 수 없다.
+//    RN 이 그동안 배경에 다는 `nativeID`(share-overlay.tsx 의 HOLD_SHEET_ID)가 있는지 iOS 가 닫아도 되는지 물을 때마다 찾는다.
 //
 // Swift 파일은 expo-share-extension 의 Xcode 프로젝트 mod 가 복사한다. app.json plugins 에서 expo-share-extension 보다 앞에 둬야
 // 그 뒤에 돈다(Xcode 프로젝트 mod 는 나중에 적은 플러그인부터 돈다). 라이브러리 Swift 파일이 바뀌어 고칠 자리를 못 찾으면 prebuild 를 멈춘다.
@@ -24,8 +26,10 @@ const METHODS_ANCHOR = '  func close() {';
 /** 이 줄 뒤에서 RN 화면이 키보드를 따라가게 한다 — RN 화면을 붙이는 줄 */
 const ROOT_VIEW_ANCHOR = '      view.addSubview(reactNativeRootView)\n';
 const ROOT_VIEW_PATCH = '      followKeyboard(reactNativeRootView)\n';
+/** 이 `nativeID` 를 단 뷰가 있으면 끌어내려도 닫지 않는다 — share-overlay.tsx 의 HOLD_SHEET_ID 와 같게 */
+const HOLD_SHEET_ID = 'share-sheet-hold';
 const METHODS_PATCH = `  ${MARKER}
-  // 시스템 시트 틀(확장 화면의 상위 뷰들)의 배경 · 그림자를 지운다. 끌어서 닫기는 시스템 시트 그대로 둔다
+  // 시스템 시트 틀(확장 화면의 상위 뷰들)의 배경 · 그림자를 지운다
   private func clearSheetChrome() {
     var ancestor = view.superview
     while let current = ancestor {
@@ -39,6 +43,18 @@ const METHODS_PATCH = `  ${MARKER}
   override func viewDidLayoutSubviews() {
     super.viewDidLayoutSubviews()
     clearSheetChrome()
+  }
+
+  // 저장 · 동의를 처리하는 동안에는 끌어내려도 닫지 않는다. 평소에는 시스템 시트 그대로 닫힌다
+  override var isModalInPresentation: Bool {
+    get { super.isModalInPresentation || viewIfLoaded.map(holdsSheet) ?? false }
+    set { super.isModalInPresentation = newValue }
+  }
+
+  private func holdsSheet(_ root: UIView) -> Bool {
+    if root.responds(to: NSSelectorFromString("nativeId")),
+      root.value(forKey: "nativeId") as? String == "${HOLD_SHEET_ID}" { return true }
+    return root.subviews.contains(where: holdsSheet)
   }
 
   // 키보드를 따라 움직일 RN 화면

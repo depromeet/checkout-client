@@ -20,7 +20,7 @@ import { SheetFooter } from '@/features/share/components/sheet-footer';
 import { SHARE_COPY } from '@/features/share/share-messages';
 import { usePanelMotion } from '@/features/share/use-panel-motion';
 import {
-  isConsentPending,
+  isRequestPending,
   isRetryableSaveFailure,
   isSaveDisabled,
   type LinkPreview,
@@ -160,7 +160,7 @@ export function SharePanels({
         <SheetFooter>
           <ShareButtonRow>
             <ShareButton
-              disabled={saving || isConsentPending(state)}
+              disabled={saving || isRequestPending(state)}
               label={SHARE_COPY.cancel}
               leading={null}
               onPress={onCancel}

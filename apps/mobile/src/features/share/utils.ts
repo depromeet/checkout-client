@@ -201,10 +201,10 @@ export function sharePanelOf(state: ShareState): SharePanel {
   return 'panel' in state ? state.panel : 'form';
 }
 
-/** 동의를 처리하는 중이거나, 동의에 이어 저장하는 중 — 시트를 닫지 못하게 막는다 */
-export function isConsentPending(state: ShareState): boolean {
+/** 저장하거나 동의를 처리하는 중 — 결과가 나올 때까지 시트를 닫지 못하게 막는다 */
+export function isRequestPending(state: ShareState): boolean {
   if (state.kind === 'consentRequired') return state.phase === 'submitting';
-  return state.kind === 'saving' && state.panel === 'consent';
+  return state.kind === 'saving';
 }
 
 /** 담기 화면 · 동의 안내로 그리는 상태 — 링크가 없거나 앱에서 풀어야 하는 상태는 뺀다 */

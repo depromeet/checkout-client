@@ -15,8 +15,8 @@ import { saveItemSchema } from '@/features/share/api/save-item.schema';
 import {
   type ConsentResult,
   INITIAL_SHARE_STATE,
-  isConsentPending,
   isRemainingEmphasized,
+  isRequestPending,
   isRetryableSaveFailure,
   isSaveDisabled,
   linkPreviewOf,
@@ -438,15 +438,23 @@ describe('IMPORT-07 공유 시트 안에서 다시 동의', () => {
     expect(submit(failed)).toEqual(submit(onSave));
   });
 
-  it('동의를 처리하고 이어서 저장하는 동안에만 시트를 닫지 못하게 막는다', () => {
-    expect(
-      [submit(onOpen), submit(onSave), finish(onSave, 'agreed')].map(
-        isConsentPending,
-      ),
-    ).toEqual([true, true, true]);
-    expect(
-      [onOpen, finish(onOpen, 'agreed'), savingWith('')].map(isConsentPending),
-    ).toEqual([false, false, false]);
+  it('저장하거나 동의를 처리하는 동안에만 시트를 닫지 못하게 막는다', () => {
+    const pending = [
+      savingWith(''),
+      submit(onOpen),
+      submit(onSave),
+      finish(onSave, 'agreed'),
+    ];
+    expect(pending.map(isRequestPending)).toEqual([true, true, true, true]);
+    const closable = [
+      INITIAL_SHARE_STATE,
+      READY,
+      shareReducer(savingWith(''), { type: 'saveFailed', kind: 'unknown' }),
+      onOpen,
+      onSave,
+      finish(onOpen, 'failed'),
+    ];
+    expect(closable.map(isRequestPending)).toEqual(closable.map(() => false));
   });
 
   it('동의 전에는 저장할 수 없고, 누르지 않은 동의의 결과는 무시한다', () => {
