@@ -1,4 +1,4 @@
-// 공유 시트 색 — 웹 디자인 토큰(`apps/web/src/styles/tokens/tokens.css`) 값을 옮겼다. 배치와 투명도는 IMPORT-09 시안을 따른다.
+// 공유 시트 색 — 웹 디자인 토큰(`apps/web/src/styles/tokens/tokens.css`) 값을 옮겼다. 배치와 투명도는 IMPORT-07 시안을 따른다.
 export const SHARE_COLORS = {
   background: '#FFFFFF',
   /** black 20% — 공유 시트 바깥(안드로이드) */
