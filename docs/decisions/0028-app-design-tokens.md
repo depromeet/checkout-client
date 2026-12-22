@@ -11,6 +11,7 @@
 - 키는 웹 클래스에서 앞말을 뗀 것이다 — `bg-gray-900` → `colors['gray-900']`, `p-16` → `spacing['16']`, `typo-heading-2-bold` → `typography['heading-2-bold']`. 시안 · 웹 코드에서 본 이름을 앱에서 그대로 찾는다.
 - 값은 RN 단위로 바꾼다. 다른 변수를 가리키는 색은 실제 값으로 풀고, `opacity` 는 0~1, 자간은 웹 em × 글자 크기(pt, 소수 둘째 자리)다. 굵기는 `'600'` 같은 글자다.
 - 넣는 것은 원색 · 의미 색(Light) · 숫자 토큰(Scale) · 글자 스타일 · 그림자다. 그림자는 RN 스타일에 바로 넣는 글자다 — Normal · Spread 는 `boxShadow` 에 쓰는 `shadow`, Drop 은 `filter` 에 쓰는 `dropShadow`. 유리 효과와 글꼴 이름은 넣지 않는다.
+- 앱 화면이 꼭 `designTokens` 에서 꺼내는 것은 색 · 글자 · 그림자다. 간격 · 반경 · 크기는 토큰 단계에 있는 값을 숫자로 바로 쓴다(`padding: 16`).
 
 ## 왜
 
@@ -25,6 +26,7 @@
 
 - 원본 · 생성기를 새 공용 패키지(`packages/design-tokens`)로 옮기기: 구조로는 깔끔하지만 웹 토큰 미리 보기 스토리 · `cn.ts` · `pnpm check:tokens` · 문서의 경로와 공용 tsconfig(`noUncheckedIndexedAccess`) 대응까지 바뀐다. 앱이 RN 으로 그리는 화면이 공유 시트 하나라 얻는 것보다 바뀌는 곳이 많다.
 - 앱 코드에 값을 손으로 옮겨 적기(지금까지): Figma 가 바뀌면 웹과 어긋나고, 어긋났는지 알려 주는 것이 없다.
+- 간격 · 반경 · 크기까지 `designTokens` 로 꺼내게 하기: 이름이 곧 값이라(`spacing['16']` = 16) Figma 가 바뀌어도 따라올 값이 없고 코드만 길어진다. 앱에는 `pnpm check:tokens` 같은 검사가 없어 리뷰로만 지켜진다.
 - 공용 컴포넌트까지 함께 쓰기(react-native-web · 범용 UI 라이브러리): 웹 컴포넌트 · Storybook 을 다시 만들어야 한다. 토큰만 함께 쓴다.
 
 ## 다시 열 조건
