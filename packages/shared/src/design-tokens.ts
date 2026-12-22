@@ -5,6 +5,8 @@
  * 앱(React Native)이 쓰는 디자인 토큰 — 웹 `tokens.css` 와 같은 JSON 에서 만든 같은 값이다.
  * 키는 웹 클래스에서 앞말을 뗀 것이다(`bg-gray-900` → `colors['gray-900']` · `typo-heading-2-bold` → `typography['heading-2-bold']`).
  * 숫자는 RN 단위(dp · pt), `opacity` 는 0~1, 글자는 시스템 글꼴 기준이다(글꼴 이름은 넣지 않는다).
+ * 그림자는 `boxShadow: designTokens.shadow['normal-medium']` 처럼 쓴다.
+ * ⚠️ `dropShadow` 는 `filter` 에 쓰는 값인데 RN 0.88 에서 iOS 는 기본 설정으로 그리지 않고 Android 는 12 이상만 그린다 — 쓰기 전에 두 기기에서 본다.
  */
 export const designTokens = {
   colors: {
@@ -480,5 +482,21 @@ export const designTokens = {
       'letterSpacing': 0.34,
       'fontWeight': '400',
     },
+  },
+  shadow: {
+    'normal-xsmall': '0px 1px 2px -1px #1717171A',
+    'normal-small': '0px 2px 4px -2px #1717170F, 0px 4px 6px -1px #1717170F',
+    'normal-medium': '0px 4px 6px -2px #17171712, 0px 10px 15px -3px #17171712',
+    'normal-large': '0px 6px 10px -4px #17171714, 0px 16px 24px -6px #17171714',
+    'normal-xlarge': '0px 10px 15px -5px #1717171A, 0px 24px 38px -10px #1717171F',
+    'spread-small': '0px 0px 60px 0px #1717171A',
+    'spread-medium': '0px 15px 75px 0px #17171729',
+  },
+  dropShadow: {
+    'xsmall': 'drop-shadow(0px 1px 0.5px #1717170D)',
+    'small': 'drop-shadow(0px 2px 1px #17171708) drop-shadow(0px 4px 2.5px #17171708)',
+    'medium': 'drop-shadow(0px 4px 2px #17171709) drop-shadow(0px 10px 6px #17171709)',
+    'large': 'drop-shadow(0px 6px 3px #1717170A) drop-shadow(0px 16px 9px #17171708)',
+    'xlarge': 'drop-shadow(0px 10px 5px #1717170D) drop-shadow(0px 24px 14px #1717170F)',
   },
 } as const;

@@ -1,8 +1,9 @@
 // 잡으려는 실패:
 // - JSON 만 바꾸고 앱 토큰(`packages/shared/src/design-tokens.ts`)을 다시 만들지 않아 앱 값이 웹과 어긋나는 것
-// - 앱 토큰의 색(원색 · 의미 색)이 웹 `tokens.css` 와 다른 것(같은 이름이 다른 값, 한쪽에만 있는 이름)
+// - 앱 토큰의 색(원색 · 의미 색) · 그림자가 웹 `tokens.css` 와 다른 것(같은 이름이 다른 값, 한쪽에만 있는 이름)
 // - 의미 색이 원색을 가리킬 때 앱에 `var()` 나 별칭 이름이 그대로 들어가는 것
 // - 웹 단위(em · %)를 RN 단위(pt · 0~1)로 옮기지 않은 것
+// - 여러 겹 drop-shadow 를 쉼표로 이어 RN `filter` 가 읽지 못하는 것
 import { describe, expect, it } from 'vitest';
 
 import { designTokens } from '@checkout/shared';
@@ -114,6 +115,38 @@ describe('appTokens', () => {
     });
   });
 
+  it('그림자는 boxShadow 글자로, Drop 묶음은 겹마다 감싼 filter 글자로 나뉘고 유리 효과는 빠진다', () => {
+    const layer = (y: number) => ({
+      type: 'DROP_SHADOW',
+      color: '#17171712',
+      offset: { x: 0, y },
+      radius: 6,
+      spread: -2,
+      visible: true,
+    });
+    const app = appTokens(
+      tokens({
+        effectStyles: [
+          { name: 'Shadow/Normal/Medium', effects: [layer(4), layer(10)] },
+          { name: 'Shadow/Drop/Small', effects: [layer(2), layer(4)] },
+          { name: 'Glass/Clear', effects: [layer(4)] },
+        ],
+      }),
+    );
+
+    expect(app).toMatchObject({
+      shadow: {
+        'normal-medium':
+          '0px 4px 6px -2px #17171712, 0px 10px 6px -2px #17171712',
+      },
+      dropShadow: {
+        small:
+          'drop-shadow(0px 2px 6px #17171712) drop-shadow(0px 4px 6px #17171712)',
+      },
+    });
+    expect(Object.keys(app.shadow)).toEqual(['normal-medium']);
+  });
+
   it('가리킨 변수가 없으면 멈춘다', () => {
     expect(() =>
       appTokens(
@@ -163,12 +196,33 @@ describe('packages/shared/src/design-tokens.ts', () => {
     expect(readAppTokensTs()).toBe(buildAppTokensTs(readFigmaTokens()));
   });
 
-  // 생성기를 거치지 않고 웹 결과물(tokens.css)과 맞대 본다 — 위 시험은 앱 쪽 방식이 웹과 갈라져도 통과한다
+  // 아래 둘은 생성기를 거치지 않고 웹 결과물(tokens.css)과 맞대 본다 — 위 시험은 앱 쪽 방식이 웹과 갈라져도 통과한다
   it('원색 · 의미 색이 웹 tokens.css 의 색과 이름 · 값까지 모두 같다', () => {
     const cssColors = cssTokens('--color-');
 
     expect(Object.keys(cssColors)).toContain('foreground-inactive-primary');
     expect(designTokens.colors).toEqual(cssColors);
+  });
+
+  it('그림자가 웹 tokens.css 의 그림자와 모두 같다 — 유리 효과는 빼고, drop-shadow 는 겹마다 감싼다', () => {
+    const cssShadows = Object.fromEntries(
+      Object.entries(cssTokens('--shadow-')).filter(
+        ([name]) => !name.startsWith('glass-'),
+      ),
+    );
+    const cssDropShadows = Object.fromEntries(
+      Object.entries(cssTokens('--drop-shadow-')).map(([name, value]) => [
+        name,
+        value
+          .split(', ')
+          .map((layer) => `drop-shadow(${layer})`)
+          .join(' '),
+      ]),
+    );
+
+    expect(Object.keys(cssShadows)).toContain('normal-medium');
+    expect(designTokens.shadow).toEqual(cssShadows);
+    expect(designTokens.dropShadow).toEqual(cssDropShadows);
   });
 });
 

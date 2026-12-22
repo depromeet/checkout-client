@@ -8,6 +8,8 @@ import {
   letterSpacingEm,
   SEMANTIC_COLLECTION,
   semanticThemeName,
+  shadowLayers,
+  shadowToken,
   typoClassName,
 } from './token-names.ts';
 
@@ -15,7 +17,7 @@ import {
  * Figma 토큰 → 앱(React Native)이 쓰는 TS 객체(`packages/shared/src/design-tokens.ts`).
  * 웹 `tokens.css` 와 같은 JSON 에서 같은 이름 규칙으로 만든다 — 키는 웹 클래스에서 앞말을 뗀 것이다
  * (`bg-gray-900` → `colors['gray-900']` · `p-16` → `spacing['16']` · `typo-heading-2-bold` → `typography['heading-2-bold']`).
- * 넣는 것: 원색 · 의미 색(Light) · 숫자 토큰(Scale) · 글자 스타일. 그림자 · 유리 효과는 RN 스타일 모양이 달라 아직 넣지 않는다.
+ * 넣는 것: 원색 · 의미 색(Light) · 숫자 토큰(Scale) · 글자 스타일 · 그림자. 유리 효과(Glass)는 배경 흐림이 RN 스타일에 없어 넣지 않는다.
  */
 
 /** 숫자 토큰을 담는 컬렉션 — 묶음(이름의 첫 마디)마다 객체 하나 */
@@ -135,12 +137,31 @@ export function appTokens(tokens: FigmaTokens) {
     );
   }
 
+  const shadow: Record<string, string> = {};
+  const dropShadow: Record<string, string> = {};
+  for (const style of tokens.effectStyles) {
+    const token = shadowToken(style);
+    if (token === null) continue;
+    if (token.namespace === 'shadow') {
+      // RN `boxShadow` 는 웹과 같은 글자(쉼표로 이은 겹)를 받는다
+      add(shadow, token.name, shadowLayers(style, true).join(', '), style.name);
+      continue;
+    }
+    // RN `filter` 는 쉼표로 이은 겹을 못 읽는다 — 겹마다 `drop-shadow()` 로 감싼다
+    const filter = shadowLayers(style, false)
+      .map((layer) => `drop-shadow(${layer})`)
+      .join(' ');
+    add(dropShadow, token.name, filter, style.name);
+  }
+
   return {
     colors,
     ...Object.fromEntries(
       Object.entries(scales).map(([group, scale]) => [camelCase(group), scale]),
     ),
     typography,
+    shadow,
+    dropShadow,
   };
 }
 
@@ -157,6 +178,8 @@ export function buildAppTokensTs(tokens: FigmaTokens) {
     ' * 앱(React Native)이 쓰는 디자인 토큰 — 웹 `tokens.css` 와 같은 JSON 에서 만든 같은 값이다.',
     " * 키는 웹 클래스에서 앞말을 뗀 것이다(`bg-gray-900` → `colors['gray-900']` · `typo-heading-2-bold` → `typography['heading-2-bold']`).",
     ' * 숫자는 RN 단위(dp · pt), `opacity` 는 0~1, 글자는 시스템 글꼴 기준이다(글꼴 이름은 넣지 않는다).',
+    " * 그림자는 `boxShadow: designTokens.shadow['normal-medium']` 처럼 쓴다.",
+    ' * ⚠️ `dropShadow` 는 `filter` 에 쓰는 값인데 RN 0.88 에서 iOS 는 기본 설정으로 그리지 않고 Android 는 12 이상만 그린다 — 쓰기 전에 두 기기에서 본다.',
     ' */',
     'export const designTokens = {',
     ...sections,
