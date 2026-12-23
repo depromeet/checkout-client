@@ -114,9 +114,9 @@ describe('shareToastOf', () => {
 });
 
 describe('shareToastDuration', () => {
-  it('완료는 1.5초, 보러가기가 있는 중복은 2초 동안 보인다', () => {
+  it('완료는 1.5초, 보러가기가 있는 중복은 3초 동안 보인다', () => {
     expect(shareToastDuration('saved', false)).toBe(1_500);
-    expect(shareToastDuration('duplicate', false)).toBe(2_000);
+    expect(shareToastDuration('duplicate', false)).toBe(3_000);
   });
 
   it('화면 읽기 기능을 사용하면 직접 닫을 때까지 기다린다', () => {

@@ -221,8 +221,8 @@ export function shareToastOf(state: ShareState): ShareToastKind | null {
     : null;
 }
 
-// 웹 컬렉션 토스트와 같은 1.5초를 기본으로 두고 보러가기 버튼이 있으면 2초까지 기다린다.
-const TOAST_DURATION_MS = { saved: 1_500, duplicate: 2_000 } as const;
+// 디자인 시스템 규칙 — 버튼이 없으면 토스트 1.5초, [보러가기]처럼 버튼이 있으면 스낵바 3초(IMPORT-07).
+const TOAST_DURATION_MS = { saved: 1_500, duplicate: 3_000 } as const;
 
 export function shareToastDuration(
   kind: ShareToastKind,

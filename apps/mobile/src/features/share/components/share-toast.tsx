@@ -23,10 +23,11 @@ import {
   shareToastDuration,
 } from '@/features/share/utils';
 
-// 웹 CollectionFloatingToast의 등장 · 퇴장 모션. 보러가기가 있는 중복 안내는 조금 더 오래 둔다.
+// 웹 CollectionFloatingToast의 등장 · 퇴장 모션.
 const ENTER_MS = 220;
 const EXIT_MS = 160;
-const TOAST_BOTTOM_GAP = 72;
+/** 시트가 내려간 뒤에는 화면 아래 고정 요소가 없다 — 안전 영역 위 16(COMMON-06) */
+const TOAST_BOTTOM_GAP = 16;
 
 interface ShareToastProps {
   kind: ShareToastKind;
@@ -116,7 +117,7 @@ export function ShareToast({ kind, onView }: ShareToastProps) {
         ]}
       >
         <Pressable
-          accessibilityLabel={`${message}, ${SHARE_COPY.close}`}
+          accessibilityLabel={`${message} ${SHARE_COPY.close}`}
           accessibilityRole="button"
           onPress={dismiss}
           style={styles.message}

@@ -31,8 +31,8 @@ export const SHARE_COPY = {
   memoCount: (length: number) => `${length}/${MEMO_MAX_LENGTH}`,
   remaining: (left: number) => `남은 개수 ${left}`,
   /** PRD 4-1 '저장 실패' */
-  saveFailed: '링크를 저장하지 못했어요. 다시 시도해주세요.',
-  saved: '링크를 담았어요',
+  saveFailed: '링크를 저장하지 못했어요. 다시 시도해 주세요.',
+  saved: '링크를 담았어요.',
   duplicate: '이미 담아둔 정보예요.',
   view: '보러가기',
   /** 공유 시트 시안 — 외부 AI 전송 동의 안내. 본문은 PRD COMMON-03 다시 동의 확인 창과 같다 */
