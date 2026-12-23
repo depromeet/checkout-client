@@ -51,3 +51,15 @@ export function startOfNextKoreaDay(instant: Instant) {
 export function koreaCalendarDaysBetween(from: Instant, to: Instant) {
   return Math.round((startOfKoreaDay(to) - startOfKoreaDay(from)) / DAY_MS);
 }
+
+/**
+ * 그 시각의 한국 날짜에서 `months` 달 전 날짜의 0시(ms). 그 달에 같은 날이 없으면 말일이다(3월 31일의 1개월 전은 2월 28일).
+ */
+export function startOfKoreaDayMonthsAgo(instant: Instant, months: number) {
+  const { year, month, day } = toKoreaDay(instant);
+  const lastDay = new Date(Date.UTC(year, month - months, 0)).getUTCDate();
+  return (
+    Date.UTC(year, month - 1 - months, Math.min(day, lastDay)) -
+    KOREA_UTC_OFFSET_MS
+  );
+}

@@ -1,0 +1,182 @@
+// 잡으려는 실패: 기기마다 다른 내보내기 형식을 못 읽거나 다른 형식으로 읽는 것, 오전 · 오후 12시를 반대로 바꾸거나 24시간 표기를 못 읽는 것,
+// 둘째 줄에 있는 링크를 놓치거나 다른 메시지의 시각 · 보낸 사람을 붙이는 것, Windows 에서 날짜 구분선의 날짜를 잘못 합치는 것,
+// zip 안의 사진까지 풀거나 깨진 zip 에서 죽는 것, 읽을 수 없는 파일과 링크가 없는 파일을 섞는 것
+import { strToU8, zipSync } from 'fflate';
+import { describe, expect, it } from 'vitest';
+
+import { parseKakaoExport } from '@/features/bulk-import/kakao-export';
+
+const parse = (text: string) => parseKakaoExport(strToU8(text));
+
+const IPHONE = `Talk_2026.11.11 02:04-1.txt
+저장한 날짜 : 2026. 11. 17. 오후 10:47
+
+2024년 9월 19일 목요일
+2024. 9. 19. 오전 9:57, 가나 : https://a.example.com/1
+2024. 9. 19. 오후 12:05, 다라 : 첫 줄
+둘째 줄 https://b.example.com/2
+`;
+
+const IPHONE_LINKS = [
+  {
+    url: 'https://a.example.com/1',
+    sender: '가나',
+    sentAt: '2024-09-19T09:57:00+09:00',
+  },
+  {
+    url: 'https://b.example.com/2',
+    sender: '다라',
+    sentAt: '2024-09-19T12:05:00+09:00',
+  },
+];
+
+describe('parseKakaoExport', () => {
+  it('iPhone 텍스트를 읽고, 이어지는 줄의 링크에 앞 메시지의 시각과 사람을 붙인다', () => {
+    expect(parse(IPHONE)).toEqual({ kind: 'links', links: IPHONE_LINKS });
+  });
+
+  it.each([
+    ['iPhone', '2024. 9. 19. 0:05, 가나', '2024. 9. 19. 13:05, 가나 🏠'],
+    ['Android', '2024년 9월 19일 0:05, 가나', '2024년 9월 19일 13:05, 가나 🏠'],
+  ])('%s — 24시간 표기도 읽는다', (_, midnight, afternoon) => {
+    expect(
+      parse(
+        `${midnight} : https://a.example.com/1\n${afternoon} : https://b.example.com/2`,
+      ),
+    ).toEqual({
+      kind: 'links',
+      links: [
+        {
+          url: 'https://a.example.com/1',
+          sender: '가나',
+          sentAt: '2024-09-19T00:05:00+09:00',
+        },
+        {
+          url: 'https://b.example.com/2',
+          sender: '가나 🏠',
+          sentAt: '2024-09-19T13:05:00+09:00',
+        },
+      ],
+    });
+  });
+
+  it('Android — 날짜 구분선이 메시지 줄과 비슷해도 메시지로 읽지 않는다', () => {
+    const result = parse(`가나 님과 카카오톡 대화
+저장한 날짜 : 2026년 11월 17일 오후 11:01
+
+2022년 5월 17일 오전 12:03
+2022년 5월 17일 오전 12:03, 가나 : 이거 봐
+https://a.example.com/1
+2022년 5월 18일 오후 8:40
+2022년 5월 18일 오후 8:40, 다라 : https://b.example.com/2`);
+
+    expect(result).toEqual({
+      kind: 'links',
+      links: [
+        {
+          url: 'https://a.example.com/1',
+          sender: '가나',
+          sentAt: '2022-05-17T00:03:00+09:00',
+        },
+        {
+          url: 'https://b.example.com/2',
+          sender: '다라',
+          sentAt: '2022-05-18T20:40:00+09:00',
+        },
+      ],
+    });
+  });
+
+  it('Windows — 바로 위 날짜 구분선의 날짜를 쓴다 (BOM · CRLF 포함)', () => {
+    const result = parse(
+      `\uFEFF가나 님과 카카오톡 대화
+저장한 날짜 : 2026-11-17 22:58:24
+
+--------------- 2026년 1월 17일 토요일 ---------------
+[가나] [오후 10:34] https://a.example.com/1
+--------------- 2026년 1월 18일 일요일 ---------------
+[다라] [오전 9:05] 이거
+https://b.example.com/2`.replaceAll('\n', '\r\n'),
+    );
+
+    expect(result).toEqual({
+      kind: 'links',
+      links: [
+        {
+          url: 'https://a.example.com/1',
+          sender: '가나',
+          sentAt: '2026-01-17T22:34:00+09:00',
+        },
+        {
+          url: 'https://b.example.com/2',
+          sender: '다라',
+          sentAt: '2026-01-18T09:05:00+09:00',
+        },
+      ],
+    });
+  });
+
+  it('Mac csv — 따옴표 안의 줄바꿈 · 쉼표 · 따옴표를 메시지로 읽는다', () => {
+    const result = parse(`Date,User,Message
+2024-09-19 09:57:44,"가나","https://a.example.com/1"
+2024-10-03 08:00:00,"다, 라","첫 줄, ""인용""
+둘째 줄 https://b.example.com/2"
+2024-10-03 08:01:00,"가나","https://c.example.com/3"
+`);
+
+    expect(result).toEqual({
+      kind: 'links',
+      links: [
+        {
+          url: 'https://a.example.com/1',
+          sender: '가나',
+          sentAt: '2024-09-19T09:57:44+09:00',
+        },
+        {
+          url: 'https://b.example.com/2',
+          sender: '다, 라',
+          sentAt: '2024-10-03T08:00:00+09:00',
+        },
+        {
+          url: 'https://c.example.com/3',
+          sender: '가나',
+          sentAt: '2024-10-03T08:01:00+09:00',
+        },
+      ],
+    });
+  });
+
+  it('iPhone zip — 안의 txt 만 읽는다', () => {
+    const zip = zipSync({
+      'Talk_1.txt': strToU8(IPHONE),
+      'photo.jpg': new Uint8Array([1, 2, 3]),
+      '__MACOSX/._Talk_1.txt': new Uint8Array([4, 5, 6]),
+    });
+
+    expect(parseKakaoExport(zip)).toEqual({
+      kind: 'links',
+      links: IPHONE_LINKS,
+    });
+  });
+
+  it('카톡 파일이지만 링크가 없으면 noLinks', () => {
+    expect(parse('2024. 9. 19. 오전 9:57, 가나 : 안녕')).toEqual({
+      kind: 'noLinks',
+    });
+    expect(parse('Date,User,Message\n')).toEqual({ kind: 'noLinks' });
+  });
+
+  it('카톡 파일이 아니면 링크가 있어도 unreadable', () => {
+    expect(parse('메모장에 적은 https://a.example.com/1')).toEqual({
+      kind: 'unreadable',
+    });
+    expect(parse('')).toEqual({ kind: 'unreadable' });
+  });
+
+  it('깨진 zip 과 txt 가 없는 zip 은 unreadable', () => {
+    const zip = zipSync({ 'photo.jpg': new Uint8Array([1, 2, 3]) });
+
+    expect(parseKakaoExport(zip)).toEqual({ kind: 'unreadable' });
+    expect(parseKakaoExport(zip.slice(0, 20))).toEqual({ kind: 'unreadable' });
+  });
+});
