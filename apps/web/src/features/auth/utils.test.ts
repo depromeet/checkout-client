@@ -3,7 +3,8 @@
 // 진입 모션 부품이 Figma 정지 화면 자리에서 벗어남(장면 위쪽을 빼지 않음 · 폭과 높이 기준을 바꿔 씀 ·
 // 집과 로고를 한 배율로 줄여 집이 시안보다 큼),
 // 옛 앱(셸이 카카오톡 주소를 못 넘김) · 브라우저에서 카카오톡 로그인(JS SDK)을 켜 로그인이 앱에 남지 않음,
-// 카카오톡에서 돌아와도 로그인 화면이 남음 · 승인 없이 돌아왔는데 로딩이 계속 남음 · 시작 전 화면 전환에 로딩이 뜸
+// 카카오톡에서 돌아와도 로그인 화면이 남음 · 승인 없이 돌아왔는데 로딩이 계속 남음 · 시작 전 화면 전환에 로딩이 뜸,
+// 애플이 준 이름을 성 · 이름 순서를 틀리게 합침 · 모양이 다른 user 칸에 콜백이 죽음
 import { describe, expect, it } from 'vitest';
 
 import { toAppUserAgent } from '@checkout/shared';
@@ -22,6 +23,7 @@ import {
   type KakaoTalkLoginEvent,
   type KakaoTalkLoginPhase,
   nextKakaoTalkLoginPhase,
+  toAppleUserName,
   toKakaoLoginPath,
   toKakaoSdkLoginPath,
   toLoginIntroStyle,
@@ -35,6 +37,42 @@ describe('toKakaoLoginPath', () => {
 
   it('돌아갈 곳이 안전하지 않으면 next 를 붙이지 않는다', () => {
     expect(toKakaoLoginPath('https://evil.com')).toBe('/auth/kakao/login');
+  });
+});
+
+describe('toAppleUserName', () => {
+  it('한글 이름은 성 + 이름을 붙여 쓴다', () => {
+    expect(
+      toAppleUserName(
+        JSON.stringify({ name: { firstName: '나현', lastName: '김' } }),
+      ),
+    ).toBe('김나현');
+  });
+
+  it('한글이 아니면 이름 · 성 순서로 띄어 쓴다', () => {
+    expect(
+      toAppleUserName(
+        JSON.stringify({ name: { firstName: 'Jane', lastName: 'Doe' } }),
+      ),
+    ).toBe('Jane Doe');
+  });
+
+  it('한쪽만 있으면 있는 쪽만 쓴다', () => {
+    expect(
+      toAppleUserName(JSON.stringify({ name: { firstName: 'Jane' } })),
+    ).toBe('Jane');
+  });
+
+  it.each([
+    ['칸이 없음(두 번째 로그인부터)', null],
+    ['JSON 이 아님', 'not-json'],
+    ['이름 칸이 없음', JSON.stringify({ email: 'x@example.com' })],
+    [
+      '이름이 비었음',
+      JSON.stringify({ name: { firstName: ' ', lastName: '' } }),
+    ],
+  ])('%s 이면 null', (_, user) => {
+    expect(toAppleUserName(user)).toBeNull();
   });
 });
 

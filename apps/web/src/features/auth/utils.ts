@@ -1,5 +1,7 @@
 import type { CSSProperties } from 'react';
 
+import { z } from 'zod';
+
 import { isAppVersionAtLeast, readAppVersion } from '@checkout/shared';
 
 import {
@@ -102,6 +104,82 @@ export function buildKakaoAuthorizeUrl({
     state,
   }).toString();
   return url.toString();
+}
+
+/**
+ * 애플이 인가 결과를 돌려보낼 주소 — 지금 열린 웹 주소의 콜백.
+ * 애플 인가 요청과 서버 로그인 요청(`redirectUri`)에 같은 값을 보낸다 — 서버는 글자 그대로 같아야 받는다.
+ */
+export function toAppleRedirectUri(origin: string): string {
+  return new URL(AUTH_ROUTES.appleCallback, origin).toString();
+}
+
+const APPLE_AUTHORIZE_URL = 'https://appleid.apple.com/auth/authorize';
+
+/** 애플 인가 화면 주소 — https://developer.apple.com/documentation/signinwithapplerestapi/request-an-authorization-to-the-sign-in-with-apple-server */
+interface AppleAuthorizeParams {
+  /** 그 환경의 Services ID */
+  clientId: string;
+  redirectUri: string;
+  state: string;
+}
+
+export function buildAppleAuthorizeUrl({
+  clientId,
+  redirectUri,
+  state,
+}: AppleAuthorizeParams): string {
+  const url = new URL(APPLE_AUTHORIZE_URL);
+  url.search = new URLSearchParams({
+    client_id: clientId,
+    redirect_uri: redirectUri,
+    response_type: 'code',
+    // 이름 · 이메일(scope)을 받으려면 애플이 결과를 폼 POST 로만 돌려준다
+    response_mode: 'form_post',
+    scope: 'name email',
+    state,
+  })
+    .toString()
+    // 애플 문서는 scope 의 빈칸을 %20 으로 쓰라고 한다 — URLSearchParams 는 `+` 로 쓴다(값 속 진짜 `+` 는 %2B 라 겹치지 않는다)
+    .replaceAll('+', '%20');
+  return url.toString();
+}
+
+/** 애플 로그인을 시작하는 주소 */
+export function toAppleLoginPath(next: string): string {
+  return withNextPath(AUTH_ROUTES.appleLogin, next);
+}
+
+/** 애플이 첫 로그인 때 콜백 폼의 `user` 칸에 싣는 JSON — 이름만 꺼내 쓴다 */
+const appleUserSchema = z.object({
+  name: z.object({
+    firstName: z.string().default(''),
+    lastName: z.string().default(''),
+  }),
+});
+
+const HANGUL = /[가-힣]/;
+
+/**
+ * 콜백 폼의 `user` 칸에서 서버에 보낼 이름 한 줄을 만든다. 칸이 없거나(두 번째 로그인부터) 모양이 다르거나 이름이 비었으면 null.
+ * 한글 이름은 성 + 이름을 붙여 쓰고(서버 예시 "김나현"), 그 밖은 이름 · 성 순서로 띄어 쓴다.
+ */
+export function toAppleUserName(user: string | null): string | null {
+  if (user === null) return null;
+  let json: unknown;
+  try {
+    json = JSON.parse(user);
+  } catch {
+    return null;
+  }
+  const parsed = appleUserSchema.safeParse(json);
+  if (!parsed.success) return null;
+  const firstName = parsed.data.name.firstName.trim();
+  const lastName = parsed.data.name.lastName.trim();
+  const name = HANGUL.test(`${lastName}${firstName}`)
+    ? `${lastName}${firstName}`
+    : `${firstName} ${lastName}`.trim();
+  return name === '' ? null : name;
 }
 
 /** 앱 웹뷰의 카카오톡 로그인을 시작하는 라우트 주소(POST) — 결정 기록 0024 */

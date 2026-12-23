@@ -3,11 +3,15 @@
 // 쓸 수 없는 리프레시 쿠키가 남음, 다른 출처의 POST 로 재발급 · 로그아웃이 됨, 카카오 인가 주소의 값이 틀림,
 // 로그인됨 표시 쿠키가 리프레시 쿠키와 같이 심기거나 지워지지 않아 proxy 가 로그인 여부를 잘못 가름,
 // 카카오 JavaScript 키가 없는 배포에서 카카오톡 로그인 시작이 던져 서버 오류가 남거나 쓰이지 않을 state 쿠키를 심음,
-// 다른 출처의 POST 가 카카오톡 로그인 state 를 덮어씀
+// 다른 출처의 POST 가 카카오톡 로그인 state 를 덮어씀,
+// 애플 state 쿠키가 Lax 라 애플의 폼 POST 에 실리지 않음, 애플 콜백이 폼을 다음 주소에 다시 POST 하게 함(303 아님),
+// 애플이 첫 로그인 때만 주는 이름을 서버에 안 넘김
 import { NextRequest } from 'next/server';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { POST as appleCallback } from '@/app/auth/apple/callback/route';
+import { GET as appleLogin } from '@/app/auth/apple/login/route';
 import { GET as kakaoCallback } from '@/app/auth/kakao/callback/route';
 import { GET as kakaoLogin } from '@/app/auth/kakao/login/route';
 import { POST as kakaoSdkLogin } from '@/app/auth/kakao/sdk-login/route';
@@ -51,6 +55,20 @@ function request(
   });
 }
 
+/** 애플이 콜백으로 보내는 폼 POST — 출처는 애플 사이트다 */
+function appleForm(fields: Record<string, string>, cookie?: string) {
+  const headers = new Headers({
+    'content-type': 'application/x-www-form-urlencoded',
+    origin: 'https://appleid.apple.com',
+  });
+  if (cookie !== undefined) headers.set('cookie', cookie);
+  return new NextRequest(`${ORIGIN}/auth/apple/callback`, {
+    method: 'POST',
+    headers,
+    body: new URLSearchParams(fields).toString(),
+  });
+}
+
 function stateCookie(state: string, next: string) {
   return `checkout_oauth_state=${encodeURIComponent(JSON.stringify({ state, next }))}`;
 }
@@ -81,6 +99,7 @@ function sessionCookieOf(response: Response) {
 beforeEach(() => {
   vi.stubEnv('API_URL', 'https://api.test');
   vi.stubEnv('KAKAO_REST_API_KEY', 'kakao-key');
+  vi.stubEnv('APPLE_CLIENT_ID', 'apple.services.id');
   vi.stubGlobal('fetch', fetchMock);
 });
 
@@ -108,6 +127,8 @@ describe('GET /auth/kakao/login', () => {
     const saved = response.cookies.get('checkout_oauth_state');
     if (saved === undefined) throw new Error('state 쿠키를 심지 않았다');
     expect(JSON.parse(saved.value)).toEqual({ state, next: '/items' });
+    // 카카오 콜백에만 실린다 — 다른 요청에 state 가 따라가지 않는다
+    expect(saved.path).toBe('/auth/kakao/callback');
     expect(setCookieOf(response)).toMatch(/HttpOnly/i);
   });
 });
@@ -232,6 +253,14 @@ describe('GET /auth/kakao/callback', () => {
     // 액세스 토큰은 쿠키 · 주소로 넘기지 않는다
     expect(cookies).not.toContain('access-1');
     expect(response.headers.get('location')).not.toContain('access-1');
+    // 다 쓴 state 쿠키는 심을 때와 같은 경로로 지운다 — 경로가 다르면 브라우저가 다른 쿠키로 보고 남겨 둔다
+    expect(cookieOf(response, 'checkout_oauth_state')).toEqual({
+      value: '',
+      attributes: expect.arrayContaining([
+        'Path=/auth/kakao/callback',
+        'Max-Age=0',
+      ]),
+    });
   });
 
   it('state 가 다르면 서버에 코드를 보내지 않고 로그인 실패로 돌려보낸다', async () => {
@@ -311,6 +340,167 @@ describe('GET /auth/kakao/callback', () => {
     expect(response.headers.get('location')).toBe(
       `${ORIGIN}/login?error=AUTH_REDIRECT_URI_NOT_ALLOWED`,
     );
+  });
+});
+
+describe('GET /auth/apple/login', () => {
+  it('애플 인가 화면으로 보내고, 같은 state 와 돌아갈 곳을 쿠키에 남긴다', () => {
+    const response = appleLogin(request('/auth/apple/login?next=/items'));
+
+    const location = new URL(response.headers.get('location') ?? '');
+    expect(location.origin + location.pathname).toBe(
+      'https://appleid.apple.com/auth/authorize',
+    );
+    expect(location.searchParams.get('client_id')).toBe('apple.services.id');
+    expect(location.searchParams.get('redirect_uri')).toBe(
+      `${ORIGIN}/auth/apple/callback`,
+    );
+    expect(location.searchParams.get('response_type')).toBe('code');
+    expect(location.searchParams.get('response_mode')).toBe('form_post');
+    expect(location.searchParams.get('scope')).toBe('name email');
+    // 애플 문서대로 scope 의 빈칸은 %20 으로 쓴다
+    expect(location.search).toContain('scope=name%20email');
+
+    const state = location.searchParams.get('state') ?? '';
+    const saved = response.cookies.get('checkout_oauth_state');
+    if (saved === undefined) throw new Error('state 쿠키를 심지 않았다');
+    expect(JSON.parse(saved.value)).toEqual({ state, next: '/items' });
+    // 애플은 다른 사이트에서 폼 POST 로 돌아온다 — Lax 쿠키는 실리지 않아 None + Secure 여야 한다
+    expect(cookieOf(response, 'checkout_oauth_state').attributes).toEqual(
+      expect.arrayContaining([
+        'Path=/auth/apple/callback',
+        'HttpOnly',
+        'Secure',
+        'SameSite=none',
+      ]),
+    );
+  });
+});
+
+describe('POST /auth/apple/callback', () => {
+  it('state 가 같으면 서버에 로그인하고, 쿠키를 심고 돌아갈 곳으로 GET 이동시킨다', async () => {
+    fetchMock.mockResolvedValueOnce(respond(200, { data: LOGIN }));
+
+    const response = await appleCallback(
+      appleForm({ code: 'c1', state: 's1' }, stateCookie('s1', '/items')),
+    );
+
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      'https://api.test/api/v1/auth/apple/login',
+      expect.objectContaining({
+        method: 'POST',
+        // 애플 인가 요청에 보낸 것과 같은 콜백 주소를 같이 보낸다. 이름이 없으면(두 번째 로그인부터) 칸을 뺀다
+        body: JSON.stringify({
+          code: 'c1',
+          redirectUri: `${ORIGIN}/auth/apple/callback`,
+        }),
+      }),
+    );
+    // 303 이 아니면 브라우저가 애플의 폼을 다음 주소에 다시 POST 한다
+    expect(response.status).toBe(303);
+    expect(response.headers.get('location')).toBe(`${ORIGIN}/items`);
+    expect(refreshCookieOf(response).attributes).toEqual(
+      expect.arrayContaining(['Path=/auth', 'HttpOnly', 'Secure']),
+    );
+    expect(refreshCookieOf(response).value).toBe('refresh-1');
+    expect(sessionCookieOf(response).value).toBe('1');
+    expect(setCookieOf(response)).not.toContain('access-1');
+    // 다 쓴 state 쿠키는 심을 때와 같은 경로로 지운다
+    expect(cookieOf(response, 'checkout_oauth_state')).toEqual({
+      value: '',
+      attributes: expect.arrayContaining([
+        'Path=/auth/apple/callback',
+        'Max-Age=0',
+      ]),
+    });
+  });
+
+  it('첫 로그인이면 애플이 준 이름을 한 줄로 합쳐 서버에 넘긴다', async () => {
+    fetchMock.mockResolvedValueOnce(
+      respond(200, { data: { ...LOGIN, termsAgreementRequired: true } }),
+    );
+
+    const response = await appleCallback(
+      appleForm(
+        {
+          code: 'c1',
+          state: 's1',
+          user: JSON.stringify({
+            name: { firstName: '나현', lastName: '김' },
+            email: 'x@privaterelay.appleid.com',
+          }),
+        },
+        stateCookie('s1', '/items'),
+      ),
+    );
+
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      expect.anything(),
+      expect.objectContaining({
+        body: JSON.stringify({
+          code: 'c1',
+          redirectUri: `${ORIGIN}/auth/apple/callback`,
+          name: '김나현',
+        }),
+      }),
+    );
+    expect(response.headers.get('location')).toBe(
+      `${ORIGIN}/signup/consent?next=%2Fitems`,
+    );
+  });
+
+  it('state 가 다르면 서버에 코드를 보내지 않고 로그인 실패로 돌려보낸다', async () => {
+    const response = await appleCallback(
+      appleForm({ code: 'c1', state: 'other' }, stateCookie('s1', '/items')),
+    );
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(response.status).toBe(303);
+    expect(response.headers.get('location')).toBe(
+      `${ORIGIN}/login?error=AUTH_INVALID_OAUTH_CODE&next=%2Fitems`,
+    );
+  });
+
+  it('state 쿠키가 없으면(만료 · 다른 브라우저) 로그인 실패로 돌려보낸다', async () => {
+    const response = await appleCallback(
+      appleForm({ code: 'c1', state: 's1' }),
+    );
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(response.headers.get('location')).toBe(
+      `${ORIGIN}/login?error=AUTH_INVALID_OAUTH_CODE`,
+    );
+  });
+
+  it('사용자가 애플 화면에서 취소하면 실패 문구 없이 로그인 화면으로 돌아간다', async () => {
+    const response = await appleCallback(
+      appleForm(
+        { error: 'user_cancelled_authorize', state: 's1' },
+        stateCookie('s1', '/items'),
+      ),
+    );
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(response.headers.get('location')).toBe(
+      `${ORIGIN}/login?next=%2Fitems`,
+    );
+  });
+
+  it('서버가 인가 코드를 거절하면 서버 코드를 싣고 세션 쿠키를 심지 않는다', async () => {
+    fetchMock.mockResolvedValueOnce(
+      respond(400, { code: 'AUTH_REDIRECT_URI_NOT_ALLOWED', message: 'x' }),
+    );
+
+    const response = await appleCallback(
+      appleForm({ code: 'c1', state: 's1' }, stateCookie('s1', '/')),
+    );
+
+    expect(response.headers.get('location')).toBe(
+      `${ORIGIN}/login?error=AUTH_REDIRECT_URI_NOT_ALLOWED`,
+    );
+    expect(setCookieOf(response)).not.toContain('checkout_refresh=');
   });
 });
 

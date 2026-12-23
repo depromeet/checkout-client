@@ -12,6 +12,7 @@ import {
   toLoginErrorPath,
 } from '@/features/auth/utils';
 import {
+  AUTH_ROUTES,
   toLoginPath,
   toSafeNextPath,
   withNextPath,
@@ -36,7 +37,7 @@ export async function GET(request: NextRequest) {
     const response = NextResponse.redirect(
       new URL(path, request.nextUrl.origin),
     );
-    clearOAuthStateCookie(request, response);
+    clearOAuthStateCookie(request, response, AUTH_ROUTES.kakaoCallback);
     return response;
   };
 

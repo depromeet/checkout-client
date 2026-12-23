@@ -18,6 +18,10 @@ export const AUTH_ROUTES = {
   kakaoSdkLogin: '/auth/kakao/sdk-login',
   /** GET — 카카오가 돌려보내는 곳. 카카오 콘솔 · 서버에 등록하는 리다이렉트 URI */
   kakaoCallback: '/auth/kakao/callback',
+  /** GET — 애플 인가 화면으로 보낸다. `?next=` 는 로그인 뒤 갈 곳 */
+  appleLogin: '/auth/apple/login',
+  /** POST — 애플이 인가 결과를 폼으로 보내는 곳(`form_post`). 애플 콘솔(Services ID) · 서버에 등록하는 Return URL */
+  appleCallback: '/auth/apple/callback',
   /** POST — 리프레시 쿠키로 새 액세스 토큰을 받는다 */
   refresh: '/auth/refresh',
   /** POST — 리프레시 쿠키를 지우고 서버에도 로그아웃을 알린다 */
