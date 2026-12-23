@@ -1,3 +1,4 @@
+import type { KakaoTalkGuideDevice } from '@/features/bulk-import/guides';
 import type { KakaoLink } from '@/features/bulk-import/kakao-export';
 import { startOfKoreaDayMonthsAgo } from '@/lib/korea-date';
 import { isSafeUrl, toSafeExternalUrl, URL_MAX_LENGTH } from '@/lib/safe-url';
@@ -196,4 +197,38 @@ export function filterKakaoLinks(
     .reverse()
     .sort((a, b) => Date.parse(b.sentAt) - Date.parse(a.sentAt));
   return uniqueByUrl(recentFirst);
+}
+
+// ── 내보내기 가이드 ────────────────────────────────────
+
+/**
+ * 카카오톡 가이드를 고를 기기. 넷 중 무엇도 아니면(리눅스 · 크롬북 등) `unknown` — 안드로이드 · iOS 를 직접 고르게 한다.
+ * iPad 사파리는 자기를 맥이라고 알려(데스크톱 사이트 기본) 손가락 입력이 있는 맥이면 iOS 로 본다 — 맥에는 터치 화면이 없다.
+ */
+export function toGuideDevice({
+  userAgent,
+  maxTouchPoints,
+}: Pick<Navigator, 'userAgent' | 'maxTouchPoints'>):
+  KakaoTalkGuideDevice | 'unknown' {
+  if (/Android/i.test(userAgent)) return 'android';
+  if (/iPhone|iPad|iPod/i.test(userAgent)) return 'ios';
+  if (/Macintosh/i.test(userAgent)) return maxTouchPoints > 1 ? 'ios' : 'mac';
+  if (/Windows NT/i.test(userAgent)) return 'windows';
+  return 'unknown';
+}
+
+/** 이만큼(px) 옆으로 밀어야 단계를 넘긴다 — 누르다 살짝 움직인 것과 가른다 */
+export const SWIPE_MIN_DISTANCE = 40;
+
+interface SwipeInput {
+  index: number;
+  count: number;
+  /** 손을 뗀 자리 - 누른 자리. 왼쪽으로 밀면 음수 */
+  distance: number;
+}
+
+/** 민 뒤 보일 단계 — 왼쪽으로 밀면 다음, 오른쪽으로 밀면 이전. 처음과 끝에서는 그대로 둔다 */
+export function stepAfterSwipe({ index, count, distance }: SwipeInput): number {
+  if (Math.abs(distance) < SWIPE_MIN_DISTANCE) return index;
+  return Math.min(Math.max(index + (distance < 0 ? 1 : -1), 0), count - 1);
 }
