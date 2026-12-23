@@ -18,7 +18,7 @@ function ContentPlaceholder() {
 }
 
 const FOOTER = (
-  <Cta safeArea>
+  <Cta safeArea={false}>
     <Button variant="primary" size="large">
       확인
     </Button>
@@ -70,7 +70,7 @@ export const Default: Story = {
 };
 
 /**
- * 실제 브라우저에서 본다: 화면 아래에 붙어 진짜 모달(`:modal`)로 열리고 포커스가 안으로, 닫기로 닫으면 포커스가 연 버튼으로 돌아온다.
+ * 실제 브라우저에서 본다: 화면 아래에 떠서 진짜 모달(`:modal`)로 열리고 포커스가 안으로, 닫기로 닫으면 포커스가 연 버튼으로 돌아온다.
  * Esc 는 스크립트 키 입력으로 브라우저 cancel 이 오지 않아 여기서 못 본다 — Dialog.test 가 같은 훅으로 본다.
  */
 export const OpenAndClose: Story = {
@@ -89,7 +89,8 @@ export const OpenAndClose: Story = {
     // 아래에서 올라오는 모션이 끝난 자리를 잰다
     await Promise.all(sheet.getAnimations().map((motion) => motion.finished));
     const { bottom } = sheet.getBoundingClientRect();
-    await expect(Math.round(bottom)).toBe(window.innerHeight);
+    // 안전 영역이 없는 브라우저라 아래 틈은 10 이다
+    await expect(Math.round(bottom)).toBe(window.innerHeight - 10);
 
     await userEvent.click(within(sheet).getByRole('button', { name: '닫기' }));
     await waitFor(() => expect(sheet).not.toHaveAttribute('open'));
