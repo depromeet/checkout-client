@@ -25,6 +25,7 @@ import {
   statusPollInterval,
   FAST_STATUS_POLL_INTERVAL_MS,
   prependToPages,
+  saveCountLabel,
   saveLimitStatus,
   statusChanges,
   toSaveErrorKind,
@@ -426,6 +427,11 @@ describe('saveLimitStatus', () => {
     used,
     limit: 20,
     resetAt: '2026-12-12T15:00:00Z',
+  });
+
+  it('컬렉션 시트 문구는 남은 수만 보이고, 한도를 넘겨 써도 음수가 되지 않는다', () => {
+    expect(saveCountLabel(save(0))).toBe('남은 개수 20');
+    expect(saveCountLabel(save(21))).toBe('남은 개수 0');
   });
 
   it('남은 횟수를 "남은 횟수 N/20"으로 보인다', () => {
