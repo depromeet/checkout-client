@@ -160,7 +160,6 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 20,
     right: 20,
-    minHeight: 54,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
@@ -184,6 +183,7 @@ const styles = StyleSheet.create({
     ...designTokens.typography['body-2-normal-medium'],
     color: designTokens.colors['gray-700'],
   },
+  // ⚠️ C-56 예외: 아이콘 그림 값 — 앱에 SVG 라이브러리가 없어 20 칸 안의 원 18 · 체크 · 느낌표를 뷰로 그린다
   icon: {
     width: 18,
     height: 18,

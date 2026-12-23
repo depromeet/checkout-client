@@ -11,8 +11,6 @@ interface SheetHeaderProps {
   trailing?: ReactNode;
   /** 제목 아래에 둘 안내 */
   children?: ReactNode;
-  /** 머리와 본문 사이 */
-  gap?: number;
   onLongPressTitle?: () => void;
 }
 
@@ -21,11 +19,10 @@ export function SheetHeader({
   title,
   trailing = null,
   children = null,
-  gap = 14,
   onLongPressTitle,
 }: SheetHeaderProps) {
   return (
-    <View style={[styles.header, { paddingBottom: gap }]}>
+    <View style={styles.header}>
       <View style={styles.titleRow}>
         <Text
           accessibilityRole="header"
@@ -43,7 +40,7 @@ export function SheetHeader({
 }
 
 const styles = StyleSheet.create({
-  header: { paddingHorizontal: 20, paddingTop: 18, gap: 8 },
+  header: { paddingHorizontal: 20, paddingVertical: 14, gap: 8 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   title: {
     ...designTokens.typography['heading-2-bold'],

@@ -59,24 +59,24 @@ export function ShareSheet({ source, flow, onClose }: ShareSheetProps) {
         content = (
           <>
             <SheetHeader
-              gap={8}
               onLongPressTitle={
                 __DEV__ ? () => setShowDevInput(!showDevInput) : undefined
               }
               title={SHARE_COPY.loginRequired}
-            />
-            <SheetBody>
+            >
               <Text
                 allowFontScaling={SHARE_FONT_SCALING}
                 style={styles.description}
               >
                 {BLOCKED_COPY.signedOut}
               </Text>
-              {__DEV__ && showDevInput && (
+            </SheetHeader>
+            {__DEV__ && showDevInput && (
+              <SheetBody>
                 <DevSessionInput onStarted={recheck} />
-              )}
-            </SheetBody>
-            <SheetFooter gap={34}>
+              </SheetBody>
+            )}
+            <SheetFooter gap={20}>
               <ShareButtonRow>
                 {closeButton}
                 <ShareButton
@@ -163,11 +163,11 @@ export function ShareSheet({ source, flow, onClose }: ShareSheetProps) {
 
 const styles = StyleSheet.create({
   root: { flexShrink: 1 },
-  handleArea: { alignItems: 'center', paddingVertical: 10 },
+  handleArea: { alignItems: 'center', paddingTop: 10, paddingBottom: 14 },
   handle: {
     width: 36,
     height: 4,
-    borderRadius: 2,
+    borderRadius: designTokens.radius.full,
     backgroundColor: designTokens.colors['gray-150'],
   },
   description: {
