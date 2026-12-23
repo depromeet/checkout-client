@@ -14,6 +14,7 @@ playwright-report
 test-results
 storybook-static
 
-# 디자인 토큰 — Figma 에서 내보낸 원본과 거기서 만든 CSS (생성물이라 손으로 정렬하지 않는다)
+# 디자인 토큰 — Figma 에서 내보낸 원본과 거기서 만든 CSS · 앱 토큰 (생성물이라 손으로 정렬하지 않는다)
 apps/web/src/styles/tokens/figma-tokens.json
 apps/web/src/styles/tokens/tokens.css
+packages/shared/src/design-tokens.ts

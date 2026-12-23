@@ -160,20 +160,29 @@ export function typoClassName(style: FigmaTextStyle) {
   return `typo-${slug(style.name)}`;
 }
 
-/** 글자 스타일 하나의 CSS 값 — 모르는 굵기면 조용히 넘어가지 않고 멈춘다 */
-export function typoValues(style: FigmaTextStyle) {
+/** 글자 스타일의 굵기 숫자 — 모르는 굵기면 조용히 넘어가지 않고 멈춘다 */
+export function fontWeightOf(style: FigmaTextStyle) {
   const fontWeight = FONT_WEIGHTS[style.fontStyle];
   if (fontWeight === undefined) {
     throw new Error(`${style.name} 의 굵기 ${style.fontStyle} 를 모른다`);
   }
-  const em = Number(
+  return fontWeight;
+}
+
+/** 글자 스타일의 자간(em) — 웹 CSS 와 앱 토큰이 같은 값에서 출발하게 한 곳에서 자른다 */
+export function letterSpacingEm(style: FigmaTextStyle) {
+  return Number(
     (style.letterSpacing.value / 100).toFixed(LETTER_SPACING_EM_DIGITS),
   );
+}
+
+/** 글자 스타일 하나의 CSS 값 */
+export function typoValues(style: FigmaTextStyle) {
   return {
     fontSize: `${style.fontSize}px`,
     lineHeight: `${style.lineHeight.value}px`,
-    letterSpacing: `${em}em`,
-    fontWeight,
+    letterSpacing: `${letterSpacingEm(style)}em`,
+    fontWeight: fontWeightOf(style),
   };
 }
 
