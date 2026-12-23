@@ -1,7 +1,9 @@
 // 잡으려는 실패: 링크에 붙은 글 · 문장부호를 주소로 넣거나, 반대로 주소인 한글 · 괄호를 떼는 것,
 // 이름만 비슷한 도메인(fake-coupang.com)을 그 사이트로 나누는 것,
 // 쉼표로 이어 쓴 링크를 하나로 읽는 것, 서버가 거절할 긴 링크나 주소가 아닌 것을 목록에 넣는 것, 상대도 보낸 링크가 '내가 보낸 링크'에서 빠지는 것,
-// 여러 번 보낸 링크를 옛 자리에 두는 것, 기간 경계를 기기 시간대로 잡는 것, 남은 개수와 같을 때 넘었다고 하는 것
+// 여러 번 보낸 링크를 옛 자리에 두는 것, 기간 경계를 기기 시간대로 잡는 것, 남은 개수와 같을 때 넘었다고 하는 것,
+// 다른 기기의 가이드를 보여 주는 것(특히 맥이라고 알리는 iPad), 알 수 없는 기기를 아무 기기로 정하는 것,
+// 살짝 움직였는데 단계가 넘어가거나 · 미는 방향과 반대로 가거나 · 처음과 끝을 벗어나는 것
 import { describe, expect, it } from 'vitest';
 
 import type { KakaoLink } from '@/features/bulk-import/kakao-export';
@@ -14,6 +16,9 @@ import {
   type KakaoLinkFilter,
   overLimitCount,
   siteOf,
+  stepAfterSwipe,
+  SWIPE_MIN_DISTANCE,
+  toGuideDevice,
 } from '@/features/bulk-import/utils';
 
 describe('extractUrls', () => {
@@ -233,5 +238,32 @@ describe('overLimitCount', () => {
   it('남은 개수까지는 0, 넘으면 넘은 만큼이다', () => {
     expect(overLimitCount(20, 20)).toBe(0);
     expect(overLimitCount(23, 20)).toBe(3);
+  });
+});
+
+const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Version/18.0';
+
+describe('toGuideDevice', () => {
+  it.each([
+    ['Mozilla/5.0 (Linux; Android 15; Pixel 9)', 5, 'android'],
+    ['Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)', 5, 'ios'],
+    [MAC, 5, 'ios'],
+    [MAC, 0, 'mac'],
+    ['Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 10, 'windows'],
+    ['Mozilla/5.0 (X11; Linux x86_64)', 0, 'unknown'],
+  ])('%s · 손가락 %i → %s', (userAgent, maxTouchPoints, expected) => {
+    expect(toGuideDevice({ userAgent, maxTouchPoints })).toBe(expected);
+  });
+});
+
+describe('stepAfterSwipe', () => {
+  it.each([
+    ['왼쪽으로 밀면 다음', 0, -SWIPE_MIN_DISTANCE, 1],
+    ['오른쪽으로 밀면 이전', 1, SWIPE_MIN_DISTANCE, 0],
+    ['조금 움직이면 그대로', 1, -SWIPE_MIN_DISTANCE + 1, 1],
+    ['처음에서 이전은 그대로', 0, 200, 0],
+    ['끝에서 다음은 그대로', 2, -200, 2],
+  ])('%s', (_name, index, distance, expected) => {
+    expect(stepAfterSwipe({ index, count: 3, distance })).toBe(expected);
   });
 });

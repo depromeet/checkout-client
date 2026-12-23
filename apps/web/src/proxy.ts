@@ -25,6 +25,7 @@ export const config = {
     '/chat/:path*',
     '/collection/:path*',
     '/import/:path*',
+    '/bulk-import/:path*',
     '/mypage/:path*',
     '/signup/consent',
     '/login',

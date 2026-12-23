@@ -1,0 +1,52 @@
+'use client';
+
+/**
+ * 카카오톡 내보내기 가이드 — 접속한 기기에 맞는 것을 보여 준다(시안 4917:14983).
+ * 기기를 알 수 없으면 안드로이드 · iOS 를 고르는 줄을 위에 둔다(시안 `기기 구분 불가시` 5420:5982). 바꾸면 첫 단계부터 본다.
+ * 기기는 브라우저만 알아 `useSyncExternalStore` 로 읽는다(C-18) — 서버가 그릴 때는 비워 둔다.
+ */
+import { useState, useSyncExternalStore } from 'react';
+
+import { SegmentedControl } from '@/components/segmented-control/SegmentedControl';
+import { SegmentedControlItem } from '@/components/segmented-control/SegmentedControlItem';
+import { GuideSteps } from '@/features/bulk-import/components/GuideSteps';
+import { KAKAO_TALK_GUIDES } from '@/features/bulk-import/guides';
+import { toGuideDevice } from '@/features/bulk-import/utils';
+
+// 기기는 바뀌지 않아 들을 것이 없다
+const subscribe = () => () => {};
+const readDevice = () => toGuideDevice(window.navigator);
+const readServerDevice = () => null;
+
+export function KakaoTalkGuide() {
+  const device = useSyncExternalStore(subscribe, readDevice, readServerDevice);
+  const [picked, setPicked] = useState<'android' | 'ios'>('android');
+
+  if (device === null) return <div aria-busy="true" className="flex-1" />;
+  if (device !== 'unknown')
+    return (
+      <div className="flex flex-1 flex-col pt-24">
+        <GuideSteps guide={KAKAO_TALK_GUIDES[device]} spacing="wide" />
+      </div>
+    );
+  return (
+    <div className="flex flex-1 flex-col pt-20">
+      <SegmentedControl
+        aria-label="기기"
+        value={picked}
+        onValueChange={(value) =>
+          setPicked(value === 'ios' ? 'ios' : 'android')
+        }
+        className="mx-20 mb-40"
+      >
+        <SegmentedControlItem value="android">안드로이드</SegmentedControlItem>
+        <SegmentedControlItem value="ios">IOS</SegmentedControlItem>
+      </SegmentedControl>
+      <GuideSteps
+        key={picked}
+        guide={KAKAO_TALK_GUIDES[picked]}
+        spacing="compact"
+      />
+    </div>
+  );
+}

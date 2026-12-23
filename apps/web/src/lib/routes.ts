@@ -8,6 +8,10 @@ export const ROUTES = {
   collectionUnconfirmed: '/collection/unconfirmed',
   collectionBookmarked: '/collection/bookmarked',
   import: '/import',
+  // 다른 앱에서 한 번에 가져오기 — 이 주소 자체의 화면은 아직 없고, 아래 화면을 회원만 보게 막는 데 쓴다
+  bulkImport: '/bulk-import',
+  bulkImportKakaoTalkGuide: '/bulk-import/kakaotalk/guide',
+  bulkImportNotionGuide: '/bulk-import/notion/guide',
   login: '/login',
   // 첫 로그인 뒤 가입 동의 — 스플래시 · 온보딩은 시안이 비어 경로를 두지 않는다
   signupConsent: '/signup/consent',
