@@ -2,7 +2,8 @@
 // 화면은 iOS 공유 확장과 같은 React Native 컴포넌트(`shareExtension`, src/features/share/register-share-sheet.android.ts)를 앱 번들에서 그린다.
 // - 매니페스트: ShareActivity + SEND text/plain 받기
 // - 스타일: 창 배경을 투명하게 — 딤과 시트는 JS(components/android-share-sheet.tsx)가 그린다
-// - ShareActivity.kt: 공유받은 글(EXTRA_TEXT)을 initialProps `text` 로 넘기고, JS 의 BackHandler.exitApp() 을 finish() 로 받는다
+// - ShareActivity.kt: 공유받은 글(EXTRA_TEXT)을 initialProps `text` 로 넘기고, JS 의 BackHandler.exitApp() 을 finish() 로 받는다.
+//   세로 고정도 매니페스트가 아니라 여기서 한다 — 매니페스트에 적으면 안드로이드 8.0 에서 시트를 열 때 앱이 죽는다
 // - 시트는 가려지면 끝난다(noHistory) — 앱을 연 뒤 따로 닫지 않는다
 const fs = require('fs');
 const path = require('path');
@@ -38,7 +39,6 @@ function withShareActivityManifest(config) {
         // 다른 화면에 가려지면 시스템이 끝낸다 — [앱 열기]로 앱이 앞에 와도 시트가 뒤에 남지 않게(남으면 앱에서 뒤로 가기 때 다시 뜬다)
         'android:noHistory': 'true',
         'android:windowSoftInputMode': 'adjustResize',
-        'android:screenOrientation': 'portrait',
         'android:configChanges':
           'keyboard|keyboardHidden|orientation|screenSize|screenLayout|uiMode|smallestScreenSize',
       },
@@ -86,6 +86,8 @@ function shareActivitySource(packageName) {
   return `package ${packageName}
 
 import android.content.Intent
+import android.content.pm.ActivityInfo
+import android.os.Build
 import android.os.Bundle
 import com.facebook.react.ReactActivity
 import com.facebook.react.ReactActivityDelegate
@@ -96,6 +98,10 @@ import expo.modules.ReactActivityDelegateWrapper
 // 공유 시트 — apps/mobile/plugins/with-android-share-activity.js 가 만든다. 손으로 고치지 않는다.
 class ShareActivity : ReactActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
+    // 안드로이드 8.0(API 26)은 창이 투명한 화면의 방향을 고정하면 앱을 죽인다 — 그 버전만 공유한 앱의 방향을 따른다
+    if (Build.VERSION.SDK_INT != Build.VERSION_CODES.O) {
+      requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+    }
     super.onCreate(null)
   }
 
