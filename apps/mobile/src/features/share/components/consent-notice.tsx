@@ -4,6 +4,7 @@ import { designTokens } from '@checkout/shared';
 
 import { SHARE_FONT_SCALING } from '@/features/share/components/share-font-scaling';
 import { SheetBody } from '@/features/share/components/sheet-body';
+import { SheetFailure } from '@/features/share/components/sheet-failure';
 import { SheetHeader } from '@/features/share/components/sheet-header';
 import { SHARE_COPY } from '@/features/share/share-messages';
 
@@ -16,7 +17,9 @@ interface ConsentNoticeProps {
 export function ConsentNotice({ failed }: ConsentNoticeProps) {
   return (
     <>
-      <SheetHeader title={SHARE_COPY.consentTitle} />
+      <SheetHeader title={SHARE_COPY.consentTitle}>
+        {failed && <SheetFailure message={SHARE_COPY.consentFailed} />}
+      </SheetHeader>
       <SheetBody>
         <Text allowFontScaling={SHARE_FONT_SCALING} style={styles.description}>
           {SHARE_COPY.consentDescription}
@@ -27,16 +30,6 @@ export function ConsentNotice({ failed }: ConsentNoticeProps) {
         >
           {SHARE_COPY.consentEffect}
         </Text>
-        {failed && (
-          <Text
-            accessibilityLiveRegion="polite"
-            accessibilityRole="alert"
-            allowFontScaling={SHARE_FONT_SCALING}
-            style={styles.failure}
-          >
-            {SHARE_COPY.consentFailed}
-          </Text>
-        )}
       </SheetBody>
     </>
   );
@@ -50,10 +43,5 @@ const styles = StyleSheet.create({
   /** 시안은 두 문단 사이를 한 줄 비운다 — 본문 간격 8 을 뺀 나머지 */
   effect: {
     marginTop: designTokens.typography['body-2-normal-regular'].lineHeight - 8,
-  },
-  failure: {
-    ...designTokens.typography['body-2-normal-regular'],
-    marginTop: 8,
-    color: designTokens.colors['primary-500'],
   },
 });

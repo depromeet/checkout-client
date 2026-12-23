@@ -1,13 +1,10 @@
 import { useState } from 'react';
-import { StyleSheet, Text } from 'react-native';
-
-import { designTokens } from '@checkout/shared';
 
 import { LinkPreviewCard } from '@/features/share/components/link-preview-card';
 import { MemoField } from '@/features/share/components/memo-field';
 import { RemainingLabel } from '@/features/share/components/remaining-label';
-import { SHARE_FONT_SCALING } from '@/features/share/components/share-font-scaling';
 import { SheetBody } from '@/features/share/components/sheet-body';
+import { SheetFailure } from '@/features/share/components/sheet-failure';
 import { SheetHeader } from '@/features/share/components/sheet-header';
 import { SHARE_COPY } from '@/features/share/share-messages';
 import {
@@ -82,14 +79,7 @@ export function ShareForm({
         }
       >
         {isRetryableSaveFailure(state) && (
-          <Text
-            accessibilityLiveRegion="polite"
-            accessibilityRole="alert"
-            allowFontScaling={SHARE_FONT_SCALING}
-            style={styles.saveFailure}
-          >
-            {SHARE_COPY.saveFailed}
-          </Text>
+          <SheetFailure message={SHARE_COPY.saveFailed} />
         )}
       </SheetHeader>
       <SheetBody>
@@ -109,10 +99,3 @@ export function ShareForm({
     </>
   );
 }
-
-const styles = StyleSheet.create({
-  saveFailure: {
-    ...designTokens.typography['body-2-normal-regular'],
-    color: designTokens.colors['primary-500'],
-  },
-});
