@@ -3,15 +3,13 @@ import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import type { InitialProps } from 'expo-share-extension';
 
+import { designTokens } from '@checkout/shared';
+
 import { DevSessionInput } from '@/features/share/components/dev-session-input';
 import { ShareButton } from '@/features/share/components/share-button';
 import { ShareButtonRow } from '@/features/share/components/share-button-row';
-import { SHARE_COLORS } from '@/features/share/components/share-colors';
+import { SHARE_FONT_SCALING } from '@/features/share/components/share-font-scaling';
 import { SharePanels } from '@/features/share/components/share-panels';
-import {
-  SHARE_FONT_SCALING,
-  SHARE_TYPO,
-} from '@/features/share/components/share-typography';
 import { SheetBody } from '@/features/share/components/sheet-body';
 import { SheetFooter } from '@/features/share/components/sheet-footer';
 import { SheetHeader } from '@/features/share/components/sheet-header';
@@ -132,7 +130,7 @@ export function ShareSheet({ source, flow, onClose }: ShareSheetProps) {
             <SheetBody>
               <ActivityIndicator
                 accessibilityLabel={SHARE_COPY.checking}
-                color={SHARE_COLORS.subText}
+                color={designTokens.colors['gray-500']}
                 style={styles.checking}
               />
             </SheetBody>
@@ -170,15 +168,15 @@ const styles = StyleSheet.create({
     width: 36,
     height: 4,
     borderRadius: 2,
-    backgroundColor: SHARE_COLORS.handle,
+    backgroundColor: designTokens.colors['gray-150'],
   },
   description: {
-    ...SHARE_TYPO.body2NormalRegular,
-    color: SHARE_COLORS.subText,
+    ...designTokens.typography['body-2-normal-regular'],
+    color: designTokens.colors['gray-500'],
   },
   message: {
-    ...SHARE_TYPO.body1NormalBold,
-    color: SHARE_COLORS.text,
+    ...designTokens.typography['body-1-normal-bold'],
+    color: designTokens.colors['gray-900'],
     paddingTop: 8,
   },
   checking: { paddingVertical: 48 },

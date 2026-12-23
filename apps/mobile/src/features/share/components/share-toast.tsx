@@ -12,12 +12,10 @@ import {
 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { designTokens } from '@checkout/shared';
+
 import { ShareButton } from '@/features/share/components/share-button';
-import { SHARE_COLORS } from '@/features/share/components/share-colors';
-import {
-  SHARE_FONT_SCALING,
-  SHARE_TYPO,
-} from '@/features/share/components/share-typography';
+import { SHARE_FONT_SCALING } from '@/features/share/components/share-font-scaling';
 import { close } from '@/features/share/share-host';
 import { SHARE_COPY } from '@/features/share/share-messages';
 import {
@@ -169,9 +167,9 @@ const styles = StyleSheet.create({
     paddingLeft: 16,
     paddingRight: 12,
     borderRadius: 16,
-    backgroundColor: SHARE_COLORS.toast,
-    // shadow-normal-medium
-    boxShadow: '0px 4px 6px -2px #17171712, 0px 10px 15px -3px #17171712',
+    // ⚠️ C-56 예외: 토스트 바탕(흰 84%) — 토큰에 없어 시안 값 그대로 쓴다
+    backgroundColor: 'rgba(255, 255, 255, 0.84)',
+    boxShadow: designTokens.shadow['normal-medium'],
   },
   message: {
     flex: 1,
@@ -183,8 +181,8 @@ const styles = StyleSheet.create({
   },
   text: {
     flex: 1,
-    ...SHARE_TYPO.body2NormalMedium,
-    color: SHARE_COLORS.secondaryText,
+    ...designTokens.typography['body-2-normal-medium'],
+    color: designTokens.colors['gray-700'],
   },
   icon: {
     width: 18,
@@ -194,27 +192,29 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  positive: { backgroundColor: SHARE_COLORS.positive },
-  warning: { backgroundColor: SHARE_COLORS.primary, gap: 2 },
+  positive: {
+    backgroundColor: designTokens.colors['foreground-positive-primary'],
+  },
+  warning: { backgroundColor: designTokens.colors['primary-500'], gap: 2 },
   check: {
     width: 5,
     height: 9,
     marginBottom: 2,
     borderRightWidth: 2,
     borderBottomWidth: 2,
-    borderColor: SHARE_COLORS.background,
+    borderColor: designTokens.colors.white,
     transform: [{ rotate: '45deg' }],
   },
   line: {
     width: 2,
     height: 5,
     borderRadius: 1,
-    backgroundColor: SHARE_COLORS.background,
+    backgroundColor: designTokens.colors.white,
   },
   dot: {
     width: 2,
     height: 2,
     borderRadius: 1,
-    backgroundColor: SHARE_COLORS.background,
+    backgroundColor: designTokens.colors.white,
   },
 });

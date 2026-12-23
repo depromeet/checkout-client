@@ -1,10 +1,8 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import { SHARE_COLORS } from '@/features/share/components/share-colors';
-import {
-  SHARE_FONT_SCALING,
-  SHARE_TYPO,
-} from '@/features/share/components/share-typography';
+import { designTokens } from '@checkout/shared';
+
+import { SHARE_FONT_SCALING } from '@/features/share/components/share-font-scaling';
 import { SHARE_COPY } from '@/features/share/share-messages';
 import type { LinkPreview } from '@/features/share/utils';
 
@@ -67,10 +65,19 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderRadius: 12,
-    backgroundColor: SHARE_COLORS.surface,
+    backgroundColor: designTokens.colors['gray-0'],
   },
-  title: { ...SHARE_TYPO.body2NormalBold, color: SHARE_COLORS.text },
-  link: { ...SHARE_TYPO.caption1Regular, color: SHARE_COLORS.linkText },
-  disabledText: { color: SHARE_COLORS.disabledText },
-  error: { ...SHARE_TYPO.caption1Regular, color: SHARE_COLORS.primary },
+  title: {
+    ...designTokens.typography['body-2-normal-bold'],
+    color: designTokens.colors['gray-900'],
+  },
+  link: {
+    ...designTokens.typography['caption-1-regular'],
+    color: designTokens.colors['gray-300'],
+  },
+  disabledText: { color: designTokens.colors['gray-200'] },
+  error: {
+    ...designTokens.typography['caption-1-regular'],
+    color: designTokens.colors['primary-500'],
+  },
 });

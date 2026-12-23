@@ -7,11 +7,9 @@ import {
   Text,
 } from 'react-native';
 
-import { SHARE_COLORS } from '@/features/share/components/share-colors';
-import {
-  SHARE_FONT_SCALING,
-  SHARE_TYPO,
-} from '@/features/share/components/share-typography';
+import { designTokens } from '@checkout/shared';
+
+import { SHARE_FONT_SCALING } from '@/features/share/components/share-font-scaling';
 import type { PanelOpacity } from '@/features/share/use-panel-motion';
 
 type ShareButtonVariant = 'primary' | 'secondary';
@@ -95,7 +93,7 @@ export function ShareButton({
           ]}
         >
           {face.busy ? (
-            <ActivityIndicator color={SHARE_COLORS.background} />
+            <ActivityIndicator color={designTokens.colors.white} />
           ) : (
             <>
               {face.leading}
@@ -140,21 +138,21 @@ const styles = StyleSheet.create({
   },
   small: { minHeight: 36, borderRadius: 8, paddingHorizontal: 12 },
   primary: {
-    backgroundColor: SHARE_COLORS.primary,
-    backgroundImage: `radial-gradient(circle 72px at left bottom, ${SHARE_COLORS.primaryHighlight}, ${SHARE_COLORS.primary})`,
+    backgroundColor: designTokens.colors['primary-500'],
+    backgroundImage: `radial-gradient(circle 72px at left bottom, ${designTokens.colors['primary-400']}, ${designTokens.colors['primary-500']})`,
   },
-  primaryPressed: { backgroundColor: SHARE_COLORS.primaryPressed },
-  secondary: { backgroundColor: SHARE_COLORS.secondary },
-  secondaryPressed: { backgroundColor: SHARE_COLORS.secondaryPressed },
-  disabled: { backgroundColor: SHARE_COLORS.disabledBackground },
+  primaryPressed: { backgroundColor: designTokens.colors['primary-600'] },
+  secondary: { backgroundColor: designTokens.colors['gray-50'] },
+  secondaryPressed: { backgroundColor: designTokens.colors['gray-100'] },
+  disabled: { backgroundColor: designTokens.colors['gray-50'] },
   largeLabel: {
-    ...SHARE_TYPO.body1NormalBold,
-    color: SHARE_COLORS.secondaryText,
+    ...designTokens.typography['body-1-normal-bold'],
+    color: designTokens.colors['gray-700'],
   },
   smallLabel: {
-    ...SHARE_TYPO.label1NormalBold,
-    color: SHARE_COLORS.toastAction,
+    ...designTokens.typography['label-1-normal-bold'],
+    color: designTokens.colors['gray-600'],
   },
-  primaryLabel: { color: SHARE_COLORS.background },
-  disabledLabel: { color: SHARE_COLORS.disabledText },
+  primaryLabel: { color: designTokens.colors.white },
+  disabledLabel: { color: designTokens.colors['gray-200'] },
 });

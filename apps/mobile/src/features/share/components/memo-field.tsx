@@ -1,11 +1,9 @@
 import { useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { SHARE_COLORS } from '@/features/share/components/share-colors';
-import {
-  SHARE_FONT_SCALING,
-  SHARE_TYPO,
-} from '@/features/share/components/share-typography';
+import { designTokens } from '@checkout/shared';
+
+import { SHARE_FONT_SCALING } from '@/features/share/components/share-font-scaling';
 import { SHARE_COPY } from '@/features/share/share-messages';
 import { MEMO_MAX_LENGTH } from '@/features/share/utils';
 
@@ -55,7 +53,7 @@ export function MemoField({
           onChangeText={onChangeText}
           onFocus={() => setFocused(true)}
           placeholder={SHARE_COPY.memoPlaceholder}
-          placeholderTextColor={SHARE_COLORS.placeholder}
+          placeholderTextColor={designTokens.colors['gray-300']}
           scrollEnabled={false}
           style={[styles.input, disabled && styles.inputDisabled]}
           value={value}
@@ -89,27 +87,36 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderRadius: 12,
-    borderWidth: 1,
-    borderColor: SHARE_COLORS.border,
-    backgroundColor: SHARE_COLORS.background,
+    borderWidth: designTokens.borderWidth['field-border'],
+    borderColor: designTokens.colors['gray-100'],
+    backgroundColor: designTokens.colors.white,
   },
-  boxFocused: { borderWidth: 1.5, borderColor: SHARE_COLORS.text },
-  boxError: { borderWidth: 1.5, borderColor: SHARE_COLORS.fieldErrorBorder },
+  boxFocused: {
+    borderWidth: designTokens.borderWidth['field-border-focus'],
+    borderColor: designTokens.colors['gray-900'],
+  },
+  boxError: {
+    borderWidth: designTokens.borderWidth['field-border-focus'],
+    borderColor: designTokens.colors['primary-400'],
+  },
   boxDisabled: {
-    backgroundColor: SHARE_COLORS.surface,
+    backgroundColor: designTokens.colors['gray-0'],
   },
   input: {
-    ...SHARE_TYPO.body1NormalRegular,
-    minHeight: SHARE_TYPO.body1NormalRegular.lineHeight,
-    color: SHARE_COLORS.text,
+    ...designTokens.typography['body-1-normal-regular'],
+    minHeight: designTokens.typography['body-1-normal-regular'].lineHeight,
+    color: designTokens.colors['gray-900'],
     padding: 0,
     textAlignVertical: 'top',
   },
-  inputDisabled: { color: SHARE_COLORS.placeholder },
+  inputDisabled: { color: designTokens.colors['gray-300'] },
   count: {
-    ...SHARE_TYPO.caption1Regular,
-    color: SHARE_COLORS.placeholder,
+    ...designTokens.typography['caption-1-regular'],
+    color: designTokens.colors['gray-300'],
   },
-  countDisabled: { color: SHARE_COLORS.disabledText },
-  error: { ...SHARE_TYPO.caption1Regular, color: SHARE_COLORS.primary },
+  countDisabled: { color: designTokens.colors['gray-200'] },
+  error: {
+    ...designTokens.typography['caption-1-regular'],
+    color: designTokens.colors['primary-500'],
+  },
 });

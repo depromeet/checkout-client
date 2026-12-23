@@ -1,11 +1,9 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { SHARE_COLORS } from '@/features/share/components/share-colors';
-import {
-  SHARE_FONT_SCALING,
-  SHARE_TYPO,
-} from '@/features/share/components/share-typography';
+import { designTokens } from '@checkout/shared';
+
+import { SHARE_FONT_SCALING } from '@/features/share/components/share-font-scaling';
 
 interface SheetHeaderProps {
   title: string;
@@ -47,5 +45,9 @@ export function SheetHeader({
 const styles = StyleSheet.create({
   header: { paddingHorizontal: 20, paddingTop: 18, gap: 8 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  title: { ...SHARE_TYPO.heading2Bold, flex: 1, color: SHARE_COLORS.text },
+  title: {
+    ...designTokens.typography['heading-2-bold'],
+    flex: 1,
+    color: designTokens.colors['gray-900'],
+  },
 });

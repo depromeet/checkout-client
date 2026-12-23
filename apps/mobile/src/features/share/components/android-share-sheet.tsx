@@ -6,7 +6,6 @@ import {
   SafeAreaProvider,
 } from 'react-native-safe-area-context';
 
-import { SHARE_COLORS } from '@/features/share/components/share-colors';
 import { ShareOverlay } from '@/features/share/components/share-overlay';
 
 /**
@@ -27,6 +26,7 @@ const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
     justifyContent: 'flex-end',
-    backgroundColor: SHARE_COLORS.backdrop,
+    // ⚠️ C-56 예외: 시트 바깥 딤(검정 20%) — 토큰에 없어 시안 값 그대로 쓴다
+    backgroundColor: 'rgba(0, 0, 0, 0.2)',
   },
 });

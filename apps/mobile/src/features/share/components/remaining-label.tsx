@@ -1,10 +1,8 @@
 import { StyleSheet, Text } from 'react-native';
 
-import { SHARE_COLORS } from '@/features/share/components/share-colors';
-import {
-  SHARE_FONT_SCALING,
-  SHARE_TYPO,
-} from '@/features/share/components/share-typography';
+import { designTokens } from '@checkout/shared';
+
+import { SHARE_FONT_SCALING } from '@/features/share/components/share-font-scaling';
 import { SHARE_COPY } from '@/features/share/share-messages';
 import { isRemainingEmphasized } from '@/features/share/utils';
 
@@ -28,6 +26,9 @@ export function RemainingLabel({ remaining }: RemainingLabelProps) {
 }
 
 const styles = StyleSheet.create({
-  label: { ...SHARE_TYPO.body2NormalMedium, color: SHARE_COLORS.remaining },
-  emphasized: { color: SHARE_COLORS.primary },
+  label: {
+    ...designTokens.typography['body-2-normal-medium'],
+    color: designTokens.colors['gray-400'],
+  },
+  emphasized: { color: designTokens.colors['primary-500'] },
 });

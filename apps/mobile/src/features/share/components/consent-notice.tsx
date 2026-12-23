@@ -1,10 +1,8 @@
 import { StyleSheet, Text } from 'react-native';
 
-import { SHARE_COLORS } from '@/features/share/components/share-colors';
-import {
-  SHARE_FONT_SCALING,
-  SHARE_TYPO,
-} from '@/features/share/components/share-typography';
+import { designTokens } from '@checkout/shared';
+
+import { SHARE_FONT_SCALING } from '@/features/share/components/share-font-scaling';
 import { SheetBody } from '@/features/share/components/sheet-body';
 import { SheetHeader } from '@/features/share/components/sheet-header';
 import { SHARE_COPY } from '@/features/share/share-messages';
@@ -46,14 +44,16 @@ export function ConsentNotice({ failed }: ConsentNoticeProps) {
 
 const styles = StyleSheet.create({
   description: {
-    ...SHARE_TYPO.body2NormalRegular,
-    color: SHARE_COLORS.subText,
+    ...designTokens.typography['body-2-normal-regular'],
+    color: designTokens.colors['gray-500'],
   },
   /** 시안은 두 문단 사이를 한 줄 비운다 — 본문 간격 8 을 뺀 나머지 */
-  effect: { marginTop: SHARE_TYPO.body2NormalRegular.lineHeight - 8 },
+  effect: {
+    marginTop: designTokens.typography['body-2-normal-regular'].lineHeight - 8,
+  },
   failure: {
-    ...SHARE_TYPO.body2NormalRegular,
+    ...designTokens.typography['body-2-normal-regular'],
     marginTop: 8,
-    color: SHARE_COLORS.primary,
+    color: designTokens.colors['primary-500'],
   },
 });

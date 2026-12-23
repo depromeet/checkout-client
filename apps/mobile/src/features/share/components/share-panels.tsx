@@ -8,13 +8,14 @@ import {
   View,
 } from 'react-native';
 
+import { designTokens } from '@checkout/shared';
+
 import { ConsentNotice } from '@/features/share/components/consent-notice';
 import {
   ShareButton,
   type ShareButtonFace,
 } from '@/features/share/components/share-button';
 import { ShareButtonRow } from '@/features/share/components/share-button-row';
-import { SHARE_COLORS } from '@/features/share/components/share-colors';
 import { ShareForm } from '@/features/share/components/share-form';
 import { SheetFooter } from '@/features/share/components/sheet-footer';
 import { SHARE_COPY } from '@/features/share/share-messages';
@@ -103,7 +104,7 @@ export function SharePanels({
         saving || checking ? (
           <ActivityIndicator
             accessibilityLabel={checking ? SHARE_COPY.checking : undefined}
-            color={SHARE_COLORS.disabledText}
+            color={designTokens.colors['gray-200']}
           />
         ) : null,
       busy: false,

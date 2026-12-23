@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { designTokens } from '@checkout/shared';
+
 import { ShareButton } from '@/features/share/components/share-button';
-import { SHARE_COLORS } from '@/features/share/components/share-colors';
-import { SHARE_FONT_SCALING } from '@/features/share/components/share-typography';
+import { SHARE_FONT_SCALING } from '@/features/share/components/share-font-scaling';
 import { ApiError } from '@/lib/api/api-error';
 import { startAppSession } from '@/lib/app-session/app-session';
 
@@ -57,7 +58,7 @@ export function DevSessionInput({ onStarted }: DevSessionInputProps) {
         keyboardAppearance="light"
         onChangeText={setToken}
         placeholder="checkout_refresh 쿠키 값"
-        placeholderTextColor={SHARE_COLORS.subText}
+        placeholderTextColor={designTokens.colors['gray-500']}
         secureTextEntry
         style={styles.input}
         value={token}
@@ -87,16 +88,22 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingTop: 16,
     borderTopWidth: 1,
-    borderColor: SHARE_COLORS.border,
+    borderColor: designTokens.colors['gray-100'],
   },
-  label: { fontSize: 13, color: SHARE_COLORS.subText },
+  label: {
+    ...designTokens.typography['label-2-regular'],
+    color: designTokens.colors['gray-500'],
+  },
   input: {
     padding: 12,
     borderRadius: 12,
-    borderWidth: 1,
-    borderColor: SHARE_COLORS.border,
-    fontSize: 15,
-    color: SHARE_COLORS.text,
+    borderWidth: designTokens.borderWidth['field-border'],
+    borderColor: designTokens.colors['gray-100'],
+    ...designTokens.typography['body-2-normal-regular'],
+    color: designTokens.colors['gray-900'],
   },
-  error: { fontSize: 13, color: SHARE_COLORS.negative },
+  error: {
+    ...designTokens.typography['label-2-regular'],
+    color: designTokens.colors['foreground-negative-primary'],
+  },
 });

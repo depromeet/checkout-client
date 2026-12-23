@@ -14,7 +14,8 @@ import {
 import type { InitialProps } from 'expo-share-extension';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { SHARE_COLORS } from '@/features/share/components/share-colors';
+import { designTokens } from '@checkout/shared';
+
 import { ShareSheet } from '@/features/share/components/share-sheet';
 import { ShareToast } from '@/features/share/components/share-toast';
 import { close } from '@/features/share/share-host';
@@ -154,7 +155,7 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     overflow: 'hidden',
     borderRadius: 24,
-    backgroundColor: SHARE_COLORS.background,
+    backgroundColor: designTokens.colors.white,
   },
   cardTouch: { flexShrink: 1 },
 });
