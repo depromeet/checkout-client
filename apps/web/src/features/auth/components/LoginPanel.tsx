@@ -13,7 +13,6 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 
-import { WarningCircleIcon } from '@/components/icons/WarningCircleIcon';
 import { LoadingStatus } from '@/components/loading-indicator/LoadingStatus';
 import { Toast } from '@/components/toast/Toast';
 import { AppleLoginButton } from '@/features/auth/components/AppleLoginButton';
@@ -150,7 +149,7 @@ export function LoginPanel() {
           ⚠️ C-56 예외: 아래 안전 영역(env(safe-area-inset-bottom)) — 기기 값이라 토큰이 없다 */}
       {errorCode !== null && (
         <div className="fixed inset-x-0 bottom-16 z-10 mx-auto mb-[env(safe-area-inset-bottom)] max-w-md px-20">
-          <Toast status="negative" icon={WarningCircleIcon}>
+          <Toast status="negative">
             <span className="whitespace-pre-line">
               {LOGIN_ERROR_MESSAGES[errorCode]}
             </span>
