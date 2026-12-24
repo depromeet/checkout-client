@@ -83,6 +83,7 @@ export function SaveLinkSheet({
           memoPlaceholder="메모를 쓰면 분류가 더 정확해져요."
           saveLabel="담기"
           onCancel={() => handleOpenChange(false)}
+          buttonGap={40}
           onSaved={handleSaved}
           onSaveFailed={() => setSaveFailed(true)}
           onConsentRequired={onConsentRequired}

@@ -53,7 +53,9 @@ interface SaveLinkFormProps {
   /** 저장 버튼 글자 — 컬렉션 링크로 담기 시트만 다르다 */
   saveLabel?: string;
   /** 주면 저장 버튼 왼쪽에 [취소]를 같은 폭으로 둔다 — 누르면 입력을 비우고 부른다 */
-  onCancel?: (() => void) | null;
+  onCancel?: () => void;
+  /** 입력 묶음과 버튼 사이 간격 — 컬렉션 링크로 담기 시트만 시안이 40 이다 */
+  buttonGap?: 20 | 40;
   /** 새로 저장했을 때 — 목록 맨 위 카드 · 채팅 다시 받기는 쿼리 훅이 한다 */
   onSaved: () => void;
   /** 입력 칸 아래에 그리지 않는 실패(연결 끊김 · 알 수 없는 오류 등) */
@@ -69,7 +71,8 @@ interface SaveLinkFormProps {
 export function SaveLinkForm({
   memoPlaceholder = '내용을 입력해주세요.',
   saveLabel = '링크 담기',
-  onCancel = null,
+  onCancel,
+  buttonGap = 20,
   onSaved,
   onSaveFailed,
   onConsentRequired,
@@ -142,7 +145,7 @@ export function SaveLinkForm({
     <div
       className={cn(
         'flex flex-col',
-        onCancel === null ? 'gap-20' : 'gap-40',
+        buttonGap === 40 ? 'gap-40' : 'gap-20',
         className,
       )}
     >
@@ -157,7 +160,7 @@ export function SaveLinkForm({
         onConsentRequired={onConsentRequired}
       />
       <div className="flex gap-8 *:flex-1">
-        {onCancel !== null && (
+        {onCancel !== undefined && (
           <Button
             variant="secondary"
             disabled={saveItem.isPending}
