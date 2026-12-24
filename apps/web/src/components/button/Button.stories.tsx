@@ -16,6 +16,11 @@ export const LargePrimary: Story = {
   args: { size: 'large', variant: 'primary' },
 };
 
+/** 시안 Size=Large, Type=Primary_tonal */
+export const LargePrimaryTonal: Story = {
+  args: { size: 'large', variant: 'primary-tonal' },
+};
+
 /** 시안 Size=Large, Type=Action — 검정 */
 export const LargeAction: Story = {
   args: { size: 'large', variant: 'action' },
@@ -46,6 +51,11 @@ export const MediumPrimary: Story = {
   args: { size: 'medium', variant: 'primary' },
 };
 
+/** 시안 Size=Medium, Type=Primary_tonal */
+export const MediumPrimaryTonal: Story = {
+  args: { size: 'medium', variant: 'primary-tonal' },
+};
+
 /** 시안 Size=Medium, Type=Action */
 export const MediumAction: Story = {
   args: { size: 'medium', variant: 'action' },
@@ -74,6 +84,11 @@ export const MediumNegative: Story = {
 /** 시안 Size=Small, Type=Primary */
 export const SmallPrimary: Story = {
   args: { size: 'small', variant: 'primary' },
+};
+
+/** 시안 Size=Small, Type=Primary_tonal */
+export const SmallPrimaryTonal: Story = {
+  args: { size: 'small', variant: 'primary-tonal' },
 };
 
 /** 시안 Size=Small, Type=Action */

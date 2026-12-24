@@ -7,7 +7,7 @@
  * 제목은 children, 화면 제목이라 `<h1>` 이다. 시안 "하단 구분선 on-off" 는 그려진 변형이 없어 아직 두지 않았다.
  * 상태 속성이 없어 State 는 없다. 쓰는 토큰: 높이 `dimension/56` · 좌우 `spacing/8` · 제목 좌우 `spacing/12`,
  * 바탕은 없다 — 시안 컴포넌트가 투명이라 놓인 화면 바탕(흰 · `gray/0`)을 그대로 보인다. 흰 띠가 필요한 화면은 `className` 으로 준다.
- * 제목 `gray/900` + `Headline 2/Bold`(Large 는 `Title 2/Bold` · 안쪽 `spacing/8 · 20 · 16`).
+ * 제목 `gray/900` + `Headline 2/Bold`(Large 는 `Title 3/Bold` · 안쪽 `spacing/8 · 20 · 16`).
  */
 import type { ComponentProps, ReactNode } from 'react';
 
@@ -71,7 +71,7 @@ export function AppBar({
         </div>
       </div>
       {isLarge && (
-        <h1 className="px-20 pt-8 pb-16 typo-title-2-bold text-gray-900">
+        <h1 className="px-20 pt-8 pb-16 typo-title-3-bold text-gray-900">
           {children}
         </h1>
       )}
