@@ -1,9 +1,8 @@
-import { type ReactNode, useState } from 'react';
+import type { ReactNode } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import { designTokens } from '@checkout/shared';
 
-import { DevSessionInput } from '@/features/share/components/dev-session-input';
 import { ShareButton } from '@/features/share/components/share-button';
 import { ShareButtonRow } from '@/features/share/components/share-button-row';
 import { SHARE_FONT_SCALING } from '@/features/share/components/share-font-scaling';
@@ -26,9 +25,8 @@ interface ShareSheetProps {
 }
 
 export function ShareSheet({ source, flow, onClose }: ShareSheetProps) {
-  const { state, save, agree, recheck, openApp } = flow;
+  const { state, save, agree, openApp } = flow;
   const sharedLink = pickSharedLink(source);
-  const [showDevInput, setShowDevInput] = useState(false);
 
   const closeButton = (
     <ShareButton
@@ -60,12 +58,7 @@ export function ShareSheet({ source, flow, onClose }: ShareSheetProps) {
       if (state.reason === 'signedOut') {
         content = (
           <>
-            <SheetHeader
-              onLongPressTitle={
-                __DEV__ ? () => setShowDevInput(!showDevInput) : undefined
-              }
-              title={SHARE_COPY.loginRequired}
-            >
+            <SheetHeader title={SHARE_COPY.loginRequired}>
               <Text
                 allowFontScaling={SHARE_FONT_SCALING}
                 style={styles.description}
@@ -73,11 +66,6 @@ export function ShareSheet({ source, flow, onClose }: ShareSheetProps) {
                 {BLOCKED_COPY.signedOut}
               </Text>
             </SheetHeader>
-            {__DEV__ && showDevInput && (
-              <SheetBody>
-                <DevSessionInput onStarted={recheck} />
-              </SheetBody>
-            )}
             <SheetFooter gap={20}>
               <ShareButtonRow>
                 {closeButton}
