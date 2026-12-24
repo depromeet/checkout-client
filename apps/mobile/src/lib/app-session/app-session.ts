@@ -22,7 +22,7 @@ const SESSION_KEY = 'app-session';
 
 /**
  * 앱과 공유 확장이 같이 읽는 키체인 묶음 — expo-share-extension 이 두 타깃에 다는 App Group(`group.` + 번들 ID) 이다.
- * App Group 은 키체인 공유 묶음으로도 쓸 수 있다. app.json 의 `ios.bundleIdentifier` 가 바뀌면 같이 바꾼다.
+ * App Group 은 키체인 공유 묶음으로도 쓸 수 있다. app.json 의 `ios.bundleIdentifier` 가 바뀌면 같이 바꾼다(다르면 시험이 실패한다).
  */
 const ACCESS_GROUP = 'group.dev.checkout.app';
 

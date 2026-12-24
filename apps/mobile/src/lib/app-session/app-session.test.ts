@@ -3,10 +3,15 @@
 // - 열 때 여러 요청이 동시에 재발급해 같은 리프레시 토큰을 두 번 쓴다
 // - 401 뒤 재발급 · 다시 보내기를 하지 않거나, 다시 보낸 요청도 401 인데 세션을 남긴다
 // - 서버가 거절한 세션을 키체인에 남기거나, 연결 끊김만으로 세션을 지운다
+// - app.json 의 번들 ID 만 바뀌어 앱과 확장이 서로 다른 키체인 묶음을 본다(오류 없이 로그인 안내만 나온다)
 //
 // 흉내 내는 것: 키체인(네이티브 모듈이라 node 에서 못 부른다)과 서버 호출 한 겹(`request`).
 // 재발급 순서 · 동시성은 진짜 서버로 재현하기 어려워 여기서 본다(C-44). 응답 모양은 시뮬레이터에서 dev 서버로 확인한다.
+import { readFileSync } from 'node:fs';
+
+import * as SecureStore from 'expo-secure-store';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
 
 import { ApiError } from '@/lib/api/api-error';
 import { request } from '@/lib/api/client';
@@ -199,4 +204,23 @@ describe('authorizedRequest', () => {
     });
     expect(events).toEqual([]);
   });
+});
+
+it('키체인 묶음은 app.json 번들 ID 의 App Group 이다', async () => {
+  const { expo } = z
+    .object({
+      expo: z.object({ ios: z.object({ bundleIdentifier: z.string() }) }),
+    })
+    .parse(
+      JSON.parse(
+        readFileSync(new URL('../../../app.json', import.meta.url), 'utf8'),
+      ),
+    );
+  await readAppSession();
+  expect(SecureStore.getItemAsync).toHaveBeenCalledWith(
+    'app-session',
+    expect.objectContaining({
+      accessGroup: `group.${expo.ios.bundleIdentifier}`,
+    }),
+  );
 });
