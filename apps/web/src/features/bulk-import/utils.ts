@@ -1,7 +1,6 @@
 import type { KakaoLink } from '@/features/bulk-import/kakao-export';
-import { URL_MAX_LENGTH } from '@/features/import/utils';
 import { startOfKoreaDayMonthsAgo } from '@/lib/korea-date';
-import { isSafeUrl, toSafeExternalUrl } from '@/lib/safe-url';
+import { isSafeUrl, toSafeExternalUrl, URL_MAX_LENGTH } from '@/lib/safe-url';
 
 // ── 글에서 링크 뽑기 ───────────────────────────────────
 

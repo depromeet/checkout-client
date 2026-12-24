@@ -8,6 +8,7 @@ import type {
   ItemDailyLimit,
 } from '@/lib/api/import-card.schema';
 import type { FailReason } from '@/lib/api/item.schema';
+import { URL_MAX_LENGTH } from '@/lib/safe-url';
 
 /** 링크 저장(I-1) 실패를 화면 상태로 나눈 값. 안내 문구는 화면이 붙인다 */
 export type SaveErrorKind =
@@ -286,9 +287,6 @@ export function isMemoTooLong(memo: string): boolean {
 export function isMemoAtLimit(memo: string): boolean {
   return memo.length >= MEMO_MAX_LENGTH;
 }
-
-/** 링크로 보는 길이 상한 — 스펙 I-1 `ITEM_URL_TOO_LONG` */
-export const URL_MAX_LENGTH = 2_048;
 
 /** 링크로 보는 것 — `http://` · `https://` 로 시작하는 주소(대소문자 무관, 서버 `SaveInput` 과 같다). 글이 섞여 있으면 첫 링크만 본다(스펙 I-1) */
 const URL_PATTERN = /https?:\/\/\S+/i;
