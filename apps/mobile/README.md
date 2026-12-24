@@ -5,7 +5,7 @@
 ## 처음 한 번
 
 ```bash
-cp .env.example .env.local   # 셸이 띄울 웹 주소(기본 dev 웹)
+cp .env.example .env.local   # 셸이 띄울 웹 주소와 서버 API 주소(기본 dev)
 ```
 
 EAS 빌드를 돌리려면 Expo 계정으로 로그인하고(`npx eas-cli login`), 조직 `checkoutdev` 에 초대받는다.
@@ -37,4 +37,4 @@ Android 실기기를 USB 로 붙이면 `adb reverse tcp:8081 tcp:8081` 로 개�
 
 - 무료 요금제는 서버 빌드 횟수가 한 달에 정해져 있다 — Mac 은 평소 로컬로 만들고, 나눠 줄 빌드만 서버로.
 - iPhone 에 깔려면 기기를 먼저 등록한다: `npx eas-cli device:create` 로 나온 링크를 그 iPhone 에서 열고, 그 뒤 빌드를 다시 만든다.
-- 웹 주소는 프로필마다 `eas.json` 의 `env` 가 정한다(`.env.local` 은 서버에 올라가지 않는다).
+- 웹 주소와 API 주소는 프로필마다 `eas.json` 의 `env` 가 정한다(`.env.local` 은 서버에 올라가지 않는다).
