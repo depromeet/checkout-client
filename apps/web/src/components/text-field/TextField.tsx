@@ -5,8 +5,9 @@
  * 누르면 안내를 띄워야 해 막을 수 없는 칸은 `aria-disabled` 로 Disabled 모양만 준다 — 입력은 쓰는 쪽이 `readOnly` 로 막는다(`looksDisabled`).
  * 레이블 · 도움말(시안 "레이블/도움말 on-off")은 `label` · `helper` 로 받고, 없으면 그리지 않는다. 레이블이 없으면 `aria-label` 이 필수다(C-43).
  * 아이콘(시안 "아이콘 on-off")은 그려진 변형이 없어 칸 오른쪽 `trailing` 슬롯으로만 둔다(C-59).
- * 쓰는 토큰: 칸 `dimension/48` · `spacing/16` · `radius/12` · `field/border(-focus)` · `spacing/8`,
- * 색 `white` · `gray/150` · 초점 `gray/900` · 오류 `primary/400` · `primary/500`
+ * 쓰는 토큰: 칸 `dimension/48` · `spacing/16` · `radius/12` · `field/border` · `spacing/8`,
+ * 초점 `gray/200` · 오류 두께 1 은 Text Area 와 같은 값이다(12-24 디자인 답 — 시안 Text Field 에는 뒤에 반영된다).
+ * 색 `white` · 테두리 `gray/100` · 초점 `gray/200` · 오류 `primary/400` · `primary/500`
  * · 글자 `gray/900` · `gray/700` · `gray/500` · `gray/300` · 꺼짐 `gray/0` · `gray/200`.
  */
 import { useId } from 'react';
@@ -63,13 +64,9 @@ export function TextField({
         className={cn(
           'flex h-dimension-48 items-center gap-8 rounded-12 px-16',
           dimmed ? 'bg-gray-0' : 'bg-white',
-          hasError
-            ? 'border-width-field-border-focus border-primary-400'
-            : 'border-width-field-border border-gray-150',
-          !hasError &&
-            !dimmed &&
-            'focus-within:border-width-field-border-focus focus-within:border-gray-900',
-          dimmed && 'border-gray-100',
+          'border-width-field-border',
+          hasError && !dimmed ? 'border-primary-400' : 'border-gray-100',
+          !hasError && !dimmed && 'focus-within:border-gray-200',
         )}
       >
         <input
