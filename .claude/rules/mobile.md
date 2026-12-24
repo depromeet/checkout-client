@@ -5,20 +5,56 @@ paths:
 
 # 앱 (apps/mobile)
 
-앱은 웹뷰를 감싸는 셸이다. 화면은 웹(`apps/web`)에서 만든다.
+`docs/code-standards-mobile.md`(앱 장부, `M-xx`)에서 한 줄씩 뽑은 색인이다. **이유와 예시는 장부의 그 번호에 있다** — 판단이 애매하면 장부를 연다.
+웹과 같은 기준은 웹 장부 번호(`C-xx`)로 걸린다 — 어느 C 번호가 앱에 걸리고 어떻게 바꿔 읽는지는 앱 장부 "웹 장부 번호 적용표"에 있다.
+옆 파일의 모양을 따르되, 옆 파일이 아래 기준과 다르면 기준을 따른다.
 
-- 앱에 화면을 새로 만들지 않는다. 앱에 들어가는 것은 웹뷰 설정, 네이티브만 할 수 있는 기능(푸시·사진·공유 등), 그리고 웹과 주고받는 메시지다.
-  공유 시트는 예외다 — OS 공유 확장에는 셸의 웹뷰를 띄울 수 없어 RN 으로 직접 그린다(결정 기록 0026).
-- 웹 ↔ 앱 메시지 형식(브리지)은 결정 기록 0020 — 정의는 `packages/shared` 의 `app-bridge.ts` 한 곳, 셸이 받는 곳은 `src/features/shell/utils.ts` 의 `handleWebMessage`(출처 · 스키마로 거름). 메시지는 더하기만 한다. 새 메시지가 필요하면 만들기 전에 사람에게 묻는다.
-- 패키지는 `apps/mobile` 에서 `npx expo install <패키지>` 로만 설치한다 — SDK 와 맞는 버전을 고른다.
-  `expo install` 은 PATH 의 `pnpm` 을 부른다. `pnpm -v` 가 루트 `package.json` 의 `packageManager`(10.x)와 다르면 실패한다 — `corepack enable` 등으로 맞춘 뒤 쓴다. 그래도 못 쓰면 Expo 가 고른 버전 그대로 `corepack pnpm --filter @checkout/mobile add` 로 넣고 PR 리뷰 포인트에 적는다.
-- 폴더: 기능은 `src/features/<기능>/`(컴포넌트 · 그 기능의 순수 함수 `utils.ts` 하나 · `utils.test.ts`), 기능이 기대지만 소유하지 않는 기반(환경 값 등)은 `src/lib/`. 가져오기는 `@/` (C-06 · C-07 · C-09).
-- 파일 이름은 컴포넌트 파일도 kebab-case(`web-view-shell.tsx`, 컴포넌트 이름은 `WebViewShell`) — Expo 기본 템플릿 · 문서와 같게. `StyleSheet.create` 결과는 `styles`(RN 관례). 색 같은 뜻 있는 값은 이름 붙은 상수(C-54).
-- RN 으로 직접 그리는 화면(공유 시트)의 색 · 글자 · 그림자는 `@checkout/shared` 의 `designTokens`(웹 토큰과 같은 JSON 에서 만든 생성 파일)에서 꺼낸다 — 토큰 값을 손으로 옮겨 적지 않는다(결정 기록 0028).
-  간격 · 반경 · 크기는 이름이 곧 값이라 숫자로 바로 쓴다(`padding: 16`). 토큰 단계(`designTokens.spacing` · `radius` · `dimension`)에 있는 값만 쓴다.
-  시안에는 있는데 토큰에 없는 값은 웹과 같이 `⚠️ C-56 예외: <시안 토큰 이름>(<값>)` 주석과 함께 쓰고, 디자인 파트에 토큰 추가를 요청한다. 토큰이 생기면 예외를 지운다.
-- 위 네 줄은 앱 코드 기준이 앱 장부로 옮겨지기 전까지의 기준이다(#322).
-- `ios/` · `android/` 폴더는 생성물이다. 손으로 만들거나 고치지 않고 `app.json` 과 config plugin 으로 설정한다.
-- 네이티브 코드가 있는 라이브러리를 더하면 Expo Go 로는 못 띄운다. 개발 빌드가 필요하다고 보고에 적는다.
-- Expo API 는 SDK 마다 바뀐다. `package.json` 의 `expo` 메이저 버전에 맞는 문서(`https://docs.expo.dev/versions/v<메이저>.0.0/`)를 본다.
-- 컴포넌트 나누기·메모이제이션 기준은 웹과 같다 (C-55 · C-20).
+## 만질 파일 → 장부 번호
+
+| 만질 파일                                                    | 장부 번호                                                           |
+| ------------------------------------------------------------ | ------------------------------------------------------------------- |
+| 새 화면을 RN 으로 그리려 할 때                               | M-01                                                                |
+| 모든 `.ts` · `.tsx` (`src/`)                                 | M-02 · M-03 · 적용표의 C 번호                                       |
+| `app.json` · `app.config.ts` · `plugins/` · `modules/`       | M-04 · M-05 · M-06 · M-07                                           |
+| `package.json` (의존성)                                      | M-07 · C-41                                                         |
+| 웹뷰 · 브리지 (`features/shell/` · `packages/shared` 브리지) | M-08 · M-09 · C-53                                                  |
+| 새 진입점 (`index.*.js` · 확장 · 백그라운드 처리)            | M-10                                                                |
+| RN 화면 (`features/**/components/` 등)                       | M-11 · M-12 · M-13 · C-13 · C-18 · C-19 · C-20 · C-21 · C-55        |
+| 시험 (`*.test.ts(x)`)                                        | M-14 · C-33 · C-34 · C-35 · C-44 · C-45 · C-46 · C-47 · C-48 · C-49 |
+| 앱을 바꾼 PR                                                 | M-07 (네이티브 빌드 필요 칸) · M-15                                 |
+| 새 네이티브 기능(푸시 · 딥링크 · 권한 등)                    | M-16                                                                |
+
+## 앱이 맡는 것
+
+- 화면은 웹에서 만든다. RN 으로 그리려면 결정 기록에 근거 · 결정 사유 · 필요 사유 · 두 벌 관리 · 다시 열 조건을 적고, 팀이 `확정` 한 뒤에 그 PR 을 병합한다 (M-01).
+
+## 자리 · 이름
+
+- 기능은 `src/features/<기능>/`(순수 함수는 `utils.ts` 하나, C-07), 기반은 `src/lib/`, 네이티브 소스는 `modules/<kebab-이름>/`, config plugin 은 `plugins/with-<무엇>.js`. 가져오기는 `@/` (M-02 · C-06 · C-09).
+- 파일 이름은 컴포넌트 · 훅 파일도 kebab-case(`web-view-shell.tsx` 의 `WebViewShell`). `StyleSheet.create` 결과는 `styles` (적용표 C-38).
+- 플랫폼 차이가 몇 줄이면 `Platform.OS`, 파일 대부분이 다르면 `.ios.ts` · `.android.ts` 짝. `require()` 로 조건부 가져오기 금지 (M-03).
+
+## 네이티브 경계
+
+- `ios/` · `android/` 는 생성물 — 손대지 않는다. config plugin 은 기본 mod 로 설정만, dangerous mod 는 `modules/` 파일 복사 · 타깃 연결에만 (M-04).
+- 네이티브 코드는 진짜 소스 파일로(로컬 Expo 모듈 먼저). plugin 안에서 Kotlin · Swift 를 문자열로 만들지 않는다 (M-05).
+- 번들 ID 에서 나오는 값(App Group · 키체인 그룹 · 스킴)은 `app.config.ts` 에서 계산해 `extra` 로, JS 는 `Constants.expoConfig` 로 읽는다 (M-06).
+- 라이브러리는 RN 코어 → Expo SDK → 서드파티 순서, 설치는 `apps/mobile` 에서 `npx expo install` 로만. 다시 빌드가 필요하면 PR 의 "네이티브 빌드 필요" 칸에 표시. Expo 문서는 `expo` 메이저 버전 것을 본다 (M-07).
+
+## 런타임 경계
+
+- 웹뷰 안에서는 우리 웹과 정해 둔 출처(카카오 로그인 등)만 — 출처는 `URL` 로 파싱해 정확히 비교, 보안 기본값은 바꾸지 않고, 주입 스크립트에 비밀을 담지 않는다 (M-08).
+- 웹 ↔ 앱 메시지는 `packages/shared` 의 `app-bridge.ts` 한 곳(결정 기록 0020). 출처 · 스키마로 거른 뒤에만 쓰고 더하기만 한다. 새 메시지는 만들기 전에 사람에게 묻는다 (M-09).
+- JS 진입점을 더하면 앱과 같이 쓰는 것과 막는 방법을 결정 기록에 (M-10).
+
+## RN 화면
+
+- 색 · 글자 · 그림자는 `@checkout/shared` 의 `designTokens`, 간격 · 반경 · 크기는 토큰 단계의 숫자. 토큰에 없는 시안 값은 `⚠️ C-56 예외:` 주석 (M-11).
+- 접근성은 `role` · `aria-*`, 글자 크기는 시스템 배율을 따르고 끄면 이유를 적는다 (M-12).
+- 앱 확장 안의 화면만 React Query 없이 리듀서 + 직접 호출. 본앱 RN 화면은 웹 React Query 기준 그대로 (M-13).
+
+## 시험 · 확인
+
+- 앱 시험은 Jest(`jest-expo`) + React Native Testing Library, 상태가 여럿인 RN 화면은 상태별 컴포넌트 시험. 러너를 바꾸기 전까지는 지금 러너(Vitest)로 `src/**/*.test.ts` 에 쓴다 (M-14).
+- 앱을 바꾼 PR 은 iOS · Android 둘 다 확인한 표. 웹뷰 동작에 닿으면 휴대폰 브라우저도 (M-15).
+- 새 네이티브 기능은 결정 기록에 여섯 질문(넣는 방법 · 권한 · 런타임 · 저장 · 웹과의 관계 · 빌드 · 확인) (M-16).
