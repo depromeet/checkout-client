@@ -9,7 +9,7 @@
 //    RN 은 앱 확장에서 키보드 위치를 늘 0 으로 보낸다(`RCTKeyboardObserver` 가 쓰는 `RCTKeyWindow()` 가 확장에서는 nil, RN 0.88).
 //    그래서 JS 는 키보드가 떴는지만 알고 높이는 모른다. 키보드 알림은 네이티브에서 직접 받는다(12/20 실기기 · 시뮬레이터 실험 앱은 높이가 왔다).
 //    화면 크기를 줄이지 않고 옮긴다(transform) — 크기를 바꾸면 RN 이 다시 배치하느라 카드가 키보드 애니메이션을 따라가지 못한다.
-// 3. 저장 · 동의를 처리하는 동안 끌어내려 닫지 못하게 한다 — 끌어내리기는 시스템 시트가 받아 JS 에서 막을 수 없다.
+// 3. 저장 · 동의를 처리하는 동안과 그 결과 토스트가 끝날 때까지 끌어내려 닫지 못하게 한다 — 끌어내리기는 시스템 시트가 받아 JS 에서 막을 수 없다.
 //    RN 이 그동안 배경에 다는 `nativeID`(share-overlay.tsx 의 HOLD_SHEET_ID)가 있는지 iOS 가 닫아도 되는지 물을 때마다 찾는다.
 //
 // Swift 파일은 expo-share-extension 의 Xcode 프로젝트 mod 가 복사한다. app.json plugins 에서 expo-share-extension 보다 앞에 둬야
@@ -45,7 +45,7 @@ const METHODS_PATCH = `  ${MARKER}
     clearSheetChrome()
   }
 
-  // 저장 · 동의를 처리하는 동안에는 끌어내려도 닫지 않는다. 평소에는 시스템 시트 그대로 닫힌다
+  // 저장 · 동의를 처리하는 동안과 그 결과 토스트가 끝날 때까지 끌어내려도 닫지 않는다. 평소에는 시스템 시트 그대로 닫힌다
   override var isModalInPresentation: Bool {
     get { super.isModalInPresentation || viewIfLoaded.map(holdsSheet) ?? false }
     set { super.isModalInPresentation = newValue }

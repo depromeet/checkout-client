@@ -20,6 +20,7 @@ import { close } from '@/features/share/share-host';
 import { useBackPress } from '@/features/share/use-back-press';
 import { useShareFlow } from '@/features/share/use-share-flow';
 import {
+  holdsSheet,
   isRequestPending,
   type SharedContent,
   shareToastOf,
@@ -45,7 +46,7 @@ export function ShareOverlay(props: SharedContent) {
   const cardHeight = useRef(0);
   const [phase, setPhase] = useState<'sheet' | 'closing' | 'toast'>('sheet');
   // 요청을 보낸 뒤 닫으면 취소한 줄 알지만 저장 · 동의는 남는다 — 결과가 나올 때까지 닫지 않는다.
-  // 바깥 누르기 · 화면 읽기의 닫기 동작 · 안드로이드 뒤로 가기는 `dismiss`, iOS 끌어내리기는 HOLD_SHEET_ID 가 막는다
+  // 바깥 누르기 · 화면 읽기의 닫기 동작 · 안드로이드 뒤로 가기는 `dismiss`, iOS 끌어내리기는 HOLD_SHEET_ID 가 막는다(결과 토스트가 끝날 때까지)
   const pending = isRequestPending(flow.state);
   const leaving = phase === 'closing' || result !== null;
   const dismiss = () => {
@@ -73,10 +74,6 @@ export function ShareOverlay(props: SharedContent) {
     return () => animation.stop();
   }, [leaving, phase, slide, bottomSpace]);
 
-  if (phase === 'toast' && result !== null) {
-    return <ShareToast kind={result} onView={flow.openApp} />;
-  }
-
   return (
     <>
       <Pressable
@@ -84,33 +81,37 @@ export function ShareOverlay(props: SharedContent) {
         collapsable={false}
         disabled={leaving}
         importantForAccessibility="no"
-        nativeID={pending ? HOLD_SHEET_ID : undefined}
+        nativeID={holdsSheet(flow.state) ? HOLD_SHEET_ID : undefined}
         onPress={dismiss}
         style={StyleSheet.absoluteFill}
       />
-      <Animated.View
-        onLayout={(event) => {
-          cardHeight.current = event.nativeEvent.layout.height;
-        }}
-        pointerEvents={leaving ? 'none' : 'auto'}
-        style={[
-          styles.sheet,
-          {
-            marginBottom: keyboardShown ? 0 : bottomSpace,
-            maxHeight: height * MAX_SHEET_RATIO,
-            transform: [{ translateY: slide }],
-          },
-        ]}
-      >
-        <Pressable
-          accessible={false}
-          importantForAccessibility="no"
-          onPress={Keyboard.dismiss}
-          style={styles.cardTouch}
+      {phase === 'toast' && result !== null ? (
+        <ShareToast kind={result} onView={flow.openApp} />
+      ) : (
+        <Animated.View
+          onLayout={(event) => {
+            cardHeight.current = event.nativeEvent.layout.height;
+          }}
+          pointerEvents={leaving ? 'none' : 'auto'}
+          style={[
+            styles.sheet,
+            {
+              marginBottom: keyboardShown ? 0 : bottomSpace,
+              maxHeight: height * MAX_SHEET_RATIO,
+              transform: [{ translateY: slide }],
+            },
+          ]}
         >
-          <ShareSheet flow={flow} onClose={dismiss} source={props} />
-        </Pressable>
-      </Animated.View>
+          <Pressable
+            accessible={false}
+            importantForAccessibility="no"
+            onPress={Keyboard.dismiss}
+            style={styles.cardTouch}
+          >
+            <ShareSheet flow={flow} onClose={dismiss} source={props} />
+          </Pressable>
+        </Animated.View>
+      )}
     </>
   );
 }

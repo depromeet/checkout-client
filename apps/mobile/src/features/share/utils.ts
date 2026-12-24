@@ -227,6 +227,14 @@ export function shareToastOf(state: ShareState): ShareToastKind | null {
     : null;
 }
 
+/**
+ * iOS 에서 끌어내려도 시트를 닫지 않을 때 — 처리하는 동안과, 그 결과 토스트가 끝날 때까지.
+ * 응답이 오자마자 풀면, 로딩을 보고 끌어내린 손이 조금 늦게 닿았을 때 토스트를 보지 못한 채 닫힌다(PR #328 리뷰).
+ */
+export function holdsSheet(state: ShareState): boolean {
+  return isRequestPending(state) || shareToastOf(state) !== null;
+}
+
 // 디자인 시스템 규칙 — 버튼이 없으면 토스트 1.5초, [보러가기]처럼 버튼이 있으면 스낵바 3초(IMPORT-07).
 const TOAST_DURATION_MS = { saved: 1_500, duplicate: 3_000 } as const;
 

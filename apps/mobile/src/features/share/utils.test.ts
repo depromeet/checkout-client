@@ -14,6 +14,7 @@ import { myInfoSchema } from '@/features/share/api/get-my-info.schema';
 import { saveItemSchema } from '@/features/share/api/save-item.schema';
 import {
   type ConsentResult,
+  holdsSheet,
   INITIAL_SHARE_STATE,
   isRemainingEmphasized,
   isRequestPending,
@@ -473,7 +474,7 @@ describe('IMPORT-07 공유 시트 안에서 다시 동의', () => {
     expect(submit(failed)).toEqual(submit(onSave));
   });
 
-  it('저장하거나 동의를 처리하는 동안에만 시트를 닫지 못하게 막는다', () => {
+  it('저장하거나 동의를 처리하는 동안에만 시트를 닫지 못하게 막고, iOS 끌어내리기는 결과 토스트가 끝날 때까지 막는다', () => {
     const pending = [
       savingWith(''),
       submit(onOpen),
@@ -481,6 +482,15 @@ describe('IMPORT-07 공유 시트 안에서 다시 동의', () => {
       finish(onSave, 'agreed'),
     ];
     expect(pending.map(isRequestPending)).toEqual([true, true, true, true]);
+    expect(pending.map(holdsSheet)).toEqual([true, true, true, true]);
+    const results = [false, true].map((alreadySaved) =>
+      shareReducer(savingWith(''), {
+        type: 'saveSucceeded',
+        result: saveResult(alreadySaved),
+      }),
+    );
+    expect(results.map(isRequestPending)).toEqual([false, false]);
+    expect(results.map(holdsSheet)).toEqual([true, true]);
     const closable = [
       INITIAL_SHARE_STATE,
       READY,
@@ -490,6 +500,7 @@ describe('IMPORT-07 공유 시트 안에서 다시 동의', () => {
       finish(onOpen, 'failed'),
     ];
     expect(closable.map(isRequestPending)).toEqual(closable.map(() => false));
+    expect(closable.map(holdsSheet)).toEqual(closable.map(() => false));
   });
 
   it('동의 전에는 저장할 수 없고, 누르지 않은 동의의 결과는 무시한다', () => {
