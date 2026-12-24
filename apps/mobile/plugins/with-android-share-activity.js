@@ -3,6 +3,7 @@
 // - 매니페스트: ShareActivity + SEND text/plain 받기
 // - 스타일: 창 배경을 투명하게 — 딤과 시트는 JS(components/android-share-sheet.tsx)가 그린다
 // - ShareActivity.kt: 공유받은 글(EXTRA_TEXT)을 initialProps `text` 로 넘기고, JS 의 BackHandler.exitApp() 을 finish() 로 받는다.
+//   앱이 켜져 있으면 React Native 를 앱과 같이 쓰므로, 시트가 뜨고 닫힌 것이 앱에 전해지지 않게 한다
 //   세로 고정도 매니페스트가 아니라 여기서 한다 — 매니페스트에 적으면 안드로이드 8.0 에서 시트를 열 때 앱이 죽는다
 // - 시트는 가려지면 끝난다(noHistory) — 앱을 연 뒤 따로 닫지 않는다
 const fs = require('fs');
@@ -89,6 +90,7 @@ import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.os.Build
 import android.os.Bundle
+import androidx.lifecycle.Lifecycle
 import com.facebook.react.ReactActivity
 import com.facebook.react.ReactActivityDelegate
 import com.facebook.react.defaults.DefaultNewArchitectureEntryPoint.fabricEnabled
@@ -114,6 +116,31 @@ class ShareActivity : ReactActivity() {
       BuildConfig.IS_NEW_ARCHITECTURE_ENABLED,
       object : DefaultReactActivityDelegate(this, mainComponentName, fabricEnabled) {
         override fun getLaunchOptions(): Bundle = sharedProps(activity.intent)
+
+        // 앱이 켜져 있으면 앱과 React Native 하나를 같이 쓴다 — 시트가 뜨고 닫힌 것이 앱의 일로 전해지지 않게 아래 셋을 바꾼다(결정 기록 0027)
+
+        // 화면 분할로 앱이 옆에 떠 있으면 '지금 화면'은 앱으로 두고, 뒤로 가기의 기본 동작(시트 닫기)만 시트가 받는다.
+        // 시트를 지금 화면으로 두면 앱이 멈출 때 React Native 가 "지금 화면이 아니다"라며 앱을 죽인다
+        override fun onResume() {
+          val app = hostApp()
+          if (app != null && isOnScreen(app)) reactHost?.onHostResume(app, activity) else super.onResume()
+        }
+
+        override fun onPause() {
+          val app = hostApp()
+          if (app == null) super.onPause() else if (isOnScreen(app)) reactHost?.onHostResume(app, app)
+        }
+
+        // super 는 앱 전체가 끝났다고 알려 뒤에 켜져 있는 앱의 웹뷰까지 없앤다(흰 화면) — 시트 화면만 내린다
+        override fun onDestroy() {
+          reactDelegate?.unloadApp()
+        }
+
+        // React Native 가 '지금 화면'으로 아는 앱 화면. 이 시트이거나 없으면 null
+        private fun hostApp(): ReactActivity? =
+          (reactHost?.currentReactContext?.currentActivity as? ReactActivity)?.takeIf { it !== activity }
+
+        private fun isOnScreen(app: ReactActivity): Boolean = app.lifecycle.currentState == Lifecycle.State.RESUMED
       })
   }
 
