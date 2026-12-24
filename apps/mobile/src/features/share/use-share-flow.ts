@@ -2,54 +2,18 @@ import { useEffect, useReducer, useRef } from 'react';
 
 import {
   agreeToAiTransfer,
-  getImportLimits,
-  getMyInfo,
+  checkOnOpen,
   resolveSaveFailure,
   saveItem,
 } from '@/features/share/share-api';
 import { openHostApp } from '@/features/share/share-host';
 import {
   INITIAL_SHARE_STATE,
-  type OpenCheck,
   pickSharedLink,
   shareAppPath,
   type SharedContent,
   shareReducer,
 } from '@/features/share/utils';
-import { prepareAppSession } from '@/lib/app-session/app-session';
-import { AppSessionEndedError } from '@/lib/app-session/app-session-error';
-
-function isSessionEnded(result: PromiseSettledResult<unknown>) {
-  return (
-    result.status === 'rejected' &&
-    result.reason instanceof AppSessionEndedError
-  );
-}
-
-/**
- * 열 때 한 번 확인한다 — 링크가 있는지, 앱 세션이 살아 있는지, 오늘 한도(I-4)와 회원 상태(A-5).
- * 세션을 먼저 맞춘 뒤(만료면 재발급) 두 API 를 같이 불러 기다리는 시간을 줄인다.
- * 한도 · 내 정보를 못 받아도(연결 끊김 등) 담기 영역은 연다 — 저장할 때 서버가 다시 판정한다(웹과 같다).
- */
-async function checkOnOpen(link: string | null): Promise<OpenCheck> {
-  if (link === null)
-    return { link, sessionEnded: false, me: null, saveLimit: null };
-
-  const [session] = await Promise.allSettled([prepareAppSession()]);
-  if (isSessionEnded(session))
-    return { link, sessionEnded: true, me: null, saveLimit: null };
-
-  const [limits, me] = await Promise.allSettled([
-    getImportLimits(),
-    getMyInfo(),
-  ]);
-  return {
-    link,
-    sessionEnded: isSessionEnded(limits) || isSessionEnded(me),
-    me: me.status === 'fulfilled' ? me.value : null,
-    saveLimit: limits.status === 'fulfilled' ? limits.value.save : null,
-  };
-}
 
 /**
  * 공유 시트의 흐름을 화면에 잇는다 — 상태와 할 수 있는 일만 주고, 무엇을 어떻게 그릴지는 화면이 정한다.

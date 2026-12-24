@@ -14,11 +14,15 @@ import {
 import {
   blockedReasonOf,
   type ConsentResult,
+  type OpenCheck,
   type SaveFailureKind,
   toSaveErrorKind,
 } from '@/features/share/utils';
 import { ApiError } from '@/lib/api/api-error';
-import { authorizedRequest } from '@/lib/app-session/app-session';
+import {
+  authorizedRequest,
+  prepareAppSession,
+} from '@/lib/app-session/app-session';
 import { AppSessionEndedError } from '@/lib/app-session/app-session-error';
 
 // 공유 확장이 부르는 서버 API — 모두 앱 세션으로 부른다(웹 세션은 확장에서 쓸 수 없다)
@@ -50,6 +54,39 @@ export function getImportLimits(): Promise<ImportLimits> {
 /** A-5 내 정보 — 가입이 남았는지 · 외부 AI 전송 동의를 철회했는지 */
 export function getMyInfo(): Promise<MyInfo> {
   return authorizedRequest('GET', SHARE_API.me, myInfoSchema);
+}
+
+function isSessionEnded(result: PromiseSettledResult<unknown>) {
+  return (
+    result.status === 'rejected' &&
+    result.reason instanceof AppSessionEndedError
+  );
+}
+
+/**
+ * 열 때 한 번 확인한다 — 링크가 있는지, 앱 세션이 살아 있는지, 오늘 한도(I-4)와 회원 상태(A-5).
+ * 세션을 먼저 맞춘 뒤(만료면 재발급) 두 API 를 같이 불러 기다리는 시간을 줄인다.
+ * 세션을 맞추지 못했으면(재발급 시간 초과 등) 두 API 를 부르지 않는다 — 저마다 재발급을 또 기다려 담기 화면이 그만큼 늦게 켜진다.
+ * 확인하지 못한 것이 있어도 담기 영역은 연다 — 저장할 때 서버가 다시 판정한다(웹과 같다).
+ */
+export async function checkOnOpen(link: string | null): Promise<OpenCheck> {
+  const unchecked = { link, sessionEnded: false, me: null, saveLimit: null };
+  if (link === null) return unchecked;
+
+  const [session] = await Promise.allSettled([prepareAppSession()]);
+  if (session.status === 'rejected')
+    return { ...unchecked, sessionEnded: isSessionEnded(session) };
+
+  const [limits, me] = await Promise.allSettled([
+    getImportLimits(),
+    getMyInfo(),
+  ]);
+  return {
+    link,
+    sessionEnded: isSessionEnded(limits) || isSessionEnded(me),
+    me: me.status === 'fulfilled' ? me.value : null,
+    saveLimit: limits.status === 'fulfilled' ? limits.value.save : null,
+  };
 }
 
 /** 저장 403만으로는 철회를 알 수 없다. 재조회 실패나 이미 동의한 경우에는 기존 폼에서 다시 시도한다. */
