@@ -32,6 +32,11 @@
   - 화면이 끝났다는 신호(`onHostDestroy`): 앱의 웹뷰도 받아서 스스로 없어진다(앱을 다시 열면 흰 화면). `ShareActivity` 는 이 신호를 보내지 않고 시트 화면만 내린다.
   - '지금 화면'(`onHostResume` · `onHostPause`): 화면 분할로 앱이 옆에 떠 있을 때 시트가 이 자리를 가져가면, 앱이 멈추는 순간 React Native 가 앱을 죽인다. 그때는 자리를 앱에 두고 뒤로 가기의 기본 동작만 시트가 받는다.
   - `AppState`: 시트가 뜨면 뒤에 있는 앱도 `active` 를 받아 웹에 `APP_ACTIVE`(0020)를 보낸다. 웹은 카카오톡 로그인 중에만 이 신호를 써서 막지 않는다.
+- 시트가 끝난 뒤에도 앱이 다시 앞으로 올 때까지 React Native 의 '지금 화면'(`currentActivity`)은 끝난 `ShareActivity` 다. 문제가 없어 그대로 둔다(12/24 PR #328 리뷰, 에뮬레이터 Android 16 에서 확인).
+  - 이 자리만 비우는 방법이 없다. `onHostDestroy` 는 앱의 웹뷰까지 없애고, `onHostResume` 에 앱을 넘기면 앱이 켜졌다는 신호가 간다.
+  - 메모리: 마지막 시트 하나만 남고 앱을 열면 풀린다(시트를 세 번 열고 닫은 뒤 1개, 앱을 다시 연 뒤 0개).
+  - 링크: `Linking.getInitialURL()` 은 '지금 화면'이 링크로 열렸을 때만 그 주소를 줘서, 공유한 글을 읽지 않는다. 이것을 부르는 `WebViewShell` 은 `SafeAreaProvider` 가 여백을 받은 뒤에 그려지고, 그때는 '지금 화면'이 이미 앱이다. 꺼진 앱을 [보러가기]로 7번 열어 모두 맞는 화면이 나왔다.
+  - 그래서 `App.tsx` 의 `SafeAreaProvider` 에 `initialMetrics` 를 주지 않는다. 주면 `WebViewShell` 이 먼저 그려져, 5번 중 2번이 갈 화면을 읽지 못하고 첫 화면으로 열렸다.
 - 시트는 자기 task 에 뜨고(`taskAffinity=""`) 최근 앱 목록에 남지 않으며, 다른 화면에 가려지면 시스템이 끝낸다(`noHistory`). 그래서 [앱 열기] 뒤에 따로 닫지 않는다 — 앱이 앞에 온 뒤 `exitApp()` 을 부르면 뒤로 가기가 앱 쪽으로 가서, 시트가 뒤에 남았다가 앱에서 뒤로 가기 때 다시 떴다(12/18 에뮬레이터). 홈으로 나가도 시트가 끝난다.
 - 플랫폼 파일(`*.android.ts`)은 짝과 확장자를 같게 둔다. Metro 는 `.android.ts` → `.ts` → `.android.tsx` 순으로 찾아서, 다르면 안드로이드에서도 iOS 파일을 고른다.
 - ShareSheet 안의 KeyboardAvoidingView 는 자기가 화면 맨 위에 있다고 보고 계산한다. 그래서 안드로이드 틀이 화면 전체를 기준으로 키보드를 피하고, 시트를 줄인다.
