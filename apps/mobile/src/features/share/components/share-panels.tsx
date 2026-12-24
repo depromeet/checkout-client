@@ -72,11 +72,12 @@ export function SharePanels({
 
   // 시트가 다 내려갈 때까지 저장 중 모양을 유지한다.
   const saving = state.kind === 'saving' || shareToastOf(state) !== null;
-  const checking = state.kind === 'checking';
+  // 저장하는 동안은 끄지 않고 `busy` 로 막는다 — 버튼 색은 그대로 두고 글자 대신 로딩만 보인다(시안 '담는 중')
   const saveDisabled =
-    state.kind !== 'ready' ||
-    isSaveDisabled(preview.link, memo, false) ||
-    urlInputError(preview.link) !== null;
+    !saving &&
+    (state.kind !== 'ready' ||
+      isSaveDisabled(preview.link, memo, false) ||
+      urlInputError(preview.link) !== null);
 
   const contents: Record<SharePanel, ReactNode> = {
     form: (
@@ -101,13 +102,16 @@ export function SharePanels({
     form: {
       label: saving ? SHARE_COPY.saving : saveLabel,
       leading:
-        saving || checking ? (
+        state.kind === 'checking' ? (
           <ActivityIndicator
-            accessibilityLabel={checking ? SHARE_COPY.checking : undefined}
+            accessibilityLabel={SHARE_COPY.checking}
             color={designTokens.colors['gray-200']}
           />
         ) : null,
-      busy: false,
+      // 저장하다 막혀 동의 안내로 바뀔 때도 앞 글자는 로딩이던 그대로 사라진다
+      busy:
+        saving ||
+        (state.kind === 'consentRequired' && state.pendingMemo !== null),
     },
     consent: {
       label:

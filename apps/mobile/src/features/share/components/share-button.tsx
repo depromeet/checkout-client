@@ -21,7 +21,7 @@ const SMALL_HIT_SLOP = { top: 4, bottom: 4 };
 /** 버튼 안에 그리는 것 */
 export interface ShareButtonFace {
   label: string;
-  /** 글자 옆에 그릴 것(저장 중 로딩 등). 없으면 null */
+  /** 글자 옆에 그릴 것(확인 중 로딩). 없으면 null */
   leading: ReactNode;
   /** 버튼 색은 그대로 두고 글자 대신 로딩만 보인다. 누를 수 없다 */
   busy: boolean;
