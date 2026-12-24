@@ -1,0 +1,19 @@
+// 공유 시트에서 앱으로 열 수 있는 웹 경로 — apps/web/src/lib/routes.ts · DuplicateDialog 와 맞춘다.
+// 첫 화면도 '/' 로 넘긴다. 빈 경로는 expo-share-extension 6.0.0-beta 의 Swift 쪽에서 크래시가 난다.
+export const APP_LINK_PREFIX = 'checkoutapp://';
+
+export const SHARE_ROUTES = {
+  home: '/',
+  login: '/login',
+  import: '/import',
+  item: (itemId: number) => `/collection/items/${itemId}?from=import`,
+} as const;
+
+/** 다른 앱도 이 스킴을 호출할 수 있다. 시트에서 쓰는 세 경로만 받아 앱이 정한 웹 주소 안에서 연다. */
+export function sharePathFromUrl(url: string | null): string | null {
+  if (url === null || !url.startsWith(APP_LINK_PREFIX)) return null;
+  const path = url.slice(APP_LINK_PREFIX.length);
+  if (path === SHARE_ROUTES.login || path === SHARE_ROUTES.import) return path;
+  if (/^\/collection\/items\/[1-9]\d*\?from=import$/.test(path)) return path;
+  return null;
+}
