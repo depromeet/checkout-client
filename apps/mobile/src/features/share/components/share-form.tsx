@@ -54,7 +54,8 @@ export function ShareForm({
 
   const failure =
     state.kind === 'ready' && state !== editedAfter ? state.failure : null;
-  const exhausted = state.kind === 'limitReached';
+  // 확인이 끝날 때까지도 꺼진 모양이다 — 켜진 모양이면 눌러도 키보드가 안 뜨는 이유가 보이지 않는다(PRD 4-1 '확인 중')
+  const inactive = state.kind === 'checking' || state.kind === 'limitReached';
   const remaining = remainingOf(state);
 
   const linkError =
@@ -84,12 +85,12 @@ export function ShareForm({
       </SheetHeader>
       <SheetBody>
         <LinkPreviewCard
-          disabled={exhausted}
+          disabled={inactive}
           error={linkError === null ? null : LINK_ERROR[linkError]}
           preview={preview}
         />
         <MemoField
-          disabled={exhausted}
+          disabled={inactive}
           editable={state.kind === 'ready'}
           error={memoError}
           onChangeText={handleChangeMemo}

@@ -10,7 +10,7 @@ interface LinkPreviewCardProps {
   preview: LinkPreview;
   /** 카드 아래 빨간 안내(서버가 링크를 받지 않음 등). 없으면 null */
   error: string | null;
-  /** 하루 한도를 다 써 꺼진 모양으로 그린다 */
+  /** 확인 중이거나 하루 한도를 다 써 꺼진 모양으로 그린다 */
   disabled: boolean;
 }
 

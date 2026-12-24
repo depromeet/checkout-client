@@ -12,7 +12,7 @@ interface MemoFieldProps {
   onChangeText: (value: string) => void;
   /** 칸 아래 빨간 안내. 없으면 null */
   error: string | null;
-  /** 하루 한도를 다 써 꺼진 모양으로 입력을 막는다 */
+  /** 확인 중이거나 하루 한도를 다 써 꺼진 모양으로 입력을 막는다 */
   disabled: boolean;
   /** 저장 중처럼 모양은 그대로 두고 잠깐 입력만 막을 때 false */
   editable: boolean;
