@@ -45,6 +45,15 @@ describe('extractUrls', () => {
     expect(extractUrls(url)).toEqual([url]);
   });
 
+  // 알고 있는 한계 — 주소 모양만으로는 `/abc이거`(붙은 글)와 `/Java언어`(문서 이름)를 가를 수 없어, 대화에 흔한 붙은 글을 떼는 쪽을 골랐다(#377)
+  it.each([
+    ['https://namu.wiki/w/Java언어', 'https://namu.wiki/w/Java'],
+    ['https://namu.wiki/w/2024년', 'https://namu.wiki/w/2024'],
+    ['https://a.com/search?q=iphone아이폰', 'https://a.com/search?q=iphone'],
+  ])('영문 · 숫자 바로 뒤의 한글로 끝나는 주소는 잘린다 — %s', (url, cut) => {
+    expect(extractUrls(url)).toEqual([cut]);
+  });
+
   it('여러 개면 나온 순서대로 모두 뽑고, http(s) 가 없거나 주소가 빈 것은 뺀다', () => {
     expect(
       extractUrls(
