@@ -234,6 +234,41 @@ describe('linkPreviewOf', () => {
     ).toEqual({ title: '주말에 볼 영상', link: 'https://youtu.be/abc' });
   });
 
+  it('글 가운데의 링크를 빼도 공백이 겹치지 않는다', () => {
+    expect(
+      linkPreviewOf(
+        { text: '이거 봐 https://toss.tech/article/x\n재밌다' },
+        'https://toss.tech/article/x',
+      ).title,
+    ).toBe('이거 봐 재밌다');
+  });
+
+  it('안드로이드에서 제목이 따로 오면(크롬 등) 그 제목을 글보다 먼저 쓴다', () => {
+    const link = 'https://toss.tech/article/40018';
+    expect(
+      linkPreviewOf(
+        { subject: '토스 기술 블로그, 토스 테크', text: link },
+        link,
+      ).title,
+    ).toBe('토스 기술 블로그, 토스 테크');
+    expect(
+      linkPreviewOf(
+        { subject: '글 제목', text: `글 제목과 요약 ${link}` },
+        link,
+      ).title,
+    ).toBe('글 제목');
+  });
+
+  it('따로 온 제목이 비었거나 링크 그대로면 다음 후보를 쓴다', () => {
+    const link = 'https://toss.tech/article/40018';
+    expect(linkPreviewOf({ subject: ' ', text: link }, link).title).toBe(
+      'toss.tech',
+    );
+    expect(
+      linkPreviewOf({ subject: link, text: `읽을 글 ${link}` }, link).title,
+    ).toBe('읽을 글');
+  });
+
   it('주소만 오면 호스트를 제목으로 쓴다 — www. 는 뺀다', () => {
     expect(linkPreviewOf({}, 'https://www.instagram.com/p/abc/')).toEqual({
       title: 'instagram.com',

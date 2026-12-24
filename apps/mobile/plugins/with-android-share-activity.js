@@ -2,7 +2,7 @@
 // 화면은 iOS 공유 확장과 같은 React Native 컴포넌트(`shareExtension`, src/features/share/register-share-sheet.android.ts)를 앱 번들에서 그린다.
 // - 매니페스트: ShareActivity + SEND text/plain 받기
 // - 스타일: 창 배경을 투명하게 — 딤과 시트는 JS(components/android-share-sheet.tsx)가 그린다
-// - ShareActivity.kt: 공유받은 글(EXTRA_TEXT)을 initialProps `text` 로 넘기고, JS 의 BackHandler.exitApp() 을 finish() 로 받는다.
+// - ShareActivity.kt: 공유받은 글(EXTRA_TEXT) · 제목(EXTRA_SUBJECT)을 initialProps `text` · `subject` 로 넘기고, JS 의 BackHandler.exitApp() 을 finish() 로 받는다.
 //   앱이 켜져 있으면 React Native 를 앱과 같이 쓰므로, 시트가 뜨고 닫힌 것이 앱에 전해지지 않게 한다
 //   세로 고정도 매니페스트가 아니라 여기서 한다 — 매니페스트에 적으면 안드로이드 8.0 에서 시트를 열 때 앱이 죽는다
 // - 시트는 가려지면 끝난다(noHistory) — 앱을 연 뒤 따로 닫지 않는다
@@ -151,7 +151,9 @@ class ShareActivity : ReactActivity() {
 
   private fun sharedProps(intent: Intent?): Bundle = Bundle().apply {
     if (intent?.action == Intent.ACTION_SEND && intent.type?.startsWith("text/") == true) {
-      intent.getStringExtra(Intent.EXTRA_TEXT)?.let { putString("text", it) }
+      // 두 값 모두 꾸민 글(CharSequence)일 수 있어 getStringExtra 로 읽으면 없는 것이 된다
+      intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.let { putString("text", it.toString()) }
+      intent.getCharSequenceExtra(Intent.EXTRA_SUBJECT)?.let { putString("subject", it.toString()) }
     }
   }
 }

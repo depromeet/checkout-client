@@ -1,8 +1,6 @@
 import { type ReactNode, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
-import type { InitialProps } from 'expo-share-extension';
-
 import { designTokens } from '@checkout/shared';
 
 import { DevSessionInput } from '@/features/share/components/dev-session-input';
@@ -15,10 +13,14 @@ import { SheetFooter } from '@/features/share/components/sheet-footer';
 import { SheetHeader } from '@/features/share/components/sheet-header';
 import { BLOCKED_COPY, SHARE_COPY } from '@/features/share/share-messages';
 import type { useShareFlow } from '@/features/share/use-share-flow';
-import { linkPreviewOf, pickSharedLink } from '@/features/share/utils';
+import {
+  linkPreviewOf,
+  pickSharedLink,
+  type SharedContent,
+} from '@/features/share/utils';
 
 interface ShareSheetProps {
-  source: InitialProps;
+  source: SharedContent;
   flow: ReturnType<typeof useShareFlow>;
   onClose: () => void;
 }

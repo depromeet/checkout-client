@@ -10,7 +10,6 @@ import {
   useWindowDimensions,
 } from 'react-native';
 
-import type { InitialProps } from 'expo-share-extension';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { designTokens } from '@checkout/shared';
@@ -20,7 +19,11 @@ import { ShareToast } from '@/features/share/components/share-toast';
 import { close } from '@/features/share/share-host';
 import { useBackPress } from '@/features/share/use-back-press';
 import { useShareFlow } from '@/features/share/use-share-flow';
-import { isRequestPending, shareToastOf } from '@/features/share/utils';
+import {
+  isRequestPending,
+  type SharedContent,
+  shareToastOf,
+} from '@/features/share/utils';
 
 const CLOSE_SLIDE_MS = 200;
 const MAX_SHEET_RATIO = 0.8;
@@ -32,7 +35,7 @@ const SHEET_MARGIN = 10;
 const HOLD_SHEET_ID = 'share-sheet-hold';
 
 /** iOS의 투명한 공유 확장과 안드로이드의 ShareActivity에 같은 시트와 결과 토스트를 그린다. */
-export function ShareOverlay(props: InitialProps) {
+export function ShareOverlay(props: SharedContent) {
   const flow = useShareFlow(props);
   const result = shareToastOf(flow.state);
   const { bottom } = useSafeAreaInsets();

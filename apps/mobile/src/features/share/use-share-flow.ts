@@ -1,7 +1,5 @@
 import { useEffect, useReducer, useRef } from 'react';
 
-import type { InitialProps } from 'expo-share-extension';
-
 import {
   agreeToAiTransfer,
   getImportLimits,
@@ -15,6 +13,7 @@ import {
   type OpenCheck,
   pickSharedLink,
   shareAppPath,
+  type SharedContent,
   shareReducer,
 } from '@/features/share/utils';
 import { prepareAppSession } from '@/lib/app-session/app-session';
@@ -59,7 +58,7 @@ async function checkOnOpen(link: string | null): Promise<OpenCheck> {
  * - `recheck()`: 막힌 상태에서 세션을 넣은 뒤 다시 확인한다(dev 빌드의 시험용 세션 넣기)
  * - `openApp()`: CheckOut 앱을 연다 — 로그인 · 가입 또는 이미 담은 링크 보기
  */
-export function useShareFlow(initialProps: InitialProps) {
+export function useShareFlow(initialProps: SharedContent) {
   const [state, dispatch] = useReducer(shareReducer, INITIAL_SHARE_STATE);
   // 저장 · 동의 요청은 한 번에 하나만 보낸다 — 다시 그리기 전에 두 번 눌러도 한 번이다
   const requestingRef = useRef(false);

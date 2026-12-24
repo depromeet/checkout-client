@@ -20,6 +20,12 @@ import { SHARE_ROUTES } from '@/lib/share-routes';
 
 // ── 공유받은 내용 ──────────────────────────────────────────
 
+/** 공유받은 것 — iOS 는 expo-share-extension, 안드로이드는 ShareActivity(plugins/with-android-share-activity.js)가 넘긴다 */
+export interface SharedContent extends InitialProps {
+  /** 안드로이드에서 글과 따로 온 제목(`EXTRA_SUBJECT`) — 크롬은 링크만 글로 주고 페이지 제목은 여기에 넣는다 */
+  subject?: string;
+}
+
 /** 링크로 보는 것 — `http://` · `https://` 로 시작하는 주소(대소문자 무관). 서버 `SaveInput` · 웹 담기 영역과 같다(스펙 I-1) */
 const URL_PATTERN = /https?:\/\/\S+/i;
 
@@ -70,20 +76,20 @@ export interface LinkPreview {
 const HOST_PATTERN = /^https?:\/\/(?:www\.)?([^/?#\s]+)/i;
 
 /**
- * 링크 카드에 보일 제목 · 링크 — 확장은 페이지를 열어 보지 않는다.
- * 사파리에서 공유하면 사전 처리가 페이지에서 읽은 글 제목을 쓴다.
- * 유튜브 · 인스타그램 앱처럼 "제목 https://…" 글로 공유하면 글에서 링크를 뺀 나머지를 쓰고,
- * 주소만 오면(크롬 등 다른 앱) 호스트를 제목으로 쓴다.
+ * 링크 카드에 보일 제목 · 링크 — 확장은 페이지를 열어 보지 않는다. 앞에서부터 비어 있지 않은 것을 쓴다(PRD 4-1).
+ * 1. 웹페이지 제목 — 사파리는 사전 처리가 페이지에서 읽은 것, 안드로이드는 글과 따로 온 제목
+ * 2. 글에서 링크를 뺀 나머지 — "제목 https://…" 글로 공유하는 앱
+ * 3. 호스트 — 주소만 왔을 때
  */
 export function linkPreviewOf(
-  props: Pick<InitialProps, 'text' | 'preprocessingResults'>,
+  props: Pick<SharedContent, 'text' | 'subject' | 'preprocessingResults'>,
   link: string,
 ): LinkPreview {
   const page = preprocessedPage(props);
-  const pageTitle = page === null ? '' : page.title.trim();
-  if (pageTitle !== '') return { title: pageTitle, link };
-  const sharedTitle = (props.text ?? '').replace(link, '').trim();
-  if (sharedTitle !== '') return { title: sharedTitle, link };
+  const title = [page === null ? '' : page.title, props.subject, props.text]
+    .map((text = '') => text.replace(link, '').replace(/\s+/g, ' ').trim())
+    .find((text) => text !== '');
+  if (title !== undefined) return { title, link };
   const host = HOST_PATTERN.exec(link);
   return { title: host === null ? link : host[1], link };
 }

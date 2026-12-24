@@ -1,18 +1,18 @@
 import { StyleSheet, View } from 'react-native';
 
-import type { InitialProps } from 'expo-share-extension';
 import {
   initialWindowMetrics,
   SafeAreaProvider,
 } from 'react-native-safe-area-context';
 
 import { ShareOverlay } from '@/features/share/components/share-overlay';
+import type { SharedContent } from '@/features/share/utils';
 
 /**
  * iOS는 시트 뒤에 시스템이 딤을 그린다.
  * 확장에서는 RN이 키보드 높이를 0으로 받아 네이티브에서 이 화면 전체를 올린다(plugins/with-share-extension-clear-sheet).
  */
-export function IosShareSheet(props: InitialProps) {
+export function IosShareSheet(props: SharedContent) {
   return (
     <SafeAreaProvider initialMetrics={initialWindowMetrics}>
       <View style={styles.backdrop}>
