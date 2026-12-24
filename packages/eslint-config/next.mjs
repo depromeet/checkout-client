@@ -37,6 +37,7 @@ export default defineConfig([
     ignores: [
       'src/styles/tokens/build-tokens.ts',
       'src/styles/tokens/token-names.ts',
+      'src/styles/tokens/app-tokens.ts',
     ],
     rules: {
       'no-restricted-imports': [

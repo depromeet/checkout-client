@@ -14,6 +14,8 @@ export const AUTH_BASE_PATH = '/auth';
 export const AUTH_ROUTES = {
   /** GET — 카카오 인가 화면으로 보낸다. `?next=` 는 로그인 뒤 갈 곳 */
   kakaoLogin: '/auth/kakao/login',
+  /** POST — 앱 웹뷰의 카카오톡 로그인을 시작한다. state 쿠키를 심고 SDK 에 넘길 값을 돌려준다(결정 기록 0024). `?next=` 는 로그인 뒤 갈 곳 */
+  kakaoSdkLogin: '/auth/kakao/sdk-login',
   /** GET — 카카오가 돌려보내는 곳. 카카오 콘솔 · 서버에 등록하는 리다이렉트 URI */
   kakaoCallback: '/auth/kakao/callback',
   /** POST — 리프레시 쿠키로 새 액세스 토큰을 받는다 */

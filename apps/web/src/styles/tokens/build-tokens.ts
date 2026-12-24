@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { buildAppTokensTs } from './app-tokens.ts';
 import {
   type FigmaTokens,
   type FigmaVariable,
@@ -26,6 +27,7 @@ import {
 
 /**
  * Figma 에서 내보낸 토큰 JSON(`figma-tokens.json`)을 Tailwind 4 CSS(`tokens.css`)로 바꾼다.
+ * 같은 명령이 앱(React Native)용 토큰(`packages/shared/src/design-tokens.ts`, `app-tokens.ts`)도 만든다.
  * 시안이 바뀌면 JSON 을 다시 받아 `pnpm --filter @checkout/web tokens` 로 다시 만든다.
  */
 
@@ -224,6 +226,11 @@ function block(comment: string, selector: string, declarations: string[]) {
 const HERE = dirname(fileURLToPath(import.meta.url));
 const JSON_PATH = join(HERE, 'figma-tokens.json');
 const CSS_PATH = join(HERE, 'tokens.css');
+/** 앱이 `@checkout/shared` 로 가져가는 토큰 — 웹 폴더 밖이지만 같은 JSON 에서 함께 만든다 */
+const APP_TOKENS_PATH = join(
+  HERE,
+  '../../../../../packages/shared/src/design-tokens.ts',
+);
 
 export function readFigmaTokens() {
   return figmaTokensSchema.parse(JSON.parse(readFileSync(JSON_PATH, 'utf8')));
@@ -233,7 +240,14 @@ export function readTokensCss() {
   return readFileSync(CSS_PATH, 'utf8');
 }
 
+export function readAppTokensTs() {
+  return readFileSync(APP_TOKENS_PATH, 'utf8');
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  writeFileSync(CSS_PATH, buildTokensCss(readFigmaTokens()));
+  const tokens = readFigmaTokens();
+  writeFileSync(CSS_PATH, buildTokensCss(tokens));
   process.stderr.write(`만듦 ${CSS_PATH}\n`);
+  writeFileSync(APP_TOKENS_PATH, buildAppTokensTs(tokens));
+  process.stderr.write(`만듦 ${APP_TOKENS_PATH}\n`);
 }

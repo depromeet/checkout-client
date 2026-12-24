@@ -1,6 +1,13 @@
 // 셸의 순수 함수 — 웹뷰가 열려는 주소를 어디서 열지, 다른 앱 주소를 어떤 차례로 열지, 웹이 보낸 메시지를 처리할지 정한다(`web-view-shell.tsx` 가 부른다).
 // 화면은 웹이 맡으므로 우리 웹과 로그인에 필요한 곳만 웹뷰 안에 두고, 나머지는 바깥으로 넘긴다.
-import { parseWebToAppMessage, type WebToAppMessage } from '@checkout/shared';
+import type { PlatformOSType } from 'react-native';
+
+import {
+  APP_TO_WEB_RECEIVER,
+  type AppToWebMessage,
+  parseWebToAppMessage,
+  type WebToAppMessage,
+} from '@checkout/shared';
 
 /**
  * 웹뷰 안에서 열어야 하는 남의 주소 — 카카오 로그인.
@@ -8,6 +15,22 @@ import { parseWebToAppMessage, type WebToAppMessage } from '@checkout/shared';
  * kauth 는 웹이 보내는 인가 주소(`features/auth/utils.ts`), accounts 는 카카오 계정 로그인 화면이다.
  */
 const IN_WEBVIEW_HOSTS = ['kauth.kakao.com', 'accounts.kakao.com'];
+
+/**
+ * 카카오 JS SDK 가 iOS 에서 카카오톡을 여는 유니버설 링크의 호스트(결정 기록 0024).
+ * 모양: `https://talk-apps.kakao.com/scheme/<카카오톡 주소>?…&web=<카카오톡이 없을 때 열 웹 주소>`.
+ * 인앱 브라우저로 열면 카카오톡이 열리지 않아 OS 에 넘긴다.
+ */
+const KAKAO_TALK_LINK_HOST = 'talk-apps.kakao.com';
+
+/**
+ * 유니버설 링크에서 카카오톡이 없을 때 열 웹 주소를 담는 칸. SDK 는 `?` 없이 `…/scheme/<인코딩된 주소>&web=<인코딩된 주소>` 로 붙여
+ * 주소의 검색 칸(`searchParams`)으로는 읽히지 않는다 — 원문에서 읽는다(카카오 JS SDK 2.7.6 `getIosLoginUniversalLink`)
+ */
+const KAKAO_TALK_LINK_FALLBACK_PATTERN = /[?&]web=([^&#]*)/;
+
+/** 카카오톡이 깔려 있는지 물을 스킴 — iOS 는 `app.json` 의 `LSApplicationQueriesSchemes` 에 있어야 답한다 */
+const KAKAO_TALK_SCHEME = 'kakaotalk://';
 
 const WEB_PROTOCOLS = ['http:', 'https:'];
 
@@ -25,7 +48,7 @@ export type NavigationTarget =
   | 'webview'
   /** 인앱 브라우저(iOS SFSafariViewController · Android Custom Tabs)로 연다 — 원문 · 고객센터 폼 같은 남의 사이트 */
   | 'browser'
-  /** OS 에 넘긴다 — 카카오톡 같은 다른 앱의 주소 */
+  /** OS 에 넘긴다 — 카카오톡 같은 다른 앱의 주소, 다른 앱을 여는 유니버설 링크 */
   | 'os'
   /** 열지 않는다 */
   | 'block';
@@ -50,6 +73,7 @@ export function toNavigationTarget(
   if (!WEB_PROTOCOLS.includes(parsed.protocol)) return 'os';
   if (parsed.origin === webOrigin) return 'webview';
   if (IN_WEBVIEW_HOSTS.includes(parsed.hostname)) return 'webview';
+  if (parsed.hostname === KAKAO_TALK_LINK_HOST) return 'os';
   return 'browser';
 }
 
@@ -60,11 +84,47 @@ interface IntentUrl {
   fallbackUrl: string | null;
   /** 앱이 없을 때 스토어에서 찾을 패키지 이름(`package`) */
   packageName: string | null;
+  /** 스킴 없이 액션으로 여는 intent 의 액션(`action`) — 카카오 JS SDK 의 카카오톡 로그인(결정 기록 0024) */
+  action: string | null;
+  /** 액션 intent 에 실을 문자열 값(`S.<키>=<값>`, 대체 주소는 뺌). 크롬처럼 값을 풀어서 싣는다 */
+  extras: IntentExtra[];
+  /** 액션 intent 를 열 때 줄 실행 방식(`launchFlags`) 중 허용한 것 — 없으면 0 */
+  launchFlags: number;
+}
+
+export interface IntentExtra {
+  key: string;
+  value: string;
 }
 
 /** Android 의 앱 여는 주소 스킴과, 그 뒤 설정이 시작되는 표시 */
 const INTENT_PROTOCOL = 'intent:';
 const INTENT_PARAMS_START = '#Intent;';
+
+/**
+ * OS 에 보내도 되는 액션 intent — 카카오 JS SDK 의 카카오톡 로그인 하나(결정 기록 0024).
+ * 액션 intent 는 받을 앱을 고르지 않고 그 액션을 받는 아무 앱이나 열므로, 웹뷰에 뜬 페이지가 고른 액션을 그대로 보내지 않는다(C-53).
+ */
+const ALLOWED_INTENT_ACTIONS = [
+  'com.kakao.talk.intent.action.CAPRI_LOGGED_IN_ACTIVITY',
+];
+
+/**
+ * 액션 intent 에 넘겨도 되는 실행 방식 — 카카오 SDK 가 주는 값(`launchFlags=0x08880000`) 그대로.
+ * 카카오톡 로그인 화면을 카카오톡의 원래 작업과 따로 열어, 승인 뒤 화면이 닫히면 우리 앱으로 돌아오게 한다.
+ * 없으면 카카오톡에 열려 있던 채팅방이 남는다(12/20 SM-G781N). 그 밖의 값은 버린다(C-53).
+ */
+const FLAG_ACTIVITY_NEW_DOCUMENT = 0x00080000;
+const FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS = 0x00800000;
+const FLAG_ACTIVITY_MULTIPLE_TASK = 0x08000000;
+const ALLOWED_LAUNCH_FLAGS =
+  FLAG_ACTIVITY_NEW_DOCUMENT |
+  FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS |
+  FLAG_ACTIVITY_MULTIPLE_TASK;
+
+/** intent 의 문자열 값 표시와, 그중 앱이 없을 때 열 웹 주소 */
+const INTENT_STRING_EXTRA_PREFIX = 'S.';
+const INTENT_FALLBACK_KEY = 'S.browser_fallback_url';
 
 /** Play 스토어 앱 페이지 주소 — 뒤에 패키지 이름을 붙인다 */
 const PLAY_STORE_URL = 'market://details?id=';
@@ -86,10 +146,28 @@ function isOpenableAppUrl(url: string) {
   );
 }
 
-export interface OpenStep {
-  /** `os` 는 OS 에 넘기고(다른 앱 · 스토어), `browser` 는 인앱 브라우저로 연다 */
-  via: 'os' | 'browser';
-  url: string;
+export type OpenStep =
+  /** `os` 는 OS 에 넘기고(다른 앱 · 스토어), `browser` 는 인앱 브라우저로, `webview` 는 웹뷰 안에서 연다 */
+  | { via: 'os' | 'browser' | 'webview'; url: string }
+  /** 앱(`appScheme`)이 깔려 있을 때만 OS 에 넘긴다 — 유니버설 링크는 앱이 없으면 OS 가 사파리로 열어 버린다 */
+  | { via: 'installed'; url: string; appScheme: string }
+  /** Android 액션 intent 를 보낸다 */
+  | {
+      via: 'intent';
+      action: string;
+      extras: IntentExtra[];
+      launchFlags: number;
+    };
+
+/**
+ * 다른 앱이 없을 때 열 웹 주소를 어디서 열까 — 로그인 화면(웹뷰 안에 둬야 하는 곳)이면 웹뷰 안에서, 나머지는 인앱 브라우저로.
+ * 카카오톡이 없을 때의 카카오 계정 화면을 브라우저로 열면 로그인 뒤 쿠키가 웹뷰에 남지 않는다(결정 기록 0011).
+ */
+function toFallbackStep(url: string): OpenStep {
+  const parsed = parseUrl(url);
+  const inWebView =
+    parsed !== null && IN_WEBVIEW_HOSTS.includes(parsed.hostname);
+  return { via: inWebView ? 'webview' : 'browser', url };
 }
 
 /**
@@ -97,14 +175,30 @@ export interface OpenStep {
  * Android 의 `intent://` 는 앱 주소 → 대체 웹 주소 → 스토어 순이다(크롬이 intent 주소를 다루는 순서). 대체 웹 주소가 있으면 스토어로 가지 않는다.
  */
 export function toOtherAppSteps(url: string): OpenStep[] {
+  const kakaoTalkLink = parseKakaoTalkLink(url);
+  if (kakaoTalkLink !== null) {
+    const steps: OpenStep[] = [
+      { via: 'installed', url, appScheme: KAKAO_TALK_SCHEME },
+    ];
+    if (kakaoTalkLink.fallbackUrl !== null)
+      steps.push(toFallbackStep(kakaoTalkLink.fallbackUrl));
+    return steps;
+  }
   if (!isIntentUrl(url)) return [{ via: 'os', url }];
-  const { appUrl, fallbackUrl, packageName } = parseIntentUrl(url);
+  const { appUrl, fallbackUrl, packageName, action, extras, launchFlags } =
+    parseIntentUrl(url);
   const steps: OpenStep[] = [];
   if (appUrl !== null && isOpenableAppUrl(appUrl)) {
     steps.push({ via: 'os', url: appUrl });
+  } else if (
+    appUrl === null &&
+    action !== null &&
+    ALLOWED_INTENT_ACTIONS.includes(action)
+  ) {
+    steps.push({ via: 'intent', action, extras, launchFlags });
   }
   if (fallbackUrl !== null) {
-    steps.push({ via: 'browser', url: fallbackUrl });
+    steps.push(toFallbackStep(fallbackUrl));
   } else if (packageName !== null) {
     steps.push({ via: 'os', url: `${PLAY_STORE_URL}${packageName}` });
   }
@@ -120,6 +214,9 @@ export function parseIntentUrl(url: string): IntentUrl {
     appUrl: null,
     fallbackUrl: null,
     packageName: null,
+    action: null,
+    extras: [],
+    launchFlags: 0,
   };
   if (!isIntentUrl(url)) return empty;
   const paramsIndex = url.indexOf(INTENT_PARAMS_START);
@@ -136,7 +233,7 @@ export function parseIntentUrl(url: string): IntentUrl {
   }
 
   const scheme = params.get('scheme');
-  const fallback = params.get('S.browser_fallback_url');
+  const fallback = params.get(INTENT_FALLBACK_KEY);
   const fallbackUrl = fallback === undefined ? null : safeDecode(fallback);
   return {
     appUrl: scheme === undefined ? null : `${scheme}:${path}`,
@@ -144,7 +241,93 @@ export function parseIntentUrl(url: string): IntentUrl {
     fallbackUrl:
       fallbackUrl !== null && isWebUrl(fallbackUrl) ? fallbackUrl : null,
     packageName: params.get('package') ?? null,
+    action: params.get('action') ?? null,
+    extras: [...params]
+      .filter(
+        ([key]) =>
+          key.startsWith(INTENT_STRING_EXTRA_PREFIX) &&
+          key !== INTENT_FALLBACK_KEY,
+      )
+      .map(([key, value]) => ({
+        key: key.slice(INTENT_STRING_EXTRA_PREFIX.length),
+        value: safeDecode(value) ?? value,
+      })),
+    launchFlags: toLaunchFlags(params.get('launchFlags')),
   };
+}
+
+/** `launchFlags=0x…` 를 숫자로 — 허용한 실행 방식만 남긴다. 없거나 숫자가 아니면 0 */
+function toLaunchFlags(value: string | undefined): number {
+  if (value === undefined) return 0;
+  const flags = Number(value);
+  return Number.isInteger(flags) ? flags & ALLOWED_LAUNCH_FLAGS : 0;
+}
+
+/** 카카오톡 유니버설 링크를 푼다 — 아니면 null. 대체 주소는 웹 주소일 때만 쓴다 */
+function parseKakaoTalkLink(
+  url: string,
+): { fallbackUrl: string | null } | null {
+  const parsed = parseUrl(url);
+  if (
+    parsed === null ||
+    parsed.protocol !== 'https:' ||
+    parsed.hostname !== KAKAO_TALK_LINK_HOST
+  )
+    return null;
+  const match = KAKAO_TALK_LINK_FALLBACK_PATTERN.exec(url);
+  const encoded = match === null ? undefined : match[1];
+  const fallback = encoded === undefined ? null : safeDecode(encoded);
+  return {
+    fallbackUrl: fallback !== null && isWebUrl(fallback) ? fallback : null,
+  };
+}
+
+/**
+ * 앱 → 웹 메시지를 웹뷰에서 부를 스크립트(결정 기록 0020 통로). 웹이 받는 쪽(`window.CheckOutBridge.receive`)을 둔 페이지에서만 불리고,
+ * 없는 페이지(받는 쪽을 두지 않은 화면 · 카카오 로그인 화면)에서는 아무 일도 없다. 메시지는 JSON 문자열로 한 번 더 감싸 넘긴다.
+ */
+export function toAppToWebScript(message: AppToWebMessage): string {
+  const receiver = `window[${JSON.stringify(APP_TO_WEB_RECEIVER)}]`;
+  const data = JSON.stringify(JSON.stringify(message));
+  return `(function () { var receiver = ${receiver}; if (receiver && typeof receiver.receive === 'function') receiver.receive(${data}); })(); true;`;
+}
+
+/** 앱이 뒤에 있는 상태 — 아직 모르는 상태(`unknown` · null)는 넣지 않는다. 첫 실행의 첫 주소를 붙잡으면 앱이 빈 화면으로 뜬다 */
+const APP_AWAY_STATES: (string | null | undefined)[] = [
+  'background',
+  'inactive',
+];
+
+interface HoldRequest {
+  platform: PlatformOSType;
+  /** 지금 앱 상태 — `AppState.currentState` 는 react-native 타입이 문자열 · null · undefined 로 준다 */
+  appState: string | null | undefined;
+  target: NavigationTarget;
+  isTopFrame?: boolean;
+}
+
+/**
+ * 앱이 뒤에 있는 동안 웹뷰가 우리 웹의 다른 문서로 넘어가려 하면 앱이 앞으로 올 때까지 붙잡을지.
+ * iOS 웹뷰는 뒤에서 불러온 문서를 앞으로 와도 그리지 않아 흰 화면에 멈춘다 — 카카오톡에서 승인하면 카카오 SDK 가 앱이 뒤에 있는 채로
+ * 로그인 콜백으로 옮긴다(결정 기록 0024, 2026-12-20 iPhone 14 실측). Android 는 그렇지 않아 붙잡지 않는다.
+ */
+export function shouldHoldNavigation({
+  platform,
+  appState,
+  target,
+  isTopFrame,
+}: HoldRequest): boolean {
+  return (
+    platform === 'ios' &&
+    APP_AWAY_STATES.includes(appState) &&
+    target === 'webview' &&
+    isTopFrame === true
+  );
+}
+
+/** 웹뷰가 지금 문서에서 다른 주소로 옮겨 가게 할 스크립트 — 셸이 붙잡았거나 대신 열 주소를 웹뷰 안에서 연다 */
+export function toLoadUrlScript(url: string): string {
+  return `window.location.assign(${JSON.stringify(url)}); true;`;
 }
 
 /** 웹 → 앱 메시지마다 셸이 할 일 — 메시지가 늘면 타입 오류로 빠진 곳이 드러난다 */

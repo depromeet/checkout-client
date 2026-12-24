@@ -1,5 +1,7 @@
 import type { CSSProperties } from 'react';
 
+import { isAppVersionAtLeast, readAppVersion } from '@checkout/shared';
+
 import {
   LOGIN_INTRO_SCENE,
   type LoginIntroFit,
@@ -100,6 +102,66 @@ export function buildKakaoAuthorizeUrl({
     state,
   }).toString();
   return url.toString();
+}
+
+/** 앱 웹뷰의 카카오톡 로그인을 시작하는 라우트 주소(POST) — 결정 기록 0024 */
+export function toKakaoSdkLoginPath(next: string): string {
+  return withNextPath(AUTH_ROUTES.kakaoSdkLogin, next);
+}
+
+/**
+ * 카카오톡 로그인(JS SDK)을 셸이 받을 수 있는 가장 낮은 앱 버전 — 이 버전부터 셸이 SDK 의 카카오톡 주소를 OS 에 넘긴다.
+ * 그 전 앱에서 켜면 Android 는 카카오톡 주소를 인앱 브라우저로 열어 로그인이 앱에 남지 않는다(결정 기록 0020 옛 앱 대응).
+ */
+const KAKAO_TALK_LOGIN_MIN_APP_VERSION = '1.1.0';
+
+/** 이 브라우저에서 카카오톡 로그인(JS SDK)을 쓰나 — 앱 웹뷰이고 셸이 새 버전일 때만. 브라우저는 카카오 계정 화면이 카카오톡 버튼을 이미 보여 준다 */
+export function canUseKakaoTalkLogin(userAgent: string): boolean {
+  const appVersion = readAppVersion(userAgent);
+  return (
+    appVersion !== null &&
+    isAppVersionAtLeast(appVersion, KAKAO_TALK_LOGIN_MIN_APP_VERSION)
+  );
+}
+
+/**
+ * 앱 웹뷰의 카카오톡 로그인 흐름 — 로그인 화면이 카카오톡에서 돌아온 뒤 로그인 화면 대신 로딩을 보이려고 쓴다(#329).
+ * SDK 는 코드를 받는 순간 콜백으로 이동을 시작하고, 그 뒤로는 Android 웹뷰가 화면을 다시 그리지 않는다. 또 Android 웹뷰는
+ * 다른 앱에 갔다 와도 페이지에 가려짐 · 보임 신호를 주지 않는다(12/19 실기기). 그래서 셸이 앱이 다시 앞으로 온 순간을 알려 주면(`APP_ACTIVE`)
+ * 코드를 받기 전에 로딩으로 바꾼다.
+ * - `idle` 시작 전 · `started` SDK 를 불렀다 · `returned` 앱으로 돌아와 코드를 기다린다(로딩) · `authorized` 코드를 받아 콜백으로 간다(로딩)
+ */
+export type KakaoTalkLoginPhase =
+  'idle' | 'started' | 'returned' | 'authorized';
+
+/**
+ * 흐름에서 일어나는 일 — `start` SDK 부름 · `appActive` 앱이 다시 앞으로 옴 · `authorized` 코드 받음 ·
+ * `timeout` 돌아온 뒤 코드가 안 옴(승인하지 않고 돌아옴) · `restore` 뒤로 가기 캐시로 되살아남
+ */
+export type KakaoTalkLoginEvent =
+  'start' | 'appActive' | 'authorized' | 'timeout' | 'restore';
+
+export function nextKakaoTalkLoginPhase(
+  phase: KakaoTalkLoginPhase,
+  event: KakaoTalkLoginEvent,
+): KakaoTalkLoginPhase {
+  switch (event) {
+    case 'start':
+      return phase === 'idle' ? 'started' : phase;
+    case 'appActive':
+      return phase === 'started' ? 'returned' : phase;
+    case 'authorized':
+      return phase === 'idle' ? phase : 'authorized';
+    case 'timeout':
+      return phase === 'returned' ? 'started' : phase;
+    case 'restore':
+      return 'idle';
+  }
+}
+
+/** 로그인 화면 대신 로딩을 보이나 */
+export function isKakaoTalkLoginLoading(phase: KakaoTalkLoginPhase): boolean {
+  return phase === 'returned' || phase === 'authorized';
 }
 
 /** 카카오 로그인을 시작하는 주소 — 로그인 화면의 버튼이 연다 */

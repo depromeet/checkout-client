@@ -5,24 +5,35 @@
  * 가운데는 상태 표시줄을 뺀 콘텐츠 영역 기준이다(#244, 디자인 답변 12/11) — 휴대폰 브라우저도 앱 웹뷰(셸이 상태 표시줄 아래부터 둔다, 결정 기록 0019)도
  * 상태 표시줄 아래가 화면이라 화면 가운데가 곧 콘텐츠 영역 가운데다. 위 안전 영역을 여기서 비우지 않는다 — Android 웹뷰는 셸이 비운 뒤에도
  * `env(safe-area-inset-top)` 을 상태 표시줄 높이로 줘서 두 번 비워진다(12/16 실기기 측정: 크롬 · 사파리 · iPhone 웹뷰 0, Android 웹뷰 30).
- * 그래픽은 디자인 파트가 준 진입 모션 최종안(`LoginIntro`). 메인카피는 PRD 에서 `논의` 라 그래픽에 든 그대로 둔다.
+ * 그래픽은 디자인 파트가 준 진입 모션 최종안(`LoginIntro`). 메인 카피는 그래픽에 든 그대로가 확정이다(12/20 확인).
  * 로그인된 채로 오면 이 화면까지 오지 않는다 — proxy 가 그리기 전에 돌아갈 곳으로 보낸다(`toProxyRedirect`).
  * 로그인 실패(`?error=`)는 공용 Toast Negative 로 3초 띄운다(#271). 가운데 묶음 밖에 떠 있게 그려 그래픽 · 버튼 자리가 오류 없을 때와 같다(#247).
  */
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { flushSync } from 'react-dom';
 
 import { WarningCircleIcon } from '@/components/icons/WarningCircleIcon';
+import { LoadingStatus } from '@/components/loading-indicator/LoadingStatus';
 import { Toast } from '@/components/toast/Toast';
 import { KakaoLoginButton } from '@/features/auth/components/KakaoLoginButton';
 import { LoginIntro } from '@/features/auth/components/LoginIntro';
 import {
+  isKakaoTalkLoginLoading,
+  type KakaoTalkLoginPhase,
   LOGIN_ERROR_MESSAGES,
+  nextKakaoTalkLoginPhase,
   toLoginErrorCode,
-  toKakaoLoginPath,
   withoutLoginErrorPath,
 } from '@/features/auth/utils';
 import { toSafeNextPath } from '@/lib/api/session-routes';
+import { subscribeAppMessages } from '@/lib/app-bridge';
+
+/**
+ * 카카오톡에서 돌아온 뒤 코드를 기다리는 시간 — 지나면 로그인 화면으로 되돌린다.
+ * SDK 가 1초마다 결과를 묻는다(카카오 JS SDK 2.7.6 `Poller(1000, …)`) — 세 번 물을 동안 기다린다
+ */
+const KAKAO_TALK_RETURN_WAIT_MS = 3_000;
 
 /** 로그인 실패 토스트가 떠 있는 시간 — 가져오기 저장 실패 토스트와 같다 */
 const LOGIN_ERROR_TOAST_MS = 3_000;
@@ -34,15 +45,51 @@ export function LoginPanel() {
   const [errorCode, setErrorCode] = useState(() =>
     toLoginErrorCode(searchParams.get('error')),
   );
-  const kakaoLoginPath = toKakaoLoginPath(
-    toSafeNextPath(searchParams.get('next')),
-  );
+  const next = toSafeNextPath(searchParams.get('next'));
+  // 카카오톡에서 돌아온 뒤 — 로그인 화면 대신 다음 화면(회원 입구 MemberGate)과 같은 로딩을 보인다(#329)
+  const [kakaoTalkPhase, setKakaoTalkPhase] =
+    useState<KakaoTalkLoginPhase>('idle');
+  const isKakaoTalkFlowActive = kakaoTalkPhase !== 'idle';
 
   // 주소의 error 를 지워 새로고침 · 뒤로 가기에 다시 뜨지 않게 한다. 방문 기록을 쌓지 않게 바꿔 끼운다
   useEffect(() => {
     if (!searchParams.has('error')) return;
     router.replace(withoutLoginErrorPath(searchParams), { scroll: false });
   }, [router, searchParams]);
+
+  // 뒤로 가기 캐시로 이 화면이 되살아나면 로딩이 남는다 — 로그인 화면으로 되돌린다
+  useEffect(() => {
+    const handleShow = (event: PageTransitionEvent) => {
+      if (event.persisted)
+        setKakaoTalkPhase((phase) => nextKakaoTalkLoginPhase(phase, 'restore'));
+    };
+    window.addEventListener('pageshow', handleShow);
+    return () => window.removeEventListener('pageshow', handleShow);
+  }, []);
+
+  // 카카오톡에 갔다가 돌아온 순간은 셸이 알려 준다(APP_ACTIVE). 곧 SDK 가 코드를 받아 이동하면 Android 웹뷰가 더 그리지 않아 즉시 반영한다
+  useEffect(() => {
+    if (!isKakaoTalkFlowActive) return;
+    return subscribeAppMessages((message) => {
+      if (message.type !== 'APP_ACTIVE') return;
+      flushSync(() =>
+        setKakaoTalkPhase((phase) =>
+          nextKakaoTalkLoginPhase(phase, 'appActive'),
+        ),
+      );
+    });
+  }, [isKakaoTalkFlowActive]);
+
+  // 돌아왔는데 코드가 안 오면(승인하지 않고 돌아옴) 로그인 화면으로 되돌린다 — 타이머라 효과에서(C-18)
+  useEffect(() => {
+    if (kakaoTalkPhase !== 'returned') return;
+    const id = window.setTimeout(
+      () =>
+        setKakaoTalkPhase((phase) => nextKakaoTalkLoginPhase(phase, 'timeout')),
+      KAKAO_TALK_RETURN_WAIT_MS,
+    );
+    return () => window.clearTimeout(id);
+  }, [kakaoTalkPhase]);
 
   // 토스트 닫기는 타이머라 효과에서 한다(C-18)
   useEffect(() => {
@@ -54,6 +101,13 @@ export function LoginPanel() {
     return () => window.clearTimeout(id);
   }, [errorCode]);
 
+  if (isKakaoTalkLoginLoading(kakaoTalkPhase))
+    return (
+      <main className="flex min-h-dvh flex-col bg-white">
+        <LoadingStatus />
+      </main>
+    );
+
   return (
     <main className="flex min-h-dvh flex-col bg-white">
       <div className="flex flex-1 flex-col items-center justify-center gap-64">
@@ -62,7 +116,19 @@ export function LoginPanel() {
         </section>
 
         <div className="flex w-full flex-col px-20 pb-24">
-          <KakaoLoginButton href={kakaoLoginPath} />
+          <KakaoLoginButton
+            next={next}
+            onStart={() =>
+              setKakaoTalkPhase((phase) =>
+                nextKakaoTalkLoginPhase(phase, 'start'),
+              )
+            }
+            onAuthorized={() =>
+              setKakaoTalkPhase((phase) =>
+                nextKakaoTalkLoginPhase(phase, 'authorized'),
+              )
+            }
+          />
         </div>
       </div>
 
