@@ -1,6 +1,10 @@
-import { strFromU8, unzipSync } from 'fflate';
+import { strFromU8 } from 'fflate';
 
 import { extractUrls } from '@/features/bulk-import/utils';
+import { readZipFiles } from '@/features/bulk-import/zip';
+
+/** 읽을 수 있는 대화 크기 50MB — zip 은 전체가 아니라 안의 `.txt` 를 푼 크기로 잰다. 사진이 든 iPhone zip 은 수백 MB 여도 대화는 작다 */
+export const CHAT_MAX_BYTES = 50 * 1024 * 1024;
 
 /** 카톡 대화에서 찾은 링크. 대화 내용은 담지 않는다 */
 export interface KakaoLink {
@@ -11,11 +15,12 @@ export interface KakaoLink {
   sentAt: string;
 }
 
-/** `unreadable` 은 카톡 내보내기 파일로 읽을 수 없는 것, `noLinks` 는 읽었지만 링크가 없는 것 */
+/** `unreadable` 은 카톡 내보내기 파일로 읽을 수 없는 것, `noLinks` 는 읽었지만 링크가 없는 것, `tooLarge` 는 대화가 `CHAT_MAX_BYTES` 를 넘는 것 */
 export type KakaoExportResult =
   | { kind: 'links'; links: KakaoLink[] }
   | { kind: 'noLinks' }
-  | { kind: 'unreadable' };
+  | { kind: 'unreadable' }
+  | { kind: 'tooLarge' };
 
 type Message = Omit<KakaoLink, 'url'> & { text: string };
 
@@ -152,18 +157,24 @@ function isZip(bytes: Uint8Array) {
   return [0x50, 0x4b, 0x03, 0x04].every((byte, index) => bytes[index] === byte);
 }
 
-/** zip 안의 대화 파일(`.txt`)만 푼다 — 함께 든 사진 · 동영상은 풀지 않는다. 깨진 zip 이면 빈 배열 */
-function unzipTexts(bytes: Uint8Array): string[] {
-  try {
-    const files = unzipSync(bytes, {
-      // `__MACOSX/` 는 맥이 압축할 때 끼워 넣는 부가 정보다
-      filter: ({ name }) =>
-        name.toLowerCase().endsWith('.txt') && !name.startsWith('__MACOSX/'),
+// `__MACOSX/` 는 맥이 압축할 때 끼워 넣는 부가 정보다
+const isChatFile = (name: string) =>
+  name.toLowerCase().endsWith('.txt') && !name.startsWith('__MACOSX/');
+
+/** 파일의 대화 글. zip 이면 안의 `.txt` 만 읽는다. 상한을 넘으면 `tooLarge` */
+async function readTexts(file: Blob): Promise<string[] | 'tooLarge'> {
+  const head = new Uint8Array(await file.slice(0, 4).arrayBuffer());
+  if (isZip(head)) {
+    const result = await readZipFiles(file, {
+      isWanted: isChatFile,
+      maxBytes: CHAT_MAX_BYTES,
     });
-    return Object.values(files).map((file) => strFromU8(file));
-  } catch {
-    return [];
+    return result.kind === 'tooLarge'
+      ? 'tooLarge'
+      : result.files.map((bytes) => strFromU8(bytes));
   }
+  if (file.size > CHAT_MAX_BYTES) return 'tooLarge';
+  return [strFromU8(new Uint8Array(await file.arrayBuffer()))];
 }
 
 /**
@@ -171,8 +182,10 @@ function unzipTexts(bytes: Uint8Array): string[] {
  * Mac `.csv`, iPhone `.zip`(안의 `.txt`), Android · Windows `.txt` 를 받는다.
  * 링크는 파일에 나온 순서이고, 같은 링크도 합치지 않는다 — 합치는 것은 필터를 건 뒤다(`filterKakaoLinks`)
  */
-export function parseKakaoExport(bytes: Uint8Array): KakaoExportResult {
-  const texts = isZip(bytes) ? unzipTexts(bytes) : [strFromU8(bytes)];
+export async function parseKakaoExport(file: Blob): Promise<KakaoExportResult> {
+  // 깨진 zip 과 읽는 중에 사라진 파일은 던진다
+  const texts = await readTexts(file).catch(() => []);
+  if (texts === 'tooLarge') return { kind: 'tooLarge' };
   const results = texts.map(parseText);
 
   const links = results.flatMap((result) =>
