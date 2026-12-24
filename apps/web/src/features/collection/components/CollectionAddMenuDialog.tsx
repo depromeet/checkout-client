@@ -55,7 +55,7 @@ export function CollectionAddMenuDialog({
       onClick={handleBackdropClick}
       tabIndex={-1}
       // 폭은 앱 화면 칸(`app/layout.tsx` 의 max-w-md)과 같다. ⚠️ C-56 예외: 아래 여백은 + 버튼 자리(`CollectionAddMenu`)와 같은 값이다
-      className="mx-auto my-0 h-dvh max-h-none w-full max-w-md flex-col items-end justify-end gap-8 bg-transparent px-20 pb-[calc(74px+env(safe-area-inset-bottom))] outline-none backdrop:bg-black/60 open:flex"
+      className="mx-auto my-0 h-dvh max-h-none w-full max-w-md flex-col items-end justify-end gap-8 bg-transparent px-20 pb-[calc(72px+env(safe-area-inset-bottom))] outline-none backdrop:bg-black/60 open:flex"
     >
       <FabAction leading={<ImportAppStack />} onClick={onSelectApp}>
         앱에서 가져오기

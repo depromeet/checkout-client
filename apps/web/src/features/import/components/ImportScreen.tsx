@@ -18,8 +18,6 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 
-import { CheckCircleIcon } from '@/components/icons/CheckCircleIcon';
-import { WarningCircleIcon } from '@/components/icons/WarningCircleIcon';
 import { QueryBoundary } from '@/components/query-boundary/QueryBoundary';
 import { Tab } from '@/components/tab/Tab';
 import { TabItem } from '@/components/tab/TabItem';
@@ -191,29 +189,29 @@ export function ImportScreen() {
           />
         </QueryBoundary>
       </div>
-      {/* 하단 탭 바로 위에 붙인다 — 하단 탭 높이(줄 53 + 위 선 1 + 아래 안전 영역, `BottomNavigation`)만큼 띄운다.
+      {/* 하단 탭 바로 위에 붙인다 — 하단 탭 높이(줄 52 + 아래 안전 영역, `BottomNavigation`)만큼 띄운다.
           키보드가 열린 동안은 하단 탭이 숨어 키보드 바로 위에 붙인다(#220).
           ⚠️ C-56 예외: 하단 탭 높이 토큰(`bottom-nav/height` 56)이 실제 그림과 달라 같은 값을 그대로 쓴다 — 하단 탭 높이를 바꾸면 여기도 바꾼다.
           바탕은 목록과 같은 회색 — 이 칸은 목록 다음 줄에 제 자리를 차지해, 목록이 짧거나 맨 아래일 때 시트의 둥근 모서리 뒤로
           페이지 바탕(흰색)이 비친다. 시안(2787:18052)처럼 모서리 뒤가 목록 색으로 이어지게 한다(#283) */}
-      <div className="sticky bottom-[calc(54px+env(safe-area-inset-bottom))] bg-gray-0 in-data-keyboard-open:bottom-0">
+      <div className="sticky bottom-[calc(52px+env(safe-area-inset-bottom))] bg-gray-0 in-data-keyboard-open:bottom-0">
         {toast !== null && (
           <div
             ref={holdToast}
             className="absolute inset-x-20 bottom-full mb-16"
           >
             {toast === 'saveFailed' ? (
-              <Toast status="negative" icon={WarningCircleIcon}>
+              <Toast status="negative">
                 링크를 저장하지 못했어요. 다시 시도해주세요.
               </Toast>
             ) : completedItemId === null ? null : (
-              <Toast status="positive" icon={CheckCircleIcon}>
+              <Toast status="positive">
                 <span className="flex items-center justify-between gap-8">
                   정리가 완료됐어요.
                   {/* 이동이라 Snackbar 의 액션 버튼 대신 링크로 둔다(C-42) */}
                   <Link
                     href={collectionItemRoute(completedItemId, 'import')}
-                    className="shrink-0 typo-label-1-normal-bold text-gray-300 focus-visible:outline-2 focus-visible:outline-white"
+                    className="shrink-0 typo-label-1-normal-bold text-gray-600 focus-visible:outline-2 focus-visible:outline-gray-900"
                   >
                     컬렉션에서 보기
                   </Link>
