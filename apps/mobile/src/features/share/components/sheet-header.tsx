@@ -11,7 +11,6 @@ interface SheetHeaderProps {
   trailing?: ReactNode;
   /** 제목 아래에 둘 안내 */
   children?: ReactNode;
-  onLongPressTitle?: () => void;
 }
 
 /** 시트 머리 — 제목 줄과 그 아래 안내 */
@@ -19,7 +18,6 @@ export function SheetHeader({
   title,
   trailing = null,
   children = null,
-  onLongPressTitle,
 }: SheetHeaderProps) {
   return (
     <View style={styles.header}>
@@ -27,7 +25,6 @@ export function SheetHeader({
         <Text
           accessibilityRole="header"
           allowFontScaling={SHARE_FONT_SCALING}
-          onLongPress={onLongPressTitle}
           style={styles.title}
         >
           {title}

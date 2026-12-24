@@ -19,7 +19,6 @@ import {
  * 공유 시트의 흐름을 화면에 잇는다 — 상태와 할 수 있는 일만 주고, 무엇을 어떻게 그릴지는 화면이 정한다.
  * - `save(url, memo)`: 담기 영역에서만 보낸다 — 공유받은 링크와 메모를 저장한다. 보내는 중에 또 불러도 한 번만 보낸다
  * - `agree()`: 동의 안내에서만 보낸다 — 외부 AI 전송에 다시 동의한다. [담기]를 누른 뒤 막혔던 것이면 이어서 그 메모로 저장한다
- * - `recheck()`: 막힌 상태에서 세션을 넣은 뒤 다시 확인한다(dev 빌드의 시험용 세션 넣기)
  * - `openApp()`: CheckOut 앱을 연다 — 로그인 · 가입 또는 이미 담은 링크 보기
  */
 export function useShareFlow(initialProps: SharedContent) {
@@ -39,11 +38,6 @@ export function useShareFlow(initialProps: SharedContent) {
       active = false;
     };
   }, [link]);
-
-  const recheck = () => {
-    dispatch({ type: 'checkStarted' });
-    void checkOnOpen(link).then((check) => dispatch({ type: 'opened', check }));
-  };
 
   const requestSave = async (url: string, memo: string) => {
     try {
@@ -78,7 +72,6 @@ export function useShareFlow(initialProps: SharedContent) {
     state,
     save,
     agree,
-    recheck,
     openApp: () => openHostApp(shareAppPath(state)),
   };
 }

@@ -644,12 +644,4 @@ describe('shareReducer', () => {
       shareReducer(savingWith(''), { type: 'saveFailed', kind: 'invalidUrl' }),
     ).toEqual({ ...READY, failure: 'invalidUrl' });
   });
-
-  it('막힌 상태에서만 다시 확인한다 — 담은 뒤에 확인 중으로 돌아가지 않는다', () => {
-    const blocked: ShareState = { kind: 'blocked', reason: 'signedOut' };
-    expect(shareReducer(blocked, { type: 'checkStarted' })).toEqual({
-      kind: 'checking',
-    });
-    expect(shareReducer(READY, { type: 'checkStarted' })).toBe(READY);
-  });
 });

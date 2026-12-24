@@ -341,7 +341,6 @@ export type SaveFailureKind =
 export type ConsentResult = 'agreed' | BlockedReason | 'failed';
 
 export type ShareEvent =
-  | { type: 'checkStarted' }
   | { type: 'opened'; check: OpenCheck }
   | { type: 'saveRequested'; memo: string }
   | { type: 'saveSucceeded'; result: SaveItemResult }
@@ -396,8 +395,6 @@ export function shareReducer(state: ShareState, event: ShareEvent): ShareState {
         ? { kind: 'ready', form, failure: null }
         : { kind: 'saving', form, memo: pendingMemo, panel: 'consent' };
     }
-    case 'checkStarted':
-      return state.kind === 'blocked' ? { kind: 'checking' } : state;
     case 'opened':
       return state.kind === 'checking' ? openedState(event.check) : state;
     case 'saveRequested':
