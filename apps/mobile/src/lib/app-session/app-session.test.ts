@@ -3,6 +3,7 @@
 // - 열 때 여러 요청이 동시에 재발급해 같은 리프레시 토큰을 두 번 쓴다
 // - 401 뒤 재발급 · 다시 보내기를 하지 않거나, 다시 보낸 요청도 401 인데 세션을 남긴다
 // - 서버가 거절한 세션을 키체인에 남기거나, 연결 끊김만으로 세션을 지운다
+// - 확장이 닫히기 전에 진행 중인 재발급을 기다리지 않아, 서버가 폐기한 옛 토큰이 키체인에 남는다
 // - app.json 의 번들 ID 만 바뀌어 앱과 확장이 서로 다른 키체인 묶음을 본다(오류 없이 로그인 안내만 나온다)
 //
 // 흉내 내는 것: 키체인(네이티브 모듈이라 node 에서 못 부른다)과 서버 호출 한 겹(`request`).
@@ -20,6 +21,7 @@ import {
   authorizedRequest,
   prepareAppSession,
   readAppSession,
+  settleReissue,
 } from '@/lib/app-session/app-session';
 import { AppSessionEndedError } from '@/lib/app-session/app-session-error';
 
@@ -203,6 +205,45 @@ describe('authorizedRequest', () => {
       reason: 'missing',
     });
     expect(events).toEqual([]);
+  });
+});
+
+describe('settleReissue', () => {
+  it('진행 중인 재발급이 새 쌍을 저장할 때까지 기다린다', async () => {
+    storeSession('old', 10_000);
+    let respond = () => {};
+    serve({
+      reissue: () =>
+        new Promise((resolve) => {
+          respond = () => resolve(tokenPair('new', 1_800_000));
+        }),
+      api: async () => ({ accessToken: 'ok' }),
+    });
+
+    const preparing = prepareAppSession();
+    await vi.waitFor(() => expect(events).toEqual(['reissue']));
+    const settled = settleReissue().then(() => events.push('settled'));
+    respond();
+    await settled;
+
+    expect(events).toEqual(['reissue', 'save:new', 'settled']);
+    await preparing;
+  });
+
+  it('재발급이 실패해도, 진행 중인 것이 없어도 끝난다', async () => {
+    await expect(settleReissue()).resolves.toBeUndefined();
+
+    storeSession('old', 10_000);
+    serve({
+      reissue: async () => {
+        throw ApiError.fromNetwork(new Error('offline'), '/auth/reissue', true);
+      },
+      api: async () => ({ accessToken: 'ok' }),
+    });
+    const failing =
+      expect(prepareAppSession()).rejects.toBeInstanceOf(ApiError);
+    await expect(settleReissue()).resolves.toBeUndefined();
+    await failing;
   });
 });
 

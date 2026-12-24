@@ -113,6 +113,16 @@ function refreshAccessToken(staleAccessToken: string | null): Promise<string> {
   return pending;
 }
 
+/**
+ * 진행 중인 재발급이 끝날 때까지 기다린다 — 실패해도 끝난 것이고, 없으면 바로 끝난다.
+ * iOS 는 닫힌 공유 확장을 언제든 끝낸다(Apple App Extension 문서). 재발급 응답을 받기 전에 끝나면 서버가 이미 폐기한 토큰이
+ * 키체인에 남아, 다음 공유 때 탈취로 보고 로그인이 풀린다(위 `reissue`).
+ */
+export async function settleReissue(): Promise<void> {
+  if (reissuing === null) return;
+  await reissuing.catch(() => undefined);
+}
+
 /** 지금 실을 액세스 토큰 — 없으면 `AppSessionEndedError`, 만료가 가까우면 먼저 재발급한다 */
 async function getAccessToken(): Promise<string> {
   if (reissuing !== null) return reissuing;
