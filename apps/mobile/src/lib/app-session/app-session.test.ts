@@ -3,7 +3,8 @@
 // - 열 때 여러 요청이 동시에 재발급해 같은 리프레시 토큰을 두 번 쓴다
 // - 401 뒤 재발급 · 다시 보내기를 하지 않거나, 다시 보낸 요청도 401 인데 세션을 남긴다
 // - 서버가 거절한 세션을 키체인에 남기거나, 연결 끊김만으로 세션을 지운다
-// - app.json 의 번들 ID 만 바뀌어 앱과 확장이 서로 다른 키체인 묶음을 본다(오류 없이 로그인 안내만 나온다)
+// - 재발급을 기다리는 동안 앱에서 로그아웃하거나 계정을 바꿨는데, 늦게 온 답이 앞 계정의 세션을 되살리거나 새 계정의 세션을 덮고 지운다
+// - app.json 의 번들 ID 만 바뀌어 앱과 확장이 서로 다른 키체인 묶음을 본다(오류 없이 앱을 열라는 안내만 나온다)
 //
 // 흉내 내는 것: 키체인(네이티브 모듈이라 node 에서 못 부른다)과 서버 호출 한 겹(`request`).
 // 재발급 순서 · 동시성은 진짜 서버로 재현하기 어려워 여기서 본다(C-44). 응답 모양은 시뮬레이터에서 dev 서버로 확인한다.
@@ -203,6 +204,72 @@ describe('authorizedRequest', () => {
       reason: 'missing',
     });
     expect(events).toEqual([]);
+  });
+});
+
+describe('답을 기다리는 동안 앱에서 로그인이 바뀌면', () => {
+  /** 재발급 요청이 간 뒤 `change` 가 일어나고, 그다음에 답이 온다 */
+  async function reissueDuring(
+    change: () => void,
+    reply: () => Promise<unknown>,
+  ) {
+    storeSession('old', 10_000);
+    let respond: () => void = () => {};
+    const changed = new Promise<void>((resolve) => {
+      respond = resolve;
+    });
+    serve({
+      reissue: () => changed.then(reply),
+      api: async () => ({ accessToken: 'ok' }),
+    });
+    const sent = authorizedRequest('GET', '/members/me', okSchema);
+    // 아래에서 결과를 보기 전에 실패해도 '처리 안 한 실패'로 잡히지 않게
+    sent.catch(() => {});
+    await vi.waitFor(() => expect(events).toContain('reissue'));
+    change();
+    respond();
+    return sent;
+  }
+  const lateSession = async () => tokenPair('late', 1_800_000);
+  const lateRejection = async () => {
+    throw unauthorized();
+  };
+
+  it('로그아웃했으면 늦게 온 세션을 저장하지 않고 세션이 없다고 알린다', async () => {
+    await expect(
+      reissueDuring(() => keychain.clear(), lateSession),
+    ).rejects.toMatchObject({ reason: 'missing' });
+    expect(events).toEqual(['reissue']);
+  });
+
+  it('다른 계정으로 바뀌었으면 늦게 온 세션을 버리고 새 계정으로 보낸다', async () => {
+    await reissueDuring(() => storeSession('next', 1_800_000), lateSession);
+
+    expect(events).toEqual(['reissue', 'api:next']);
+    expect(await readAppSession()).toMatchObject({ accessToken: 'next' });
+  });
+
+  it('늦게 온 거절이 새 계정의 세션을 지우지 않는다', async () => {
+    await reissueDuring(() => storeSession('next', 1_800_000), lateRejection);
+
+    expect(events).toEqual(['reissue', 'api:next']);
+    expect(await readAppSession()).toMatchObject({ accessToken: 'next' });
+  });
+
+  it('요청이 거절되는 사이 계정이 바뀌었어도 새 계정의 세션을 지우지 않는다', async () => {
+    storeSession('old', 1_800_000);
+    serve({
+      reissue: async () => tokenPair('new', 1_800_000),
+      api: async (accessToken) => {
+        if (accessToken === 'new') storeSession('next', 1_800_000);
+        throw unauthorized();
+      },
+    });
+
+    await expect(
+      authorizedRequest('GET', '/members/me', okSchema),
+    ).rejects.toMatchObject({ reason: 'rejected' });
+    expect(await readAppSession()).toMatchObject({ accessToken: 'next' });
   });
 });
 

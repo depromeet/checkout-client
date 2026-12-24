@@ -5,6 +5,7 @@ import { ApiError } from '@/lib/api/api-error';
 import { type Method, request } from '@/lib/api/client';
 import { logoutSchema } from '@/lib/app-session/api/logout.schema';
 import { reissueSchema } from '@/lib/app-session/api/reissue.schema';
+import { shareSessionSchema } from '@/lib/app-session/api/share-session.schema';
 import { AppSessionEndedError } from '@/lib/app-session/app-session-error';
 import {
   type AppSession,
@@ -35,6 +36,7 @@ const STORE_OPTIONS: SecureStore.SecureStoreOptions = {
 };
 
 const AUTH_API = {
+  shareSession: '/auth/share-session',
   reissue: '/auth/reissue',
   logout: '/auth/logout',
 } as const;
@@ -45,8 +47,8 @@ export async function readAppSession(): Promise<AppSession | null> {
   );
 }
 
-/** 새 토큰 쌍을 앱 세션으로 둔다 — 셸이 로그인 뒤 받은 세션 · 재발급 결과를 넣는다 */
-export async function saveAppSession(session: AppSession): Promise<void> {
+/** 새 토큰 쌍을 앱 세션으로 둔다 */
+async function saveAppSession(session: AppSession): Promise<void> {
   await SecureStore.setItemAsync(
     SESSION_KEY,
     JSON.stringify(session),
@@ -58,25 +60,42 @@ export async function clearAppSession(): Promise<void> {
   await SecureStore.deleteItemAsync(SESSION_KEY, STORE_OPTIONS);
 }
 
+/** 재발급(A-2)을 부른다. 서버가 그 토큰을 거절하면(401) null, 연결 끊김 등은 그 오류를 던진다 */
+async function requestReissue(
+  refreshToken: string,
+): Promise<AppSession | null> {
+  try {
+    return await request('POST', AUTH_API.reissue, reissueSchema, {
+      body: { refreshToken },
+      accessToken: null,
+    });
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) return null;
+    throw error;
+  }
+}
+
 /**
  * 리프레시 토큰으로 새 토큰 쌍을 받아 **먼저 키체인에 쓰고** 액세스 토큰을 돌려준다.
  * 쓴 리프레시 토큰은 서버에서 폐기되고, 30초가 지나 다시 보내면 탈취로 보고 이 로그인 묶음을 지운다(A-2).
  * 그래서 받은 쌍을 쓰기 전에 저장한다 — 저장하기 전에 확장이 닫히면 다음에 옛 토큰을 보내게 된다.
- * 서버가 거절하면(401) 키체인을 비우고 `AppSessionEndedError` 를 던진다. 연결 끊김 등은 세션을 두고 그 오류를 던진다.
+ * 서버가 거절하면 키체인을 비우고 `AppSessionEndedError` 를 던진다.
+ *
+ * 답을 기다리는 동안 앱에서 로그아웃하거나 계정을 바꿨을 수 있다. iOS 공유 시트는 앱과 다른 프로세스라 알릴 길이 없어,
+ * 저장하기 직전에 키체인의 세션이 보낼 때 것 그대로인지 본다. 다르면 늦게 온 답(거절도)을 버린다 —
+ * 앞 계정의 세션이 되살아나거나 새 계정의 세션을 덮고 지우지 않게(서버 스펙 A-9 "앱이 지킬 것").
  */
 async function reissue(refreshToken: string): Promise<string> {
-  try {
-    const next = await request('POST', AUTH_API.reissue, reissueSchema, {
-      body: { refreshToken },
-      accessToken: null,
-    });
-    await saveAppSession(next);
-    return next.accessToken;
-  } catch (error) {
-    if (!(error instanceof ApiError) || error.status !== 401) throw error;
+  const next = await requestReissue(refreshToken);
+  const stored = await readAppSession();
+  if (stored === null) throw new AppSessionEndedError('missing');
+  if (stored.refreshToken !== refreshToken) return stored.accessToken;
+  if (next === null) {
     await clearAppSession();
     throw new AppSessionEndedError('rejected');
   }
+  await saveAppSession(next);
+  return next.accessToken;
 }
 
 /** 진행 중인 재발급 — 열 때 여러 요청을 한꺼번에 보내도 재발급은 하나만 한다 */
@@ -154,34 +173,59 @@ export async function authorizedRequest<T extends z.ZodType>(
     });
   } catch (error) {
     if (!(error instanceof ApiError) || error.status !== 401) throw error;
-    await clearAppSession();
+    // 그사이 계정이 바뀌었으면 새 계정의 세션은 남긴다
+    const stored = await readAppSession();
+    if (stored !== null && stored.accessToken === freshToken)
+      await clearAppSession();
     throw new AppSessionEndedError('rejected');
   }
 }
 
-/**
- * 리프레시 토큰 하나로 앱 세션을 시작한다 — 곧바로 재발급해 받은 쌍을 둔다.
- * 지금은 dev 빌드의 시험용 세션 넣기만 쓴다. 셸이 로그인 뒤 세션을 받게 되면(결정 기록 0025 "받기") 그쪽은 `saveAppSession` 을 쓴다.
- */
-export async function startAppSession(refreshToken: string): Promise<void> {
-  await reissue(refreshToken);
+/** 서버에서 이 세션을 지운다(A-3). 실패해도 할 일이 없다 — 이 기기는 이미 버렸고, 서버에 남은 토큰은 쓰지 않으면 14일 뒤 끝난다 */
+async function revoke({ refreshToken }: AppSession): Promise<void> {
+  try {
+    await request('POST', AUTH_API.logout, logoutSchema, {
+      body: { refreshToken },
+      accessToken: null,
+    });
+  } catch {
+    // 알릴 화면이 없다(로그아웃 뒤 정리)
+  }
 }
 
 /**
- * 앱 세션을 끝낸다 — 키체인을 비우고, 서버에서도 이 로그인 묶음을 지운다(A-3).
- * 웹에서 로그아웃했다는 알림(#321 브리지 형식)을 받으면 셸이 부른다. 그 전까지는 부르는 곳이 없다.
- * 키체인을 먼저 비운다 — 서버에 알리지 못해도 이 기기에서는 더 저장하지 않게.
+ * 웹 로그인의 리프레시 토큰으로 같은 회원의 앱 세션을 받아 키체인에 둔다(A-9, 결정 기록 0025 "받기").
+ * 서버는 보낸 토큰을 폐기하지 않고 새 로그인 묶음을 준다 — 그 뒤로 웹과 앱은 저마다 재발급한다.
+ * 저장하기 직전에 `isSameLogin` 을 본다. 거짓이면 기다리는 동안 로그아웃했거나 계정이 바뀐 것이라 저장하지 않고 버린다.
+ */
+export async function startAppSession(
+  webRefreshToken: string,
+  isSameLogin: () => boolean,
+): Promise<void> {
+  const session = await request(
+    'POST',
+    AUTH_API.shareSession,
+    shareSessionSchema,
+    { body: { refreshToken: webRefreshToken }, accessToken: null },
+  );
+  if (isSameLogin()) await saveAppSession(session);
+  else await revoke(session);
+}
+
+/**
+ * 앱 세션을 재발급해 둔다 — 아직 쓸 수 있는 세션인지 드러나고, 남은 기간(14일)도 다시 센다.
+ * 서버가 거절하면(폐기된 토큰만 남았거나 지워졌다) 키체인을 비우고 `AppSessionEndedError` 를 던진다.
+ */
+export async function renewAppSession(): Promise<void> {
+  await refreshAccessToken(null);
+}
+
+/**
+ * 앱 세션을 끝낸다 — 키체인을 먼저 비우고 서버에서도 지운다(A-3).
+ * 서버의 답은 기다리지 않는다. 알리지 못해도 이 기기에서는 이미 끝났고, 이어지는 새 로그인이 이것을 기다리지 않게 한다.
  */
 export async function endAppSession(): Promise<void> {
   const session = await readAppSession();
   await clearAppSession();
-  if (session === null) return;
-  try {
-    await request('POST', AUTH_API.logout, logoutSchema, {
-      body: { refreshToken: session.refreshToken },
-      accessToken: null,
-    });
-  } catch {
-    // 알릴 화면이 없다(로그아웃 뒤 정리). 서버에 남은 토큰은 쓰지 않으면 14일 뒤 끝난다
-  }
+  if (session !== null) void revoke(session);
 }
