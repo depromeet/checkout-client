@@ -58,6 +58,55 @@ test('결번을 새 기준 제목에 다시 붙이면 잡는다', () => {
   ]);
 });
 
+const MOBILE_LEDGER = `# 앱 코드 기준 장부
+
+### M-05 네이티브 코드는 진짜 소스 파일로 둔다 · \`예시\`
+
+## 결번 — 어디로 갔나
+
+| 번호 | 처리 | 지금 자리 |
+| ---- | ---- | --------- |
+| M-02 옛 자리 기준 | M-05 와 합침 | M-05 |
+`;
+
+test('앱 장부는 M 번호로 읽고, M 인용만 본다', () => {
+  const ledger = readLedger(MOBILE_LEDGER, 'M');
+  assert.deepEqual([...ledger.live], ['05']);
+  assert.deepEqual([...ledger.retired], ['02']);
+  assert.deepEqual(
+    badCitations(
+      '모듈로(M-05) · 옛 기준(M-02) · 없는 기준(M-99) · 웹(C-17)',
+      ledger,
+    ),
+    [
+      { line: 1, number: 'M-02', retired: true },
+      { line: 1, number: 'M-99', retired: false },
+    ],
+  );
+});
+
+test('SVG 경로 값은 번호 인용으로 보지 않는다', () => {
+  const ledger = readLedger(MOBILE_LEDGER, 'M');
+  assert.deepEqual(
+    badCitations('<path d="M-12 3h4 C-17 2" /> 기준(M-99)', ledger),
+    [{ line: 1, number: 'M-99', retired: false }],
+  );
+});
+
+test('웹 장부 검사는 M 인용을 보지 않는다', () => {
+  assert.deepEqual(badCitations('앱 기준(M-99)', readLedger(LEDGER)), []);
+});
+
+test('앱 장부도 결번을 새 기준 제목에 다시 붙이면 잡는다', () => {
+  const reusing = MOBILE_LEDGER.replace(
+    '### M-05 ',
+    '### M-02 새 기준 · `글`\n\n### M-05 ',
+  );
+  assert.deepEqual(reusedNumbers(reusing, readLedger(reusing, 'M')), [
+    { line: 3, number: 'M-02' },
+  ]);
+});
+
 test('레포의 인용은 모두 장부에 살아 있는 번호를 가리킨다', () => {
   assert.deepEqual(check(), []);
 });
