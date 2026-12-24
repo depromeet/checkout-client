@@ -5,6 +5,7 @@ import { designTokens } from '@checkout/shared';
 
 import { SHARE_FONT_SCALING } from '@/features/share/components/share-font-scaling';
 import { SHARE_COPY } from '@/features/share/share-messages';
+import { useAnnounceOnIos } from '@/features/share/use-announce-on-ios';
 import { MEMO_MAX_LENGTH } from '@/features/share/utils';
 
 interface MemoFieldProps {
@@ -31,6 +32,7 @@ export function MemoField({
 }: MemoFieldProps) {
   const [focused, setFocused] = useState(false);
   const hasError = error !== null;
+  useAnnounceOnIos(error);
 
   return (
     <View style={styles.root}>

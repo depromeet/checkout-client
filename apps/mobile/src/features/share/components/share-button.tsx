@@ -15,6 +15,9 @@ import type { PanelOpacity } from '@/features/share/use-panel-motion';
 type ShareButtonVariant = 'primary' | 'secondary';
 type ShareButtonSize = 'large' | 'small';
 
+/** 높이 36 인 작은 버튼도 누르는 영역은 44 로 넓힌다 */
+const SMALL_HIT_SLOP = { top: 4, bottom: 4 };
+
 /** 버튼 안에 그리는 것 */
 export interface ShareButtonFace {
   label: string;
@@ -72,6 +75,7 @@ export function ShareButton({
       accessibilityRole="button"
       accessibilityState={{ disabled: disabled || busy, busy }}
       disabled={disabled || busy}
+      hitSlop={size === 'small' ? SMALL_HIT_SLOP : undefined}
       onPress={onPress}
       style={({ pressed }) => [
         styles.base,

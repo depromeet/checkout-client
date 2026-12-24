@@ -4,6 +4,7 @@ import { designTokens } from '@checkout/shared';
 
 import { SHARE_FONT_SCALING } from '@/features/share/components/share-font-scaling';
 import { SHARE_COPY } from '@/features/share/share-messages';
+import { useAnnounceOnIos } from '@/features/share/use-announce-on-ios';
 import type { LinkPreview } from '@/features/share/utils';
 
 interface LinkPreviewCardProps {
@@ -23,6 +24,8 @@ export function LinkPreviewCard({
   error,
   disabled,
 }: LinkPreviewCardProps) {
+  useAnnounceOnIos(error);
+
   return (
     <View style={styles.root}>
       <View
