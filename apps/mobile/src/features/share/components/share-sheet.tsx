@@ -58,7 +58,7 @@ export function ShareSheet({ source, flow, onClose }: ShareSheetProps) {
       if (state.reason === 'signedOut') {
         content = (
           <>
-            <SheetHeader title={SHARE_COPY.loginRequired}>
+            <SheetHeader title={SHARE_COPY.signedOutTitle}>
               <Text
                 allowFontScaling={SHARE_FONT_SCALING}
                 style={styles.description}
@@ -71,7 +71,7 @@ export function ShareSheet({ source, flow, onClose }: ShareSheetProps) {
                 {closeButton}
                 <ShareButton
                   disabled={false}
-                  label={SHARE_COPY.login}
+                  label={SHARE_COPY.openCheckOut}
                   leading={null}
                   onPress={openApp}
                   size="large"
