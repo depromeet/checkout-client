@@ -4,8 +4,8 @@
  */
 import Image from 'next/image';
 
-import kakaotalk from '@/assets/bulk-import/kakaotalk.svg';
-import notion from '@/assets/bulk-import/notion.svg';
+import kakaotalk from '@/assets/bulk-import/kakaotalk.png';
+import notion from '@/assets/bulk-import/notion.png';
 
 export function ImportAppStack() {
   return (

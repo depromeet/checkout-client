@@ -9,9 +9,9 @@
 import Image, { type StaticImageData } from 'next/image';
 import { useId } from 'react';
 
-import browserBookmark from '@/assets/bulk-import/browser-bookmark.svg';
-import kakaotalk from '@/assets/bulk-import/kakaotalk.svg';
-import notion from '@/assets/bulk-import/notion.svg';
+import browserBookmark from '@/assets/bulk-import/browser-bookmark.png';
+import kakaotalk from '@/assets/bulk-import/kakaotalk.png';
+import notion from '@/assets/bulk-import/notion.png';
 import { BottomSheet } from '@/components/bottom-sheet/BottomSheet';
 import { CaretRightIcon } from '@/components/icons/CaretRightIcon';
 import { InfoIcon } from '@/components/icons/InfoIcon';
