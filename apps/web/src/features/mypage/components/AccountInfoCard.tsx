@@ -17,6 +17,7 @@ import { formatKoreaDate } from '@/lib/korea-date';
 
 const LOGIN_PROVIDER_LABEL: Record<MyInfo['loginProvider'], string> = {
   KAKAO: '카카오',
+  APPLE: '애플',
 };
 
 export function AccountInfoCard() {
