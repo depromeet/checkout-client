@@ -1,5 +1,5 @@
 // 잡으려는 실패: 이메일이 없는 회원에게 빈칸 · "null" 을 보임, 가입일 모양이 시안과 다름,
-// 애플 회원의 내 정보를 스키마가 거절함(내 정보를 쓰는 화면 전체가 막힌다)
+// 애플 회원의 내 정보를 스키마가 거절함(내 정보를 쓰는 화면 전체가 막힌다), 애플 회원의 이메일 줄에 카카오 이름이 붙음
 // 불러오기 실패는 경계(QueryBoundary 시험)가 본다
 import { QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
@@ -52,12 +52,13 @@ describe('AccountInfoCard', () => {
     });
 
     expect(screen.getByText('애플')).toBeInTheDocument();
+    expect(screen.getByText('이메일')).toBeInTheDocument();
     expect(
       screen.getByText('ab****@privaterelay.appleid.com'),
     ).toBeInTheDocument();
   });
 
-  it('카카오가 이메일을 주지 않았으면 "제공된 이메일 없음"', () => {
+  it('이메일을 받지 못했으면 "제공된 이메일 없음"', () => {
     renderCard({ ...MY_INFO, email: null });
 
     expect(screen.getByText('제공된 이메일 없음')).toBeInTheDocument();
