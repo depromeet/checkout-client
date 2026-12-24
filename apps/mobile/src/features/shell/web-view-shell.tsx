@@ -19,6 +19,11 @@ import type {
 } from 'react-native-webview/lib/WebViewTypes';
 
 import {
+  clearSessionAfterWithdrawal,
+  endSessionAfterLogout,
+} from '@/features/session-sync/sync-app-session';
+import { useSessionSync } from '@/features/session-sync/use-session-sync';
+import {
   type BridgeHandlers,
   handleWebMessage,
   type IntentExtra,
@@ -41,6 +46,7 @@ type ShellWebView = WebView<object>;
  * 앱 화면 전체 — 웹(`apps/web`)을 웹뷰 하나로 띄운다. 화면 · 탭 · 세션은 웹이 맡는다(결정 기록 0011).
  * 공유 시트가 지정한 화면 열기, 외부 주소 넘기기, Android 뒤로 가기, 위 안전 영역, 죽은 웹뷰 복구를 맡는다.
  * 웹이 보낸 메시지를 받고(결정 기록 0020) 사용자 에이전트에 앱 표시를 덧붙여 웹이 앱 안인지 알게 한다(0021).
+ * 웹 로그인이 바뀌면 공유 시트가 쓰는 앱 전용 세션을 맞춘다(0025, `useSessionSync`).
  * 위 안전 영역(상태 표시줄 · 노치)은 웹이 비우지 않아서, 셸이 웹뷰를 그 아래부터 둔다. Android 웹뷰는 그래도 웹에 위 안전 영역을 상태 표시줄 높이로 주므로
  * 웹은 `env(safe-area-inset-top)` 을 쓰지 않는다(결정 기록 0019).
  * 아래 안전 영역(홈 바)은 웹이 `env(safe-area-inset-bottom)` 으로 하단 탭 · CTA 에서 비우므로 웹뷰를 끝까지 깐다.
@@ -54,6 +60,7 @@ export function WebViewShell() {
   const insets = useSafeAreaInsets();
   // 앱이 뒤에 있는 동안 붙잡아 둔 이동 주소 — 앞으로 오면 연다(shouldHoldNavigation)
   const heldUrlRef = useRef<string | null>(null);
+  const sessionSync = useSessionSync();
 
   // 앱이 꺼져 있으면 첫 주소부터 공유 시트가 요청한 화면으로 연다.
   // 이미 떠 있는 앱에 새 요청이 먼저 도착하면 늦게 온 첫 주소로 덮어쓰지 않는다.
@@ -165,7 +172,10 @@ export function WebViewShell() {
       heldUrlRef.current = request.url;
       return false;
     }
-    if (target === 'webview') return true;
+    if (target === 'webview') {
+      if (request.isTopFrame !== false) sessionSync.noteRequest(request.url);
+      return true;
+    }
     openOutside(target, request.url, loadInWebView);
     return false;
   }
@@ -198,6 +208,7 @@ export function WebViewShell() {
         onMessage={handleMessage}
         onNavigationStateChange={(navigation) => {
           canGoBackRef.current = navigation.canGoBack;
+          sessionSync.noteMove(navigation);
         }}
         onContentProcessDidTerminate={handleContentProcessDidTerminate}
         onRenderProcessGone={handleRenderProcessGone}
@@ -209,13 +220,10 @@ export function WebViewShell() {
   );
 }
 
-/**
- * 웹 → 앱 메시지마다 셸이 할 일. 지금 셸은 따로 든 세션이 없어 할 일이 없다 —
- * 공유 저장의 앱 세션(#326)이 생기면 로그아웃 · 탈퇴 때 여기서 그 세션을 끊는다.
- */
+/** 웹 → 앱 메시지마다 셸이 할 일 — 공유 시트가 쓰는 앱 전용 세션도 끊는다(결정 기록 0025) */
 const BRIDGE_HANDLERS: BridgeHandlers = {
-  LOGOUT: () => undefined,
-  WITHDRAW: () => undefined,
+  LOGOUT: endSessionAfterLogout,
+  WITHDRAW: clearSessionAfterWithdrawal,
 };
 
 // 바깥으로 여는 일이 실패해도 사용자에게 알리지 않는다(장부 C-25) — 셸은 화면 · 문구를 만들지 않고(앱 규칙),
