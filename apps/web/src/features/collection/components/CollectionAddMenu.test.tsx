@@ -192,7 +192,7 @@ describe('CollectionAddMenu', () => {
     });
     press('담기');
     expect(openDialogs()).toEqual([]);
-    expect(screen.getByRole('status')).toHaveTextContent('링크를 담았어요.');
+    expect(screen.getByRole('status')).toHaveTextContent(/^링크를 담았어요\.$/);
   });
 
   it('취소하면 시트를 닫고 쓰던 글을 비운다', () => {

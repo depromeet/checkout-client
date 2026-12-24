@@ -4,7 +4,7 @@
  * 컬렉션 첫 화면의 담기 — 오른쪽 아래 + 버튼과 거기서 이어지는 담기 메뉴 · 링크로 담기 시트 · 가져올 곳 시트 (시안 4694:9770 · 4694:9871, #379).
  * 한 번에 하나만 열린다. 메뉴에서 시트로 넘어갈 때 메뉴를 먼저 닫고 시트를 열도록 메뉴를 시트보다 앞에 그린다 —
  * 순서가 바뀌면 메뉴가 닫히며 포커스를 + 버튼으로 돌려보내 시트 밖에 포커스가 놓인다.
- * 새로 담으면 챗봇 [첫 링크 담기]와 같은 문구로 알린다. 외부 AI 전송 동의를 철회한 동안의 안내 창은 가져오기 탭과 같다(COMMON-03).
+ * 새로 담으면 토스트로 알린다(시안 4689:24482). 외부 AI 전송 동의를 철회한 동안의 안내 창은 가져오기 탭과 같다(COMMON-03).
  */
 import { useState } from 'react';
 
@@ -98,9 +98,7 @@ export function CollectionAddMenu() {
       />
       {isSavedToastOpen && (
         <CollectionFloatingToast onDone={() => setIsSavedToastOpen(false)}>
-          <Toast status="positive">
-            링크를 담았어요. 정리가 끝나면 꺼내볼 수 있어요.
-          </Toast>
+          <Toast status="positive">링크를 담았어요.</Toast>
         </CollectionFloatingToast>
       )}
     </>
