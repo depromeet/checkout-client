@@ -47,7 +47,7 @@ type ShellWebView = WebView<object>;
  */
 export function WebViewShell() {
   const webViewRef = useRef<ShellWebView>(null);
-  const [canGoBack, setCanGoBack] = useState(false);
+  const canGoBackRef = useRef(false);
   const [startUrl, setStartUrl] = useState<string | null>(null);
   // 렌더 프로세스가 죽었거나 공유 시트에서 같은 경로를 다시 열 때도 웹뷰를 새로 띄운다
   const [webViewKey, setWebViewKey] = useState(0);
@@ -64,7 +64,7 @@ export function WebViewShell() {
       if (path === null) return;
       // 이전 웹뷰에서 보류한 이동이 앱 복귀 시 공유 시트의 새 목적지를 덮지 않게 한다.
       heldUrlRef.current = null;
-      setCanGoBack(false);
+      canGoBackRef.current = false;
       setStartUrl(WEB_URL.origin + path);
       setWebViewKey((key) => key + 1);
     });
@@ -83,19 +83,20 @@ export function WebViewShell() {
   }, []);
 
   // Android 하드웨어 뒤로 가기 — 웹 기록이 있으면 뒤로 가고(웹의 열린 창 · 시트도 이 기록으로 닫힌다, #178), 없으면 기본 동작(앱 닫기)
+  // 앱이 켜질 때 한 번만 등록한다 — 나중에 등록한 쪽이 먼저 받아서, 다시 등록하면 앱이 뒤에 있어도 공유 시트보다 먼저 받는다(결정 기록 0027)
   useEffect(() => {
     if (Platform.OS !== 'android') return;
     const subscription = BackHandler.addEventListener(
       'hardwareBackPress',
       () => {
         const webView = webViewRef.current;
-        if (!canGoBack || webView === null) return false;
+        if (!canGoBackRef.current || webView === null) return false;
         webView.goBack();
         return true;
       },
     );
     return () => subscription.remove();
-  }, [canGoBack]);
+  }, []);
 
   // 앱이 다시 앞으로 오면(다른 앱 · 홈에서 돌아옴) 웹에 알린다 — Android 웹뷰는 이때 페이지에 가려짐 · 보임 신호를 주지 않아
   // 웹이 카카오톡에서 돌아온 순간을 모른다(결정 기록 0024). 처음 켤 때는 알리지 않는다
@@ -134,7 +135,7 @@ export function WebViewShell() {
   }
 
   function handleRenderProcessGone() {
-    setCanGoBack(false);
+    canGoBackRef.current = false;
     setWebViewKey((key) => key + 1);
   }
 
@@ -194,9 +195,9 @@ export function WebViewShell() {
         onShouldStartLoadWithRequest={handleShouldStartLoad}
         onOpenWindow={handleOpenWindow}
         onMessage={handleMessage}
-        onNavigationStateChange={(navigation) =>
-          setCanGoBack(navigation.canGoBack)
-        }
+        onNavigationStateChange={(navigation) => {
+          canGoBackRef.current = navigation.canGoBack;
+        }}
         onContentProcessDidTerminate={handleContentProcessDidTerminate}
         onRenderProcessGone={handleRenderProcessGone}
         // iOS 키보드 위 이전 · 다음 · 완료 막대를 숨긴다 — 웹에서는 못 끄고, 그만큼 입력 화면이 가려졌다(#367)

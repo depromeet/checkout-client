@@ -18,6 +18,7 @@ import { ShareButton } from '@/features/share/components/share-button';
 import { SHARE_FONT_SCALING } from '@/features/share/components/share-font-scaling';
 import { close } from '@/features/share/share-host';
 import { SHARE_COPY } from '@/features/share/share-messages';
+import { useBackPress } from '@/features/share/use-back-press';
 import {
   type ShareToastKind,
   shareToastDuration,
@@ -90,6 +91,8 @@ export function ShareToast({ kind, onView }: ShareToastProps) {
   }, [kind, message, progress]);
 
   const dismiss = () => finish(close);
+  useBackPress(dismiss);
+
   return (
     <>
       <Pressable

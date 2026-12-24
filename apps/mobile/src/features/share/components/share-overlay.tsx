@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   Animated,
-  BackHandler,
   Easing,
   Keyboard,
   Platform,
@@ -19,6 +18,7 @@ import { designTokens } from '@checkout/shared';
 import { ShareSheet } from '@/features/share/components/share-sheet';
 import { ShareToast } from '@/features/share/components/share-toast';
 import { close } from '@/features/share/share-host';
+import { useBackPress } from '@/features/share/use-back-press';
 import { useShareFlow } from '@/features/share/use-share-flow';
 import { isRequestPending, shareToastOf } from '@/features/share/utils';
 
@@ -42,22 +42,14 @@ export function ShareOverlay(props: InitialProps) {
   const cardHeight = useRef(0);
   const [phase, setPhase] = useState<'sheet' | 'closing' | 'toast'>('sheet');
   // 요청을 보낸 뒤 닫으면 취소한 줄 알지만 저장 · 동의는 남는다 — 결과가 나올 때까지 닫지 않는다.
-  // 바깥 누르기 · 화면 읽기의 닫기 동작은 `dismiss`, 안드로이드 뒤로 가기는 아래 효과, iOS 끌어내리기는 HOLD_SHEET_ID 가 막는다
+  // 바깥 누르기 · 화면 읽기의 닫기 동작 · 안드로이드 뒤로 가기는 `dismiss`, iOS 끌어내리기는 HOLD_SHEET_ID 가 막는다
   const pending = isRequestPending(flow.state);
-  const dismiss = () => {
-    if (!pending) setPhase('closing');
-  };
   const leaving = phase === 'closing' || result !== null;
+  const dismiss = () => {
+    if (!pending && !leaving) setPhase('closing');
+  };
   const bottomSpace = Math.max(bottom, SHEET_MARGIN);
-
-  useEffect(() => {
-    if (!pending) return;
-    const subscription = BackHandler.addEventListener(
-      'hardwareBackPress',
-      () => true,
-    );
-    return () => subscription.remove();
-  }, [pending]);
+  useBackPress(dismiss);
 
   // 시스템 시트를 바로 닫으면 iOS에서 시트가 튀어 보인다. 취소는 카드를 내린 뒤 종료하고,
   // 저장 결과가 있으면 같은 위치에서 확장을 유지한 채 토스트로 바꾼다.
