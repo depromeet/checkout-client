@@ -24,7 +24,7 @@ export function SheetFailure({ message }: SheetFailureProps) {
 
 const styles = StyleSheet.create({
   message: {
-    ...designTokens.typography['body-2-normal-regular'],
+    ...designTokens.typography['body-2-normal-medium'],
     color: designTokens.colors['primary-500'],
   },
 });

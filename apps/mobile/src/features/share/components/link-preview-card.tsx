@@ -16,7 +16,7 @@ interface LinkPreviewCardProps {
 
 /**
  * 담을 링크 카드 — 위 줄 제목, 아래 줄 링크. 공유받은 링크를 그대로 담아서 고칠 수 없다.
- * 바탕 gray-0 · 모서리 12 · 안쪽 16/12(웹 TextArea 와 같은 칸 치수), 두 줄 모두 넘치면 한 줄로 자른다.
+ * 바탕 gray-0 · 모서리 12 · 안쪽 16/10(시안 Source Card), 두 줄 모두 넘치면 한 줄로 자른다.
  */
 export function LinkPreviewCard({
   preview,
@@ -62,17 +62,18 @@ export function LinkPreviewCard({
 const styles = StyleSheet.create({
   root: { gap: 8 },
   card: {
+    gap: 2,
     paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingVertical: 10,
     borderRadius: 12,
     backgroundColor: designTokens.colors['gray-0'],
   },
   title: {
-    ...designTokens.typography['body-2-normal-bold'],
+    ...designTokens.typography['body-1-normal-medium'],
     color: designTokens.colors['gray-900'],
   },
   link: {
-    ...designTokens.typography['caption-1-regular'],
+    ...designTokens.typography['caption-1-medium'],
     color: designTokens.colors['gray-300'],
   },
   disabledText: { color: designTokens.colors['gray-200'] },

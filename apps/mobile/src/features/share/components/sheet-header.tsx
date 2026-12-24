@@ -45,6 +45,6 @@ const styles = StyleSheet.create({
   title: {
     ...designTokens.typography['heading-2-bold'],
     flex: 1,
-    color: designTokens.colors['gray-900'],
+    color: designTokens.colors['gray-850'],
   },
 });
