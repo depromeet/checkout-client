@@ -72,6 +72,17 @@ jobs:
         with:
           node-version-file: .nvmrc
 
+      # PRD 대조 준비 — 리뷰어는 웹을 못 쓰니 PRD(공개 레포)에서 이번 PR 과 관련된 절을 미리 받아 파일로 넘긴다.
+      # 실패해도 리뷰는 돈다(요약에 "대조 안 함"으로 보인다)
+      - name: PRD 준비
+        if: ${{ steps.range.outputs.lines != '0' }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: node scripts/claude-review/prd.mjs prepare
+
       # Agent SDK — 리뷰 스크립트 폴더의 잠금 파일 그대로(워크스페이스 밖이라 팀원 설치에 섞이지 않는다)
       - name: Agent SDK 설치
         if: ${{ steps.range.outputs.lines != '0' }}
@@ -136,22 +147,26 @@ jobs:
           id=$(gh api "repos/$REPO/issues/$PR/comments" --paginate -q ".[] | select(.body | startswith(\"$marker\")) | .id" | head -1)
           rows=""
           reviewed=""
+          prdmark=""
           if [ -n "$id" ]; then
             old=$(gh api "repos/$REPO/issues/comments/$id" -q .body)
             reviewed=$(printf '%s' "$old" | grep -o '<!-- reviewed: [0-9a-f]\{40\} -->' | head -1 || true)
+            prdmark=$(printf '%s' "$old" | grep -o '<!-- prd-diffs: [A-Za-z0-9+/=]* -->' | head -1 || true)
             rows=$(printf '%s\n' "$old" | awk '/<!-- cost-rows -->/{f=1;next} /<!-- \/cost-rows -->/{f=0} f' | grep -v '^| 때\|^| ---')
           fi
           rows=$(printf '%s\n%s' "$rows" "$row" | sed '/^$/d')
           # 리뷰를 마쳤을 때만 이번 커밋을 기록한다 — 다음 리뷰는 여기서부터
           if [ "$OK" = "true" ]; then
             reviewed="<!-- reviewed: $AFTER -->"
+            # PRD 와 다른 점은 다음 리뷰가 이어받는다. 이번에 만들지 못했으면 옛것을 그대로 둔다
+            prdmark=$(cat .claude-review/prd-marker.txt 2>/dev/null || printf '%s' "$prdmark")
           else
             # 실패 이유(실행 기록의 마지막 답)를 앞 300자만 붙인다 — 액션 로그는 공개 레포라 출력을 가린다
             why=$(printf '%s' "$summary" | head -c 300)
             summary=$(printf '리뷰가 끝나지 않았다(취소 · 실패 · 턴 상한) — 이 커밋분은 다음 리뷰가 다시 본다. [실행](%s)\n\n> %s' "$RUN_URL" "$why")
           fi
           total=$(printf '%s\n' "$rows" | awk -F'|' '{gsub(/[ $]/,"",$5); s+=$5} END {printf "%.4f", s}')
-          body=$(printf '%s\n%s\n### Claude 리뷰 — 최신 요약\n\n%s\n\n<details><summary>비용 — 이 PR 누적 $%s · 리뷰마다 한 줄</summary>\n\n<!-- cost-rows -->\n%s\n%s\n<!-- /cost-rows -->\n\n월 합계는 Claude Console 에서 이 키의 사용량으로 본다.\n</details>\n' "$marker" "$reviewed" "$summary" "$total" "$head" "$rows")
+          body=$(printf '%s\n%s\n%s\n### Claude 리뷰 — 최신 요약\n\n%s\n\n<details><summary>비용 — 이 PR 누적 $%s · 리뷰마다 한 줄</summary>\n\n<!-- cost-rows -->\n%s\n%s\n<!-- /cost-rows -->\n\n월 합계는 Claude Console 에서 이 키의 사용량으로 본다.\n</details>\n' "$marker" "$reviewed" "$prdmark" "$summary" "$total" "$head" "$rows")
           if [ -n "$id" ]; then
             gh api -X PATCH "repos/$REPO/issues/comments/$id" -f body="$body" > /dev/null
           else
