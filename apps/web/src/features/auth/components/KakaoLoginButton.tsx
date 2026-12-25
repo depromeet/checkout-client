@@ -11,7 +11,11 @@ import { type ComponentProps, type MouseEvent, useRef } from 'react';
 
 import { KakaoBubble } from '@/features/auth/components/KakaoBubble';
 import { startKakaoTalkLogin } from '@/features/auth/kakao-talk-login';
-import { canUseKakaoTalkLogin, toKakaoLoginPath } from '@/features/auth/utils';
+import {
+  canUseKakaoTalkLogin,
+  opensElsewhere,
+  toKakaoLoginPath,
+} from '@/features/auth/utils';
 import { clearAccessToken } from '@/lib/api/access-token';
 import { cn } from '@/lib/cn';
 
@@ -21,6 +25,8 @@ interface KakaoLoginButtonProps extends Omit<
 > {
   /** 로그인 뒤 갈 곳 */
   next: string;
+  /** 카카오 계정 화면으로 떠난다 */
+  onLeave: () => void;
   /** 카카오톡 로그인을 시작했다(SDK 를 불렀다) */
   onStart: () => void;
   /** 카카오톡 로그인에서 코드를 받았다 */
@@ -29,6 +35,7 @@ interface KakaoLoginButtonProps extends Omit<
 
 export function KakaoLoginButton({
   next,
+  onLeave,
   onStart,
   onAuthorized,
   className,
@@ -43,13 +50,19 @@ export function KakaoLoginButton({
   // 앱 웹뷰(새 셸)면 링크 이동을 멈추고 카카오톡 로그인을 시작한다. 시작하지 못하면 링크 주소(카카오 계정 화면)로 간다
   function handleClick(event: MouseEvent<HTMLAnchorElement>) {
     clearAccessToken();
-    if (!canUseKakaoTalkLogin(window.navigator.userAgent)) return;
+    if (!canUseKakaoTalkLogin(window.navigator.userAgent)) {
+      if (!opensElsewhere(event)) onLeave();
+      return;
+    }
     event.preventDefault();
     if (isStartingRef.current) return;
     isStartingRef.current = true;
     startKakaoTalkLogin(next, onAuthorized)
       .then(onStart)
-      .catch(() => window.location.assign(href))
+      .catch(() => {
+        onLeave();
+        window.location.assign(href);
+      })
       .finally(() => {
         isStartingRef.current = false;
       });

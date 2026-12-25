@@ -1,6 +1,6 @@
 // 잡으려는 실패: 앱 웹뷰(새 셸)에서 링크로 가 버려 카카오톡 로그인이 안 열림, 브라우저 · 옛 앱에서 링크를 막아 로그인을 못 함,
 // 로그인 뒤 갈 곳이 카카오톡 로그인에 안 실림, 시작하는 사이 또 눌러 두 번 시작함(state 쿠키를 덮어써 앞 흐름이 거절됨)
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { toAppUserAgent } from '@checkout/shared';
@@ -38,15 +38,40 @@ function clickNavigates(link: HTMLElement) {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   vi.mocked(startKakaoTalkLogin).mockClear();
 });
 
 describe('KakaoLoginButton', () => {
+  it('카카오톡 로그인을 시작하지 못하면 떠난다고 알리고 카카오 계정 화면으로 간다', async () => {
+    useUserAgent(`${IOS_WEBVIEW} ${toAppUserAgent('1.1.0')}`);
+    const assign = vi.fn();
+    vi.stubGlobal('location', { ...window.location, assign });
+    vi.mocked(startKakaoTalkLogin).mockRejectedValueOnce(new Error('SDK'));
+    const handleLeave = vi.fn();
+    render(
+      <KakaoLoginButton
+        next="/items"
+        onLeave={handleLeave}
+        onStart={() => undefined}
+        onAuthorized={() => undefined}
+      />,
+    );
+
+    clickNavigates(screen.getByRole('link', { name: '카카오 로그인' }));
+
+    await waitFor(() =>
+      expect(assign).toHaveBeenCalledWith('/auth/kakao/login?next=%2Fitems'),
+    );
+    expect(handleLeave).toHaveBeenCalledTimes(1);
+  });
+
   it('앱 웹뷰(새 셸)에서는 링크로 가지 않고 갈 곳을 실어 카카오톡 로그인을 시작한다', () => {
     useUserAgent(`${IOS_WEBVIEW} ${toAppUserAgent('1.1.0')}`);
     render(
       <KakaoLoginButton
         next="/items"
+        onLeave={() => undefined}
         onStart={() => undefined}
         onAuthorized={() => undefined}
       />,
@@ -67,6 +92,7 @@ describe('KakaoLoginButton', () => {
     render(
       <KakaoLoginButton
         next="/items"
+        onLeave={() => undefined}
         onStart={() => undefined}
         onAuthorized={() => undefined}
       />,
@@ -84,6 +110,7 @@ describe('KakaoLoginButton', () => {
     render(
       <KakaoLoginButton
         next="/items"
+        onLeave={() => undefined}
         onStart={() => undefined}
         onAuthorized={() => undefined}
       />,

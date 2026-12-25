@@ -5,9 +5,13 @@
  * 누르면 카카오 버튼처럼 인증 라우트로 가는 링크(`<a>`)다.
  */
 import Image from 'next/image';
-import type { ComponentProps } from 'react';
+import type { ComponentProps, MouseEvent } from 'react';
 
-import { APPLE_BUTTON_IMAGE, toAppleLoginPath } from '@/features/auth/utils';
+import {
+  APPLE_BUTTON_IMAGE,
+  opensElsewhere,
+  toAppleLoginPath,
+} from '@/features/auth/utils';
 import { clearAccessToken } from '@/lib/api/access-token';
 import { cn } from '@/lib/cn';
 
@@ -17,23 +21,31 @@ interface AppleLoginButtonProps extends Omit<
 > {
   /** 로그인 뒤 갈 곳 */
   next: string;
+  /** 애플 화면으로 떠난다 */
+  onLeave: () => void;
 }
 
 export function AppleLoginButton({
   next,
+  onLeave,
   className,
   ...props
 }: AppleLoginButtonProps) {
+  // 누르는 순간 남아 있던 액세스 토큰을 지운다 — 다른 계정으로 로그인해도 앞 계정의 토큰이 쓰이지 않게
+  function handleClick(event: MouseEvent<HTMLAnchorElement>) {
+    clearAccessToken();
+    if (!opensElsewhere(event)) onLeave();
+  }
+
   return (
-    // 라우트 핸들러로 가는 이동이라 <Link>(미리 가져오기 · 화면 안 이동)가 아니라 <a> 다.
-    // 누르는 순간 남아 있던 액세스 토큰을 지운다 — 다른 계정으로 로그인해도 앞 계정의 토큰이 쓰이지 않게
+    // 라우트 핸들러로 가는 이동이라 <Link>(미리 가져오기 · 화면 안 이동)가 아니라 <a> 다
     <a
       href={toAppleLoginPath(next)}
       className={cn(
         'inline-flex h-dimension-56 items-center justify-center overflow-hidden rounded-12 bg-black typo-body-1-normal-bold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900',
         className,
       )}
-      onClick={() => clearAccessToken()}
+      onClick={handleClick}
       {...props}
     >
       {/* 애플 주소에서 바로 받는다(`unoptimized`) — 우리 서버가 줄이거나 복사해 두지 않는다. 못 받으면 대체 글자가 버튼 글자로 보이게 색을 되돌린다(`next/image` 는 대체 글자를 투명하게 둔다) */}

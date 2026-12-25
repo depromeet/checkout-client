@@ -7,6 +7,8 @@
  * `env(safe-area-inset-top)` 을 상태 표시줄 높이로 줘서 두 번 비워진다(12/16 실기기 측정: 크롬 · 사파리 · iPhone 웹뷰 0, Android 웹뷰 30).
  * 그래픽은 디자인 파트가 준 진입 모션 최종안(`LoginIntro`). 메인 카피는 그래픽에 든 그대로가 확정이다(12/20 확인).
  * 로그인된 채로 오면 이 화면까지 오지 않는다 — proxy 가 그리기 전에 돌아갈 곳으로 보낸다(`toProxyRedirect`).
+ * 뒤로 가기로 돌아오면 proxy 를 거치지 않아, 로딩으로 덮고 로그인 여부를 다시 묻는다(`useLeaveLoginOnReturn`, #398).
+ * 덮기만 하고 지우지 않는다 — 로그인하지 않고 돌아왔을 때 진입 모션이 처음부터 다시 돌지 않게.
  * 로그인 실패(`?error=`)는 공용 Toast Negative 로 3초 띄운다(#271). 가운데 묶음 밖에 떠 있게 그려 그래픽 · 버튼 자리가 오류 없을 때와 같다(#247).
  */
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -18,6 +20,7 @@ import { Toast } from '@/components/toast/Toast';
 import { AppleLoginButton } from '@/features/auth/components/AppleLoginButton';
 import { KakaoLoginButton } from '@/features/auth/components/KakaoLoginButton';
 import { LoginIntro } from '@/features/auth/components/LoginIntro';
+import { useLeaveLoginOnReturn } from '@/features/auth/useLeaveLoginOnReturn';
 import {
   canUseAppleLogin,
   isKakaoTalkLoginLoading,
@@ -53,6 +56,7 @@ export function LoginPanel() {
     toLoginErrorCode(searchParams.get('error')),
   );
   const next = toSafeNextPath(searchParams.get('next'));
+  const { isLoading: isCovered, leave } = useLeaveLoginOnReturn(next);
   // 카카오톡에서 돌아온 뒤 — 로그인 화면 대신 다음 화면(회원 입구 MemberGate)과 같은 로딩을 보인다(#329)
   const [kakaoTalkPhase, setKakaoTalkPhase] =
     useState<KakaoTalkLoginPhase>('idle');
@@ -122,7 +126,10 @@ export function LoginPanel() {
 
   return (
     <main className="flex min-h-dvh flex-col bg-white">
-      <div className="flex flex-1 flex-col items-center justify-center gap-64">
+      <div
+        className="flex flex-1 flex-col items-center justify-center gap-64"
+        inert={isCovered}
+      >
         <section className="flex w-full flex-col items-center">
           <LoginIntro />
         </section>
@@ -130,6 +137,7 @@ export function LoginPanel() {
         <div className="flex w-full flex-col gap-10 px-20 pb-24">
           <KakaoLoginButton
             next={next}
+            onLeave={leave}
             onStart={() =>
               setKakaoTalkPhase((phase) =>
                 nextKakaoTalkLoginPhase(phase, 'start'),
@@ -141,9 +149,17 @@ export function LoginPanel() {
               )
             }
           />
-          {isAppleLoginVisible && <AppleLoginButton next={next} />}
+          {isAppleLoginVisible && (
+            <AppleLoginButton next={next} onLeave={leave} />
+          )}
         </div>
       </div>
+
+      {isCovered && (
+        <div className="fixed inset-0 z-20 flex flex-col bg-white">
+          <LoadingStatus />
+        </div>
+      )}
 
       {/* 시안 Toast 공통 규칙(2981:22855) — 아래 고정 요소가 없으니 안전 영역 위 16(`bottom-16` + 안전 영역만큼 띄우는 여백).
           ⚠️ C-56 예외: 아래 안전 영역(env(safe-area-inset-bottom)) — 기기 값이라 토큰이 없다 */}
