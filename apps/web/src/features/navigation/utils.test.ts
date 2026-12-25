@@ -1,5 +1,6 @@
 // 잡으려는 실패: 탭 아래 화면(상세) · 탭이 아닌 화면 · 이름이 겹치는 다른 주소에서 하단 탭이 보이는 것,
-// 키보드가 없는데(휴대폰 흉내 · 키보드를 내림) 열렸다고 보거나 주소창 접힘을 키보드로 보는 것, 체크 · 라디오를 글 칸으로 보는 것
+// 키보드가 없는데(휴대폰 흉내 · 키보드를 내림) 열렸다고 보거나 주소창 접힘을 키보드로 보는 것, 체크 · 라디오를 글 칸으로 보는 것,
+// 앱에서 탭을 오간 만큼 기록이 쌓여 뒤로 가기가 지나온 탭을 거슬러 가는 것, 같은 탭이 기록에 두 번 남는 것
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -8,6 +9,7 @@ import {
   hasBottomNav,
   isTextEntry,
   toActiveTab,
+  toTabMove,
 } from '@/features/navigation/utils';
 
 describe('toActiveTab', () => {
@@ -24,6 +26,97 @@ describe('toActiveTab', () => {
       expect(toActiveTab(pathname)).toBeNull();
     },
   );
+});
+
+describe('toTabMove', () => {
+  it.each([
+    [
+      '챗봇 → 컬렉션은 챗봇 위에 쌓는다',
+      ['/chat'],
+      '/collection',
+      { type: 'push' },
+    ],
+    [
+      '컬렉션 → 마이페이지는 바꿔 끼운다',
+      ['/chat', '/collection'],
+      '/mypage',
+      { type: 'replace' },
+    ],
+    [
+      '컬렉션 → 챗봇은 밑의 챗봇으로 돌아간다',
+      ['/chat', '/collection'],
+      '/chat',
+      { type: 'back', steps: 1 },
+    ],
+    [
+      '사이에 다른 화면이 있어도 챗봇까지 돌아간다',
+      ['/chat', '/collection', '/import'],
+      '/chat',
+      { type: 'back', steps: 2 },
+    ],
+    [
+      '챗봇이 여럿이면 가까운 것으로 돌아간다',
+      ['/chat', '/chat', '/mypage'],
+      '/chat',
+      { type: 'back', steps: 1 },
+    ],
+    [
+      '컬렉션에서 연 마이페이지 → 컬렉션은 밑의 컬렉션으로 돌아간다',
+      ['/chat', '/collection', '/mypage'],
+      '/collection',
+      { type: 'back', steps: 1 },
+    ],
+    [
+      '가져오기 → 컬렉션은 밑의 컬렉션으로 돌아간다',
+      ['/chat', '/collection', '/import'],
+      '/collection',
+      { type: 'back', steps: 1 },
+    ],
+    [
+      '밑에 챗봇이 없으면 바꿔 끼운다',
+      ['/import', '/collection'],
+      '/chat',
+      { type: 'replace' },
+    ],
+    [
+      '지금 탭을 다시 누르면 쌓지 않는다',
+      ['/chat'],
+      '/chat',
+      { type: 'replace' },
+    ],
+  ] as const)('%s', (_, history, target, expected) => {
+    const currentIndex = history.length - 1;
+    expect(
+      toTabMove({
+        history: [...history],
+        currentIndex,
+        pathname: history[currentIndex] ?? '',
+        target,
+      }),
+    ).toEqual(expected);
+  });
+
+  it('기록을 모르면(navigation 이 없는 웹뷰) 챗봇도 바꿔 끼운다', () => {
+    expect(
+      toTabMove({
+        history: [],
+        currentIndex: 0,
+        pathname: '/collection',
+        target: '/chat',
+      }),
+    ).toEqual({ type: 'replace' });
+  });
+
+  it('앞으로 가기 칸에 남은 챗봇으로는 돌아가지 않는다', () => {
+    expect(
+      toTabMove({
+        history: ['/collection', '/chat'],
+        currentIndex: 0,
+        pathname: '/collection',
+        target: '/chat',
+      }),
+    ).toEqual({ type: 'replace' });
+  });
 });
 
 describe('hasBottomNav', () => {
