@@ -27,6 +27,7 @@ import {
   shouldHoldNavigation,
   toAppToWebScript,
   toLoadUrlScript,
+  toLoginStep,
   toNavigationTarget,
   toOtherAppSteps,
 } from '@/features/shell/utils';
@@ -48,6 +49,8 @@ type ShellWebView = WebView<object>;
 export function WebViewShell() {
   const webViewRef = useRef<ShellWebView>(null);
   const canGoBackRef = useRef(false);
+  // 로그인 화면을 지나 아직 회원 화면에 닿지 않았나 — 닿으면 로그인 기록을 지운다(Android)
+  const isLoggingInRef = useRef(false);
   const [startUrl, setStartUrl] = useState<string | null>(null);
   // 렌더 프로세스가 죽었거나 공유 시트에서 같은 경로를 다시 열 때도 웹뷰를 새로 띄운다
   const [webViewKey, setWebViewKey] = useState(0);
@@ -139,6 +142,21 @@ export function WebViewShell() {
     setWebViewKey((key) => key + 1);
   }
 
+  // 로그인을 마치고 회원 화면에 닿으면 그 앞 기록(로그인 · 카카오 · 애플 화면)을 지운다 — 남으면 챗봇에서 뒤로 가기를 눌렀을 때
+  // 앱이 닫히지 않고, 로그인 화면으로 갔다가 웹이 돌려보내 챗봇이 다시 나온다(#398). iOS 웹뷰에는 기록을 지우는 기능이 없고 뒤로 가기로 앱을 닫지도 않는다
+  function forgetLoginHistory(url: string) {
+    if (Platform.OS !== 'android') return;
+    const step = toLoginStep(url, WEB_URL.origin);
+    if (step === 'login') isLoggingInRef.current = true;
+    if (step !== 'member' || !isLoggingInRef.current) return;
+    isLoggingInRef.current = false;
+    // 타입은 Android 에만 있는 기능이라 없을 수 있다고 본다
+    const webView = webViewRef.current;
+    if (webView === null || webView.clearHistory === undefined) return;
+    webView.clearHistory();
+    canGoBackRef.current = false;
+  }
+
   // 웹 → 앱 메시지 — 우리 웹이 보낸 것만 처리한다. `onMessage` 가 있어야 웹뷰가 페이지에 `window.ReactNativeWebView` 를 넣는다
   function handleMessage(event: WebViewMessageEvent) {
     handleWebMessage(event.nativeEvent, WEB_URL.origin, BRIDGE_HANDLERS);
@@ -198,6 +216,7 @@ export function WebViewShell() {
         onMessage={handleMessage}
         onNavigationStateChange={(navigation) => {
           canGoBackRef.current = navigation.canGoBack;
+          forgetLoginHistory(navigation.url);
         }}
         onContentProcessDidTerminate={handleContentProcessDidTerminate}
         onRenderProcessGone={handleRenderProcessGone}

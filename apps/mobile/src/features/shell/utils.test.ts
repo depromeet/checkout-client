@@ -9,6 +9,7 @@
 // 카카오톡 로그인 화면이 카카오톡의 원래 작업 위에 열려 승인 뒤 채팅방이 남음 · 페이지가 고른 다른 실행 방식(권한 넘기기 등)을 그대로 씀 ·
 // 앱이 잠깐 뒤에 있을 때(Face ID 창 등) 온 애플 로그인 결과(폼 전송)를 붙잡았다 주소만 다시 열어 로그인이 실패함 ·
 // 앱 → 웹 메시지가 웹의 받는 쪽에 JSON 문자열로 닿지 않음 · 받는 쪽이 없는 페이지에서 오류가 남
+// 로그인을 마친 화면을 못 알아봐 Android 뒤로 가기가 로그인 화면으로 감 · 가입 동의 · 약관을 마친 화면으로 봐 뒤로 가면 로그인 화면 대신 앱이 닫힘(#398)
 import { describe, expect, it, vi } from 'vitest';
 
 import {
@@ -17,6 +18,7 @@ import {
   shouldHoldNavigation,
   toAppToWebScript,
   toLoadUrlScript,
+  toLoginStep,
   toNavigationTarget,
   toOtherAppSteps,
 } from '@/features/shell/utils';
@@ -431,5 +433,28 @@ describe('toLoadUrlScript', () => {
       "https://dev.check-out.dev/auth/kakao/callback?code=a'b&state=c";
     new Function('window', toLoadUrlScript(url))({ location: { assign } });
     expect(assign).toHaveBeenCalledWith(url);
+  });
+});
+
+describe('toLoginStep', () => {
+  it.each([
+    ['로그인', '/login', 'login'],
+    ['쿼리가 붙은 로그인', '/login?next=%2Fcollection', 'login'],
+    ['챗봇', '/chat', 'member'],
+    ['저장물 상세', '/collection/items/7?from=all', 'member'],
+    ['가져오기', '/import', 'member'],
+    ['마이페이지 하위', '/mypage/account', 'member'],
+    ['가입 동의', '/signup/consent', null],
+    ['가입 동의에서 여는 약관', '/terms', null],
+    ['인증 라우트', '/auth/kakao/callback?code=x', null],
+    ['이름만 비슷한 경로', '/chatting', null],
+  ])('%s %s → %s', (_, path, expected) => {
+    expect(toLoginStep(`${WEB_ORIGIN}${path}`, WEB_ORIGIN)).toBe(expected);
+  });
+
+  it('카카오 로그인 화면은 경로가 같아도 우리 로그인 화면이 아니다', () => {
+    expect(
+      toLoginStep('https://accounts.kakao.com/login', WEB_ORIGIN),
+    ).toBeNull();
   });
 });
