@@ -131,7 +131,7 @@ export function ShareSheet({ source, flow, onClose }: ShareSheetProps) {
             <SheetHeader title={SHARE_COPY.title} />
             <SheetBody>
               <ActivityIndicator
-                accessibilityLabel={SHARE_COPY.checking}
+                aria-label={SHARE_COPY.checking}
                 color={designTokens.colors['gray-500']}
                 style={styles.checking}
               />
@@ -151,11 +151,7 @@ export function ShareSheet({ source, flow, onClose }: ShareSheetProps) {
 
   return (
     <View onAccessibilityEscape={onClose} style={styles.root}>
-      <View
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-        style={styles.handleArea}
-      >
+      <View aria-hidden style={styles.handleArea}>
         <View style={styles.handle} />
       </View>
       {content}

@@ -30,7 +30,7 @@ export function LinkPreviewCard({
     <View style={styles.root}>
       <View
         accessible
-        accessibilityLabel={`${SHARE_COPY.linkLabel}, ${preview.title}, ${preview.link}`}
+        aria-label={`${SHARE_COPY.linkLabel}, ${preview.title}, ${preview.link}`}
         style={styles.card}
       >
         <Text
@@ -51,6 +51,7 @@ export function LinkPreviewCard({
       </View>
       {error !== null && (
         <Text
+          // aria-live 로 바꾸지 않는다 — RN 0.88 의 Text 는 aria-live 를 넘기지 않고 네이티브는 accessibilityLiveRegion 만 읽어, 바꾸면 TalkBack 이 이 글을 읽지 않는다(M-12)
           accessibilityLiveRegion="polite"
           allowFontScaling={SHARE_FONT_SCALING}
           style={styles.error}

@@ -51,7 +51,7 @@ export function DevSessionInput({ onStarted }: DevSessionInputProps) {
         [dev] 시험용 리프레시 토큰
       </Text>
       <TextInput
-        accessibilityLabel="시험용 리프레시 토큰"
+        aria-label="시험용 리프레시 토큰"
         allowFontScaling={SHARE_FONT_SCALING}
         autoCapitalize="none"
         autoCorrect={false}

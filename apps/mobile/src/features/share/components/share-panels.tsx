@@ -104,7 +104,7 @@ export function SharePanels({
       leading:
         state.kind === 'checking' ? (
           <ActivityIndicator
-            accessibilityLabel={SHARE_COPY.checking}
+            aria-label={SHARE_COPY.checking}
             color={designTokens.colors['gray-200']}
           />
         ) : null,
@@ -140,10 +140,7 @@ export function SharePanels({
       >
         {(['form', 'consent'] as const).map((target) => (
           <Animated.View
-            accessibilityElementsHidden={target !== panel}
-            importantForAccessibility={
-              target === panel ? 'auto' : 'no-hide-descendants'
-            }
+            aria-hidden={target !== panel}
             key={target}
             onLayout={motion.measure(target)}
             pointerEvents={
