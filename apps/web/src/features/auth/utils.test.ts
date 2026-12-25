@@ -22,6 +22,7 @@ import {
   canUseAppleLogin,
   canUseKakaoTalkLogin,
   isKakaoTalkLoginLoading,
+  isKakaoTalkLoginOpening,
   type KakaoTalkLoginEvent,
   type KakaoTalkLoginPhase,
   nextKakaoTalkLoginPhase,
@@ -135,7 +136,29 @@ describe('nextKakaoTalkLoginPhase', () => {
     events.reduce<KakaoTalkLoginPhase>(nextKakaoTalkLoginPhase, 'idle');
 
   it('시작한 뒤 앱이 다시 앞으로 오면 로딩이다', () => {
-    expect(isKakaoTalkLoginLoading(run(['start', 'appActive']))).toBe(true);
+    expect(isKakaoTalkLoginLoading(run(['press', 'start', 'appActive']))).toBe(
+      true,
+    );
+  });
+
+  it('누른 뒤 카카오톡이 나올 때까지 덮고, 안 나오면 걷는다', () => {
+    expect(isKakaoTalkLoginOpening(run(['press']))).toBe(true);
+    expect(isKakaoTalkLoginOpening(run(['press', 'start']))).toBe(true);
+    expect(isKakaoTalkLoginOpening(run(['press', 'start', 'timeout']))).toBe(
+      false,
+    );
+  });
+
+  it('늦게 나온 카카오톡에 다녀와도 로딩이다', () => {
+    expect(
+      isKakaoTalkLoginLoading(run(['press', 'start', 'timeout', 'appActive'])),
+    ).toBe(true);
+  });
+
+  it('승인하지 않고 돌아와 다시 누르면 처음처럼 시작하는 중이다', () => {
+    expect(run(['press', 'start', 'appActive', 'timeout', 'press'])).toBe(
+      'starting',
+    );
   });
 
   it('시작하기 전에 앱이 앞으로 와도 로딩을 보이지 않는다', () => {
@@ -144,23 +167,25 @@ describe('nextKakaoTalkLoginPhase', () => {
 
   it('돌아왔는데 코드가 안 오면 로그인 화면으로 돌아가고, 다시 다녀오면 또 로딩이다', () => {
     expect(
-      isKakaoTalkLoginLoading(run(['start', 'appActive', 'timeout'])),
+      isKakaoTalkLoginLoading(run(['press', 'start', 'appActive', 'timeout'])),
     ).toBe(false);
     expect(
       isKakaoTalkLoginLoading(
-        run(['start', 'appActive', 'timeout', 'appActive']),
+        run(['press', 'start', 'appActive', 'timeout', 'appActive']),
       ),
     ).toBe(true);
   });
 
   it('코드를 받으면 시간이 지나도 로딩이다', () => {
-    expect(run(['start', 'appActive', 'authorized', 'timeout'])).toBe(
+    expect(run(['press', 'start', 'appActive', 'authorized', 'timeout'])).toBe(
       'authorized',
     );
   });
 
   it('뒤로 가기 캐시로 되살아나면 처음으로 돌아간다', () => {
-    expect(run(['start', 'appActive', 'authorized', 'restore'])).toBe('idle');
+    expect(run(['press', 'start', 'appActive', 'authorized', 'restore'])).toBe(
+      'idle',
+    );
   });
 });
 

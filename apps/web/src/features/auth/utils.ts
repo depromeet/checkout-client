@@ -261,34 +261,52 @@ export function canUseKakaoTalkLogin(userAgent: string): boolean {
  * SDK 는 코드를 받는 순간 콜백으로 이동을 시작하고, 그 뒤로는 Android 웹뷰가 화면을 다시 그리지 않는다. 또 Android 웹뷰는
  * 다른 앱에 갔다 와도 페이지에 가려짐 · 보임 신호를 주지 않는다(12/19 실기기). 그래서 셸이 앱이 다시 앞으로 온 순간을 알려 주면(`APP_ACTIVE`)
  * 코드를 받기 전에 로딩으로 바꾼다.
- * - `idle` 시작 전 · `started` SDK 를 불렀다 · `returned` 앱으로 돌아와 코드를 기다린다(로딩) · `authorized` 코드를 받아 콜백으로 간다(로딩)
+ * - `idle` 시작 전 · `starting` 눌러서 시작 값 · SDK 를 받는다(로그인 화면을 덮는다, #336) · `started` SDK 를 불러 카카오톡이 앞으로 나오기를 기다린다(덮은 채)
+ * - `waiting` 카카오톡이 안 나왔거나 승인하지 않고 돌아왔다(로그인 화면을 다시 보인다) · `returned` 앱으로 돌아와 코드를 기다린다(로딩) · `authorized` 코드를 받아 콜백으로 간다(로딩)
  */
 export type KakaoTalkLoginPhase =
-  'idle' | 'started' | 'returned' | 'authorized';
+  'idle' | 'starting' | 'started' | 'waiting' | 'returned' | 'authorized';
 
 /**
- * 흐름에서 일어나는 일 — `start` SDK 부름 · `appActive` 앱이 다시 앞으로 옴 · `authorized` 코드 받음 ·
- * `timeout` 돌아온 뒤 코드가 안 옴(승인하지 않고 돌아옴) · `restore` 뒤로 가기 캐시로 되살아남
+ * 흐름에서 일어나는 일 — `press` 버튼을 누름 · `start` SDK 부름 · `fail` 시작하지 못함 · `appActive` 앱이 다시 앞으로 옴 · `authorized` 코드 받음 ·
+ * `timeout` 카카오톡이 안 나옴 · 돌아온 뒤 코드가 안 옴(승인하지 않고 돌아옴) · `restore` 뒤로 가기 캐시로 되살아남
  */
 export type KakaoTalkLoginEvent =
-  'start' | 'appActive' | 'authorized' | 'timeout' | 'restore';
+  | 'press'
+  | 'start'
+  | 'fail'
+  | 'appActive'
+  | 'authorized'
+  | 'timeout'
+  | 'restore';
 
 export function nextKakaoTalkLoginPhase(
   phase: KakaoTalkLoginPhase,
   event: KakaoTalkLoginEvent,
 ): KakaoTalkLoginPhase {
   switch (event) {
+    case 'press':
+      return 'starting';
     case 'start':
-      return phase === 'idle' ? 'started' : phase;
+      return phase === 'starting' ? 'started' : phase;
     case 'appActive':
-      return phase === 'started' ? 'returned' : phase;
+      return phase === 'started' || phase === 'waiting' ? 'returned' : phase;
     case 'authorized':
       return phase === 'idle' ? phase : 'authorized';
     case 'timeout':
-      return phase === 'returned' ? 'started' : phase;
+      return phase === 'started' || phase === 'returned' ? 'waiting' : phase;
+    case 'fail':
     case 'restore':
       return 'idle';
   }
+}
+
+/**
+ * 카카오톡이 앞으로 나오기 전이라 로그인 화면을 로딩으로 덮어 두나(#336).
+ * SDK 를 부른 순간 걷으면 카카오톡이 나올 때까지 로그인 화면이 다시 보인다(Android 실기기에서 약 0.6초, 12/26)
+ */
+export function isKakaoTalkLoginOpening(phase: KakaoTalkLoginPhase): boolean {
+  return phase === 'starting' || phase === 'started';
 }
 
 /** 로그인 화면 대신 로딩을 보이나 */

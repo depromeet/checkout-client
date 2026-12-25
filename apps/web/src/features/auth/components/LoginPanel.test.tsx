@@ -6,6 +6,7 @@
 // 카카오톡에서 돌아온 뒤 서버 로그인 동안 로그인 화면이 남음 · 승인 없이 돌아오거나 뒤로 가기 캐시로 되살아나면 로딩이 남음(#329),
 // 로그인한 뒤 뒤로 가기로 돌아오면 로그인 화면이 다시 보임 · 로그인하지 않고 돌아왔는데 로그인 화면이 안 나옴(#398),
 // 떠날 때 로딩으로 덮지 않아 iPhone 에서 밀어서 돌아오는 동안 로그인 화면이 비침 · 새 탭으로 열었거나 이동이 멈췄는데 로딩에 갇힘(#398),
+// 앱에서 카카오 버튼을 눌렀는데 카카오톡이 열릴 때까지 화면에 반응이 없음 · 그사이 로그인 화면이 다시 비침 · 카카오톡이 안 나왔는데 로딩에 갇힘(#336),
 // 가입 동의에서 뒤로 왔는데 로그인 화면 대신 가입 동의가 다시 뜸 · 동의가 남았는지 모를 때 로그인을 지워 버림(#398)
 import {
   act,
@@ -285,6 +286,59 @@ describe('LoginPanel', () => {
     act(() => receiveCode());
 
     expect(screen.getByRole('status')).toHaveTextContent('불러오는 중');
+  });
+
+  describe('앱에서 카카오톡 로그인을 시작하는 동안', () => {
+    beforeEach(() => {
+      vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(
+        `Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 ${toAppUserAgent('1.1.0')}`,
+      );
+    });
+
+    it('누르는 순간 로딩으로 덮어 카카오톡을 부른 뒤에도 두고, 3초 안에 안 나오면 걷는다', async () => {
+      vi.useFakeTimers();
+      let finishStart: () => void = () => undefined;
+      vi.mocked(startKakaoTalkLogin).mockReturnValueOnce(
+        new Promise((resolve) => {
+          finishStart = resolve;
+        }),
+      );
+      render(<LoginPanel />);
+      const group = centerGroup();
+
+      fireEvent.click(screen.getByRole('link', { name: '카카오 로그인' }));
+      expect(isCovered()).toBe(true);
+
+      await act(async () => {
+        finishStart();
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      act(() => vi.advanceTimersByTime(2_999));
+      expect(isCovered()).toBe(true);
+
+      act(() => vi.advanceTimersByTime(1));
+      expect(isCovered()).toBe(false);
+      // 그래픽을 지웠다 다시 그리면 진입 모션이 처음부터 돈다
+      expect(centerGroup()).toBe(group);
+    });
+
+    it('시작하지 못하면 덮은 채 카카오 계정 화면으로 가고, 이동이 멈추면 10초 뒤 걷는다', async () => {
+      vi.useFakeTimers();
+      const assign = vi.fn();
+      vi.stubGlobal('location', { ...window.location, assign });
+      vi.mocked(startKakaoTalkLogin).mockRejectedValueOnce(new Error('SDK'));
+      render(<LoginPanel />);
+
+      fireEvent.click(screen.getByRole('link', { name: '카카오 로그인' }));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(assign).toHaveBeenCalledTimes(1);
+      expect(isCovered()).toBe(true);
+
+      act(() => vi.advanceTimersByTime(10_000));
+      expect(isCovered()).toBe(false);
+    });
   });
 
   describe('로그인 버튼을 눌러 떠날 때', () => {

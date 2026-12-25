@@ -24,6 +24,7 @@ import { useLeaveLoginOnReturn } from '@/features/auth/useLeaveLoginOnReturn';
 import {
   canUseAppleLogin,
   isKakaoTalkLoginLoading,
+  isKakaoTalkLoginOpening,
   type KakaoTalkLoginPhase,
   LOGIN_ERROR_MESSAGES,
   nextKakaoTalkLoginPhase,
@@ -35,9 +36,10 @@ import { subscribeAppMessages } from '@/lib/app-bridge';
 
 /**
  * 카카오톡에서 돌아온 뒤 코드를 기다리는 시간 — 지나면 로그인 화면으로 되돌린다.
- * SDK 가 1초마다 결과를 묻는다(카카오 JS SDK 2.7.6 `Poller(1000, …)`) — 세 번 물을 동안 기다린다
+ * SDK 가 1초마다 결과를 묻는다(카카오 JS SDK 2.7.6 `Poller(1000, …)`) — 세 번 물을 동안 기다린다.
+ * 카카오톡을 부른 뒤 앞으로 나오기를 기다리는 시간으로도 쓴다
  */
-const KAKAO_TALK_RETURN_WAIT_MS = 3_000;
+const KAKAO_TALK_WAIT_MS = 3_000;
 
 /** 로그인 실패 토스트가 떠 있는 시간 — 가져오기 저장 실패 토스트와 같다 */
 const LOGIN_ERROR_TOAST_MS = 3_000;
@@ -56,11 +58,13 @@ export function LoginPanel() {
     toLoginErrorCode(searchParams.get('error')),
   );
   const next = toSafeNextPath(searchParams.get('next'));
-  const { isLoading: isCovered, leave } = useLeaveLoginOnReturn(next);
+  const { isLoading: isLeaveLoading, leave } = useLeaveLoginOnReturn(next);
   // 카카오톡에서 돌아온 뒤 — 로그인 화면 대신 다음 화면(회원 입구 MemberGate)과 같은 로딩을 보인다(#329)
   const [kakaoTalkPhase, setKakaoTalkPhase] =
     useState<KakaoTalkLoginPhase>('idle');
   const isKakaoTalkFlowActive = kakaoTalkPhase !== 'idle';
+  // 누른 뒤 카카오톡이 앞으로 나올 때까지도 덮는다 — 눌렀는데 반응이 없어 보이지 않게(#336)
+  const isCovered = isLeaveLoading || isKakaoTalkLoginOpening(kakaoTalkPhase);
   const isAppleLoginVisible = useSyncExternalStore(
     subscribeNothing,
     readCanUseAppleLogin,
@@ -96,13 +100,13 @@ export function LoginPanel() {
     });
   }, [isKakaoTalkFlowActive]);
 
-  // 돌아왔는데 코드가 안 오면(승인하지 않고 돌아옴) 로그인 화면으로 되돌린다 — 타이머라 효과에서(C-18)
+  // 카카오톡이 안 나오거나, 돌아왔는데 코드가 안 오면(승인하지 않고 돌아옴) 로그인 화면으로 되돌린다 — 타이머라 효과에서(C-18)
   useEffect(() => {
-    if (kakaoTalkPhase !== 'returned') return;
+    if (kakaoTalkPhase !== 'started' && kakaoTalkPhase !== 'returned') return;
     const id = window.setTimeout(
       () =>
         setKakaoTalkPhase((phase) => nextKakaoTalkLoginPhase(phase, 'timeout')),
-      KAKAO_TALK_RETURN_WAIT_MS,
+      KAKAO_TALK_WAIT_MS,
     );
     return () => window.clearTimeout(id);
   }, [kakaoTalkPhase]);
@@ -138,9 +142,19 @@ export function LoginPanel() {
           <KakaoLoginButton
             next={next}
             onLeave={leave}
+            onPrepare={() =>
+              setKakaoTalkPhase((phase) =>
+                nextKakaoTalkLoginPhase(phase, 'press'),
+              )
+            }
             onStart={() =>
               setKakaoTalkPhase((phase) =>
                 nextKakaoTalkLoginPhase(phase, 'start'),
+              )
+            }
+            onStartFail={() =>
+              setKakaoTalkPhase((phase) =>
+                nextKakaoTalkLoginPhase(phase, 'fail'),
               )
             }
             onAuthorized={() =>
