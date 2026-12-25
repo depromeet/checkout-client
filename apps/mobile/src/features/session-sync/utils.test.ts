@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   isLoginCallback,
+  isPageShown,
   toSyncReason,
   toSyncStep,
 } from '@/features/session-sync/utils';
@@ -46,6 +47,26 @@ describe('isLoginCallback', () => {
       'not-a-url',
     ])
       expect(isLoginCallback(url, WEB_ORIGIN)).toBe(false);
+  });
+});
+
+describe('isPageShown', () => {
+  const signal = (platform: string, kind: 'load' | 'move', loading = false) =>
+    isPageShown({ platform, kind, loading });
+
+  it('iOS 는 다 뜬 뒤의 onLoad 만 믿는다 — 주소 바뀜은 문서를 열기 직전에도 loading: false 로 온다', () => {
+    expect(signal('ios', 'move')).toBe(false);
+    expect(signal('ios', 'load')).toBe(true);
+  });
+
+  it('Android 는 주소 바뀜을 믿는다 — onLoad 에는 화면 안 이동이 오지 않는다', () => {
+    expect(signal('android', 'move')).toBe(true);
+    expect(signal('android', 'load')).toBe(false);
+  });
+
+  it('불러오는 중이면 아직 그 화면이 아니다', () => {
+    expect(signal('ios', 'load', true)).toBe(false);
+    expect(signal('android', 'move', true)).toBe(false);
   });
 });
 
