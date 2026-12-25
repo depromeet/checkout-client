@@ -65,3 +65,23 @@ export const Vertical: Story = {
     ),
   },
 };
+
+/** 시안 Background=Gradient — 위쪽이 투명에서 흰색으로 번진다. 번짐이 보이게 회색 바탕 위에 둔다 */
+export const Gradient: Story = {
+  args: {
+    variant: 'single',
+    background: 'gradient',
+    children: (
+      <Button variant="primary" size="large">
+        확인
+      </Button>
+    ),
+  },
+  decorators: [
+    (Story) => (
+      <div className="bg-gray-150">
+        <Story />
+      </div>
+    ),
+  ],
+};

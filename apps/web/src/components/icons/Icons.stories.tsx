@@ -15,6 +15,7 @@ import { CaretDownIcon } from '@/components/icons/CaretDownIcon';
 import { CaretLeftIcon } from '@/components/icons/CaretLeftIcon';
 import { CaretRightIcon } from '@/components/icons/CaretRightIcon';
 import { ChatCircleIcon } from '@/components/icons/ChatCircleIcon';
+import { ChatIcon } from '@/components/icons/ChatIcon';
 import { CheckCircleIcon } from '@/components/icons/CheckCircleIcon';
 import { CheckIcon } from '@/components/icons/CheckIcon';
 import { ClockIcon } from '@/components/icons/ClockIcon';
@@ -55,7 +56,7 @@ import { WarningCircleIcon } from '@/components/icons/WarningCircleIcon';
 import { XCircleIcon } from '@/components/icons/XCircleIcon';
 import { XIcon } from '@/components/icons/XIcon';
 
-/** 시안 `Icon/<이름>` 세트 — 2026-12-07 16:13 동기화한 49세트 */
+/** 시안 `Icon/<이름>` 세트 — 2026-12-07 16:13 동기화한 49세트 + 2026-12-17 `chat` */
 const ICONS: Record<string, ComponentType<FillIconProps>> = {
   ArchiveIcon,
   ArrowDownIcon,
@@ -70,6 +71,7 @@ const ICONS: Record<string, ComponentType<FillIconProps>> = {
   CaretLeftIcon,
   CaretRightIcon,
   ChatCircleIcon,
+  ChatIcon,
   CheckCircleIcon,
   CheckIcon,
   ClockIcon,
@@ -112,8 +114,11 @@ const ICONS: Record<string, ComponentType<FillIconProps>> = {
 /** 시안에 Fill=True 변형이 있는 세트 */
 const FILL_ICONS = new Set<ComponentType<FillIconProps>>([
   BookmarkSimpleIcon,
+  ChatIcon,
   CheckCircleIcon,
+  FolderSimpleIcon,
   InfoIcon,
+  UserIcon,
   WarningCircleIcon,
 ]);
 

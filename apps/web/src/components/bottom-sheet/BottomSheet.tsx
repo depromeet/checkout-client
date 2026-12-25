@@ -172,7 +172,7 @@ export function BottomSheet({
           <div className="flex h-dimension-56 items-center pr-12 pl-20">
             <h2
               id={titleId}
-              className="min-w-0 flex-1 typo-heading-2-bold text-gray-900"
+              className="min-w-0 flex-1 typo-heading-2-bold text-gray-850"
             >
               {title}
             </h2>

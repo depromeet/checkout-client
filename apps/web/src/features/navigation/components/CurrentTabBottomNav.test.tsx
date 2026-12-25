@@ -76,6 +76,16 @@ describe('CurrentTabBottomNav', () => {
     expect(queryNav()).toBeInTheDocument();
   });
 
+  it('가져오기에서는 켜진 탭 없이 보인다 — 뒤로 가기가 없어 하단 탭으로 나간다', () => {
+    pathname = '/import';
+    renderNav(false);
+
+    expect(queryNav()).toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { current: 'page' }),
+    ).not.toBeInTheDocument();
+  });
+
   it('가입 동의가 남았으면 보이지 않는다', () => {
     renderNav(true);
 
@@ -89,8 +99,8 @@ describe('CurrentTabBottomNav', () => {
     expect(getMyInfo).toHaveBeenCalledOnce();
   });
 
-  it.each(['/collection/3', '/mypage', '/login'])(
-    '탭 첫 화면이 아니면(%s) 내 정보를 묻지 않고 보이지 않는다',
+  it.each(['/collection/3', '/mypage/account', '/login'])(
+    '하단 탭이 없는 화면이면(%s) 내 정보를 묻지 않고 보이지 않는다',
     (path) => {
       pathname = path;
       renderNav(null);

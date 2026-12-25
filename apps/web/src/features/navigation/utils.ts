@@ -1,20 +1,28 @@
 import { ROUTES } from '@/lib/routes';
 
-/** 하단 탭 — PRD COMMON-06 "왼쪽부터 컬렉션 · 챗봇 · 가져오기" */
+/** 하단 탭 — 시안 `Bottom Navigation` 의 Active(Collection · Chat · MY) 순서. PRD COMMON-06 은 아직 셋째가 가져오기다 */
 export const TAB_ROUTES = [
   ROUTES.collection,
   ROUTES.chat,
-  ROUTES.import,
+  ROUTES.mypage,
 ] as const;
 
 export type TabRoute = (typeof TAB_ROUTES)[number];
 
 /**
  * 지금 주소가 탭 첫 화면이면 그 탭, 아니면 null — 하단 탭은 탭 첫 화면에서만 보인다.
- * 탭 아래 화면(상세 등) · 마이페이지 · 로그인은 뒤로가기만 둔다(시안).
+ * 탭 아래 화면(상세 등) · 로그인은 뒤로가기만 둔다(시안).
  */
 export function toActiveTab(pathname: string): TabRoute | null {
   return TAB_ROUTES.find((route) => route === pathname) ?? null;
+}
+
+/**
+ * 하단 탭을 두는 화면인가 — 탭 첫 화면과 가져오기.
+ * 가져오기는 탭에서 빠졌지만 뒤로 가기가 없는 화면이라, 켜진 탭 없이 하단 탭을 남겨 다른 화면으로 나갈 수 있게 한다
+ */
+export function hasBottomNav(pathname: string): boolean {
+  return toActiveTab(pathname) !== null || pathname === ROUTES.import;
 }
 
 /**

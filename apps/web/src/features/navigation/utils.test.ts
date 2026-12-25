@@ -5,22 +5,39 @@ import { describe, expect, it } from 'vitest';
 import {
   KEYBOARD_MIN_HEIGHT,
   isKeyboardOpen,
+  hasBottomNav,
   isTextEntry,
   toActiveTab,
 } from '@/features/navigation/utils';
 
 describe('toActiveTab', () => {
-  it.each(['/collection', '/chat', '/import'])(
+  it.each(['/collection', '/chat', '/mypage'])(
     '탭 첫 화면(%s)이면 그 탭',
     (pathname) => {
       expect(toActiveTab(pathname)).toBe(pathname);
     },
   );
 
-  it.each(['/collection/3', '/mypage', '/login', '/chatting', '/'])(
+  it.each(['/collection/3', '/mypage/account', '/import', '/login', '/'])(
     '탭 첫 화면이 아니면(%s) null',
     (pathname) => {
       expect(toActiveTab(pathname)).toBeNull();
+    },
+  );
+});
+
+describe('hasBottomNav', () => {
+  it.each(['/collection', '/chat', '/mypage', '/import'])(
+    '탭 첫 화면과 가져오기(%s)에는 둔다',
+    (pathname) => {
+      expect(hasBottomNav(pathname)).toBe(true);
+    },
+  );
+
+  it.each(['/collection/3', '/mypage/account', '/login', '/chatting', '/'])(
+    '그 밖의 화면(%s)에는 두지 않는다',
+    (pathname) => {
+      expect(hasBottomNav(pathname)).toBe(false);
     },
   );
 });

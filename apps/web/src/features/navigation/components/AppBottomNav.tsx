@@ -1,33 +1,33 @@
 /**
  * 서비스 하단 탭 — 공용 `BottomNavigation` 에 탭 셋을 잇고 지금 탭을 켠다.
  * 어느 화면에서 보일지는 부르는 쪽(`CurrentTabBottomNav`)이 정한다.
- * 순서 · 이름은 PRD COMMON-06("왼쪽부터 컬렉션 · 챗봇 · 가져오기", 탭 이름 "컬렉션") — 디자인 시스템 시안 `Bottom Navigation` 과 같다.
- * 켜짐 · 꺼짐은 같은 아이콘에 색만 바뀐다(`BottomNavItem`).
+ * 순서는 디자인 시스템 시안 `Bottom Navigation`(Active=Collection · Chat · MY)을 따른다.
+ * 칸은 아이콘만 그리고 이름은 `aria-label` 로 읽힌다 — 켜진 탭은 Fill 아이콘(`BottomNavItem`).
  */
 import type { ComponentType } from 'react';
 
 import { BottomNavigation } from '@/components/bottom-navigation/BottomNavigation';
 import { BottomNavItem } from '@/components/bottom-navigation/BottomNavItem';
-import { DownloadSimpleIcon } from '@/components/icons/DownloadSimpleIcon';
+import { ChatIcon } from '@/components/icons/ChatIcon';
 import { FolderSimpleIcon } from '@/components/icons/FolderSimpleIcon';
-import { SparkleIcon } from '@/components/icons/SparkleIcon';
-import type { IconProps } from '@/components/icons/SvgIcon';
+import type { FillIconProps } from '@/components/icons/SvgIcon';
+import { UserIcon } from '@/components/icons/UserIcon';
 import { TAB_ROUTES, type TabRoute } from '@/features/navigation/utils';
 import { ROUTES } from '@/lib/routes';
 
 interface TabItem {
   label: string;
-  icon: ComponentType<IconProps>;
+  icon: ComponentType<FillIconProps>;
 }
 
 const TAB_ITEMS: Record<TabRoute, TabItem> = {
   [ROUTES.collection]: { label: '컬렉션', icon: FolderSimpleIcon },
-  [ROUTES.chat]: { label: '챗봇', icon: SparkleIcon },
-  [ROUTES.import]: { label: '가져오기', icon: DownloadSimpleIcon },
+  [ROUTES.chat]: { label: '챗봇', icon: ChatIcon },
+  [ROUTES.mypage]: { label: '마이페이지', icon: UserIcon },
 };
 
 interface AppBottomNavProps {
-  /** 지금 탭 — 어느 탭 화면도 아니면(404) null 이라 켜진 탭이 없다 */
+  /** 지금 탭 — 어느 탭 화면도 아니면(가져오기 · 404) null 이라 켜진 탭이 없다 */
   activeTab: TabRoute | null;
 }
 
@@ -45,9 +45,12 @@ export function AppBottomNav({ activeTab }: AppBottomNavProps) {
       className="sticky bottom-0 in-data-keyboard-open:hidden"
     >
       {TAB_ROUTES.map((route) => (
-        <BottomNavItem key={route} href={route} icon={TAB_ITEMS[route].icon}>
-          {TAB_ITEMS[route].label}
-        </BottomNavItem>
+        <BottomNavItem
+          key={route}
+          href={route}
+          aria-label={TAB_ITEMS[route].label}
+          icon={TAB_ITEMS[route].icon}
+        />
       ))}
     </BottomNavigation>
   );
