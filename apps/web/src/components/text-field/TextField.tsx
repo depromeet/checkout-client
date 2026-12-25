@@ -6,7 +6,7 @@
  * 레이블 · 도움말(시안 "레이블/도움말 on-off")은 `label` · `helper` 로 받고, 없으면 그리지 않는다. 레이블이 없으면 `aria-label` 이 필수다(C-43).
  * 아이콘(시안 "아이콘 on-off")은 그려진 변형이 없어 칸 오른쪽 `trailing` 슬롯으로만 둔다(C-59).
  * 쓰는 토큰: 칸 `dimension/48` · `spacing/16` · `radius/12` · `field/border` · `spacing/8`,
- * 초점 `gray/200` · 오류 두께 1 은 Text Area 와 같은 값이다(12-24 디자인 답 — 시안 Text Field 에는 뒤에 반영된다).
+ * 초점 `gray/200` · 오류 두께 1 은 Text Area 와 같은 값이다.
  * 색 `white` · 테두리 `gray/100` · 초점 `gray/200` · 오류 `primary/400` · `primary/500`
  * · 글자 `gray/900` · `gray/700` · `gray/500` · `gray/300` · 꺼짐 `gray/0` · `gray/200`.
  */
