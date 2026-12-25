@@ -310,6 +310,7 @@ export function useOpenOriginal() {
   return useSingleFlightMutation({
     mutationKey: chatMutationKeys.openOriginal,
     mutationFn: openItem,
-    onSuccess: (_data, itemId) => syncOpenedCollectionItem(queryClient, itemId),
+    onSuccess: (_data, { savedItemId }) =>
+      syncOpenedCollectionItem(queryClient, savedItemId),
   });
 }
