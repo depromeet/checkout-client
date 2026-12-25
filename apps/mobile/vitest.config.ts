@@ -9,8 +9,10 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
-    // app.config.test.ts — 빌드 설정과 앱 코드의 번들 ID · 스킴이 같은지
+    // app.config.test.ts — 빌드 설정이 만드는 번들 ID · App Group · 스킴
     include: ['src/**/*.test.ts', 'app.config.test.ts'],
+    // expo-constants 흉내(app.config.ts 결과를 expoConfig 로)
+    setupFiles: ['./vitest.setup.ts'],
     passWithNoTests: true,
   },
 });
