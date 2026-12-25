@@ -1,5 +1,5 @@
 // 잡으려는 실패: 원문 · 고객센터 같은 남의 주소가 앱 웹뷰 안에서 열려 앱이 남의 사이트가 됨 ·
-// 카카오 로그인이 웹뷰 밖에서 열려 로그인 쿠키가 남지 않음 · 우리와 비슷한 도메인을 우리 웹으로 오인 ·
+// 카카오 · 애플 로그인이 웹뷰 밖에서 열려 로그인 쿠키가 남지 않음 · 우리와 비슷한 도메인을 우리 웹으로 오인 ·
 // iframe 임베드가 바깥으로 튕김 · 카카오톡 앱 주소(intent)를 풀지 못해 로그인이 멈춤 · 스크립트 주소 실행 ·
 // 주소에 담긴 문서 · 기기 파일을 OS 에 넘김 · 앱이 없을 때 대체 주소 · 스토어로 못 가거나 엉뚱한 차례로 엶 ·
 // 우리 웹이 아닌 페이지(카카오 로그인 화면 · 비슷한 도메인)가 보낸 메시지를 셸이 처리함 · 모양이 틀리거나 모르는 메시지에 셸이 깨짐 ·
@@ -7,6 +7,7 @@
 // 카카오 JS SDK 의 카카오톡 로그인(Android 액션 intent · iOS 유니버설 링크)이 카카오톡을 못 엶 ·
 // 카카오톡이 없을 때 카카오 계정 화면이 웹뷰 밖에서 열려 로그인이 앱에 남지 않음(결정 기록 0024) ·
 // 카카오톡 로그인 화면이 카카오톡의 원래 작업 위에 열려 승인 뒤 채팅방이 남음 · 페이지가 고른 다른 실행 방식(권한 넘기기 등)을 그대로 씀 ·
+// 앱이 잠깐 뒤에 있을 때(Face ID 창 등) 온 애플 로그인 결과(폼 전송)를 붙잡았다 주소만 다시 열어 로그인이 실패함 ·
 // 앱 → 웹 메시지가 웹의 받는 쪽에 JSON 문자열로 닿지 않음 · 받는 쪽이 없는 페이지에서 오류가 남
 import { describe, expect, it, vi } from 'vitest';
 
@@ -45,6 +46,18 @@ describe('toNavigationTarget', () => {
         WEB_ORIGIN,
       ),
     ).toBe('webview');
+  });
+
+  it('애플 인가 화면은 웹뷰에서 연다 — 다른 애플 주소는 인앱 브라우저로', () => {
+    expect(
+      toNavigationTarget(
+        { url: 'https://appleid.apple.com/auth/authorize?client_id=x' },
+        WEB_ORIGIN,
+      ),
+    ).toBe('webview');
+    expect(
+      toNavigationTarget({ url: 'https://www.apple.com/' }, WEB_ORIGIN),
+    ).toBe('browser');
   });
 
   it('남의 웹 주소(원문 · 고객센터 폼)는 인앱 브라우저로 연다', () => {
@@ -388,6 +401,16 @@ describe('shouldHoldNavigation', () => {
       false,
     );
     expect(shouldHoldNavigation({ ...background, appState: null })).toBe(false);
+  });
+
+  it('폼 전송은 붙잡지 않는다 — 주소만 다시 열면 애플이 보낸 로그인 결과가 사라진다', () => {
+    expect(
+      shouldHoldNavigation({
+        ...background,
+        appState: 'inactive',
+        navigationType: 'formsubmit',
+      }),
+    ).toBe(false);
   });
 
   it('Android · iframe 안 이동 · 웹뷰 밖 주소는 붙잡지 않는다', () => {

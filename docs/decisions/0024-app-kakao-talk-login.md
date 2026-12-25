@@ -15,7 +15,7 @@
 - 셸은 SDK 가 카카오톡을 여는 주소를 OS 에 넘긴다 — Android 는 스킴 없는 액션 intent(`com.kakao.talk.intent.action.CAPRI_LOGGED_IN_ACTIVITY`)를 값과 실행 방식(`launchFlags`)을 풀어 `expo-intent-launcher` 로 연다 — RN `Linking.sendIntent` 는 실행 방식을 넘기지 못해 카카오톡의 원래 작업 위에 열려 승인 뒤 채팅방이 남았고, 받을 앱을 먼저 찾아(`resolveActivity`) Android 11 의 앱 보임 제한에도 걸린다(12/20 SM-G781N 개발용 빌드). iOS 는 카카오톡 유니버설 링크(`talk-apps.kakao.com`)를 카카오톡이 깔려 있을 때(`canOpenURL('kakaotalk://')`, `LSApplicationQueriesSchemes`) OS 로 연다.
 - 카카오톡이 없으면 SDK 가 붙인 대체 주소(카카오 계정 화면)를 인앱 브라우저가 아니라 웹뷰 안에서 연다 — 로그인 쿠키가 웹뷰에 남게. 웹뷰 안에 두는 카카오 로그인 호스트(`kauth` · `accounts`)가 대체 주소면 다른 intent 도 같다.
 - 카카오톡에서 돌아온 뒤에는 로그인 화면 대신 다음 화면(회원 입구 `MemberGate`)과 같은 로딩(`LoadingStatus`)을 보인다. 돌아온 순간은 셸이 앱 → 웹 메시지 `APP_ACTIVE` 로 알린다(0020). 3초 안에 코드가 안 오면(승인 없이 돌아옴) 로그인 화면으로 되돌린다 — SDK 가 1초마다 결과를 물어 세 번을 기다린다.
-- iOS 셸은 앱이 뒤에 있는 동안 웹뷰가 우리 웹의 다른 문서로 넘어가려 하면 막고 주소를 붙잡아 둔다. 앱이 앞으로 오면 `APP_ACTIVE` 를 먼저 보낸 뒤 그 주소를 연다(`shouldHoldNavigation`). Android 는 붙잡지 않는다.
+- iOS 셸은 앱이 뒤에 있는 동안 웹뷰가 우리 웹의 다른 문서로 넘어가려 하면 막고 주소를 붙잡아 둔다. 앱이 앞으로 오면 `APP_ACTIVE` 를 먼저 보낸 뒤 그 주소를 연다(`shouldHoldNavigation`). Android 는 붙잡지 않는다. 폼 전송도 붙잡지 않는다 — 주소만 다시 열면 애플 로그인 결과가 담긴 폼이 사라진다(#388).
 - iOS 에서 카카오톡 승인 뒤 우리 앱으로 저절로 돌아오지 않는 것은 받아들인다. 사용자가 앱으로 돌아오면 로그인이 이어진다. 돌아오라는 안내가 필요한지는 디자인 · 기획에 묻는다(문구가 PRD · 시안에 없다).
 - 카카오 콘솔은 앱마다 JavaScript 키에 SDK 도메인과 카카오 로그인 리다이렉트 URI 를 등록한다. 12/19 에 `checkout-dev` 에 `https://dev.check-out.dev` · `http://localhost:3000` 과 두 주소의 `/auth/kakao/callback` 을 넣었다. 운영 앱은 출시 전에 같은 값을 넣는다.
 

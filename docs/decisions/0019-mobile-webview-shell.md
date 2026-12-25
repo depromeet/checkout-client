@@ -31,6 +31,6 @@
 
 ## 알아 둘 것
 
-- 웹뷰 안에 두는 남의 주소는 카카오 로그인(`kauth.kakao.com` · `accounts.kakao.com`)뿐이다. 인가 화면을 밖에서 열면 BFF 가 심는 쿠키가 웹뷰에 남지 않는다(0011).
+- 웹뷰 안에 두는 남의 주소는 카카오 로그인(`kauth.kakao.com` · `accounts.kakao.com`)과 애플 로그인(`appleid.apple.com`, #388)뿐이다. 인가 화면을 밖에서 열면 BFF 가 심는 쿠키가 웹뷰에 남지 않는다(0011).
 - Android 의 `intent://` 는 셸이 앱 주소로 풀어 연다 — 웹뷰는 크롬처럼 이 주소를 다루지 못한다.
 - `expo install` 이 레포와 다른 pnpm 을 불러 실패해서, Expo 가 고른 버전을 그대로 `corepack pnpm --filter @checkout/mobile add` 로 넣었다. 원인은 PATH 앞의 전역 pnpm(9.x)이 `packageManager`(10.x)와 달라서였고, 맞는 pnpm 을 PATH 앞에 두면 `expo install` 이 그대로 된다(12/17 확인, `.claude/rules/mobile.md`).
