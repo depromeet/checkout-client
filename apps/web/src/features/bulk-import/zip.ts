@@ -33,6 +33,8 @@ const HEADER_LENGTH = 30;
 const METHOD_STORED = 0;
 const METHOD_DEFLATED = 8;
 
+const SIZE_MISMATCH = 'zip 목록에 적힌 크기가 실제와 다릅니다';
+
 async function readView(file: Blob, start: number, end: number) {
   return new DataView(await file.slice(start, end).arrayBuffer());
 }
@@ -80,6 +82,9 @@ async function readEntry(
   file: Blob,
   { method, compressedSize, size, headerOffset }: ZipEntry,
 ) {
+  // 압축하지 않은 파일은 두 크기가 같다. 다르면 상한을 잰 크기를 믿을 수 없어 읽기 전에 그만둔다
+  if (method === METHOD_STORED && compressedSize !== size)
+    throw new Error(SIZE_MISMATCH);
   const header = await readView(
     file,
     headerOffset,
@@ -96,8 +101,10 @@ async function readEntry(
   if (method === METHOD_STORED) return data;
   if (method !== METHOD_DEFLATED)
     throw new Error(`모르는 압축 방식입니다: ${method}`);
-  // 목록에 적힌 크기만큼만 자리를 줘, 실제가 더 커도 상한을 넘겨 풀지 않는다
-  return inflateSync(data, { out: new Uint8Array(size) });
+  // 목록에 적힌 크기보다 한 칸만 더 준다 — 실제가 더 커도 상한을 넘겨 풀지 않고, 넘친 것은 길이로 안다(딱 맞게 주면 말없이 잘린다)
+  const bytes = inflateSync(data, { out: new Uint8Array(size + 1) });
+  if (bytes.length !== size) throw new Error(SIZE_MISMATCH);
+  return bytes;
 }
 
 /**
