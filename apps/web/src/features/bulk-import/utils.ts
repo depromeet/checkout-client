@@ -1,0 +1,199 @@
+import type { KakaoLink } from '@/features/bulk-import/kakao-export';
+import { startOfKoreaDayMonthsAgo } from '@/lib/korea-date';
+import { isSafeUrl, toSafeExternalUrl, URL_MAX_LENGTH } from '@/lib/safe-url';
+
+// ── 글에서 링크 뽑기 ───────────────────────────────────
+
+// 서버 `SaveInput` 처럼 `http(s)://` 로 시작하는 것만 링크로 본다(대소문자 무관).
+// 서버는 공백에서만 끊지만, 대화에는 링크에 글이 붙어 있어 꺾쇠 · 낫표 · 따옴표 · 이모지에서도 끊는다.
+// 쉼표 바로 뒤에 `http(s)://` 가 오면 거기서 끊어 다음 링크로 본다. 그 밖의 쉼표는 주소의 일부다
+const URL_CANDIDATE =
+  /https?:\/\/(?:(?!,https?:\/\/)[^\s<>"'“”‘’「」『』【】《》〈〉\p{Extended_Pictographic}\p{Regional_Indicator}])+/giu;
+
+// 도메인에 붙은 한글(`https://a.com입니다`). 한글 도메인(`https://한글.kr`)은 앞이 영문 · 숫자가 아니라 남는다
+const HANGUL_AFTER_HOST = /^(https?:\/\/[^/?#]*?[a-z0-9])[가-힣].*$/i;
+const TRAILING_PUNCTUATION = /[.,!?;:~^*…·。、，！？]+$/;
+const TRAILING_JAMO = /[ㄱ-ㅎㅏ-ㅣ]+$/;
+// 영문 · 숫자 바로 뒤에 붙어 끝난 한글(`/abc입니다`). `/` · `=` · `-` 뒤의 한글(`/w/카카오톡`)은 주소다
+const TRAILING_HANGUL = /([a-z0-9])[가-힣]+$/i;
+
+const OPENER_BY_CLOSER = new Map([
+  [')', '('],
+  [']', '['],
+]);
+
+/** 짝이 없는 닫는 괄호부터 뒤를 자른다 — `(https://a.com/x)를` 의 `)를`. 주소 안에서 짝이 맞는 괄호는 남긴다 */
+function cutAtUnmatchedCloser(url: string) {
+  const open: string[] = [];
+  for (const [index, char] of Array.from(url).entries()) {
+    if (char === '(' || char === '[') open.push(char);
+    const opener = OPENER_BY_CLOSER.get(char);
+    if (opener !== undefined && open.pop() !== opener) {
+      return Array.from(url).slice(0, index).join('');
+    }
+  }
+  return url;
+}
+
+function trimAttachedText(candidate: string) {
+  let url = cutAtUnmatchedCloser(candidate).replace(HANGUL_AFTER_HOST, '$1');
+  let previous: string;
+  // 문장부호 · 자음 · 한글이 섞여 붙을 수 있어(`입니다ㅋㅋ!`) 더 뗄 것이 없을 때까지 뗀다
+  do {
+    previous = url;
+    url = url
+      .replace(TRAILING_PUNCTUATION, '')
+      .replace(TRAILING_JAMO, '')
+      .replace(TRAILING_HANGUL, '$1');
+  } while (url !== previous);
+  return url;
+}
+
+/** 글에 있는 링크를 나온 순서대로 모두 뽑는다. 링크 앞뒤에 붙은 문장부호와 한글은 떼고, 서버가 받지 않는 2,048자 넘는 링크는 뺀다 */
+export function extractUrls(text: string): string[] {
+  return Array.from(text.matchAll(URL_CANDIDATE), ([candidate]) =>
+    trimAttachedText(candidate),
+  ).filter((url) => url.length <= URL_MAX_LENGTH && isSafeUrl(url));
+}
+
+// ── 사이트 ─────────────────────────────────────────────
+
+/** 사이트 필터 (IMPORT-08) */
+export type ImportSite =
+  'youtube' | 'blog' | 'instagram' | 'notion' | 'shopping' | 'etc';
+
+// 서버 `LinkSites.kt` 의 도메인 표와 맞춘다. 쇼핑은 그 표의 '쇼핑 · 선물' 묶음이다
+const SITE_BY_DOMAIN = new Map<string, ImportSite>([
+  ['youtube.com', 'youtube'],
+  ['youtube-nocookie.com', 'youtube'],
+  ['youtu.be', 'youtube'],
+  ['blog.naver.com', 'blog'],
+  ['tistory.com', 'blog'],
+  ['velog.io', 'blog'],
+  ['brunch.co.kr', 'blog'],
+  ['medium.com', 'blog'],
+  ['instagram.com', 'instagram'],
+  ['notion.site', 'notion'],
+  ['notion.so', 'notion'],
+  ['app.notion.com', 'notion'],
+  ['gift.kakao.com', 'shopping'],
+  ['coupang.com', 'shopping'],
+  ['smartstore.naver.com', 'shopping'],
+  ['musinsa.com', 'shopping'],
+  ['29cm.co.kr', 'shopping'],
+  ['ohou.se', 'shopping'],
+]);
+
+/** 링크에 접속하지 않고 도메인만 보고 나눈다. 하위 도메인(`m.blog.naver.com`)도 같은 사이트다 */
+export function siteOf(url: string): ImportSite {
+  const safeUrl = toSafeExternalUrl(url);
+  if (safeUrl === null) return 'etc';
+  const labels = new URL(safeUrl).hostname.replace(/\.$/, '').split('.');
+  for (let start = 0; start < labels.length; start += 1) {
+    const site = SITE_BY_DOMAIN.get(labels.slice(start).join('.'));
+    if (site !== undefined) return site;
+  }
+  return 'etc';
+}
+
+/** 사이트별 링크 개수. 링크가 없는 사이트는 0 이다 */
+export function countBySite(
+  links: readonly { url: string }[],
+): Record<ImportSite, number> {
+  const counts: Record<ImportSite, number> = {
+    youtube: 0,
+    blog: 0,
+    instagram: 0,
+    notion: 0,
+    shopping: 0,
+    etc: 0,
+  };
+  for (const { url } of links) counts[siteOf(url)] += 1;
+  return counts;
+}
+
+/** 고른 사이트의 링크만 남긴다. 하나도 고르지 않았으면 빈 배열 */
+export function filterBySites<T extends { url: string }>(
+  links: readonly T[],
+  sites: ReadonlySet<ImportSite>,
+): T[] {
+  return links.filter(({ url }) => sites.has(siteOf(url)));
+}
+
+// ── 중복 · 개수 ────────────────────────────────────────
+
+/** 주소가 완전히 같은 링크는 앞에 있는 것만 남긴다. 주소가 달라도 같은 링크인지는 서버가 판단한다 */
+export function uniqueByUrl<T extends { url: string }>(
+  links: readonly T[],
+): T[] {
+  const seen = new Set<string>();
+  return links.filter(({ url }) => {
+    if (seen.has(url)) return false;
+    seen.add(url);
+    return true;
+  });
+}
+
+/** 고른 개수가 이번 주 남은 개수를 몇 개 넘었나. 넘지 않았으면 0 */
+export function overLimitCount(selected: number, remaining: number) {
+  return Math.max(selected - remaining, 0);
+}
+
+// ── 카톡 필터 ──────────────────────────────────────────
+
+/** 보낸 사람 필터 — 전체 / 내가 보낸 링크만 */
+export type SenderFilter = 'all' | 'mine';
+
+/** 기간 필터 — 최근 1개월 / 3개월 / 1년 / 전체 */
+export type PeriodFilter = '1month' | '3months' | '1year' | 'all';
+
+const PERIOD_MONTHS: Record<Exclude<PeriodFilter, 'all'>, number> = {
+  '1month': 1,
+  '3months': 3,
+  '1year': 12,
+};
+
+/** 앞뒤 공백을 뺀 이름이 완전히 같을 때만 나로 본다 — 비슷한 이름까지 맞추면 다른 사람이 나로 잡힌다 */
+function isSentBy(link: KakaoLink, name: string) {
+  return link.sender.trim() === name.trim();
+}
+
+/** '내가 보낸 링크'를 고를 수 있나 — 로그인한 이름과 같은 이름이 없으면 보낸 사람 필터를 숨긴다 */
+export function canFilterBySender(links: readonly KakaoLink[], myName: string) {
+  return links.some((link) => isSentBy(link, myName));
+}
+
+export interface KakaoLinkFilter {
+  sender: SenderFilter;
+  /** 로그인한 이름 */
+  myName: string;
+  period: PeriodFilter;
+  /** 지금 시각 — 기간을 여기서부터 한국 날짜로 센다 */
+  now: Date;
+}
+
+/**
+ * 보낸 사람 · 기간으로 거르고, 같은 링크를 합쳐 최근에 보낸 순으로 준다 (IMPORT-08).
+ * 필터를 건 뒤에 합친다 — 먼저 합치면 상대도 보낸 링크가 '내가 보낸 링크'에서 빠질 수 있다.
+ * 여러 번 보낸 링크는 가장 최근 것이 남는다. 사이트별 개수(`countBySite`)는 이 결과로 세고, 사이트는 그 뒤에 거른다(`filterBySites`)
+ */
+export function filterKakaoLinks(
+  links: readonly KakaoLink[],
+  { sender, myName, period, now }: KakaoLinkFilter,
+): KakaoLink[] {
+  const since =
+    period === 'all'
+      ? -Infinity
+      : startOfKoreaDayMonthsAgo(now, PERIOD_MONTHS[period]);
+
+  const recentFirst = links
+    .filter(
+      (link) =>
+        (sender === 'all' || isSentBy(link, myName)) &&
+        Date.parse(link.sentAt) >= since,
+    )
+    // 파일은 오래된 것부터라, 뒤집어 두면 시각이 같은 링크도 나중에 보낸 것이 위로 온다(sort 는 같은 값의 순서를 지킨다)
+    .reverse()
+    .sort((a, b) => Date.parse(b.sentAt) - Date.parse(a.sentAt));
+  return uniqueByUrl(recentFirst);
+}

@@ -29,7 +29,6 @@ import {
   saveLimitStatus,
   statusChanges,
   toSaveErrorKind,
-  URL_MAX_LENGTH,
   urlInputError,
   withCounts,
 } from '@/features/import/utils';
@@ -41,6 +40,7 @@ import {
 } from '@/lib/api/import-card.schema';
 import { removeFromPages, replaceInPages } from '@/lib/query/import-cache';
 import { LIMIT_RESET_DELAY_MS, msUntilReset } from '@/lib/query/item-queries';
+import { URL_MAX_LENGTH } from '@/lib/safe-url';
 
 function httpError(code: string | null) {
   return new ApiError({
