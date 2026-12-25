@@ -9,7 +9,7 @@
 - 안드로이드에서도 공유하기로 CheckOut 을 고르면 앱으로 넘어가지 않고, 공유한 앱 위에 뜬 시트에서 바로 담는다(iOS 0026 과 같은 경험).
 - 로컬 config plugin(`apps/mobile/plugins/with-android-share-activity.js`)이 창이 투명한 `ShareActivity`(SEND `text/plain` 받기)를 더한다. 새 라이브러리는 없다.
 - 시트 안 화면은 iOS 와 같은 `ShareSheet` 를 앱 번들에 `shareExtension` 이름으로 등록해 쓴다. 딤과 아래 시트 틀만 안드로이드 전용이다(`components/android-share-sheet.tsx`).
-- 닫기는 `BackHandler.exitApp()` → ShareActivity 가 `finish()`, 앱 열기는 `Linking.openURL('checkoutapp:///')` 다(`share-host.android.ts`). iOS 는 같은 이름의 `share-host.ts` 가 expo-share-extension 을 부른다.
+- 닫기는 `BackHandler.exitApp()` → ShareActivity 가 `finish()`, 앱 열기는 `Linking.openURL('<스킴>:///')` 다(`share-host.android.ts`, 스킴은 운영 `checkoutapp` · dev 앱 `checkoutapp-dev`). iOS 는 같은 이름의 `share-host.ts` 가 expo-share-extension 을 부른다.
 - 앱 세션(0025)은 앱과 같은 프로세스라 `expo-secure-store` 항목을 그대로 쓴다.
 
 ## 왜

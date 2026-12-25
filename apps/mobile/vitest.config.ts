@@ -9,7 +9,7 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
-    // app.config.test.ts — 빌드 설정과 앱 코드의 번들 ID 가 같은지
+    // app.config.test.ts — 빌드 설정과 앱 코드의 번들 ID · 스킴이 같은지
     include: ['src/**/*.test.ts', 'app.config.test.ts'],
     passWithNoTests: true,
   },
