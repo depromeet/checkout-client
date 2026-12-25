@@ -1,7 +1,10 @@
+'use client';
+
 /**
  * 서비스 하단 탭 — 공용 `BottomNavigation` 에 탭 셋을 잇고 지금 탭을 켠다.
  * 어느 화면에서 보일지는 부르는 쪽(`CurrentTabBottomNav`)이 정한다.
  * 순서는 디자인 시스템 시안 `Bottom Navigation`(Active=Collection · Chat · MY)을 따른다.
+ * 앱에서는 탭을 옮겨도 지나온 탭을 방문 기록에 쌓지 않는다(`useAppTabNavigation`).
  * 칸은 아이콘만 그리고 이름은 `aria-label` 로 읽힌다 — 켜진 탭은 Fill 아이콘(`BottomNavItem`).
  */
 import type { ComponentType } from 'react';
@@ -12,6 +15,7 @@ import { ChatIcon } from '@/components/icons/ChatIcon';
 import { FolderSimpleIcon } from '@/components/icons/FolderSimpleIcon';
 import type { FillIconProps } from '@/components/icons/SvgIcon';
 import { UserIcon } from '@/components/icons/UserIcon';
+import { useAppTabNavigation } from '@/features/navigation/useAppTabNavigation';
 import { TAB_ROUTES, type TabRoute } from '@/features/navigation/utils';
 import { ROUTES } from '@/lib/routes';
 
@@ -32,6 +36,8 @@ interface AppBottomNavProps {
 }
 
 export function AppBottomNav({ activeTab }: AppBottomNavProps) {
+  const handleTabNavigate = useAppTabNavigation();
+
   return (
     <BottomNavigation
       aria-label="하단 탭"
@@ -50,6 +56,7 @@ export function AppBottomNav({ activeTab }: AppBottomNavProps) {
           href={route}
           aria-label={TAB_ITEMS[route].label}
           icon={TAB_ITEMS[route].icon}
+          onNavigate={(event) => handleTabNavigate(route, event)}
         />
       ))}
     </BottomNavigation>

@@ -1,9 +1,15 @@
 // 잡으려는 실패: 탭이 빠지거나 순서가 바뀌는 것, 지금 탭 표시(aria-current)가 엉뚱한 탭에 붙는 것
+// 앱에서 탭을 옮길 때 방문 기록을 다루는 법은 useAppTabNavigation.test 가 본다
 // 어느 화면에서 보일지는 utils.test(`toActiveTab`)가 본다
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { AppBottomNav } from '@/features/navigation/components/AppBottomNav';
+
+vi.mock('next/navigation', () => ({
+  usePathname: () => '/chat',
+  useRouter: () => ({}),
+}));
 
 describe('AppBottomNav', () => {
   it('컬렉션 · 챗봇 · 마이페이지 순서로 각 탭 주소에 연결한다', () => {

@@ -5,7 +5,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { NotFoundScreen } from '@/features/navigation/components/NotFoundScreen';
 import { ROUTES } from '@/lib/routes';
 
-vi.mock('next/navigation', () => ({ usePathname: () => '/nope' }));
+vi.mock('next/navigation', () => ({
+  usePathname: () => '/nope',
+  useRouter: () => ({}),
+}));
 
 describe('NotFoundScreen', () => {
   it('찾을 수 없다고 알리고 첫 화면으로 가는 링크를 준다', () => {
