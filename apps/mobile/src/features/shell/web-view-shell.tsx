@@ -20,6 +20,7 @@ import type {
 
 import {
   type BridgeHandlers,
+  canSwipeBack,
   handleWebMessage,
   type IntentExtra,
   type NavigationTarget,
@@ -39,7 +40,7 @@ type ShellWebView = WebView<object>;
 
 /**
  * 앱 화면 전체 — 웹(`apps/web`)을 웹뷰 하나로 띄운다. 화면 · 탭 · 세션은 웹이 맡는다(결정 기록 0011).
- * 공유 시트가 지정한 화면 열기, 외부 주소 넘기기, Android 뒤로 가기, 위 안전 영역, 죽은 웹뷰 복구를 맡는다.
+ * 공유 시트가 지정한 화면 열기, 외부 주소 넘기기, Android 뒤로 가기 · iOS 밀어서 뒤로 가기, 위 안전 영역, 죽은 웹뷰 복구를 맡는다.
  * 웹이 보낸 메시지를 받고(결정 기록 0020) 사용자 에이전트에 앱 표시를 덧붙여 웹이 앱 안인지 알게 한다(0021).
  * 위 안전 영역(상태 표시줄 · 노치)은 웹이 비우지 않아서, 셸이 웹뷰를 그 아래부터 둔다. Android 웹뷰는 그래도 웹에 위 안전 영역을 상태 표시줄 높이로 주므로
  * 웹은 `env(safe-area-inset-top)` 을 쓰지 않는다(결정 기록 0019).
@@ -51,6 +52,7 @@ export function WebViewShell() {
   const [startUrl, setStartUrl] = useState<string | null>(null);
   // 렌더 프로세스가 죽었거나 공유 시트에서 같은 경로를 다시 열 때도 웹뷰를 새로 띄운다
   const [webViewKey, setWebViewKey] = useState(0);
+  const [isSwipeBackOn, setIsSwipeBackOn] = useState(false);
   const insets = useSafeAreaInsets();
   // 앱이 뒤에 있는 동안 붙잡아 둔 이동 주소 — 앞으로 오면 연다(shouldHoldNavigation)
   const heldUrlRef = useRef<string | null>(null);
@@ -198,11 +200,14 @@ export function WebViewShell() {
         onMessage={handleMessage}
         onNavigationStateChange={(navigation) => {
           canGoBackRef.current = navigation.canGoBack;
+          setIsSwipeBackOn(canSwipeBack(navigation.url, WEB_URL.origin));
         }}
         onContentProcessDidTerminate={handleContentProcessDidTerminate}
         onRenderProcessGone={handleRenderProcessGone}
         // iOS 키보드 위 이전 · 다음 · 완료 막대를 숨긴다 — 웹에서는 못 끄고, 그만큼 입력 화면이 가려졌다(#367)
         hideKeyboardAccessoryView
+        // iOS 화면 왼쪽 끝을 밀어 뒤로 가기 — 라이브러리 기본값은 꺼짐이다. 로그인 · 가입 동의에서는 끈다(canSwipeBack)
+        allowsBackForwardNavigationGestures={isSwipeBackOn}
         webviewDebuggingEnabled={__DEV__}
       />
     </View>
