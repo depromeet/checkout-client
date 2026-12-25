@@ -397,7 +397,7 @@ export function useOpenCollectionOriginal(itemId: number) {
     mutationKey: openOriginalMutationKey(itemId),
     // 같은 저장물의 원문 열기는 차례로 보낸다 — 값은 `collection-original-<id>`
     scope: { id: openOriginalMutationKey(itemId).join('-') },
-    mutationFn: () => openItem(itemId, 'DETAIL'),
+    mutationFn: () => openItem(itemId, { entryPath: 'DETAIL' }),
     onSuccess: () => syncOpenedCollectionItem(queryClient, itemId),
   });
 }

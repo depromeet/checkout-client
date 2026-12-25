@@ -79,7 +79,7 @@ TanStack Query v5 에서 헷갈리는 것 — 장부 기준이 아니라 라이�
 
 - `isLoading` 은 `isPending` 이 아니다. `isLoading` = 첫 조회가 도는 중(`isFetching && isPending`)이고, `skipToken` 으로 꺼 둔 조회는 `isPending` 이 `true` 인 채 `isLoading` 은 `false` 다.
 - 쿼리 옵션에는 `onSuccess` · `onError` · `onSettled` 콜백이 없다 — 뮤테이션에만 있다. 조회 결과마다 할 일은 C-18 의 캐시 구독.
-- `mutationFn` 은 `(variables, context)` 로 불린다. 인자가 하나 이하인 함수는 그대로 넘겨도 된다(`mutationFn: retryItem`). 둘째 인자를 받는 함수는 context 와 타입이 안 맞아 타입 검사가 막으니 `mutationFn: () => openItem(itemId, 'DETAIL')` 처럼 감싼다 — 둘째 인자가 `unknown` 같은 넓은 타입이면 막히지 않으니 그때도 감싼다.
+- `mutationFn` 은 `(variables, context)` 로 불린다. 인자가 하나 이하인 함수는 그대로 넘겨도 된다(`mutationFn: retryItem`). 둘째 인자를 받는 함수는 context 와 타입이 안 맞아 타입 검사가 막으니 `mutationFn: () => openItem(itemId, { entryPath: 'DETAIL' })` 처럼 감싼다 — 둘째 인자가 `unknown` 같은 넓은 타입이면 막히지 않으니 그때도 감싼다.
 
 ## 스타일
 
