@@ -78,12 +78,13 @@ export function useShelfEntrance() {
       scene.addEventListener('focusin', handleFinish);
       motionPreference.addEventListener('change', handleMotionChange);
 
-      const bottomBar =
-        document.querySelector<HTMLElement>('[data-bottom-bar]');
+      // `data-bottom-bar` 는 담기 버튼에도 있다 — 화면 폭을 다 가리는 하단 탭만 잰다
+      const bottomNav =
+        document.querySelector<HTMLElement>('[data-bottom-nav]');
       const bottomInset =
-        bottomBar === null
+        bottomNav === null
           ? 0
-          : Math.ceil(bottomBar.getBoundingClientRect().height);
+          : Math.ceil(bottomNav.getBoundingClientRect().height);
       observer = new IntersectionObserver(
         (entries) => {
           for (const entry of entries) {

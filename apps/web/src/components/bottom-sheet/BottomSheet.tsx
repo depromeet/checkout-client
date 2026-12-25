@@ -1,17 +1,18 @@
 'use client';
 
 /**
- * 시안 `Bottom Sheet` (1팀 파일 Design System 페이지) 를 따른다 — 화면 아래에 붙는 모달 판.
+ * 시안 `Bottom Sheet` (1팀 파일 Design System 페이지) 를 따른다 — 화면 아래에 띄우는 모달 판.
  * 시안에 변형 속성이 없고, 설명의 "핸들 · 헤더(타이틀+닫기) · 콘텐츠(Slot 교체) · 푸터(CTA) 각각 on-off" 를 이렇게 옮겼다:
- * - 핸들 → `handle`(36×4 `gray/200` · 위아래 `spacing/8`)
+ * - 핸들 → `handle`(36×4 `gray/150` · 위 `spacing/10` · 아래 `spacing/14`)
  * - 헤더 → `title` 을 주면 켜진다. 제목 `Heading 2/Bold` + 닫기 `IconButton` Ghost · Medium(`Icon/x`) — 닫기 이름은 시안에 글자가 없어 `closeLabel` 로 받는다.
  *   헤더가 없으면 시트 이름을 `aria-label` 로 준다.
  * - 콘텐츠 → children(좌우 `spacing/20` · 위아래 `spacing/8`). 넣지 않으면 꺼진 것(C-59)
  * - 푸터 → `footer` 슬롯 — 시안은 `Cta` 를 넣는다
- * 앱 화면 칸(루트 레이아웃 `max-w-md`)과 같은 폭으로 가운데 — 휴대폰은 화면 전체, 더 넓은 창에서는 칸 폭(#295). 뒤 딤은 `gray-900` 52%.
+ * 앱 화면 칸(루트 레이아웃 `max-w-md`) 안에서 좌우를 `spacing/10` 씩 띄워 가운데 둔다(#295). 뒤 딤은 `black` 20%.
+ * 아래는 기기 안전 영역만큼 띄운다(시안 34) — 시트가 비우므로 안쪽 내용은 안전 영역을 또 비우지 않는다. 안전 영역이 없는 기기는 좌우와 같은 10.
  * 열림은 부모가 `open` · `onOpenChange` 로 쥔다(C-22). 모달 · Esc · 포커스 가두기는 `useModalDialog`(네이티브 `<dialog>`).
  * `closeOnBackdropClick` 을 켜면 시트 바깥(딤)을 눌러도 닫힌다 — 기본은 꺼짐(확인 시트처럼 실수로 닫히면 안 되는 곳이 있다).
- * 쓰는 토큰: 위 모서리 `radius/12` · 바탕 `white` · 그림자 `Shadow/Spread/Medium` · 헤더 높이 `dimension/56` · 좌 `spacing/20` 우 `spacing/12`.
+ * 쓰는 토큰: 모서리 `radius/24` · 바탕 `white` · 헤더 높이 `dimension/56` · 좌 `spacing/20` 우 `spacing/12`.
  * 모션(`bottom-sheet/utils.ts`, 시안 설명): 열면 아래에서 올라오고 닫으면 내려가며, 딤도 같은 시간에 나타나고 사라진다.
  * 손잡이 · 헤더를 잡고 아래로 끌면 손가락을 따라 내려가고, 놓을 때 30% 넘게 내렸거나 빠르게 쓸었으면 닫고 아니면 제자리로 돌아간다.
  */
@@ -153,17 +154,18 @@ export function BottomSheet({
       // 첫 포커스를 받는 자리(SHEET_DIALOG_MOTION.enter) — Tab 순서에는 넣지 않는다
       tabIndex={-1}
       className={cn(
-        // 앱 화면 칸(`app/layout.tsx` 의 `max-w-md`)과 같은 최대 폭 — 칸보다 좁거나(375) 넓어지지(창 전체) 않게 같은 값을 쓴다(#295)
+        // 폭은 앱 화면 칸(`app/layout.tsx` 의 `max-w-md` = 448)에서 좌우 10 씩 뺀 값 — 넓은 창에서도 칸을 넘지 않는다(#295)
+        // ⚠️ C-56 예외: 이 폭 계산과 아래 안전 영역(기기 값, 없으면 10)은 토큰이 없다
         // 시트 자체의 포커스 테두리는 그리지 않는다 — 누르는 것이 아니라 첫 포커스 자리이고, 안의 버튼 · 입력칸은 각자 focus-visible 테두리를 그린다(C-43)
-        'mx-auto mt-auto mb-0 w-full max-w-md rounded-t-12 bg-white shadow-spread-medium outline-none backdrop:bg-gray-900/52',
+        'mx-auto mt-auto mb-[max(10px,env(safe-area-inset-bottom))] w-[calc(100%-20px)] max-w-[428px] rounded-24 bg-white outline-none backdrop:bg-black/20 in-data-keyboard-open:mb-10',
         className,
       )}
     >
       {/* 끄는 자리 — 손잡이와 헤더. 브라우저가 끌기를 스크롤로 가져가지 않게 touch-none */}
       <div {...dragHandlers} className="touch-none">
         {handle && (
-          <div className="flex justify-center py-8">
-            <span className="h-4 w-dimension-36 rounded-full bg-gray-200" />
+          <div className="flex justify-center pt-10 pb-14">
+            <span className="h-4 w-dimension-36 rounded-full bg-gray-150" />
           </div>
         )}
         {closeLabel !== undefined && (
@@ -207,6 +209,11 @@ function takeDragOffset(sheet: HTMLDialogElement) {
   return offset === '' ? 'translateY(0)' : offset;
 }
 
+/** 화면 밖으로 다 내려간 자리 — 시트가 아래에서 떠 있어 제 높이에 그 틈을 더한다 */
+function hiddenTransform(sheet: HTMLDialogElement) {
+  return `translateY(calc(100% + ${getComputedStyle(sheet).marginBottom}))`;
+}
+
 /** 딤(::backdrop)도 시트와 같은 시간에 — 이 모션을 못 하는 브라우저는 딤만 바로 바뀐다 */
 function animateBackdrop(
   sheet: HTMLDialogElement,
@@ -230,7 +237,7 @@ const SHEET_DIALOG_MOTION: ModalDialogMotion = {
     sheet.focus({ preventScroll: true });
     if (!canAnimateSheet(sheet)) return;
     sheet.animate(
-      [{ transform: 'translateY(100%)' }, { transform: 'translateY(0)' }],
+      [{ transform: hiddenTransform(sheet) }, { transform: 'translateY(0)' }],
       SHEET_OPEN_MOTION,
     );
     animateBackdrop(sheet, [0, 1], SHEET_OPEN_MOTION);
@@ -241,7 +248,7 @@ const SHEET_DIALOG_MOTION: ModalDialogMotion = {
     animateBackdrop(sheet, [1, 0], SHEET_CLOSE_MOTION);
     // 끝 모습(내려간 자리)을 붙잡아 두어 닫히기 전 한 그림 동안 제자리로 튀지 않게 한다 — 닫은 뒤 useModalDialog 가 지운다
     return sheet.animate(
-      [{ transform: from }, { transform: 'translateY(100%)' }],
+      [{ transform: from }, { transform: hiddenTransform(sheet) }],
       { ...SHEET_CLOSE_MOTION, fill: 'forwards' },
     );
   },

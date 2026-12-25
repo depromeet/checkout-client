@@ -38,6 +38,8 @@ export function AppBottomNav({ activeTab }: AppBottomNavProps) {
       value={activeTab === null ? '' : activeTab}
       // 토스트가 이 위에 뜬다(하단 기준선, 시안 Toast 공통 규칙)
       data-bottom-bar
+      // 컬렉션 첫 진입 모션이 이 높이만큼을 가린 곳으로 본다(`useShelfEntrance`)
+      data-bottom-nav
       // 휴대폰 키보드가 열린 동안 숨긴다 — 입력칸이 키보드 바로 위에 붙고 대화 칸이 넓어진다(네이티브 앱 관례).
       // 포커스가 아니라 키보드가 실제로 열렸는지로 본다(`KeyboardViewport`) — 키보드가 없는 화면에서 탭만 빠져 입력칸이 떨어지지 않게(#179)
       className="sticky bottom-0 in-data-keyboard-open:hidden"

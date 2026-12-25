@@ -1,5 +1,6 @@
 // 잡으려는 실패: 화면 밖에서 모션이 끝나거나, 탭 복귀·데이터 변경으로 다시 재생되거나,
 // 동작 줄이기·느린 이미지·키보드 이동에서 대체 그래픽이 숨은 채 남는 것.
+// 하단 탭보다 앞에 있는 담기 버튼의 높이를 대신 재어, 탭에 가린 선반에서 모션이 시작되는 것(#380 리뷰).
 // jsdom에 없는 화면 관찰·미디어 질의만 브라우저 경계에서 흉내 낸다(C-35).
 import { Activity, StrictMode } from 'react';
 
@@ -7,6 +8,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { RecentShelf } from '@/features/collection/components/RecentShelf';
+import { AppBottomNav } from '@/features/navigation/components/AppBottomNav';
 import { getItemSummarySchema } from '@/lib/api/get-item-summary.schema';
 
 interface VisibilityEntry {
@@ -18,7 +20,10 @@ interface VisibilityEntry {
 class VisibilityObserver {
   static instances: VisibilityObserver[] = [];
   targets = new Set<Element>();
-  constructor(readonly callback: (entries: VisibilityEntry[]) => void) {
+  constructor(
+    readonly callback: (entries: VisibilityEntry[]) => void,
+    readonly options: IntersectionObserverInit,
+  ) {
     VisibilityObserver.instances.push(this);
   }
   observe(target: Element) {
@@ -45,6 +50,7 @@ beforeEach(() => {
   vi.stubGlobal('IntersectionObserver', VisibilityObserver);
 });
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
@@ -117,6 +123,29 @@ describe('컬렉션 첫 진입 모션', () => {
     expect(shelf().querySelectorAll('[data-entrance="pending"]')).toHaveLength(
       3,
     );
+  });
+
+  it('담기 버튼이 하단 탭보다 앞에 있어도 하단 탭 높이만큼을 가린 곳으로 본다', async () => {
+    // jsdom 은 배치를 계산하지 않아 높이만 흉내 낸다 — 홈 바가 있는 iPhone 의 하단 탭 88, 담기 버튼 48
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
+      function (this: HTMLElement) {
+        return new DOMRect(0, 0, 0, this.tagName === 'NAV' ? 88 : 48);
+      },
+    );
+    render(
+      <>
+        <RecentShelf recent={[]} />
+        <button type="button" data-bottom-bar>
+          담기
+        </button>
+        <AppBottomNav activeTab="/collection" />
+      </>,
+    );
+    await settle();
+
+    expect(
+      VisibilityObserver.instances.map(({ options }) => options.rootMargin),
+    ).toEqual(['0px 0px -88px 0px']);
   });
 
   it('실제 저장물은 움직이지 않고, 조회 갱신으로 새로 생긴 빈 칸에도 모션을 붙이지 않는다', async () => {

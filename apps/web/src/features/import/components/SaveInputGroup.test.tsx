@@ -34,6 +34,7 @@ function Harness({
   const [value, setValue] = useState(initial);
   return (
     <SaveInputGroup
+      memoPlaceholder="내용을 입력해주세요."
       value={value}
       onValueChange={setValue}
       error={error}

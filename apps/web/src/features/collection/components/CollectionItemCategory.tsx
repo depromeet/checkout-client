@@ -123,7 +123,7 @@ export function CollectionItemCategory({
         closeLabel="닫기"
         handle
         footer={
-          <Cta safeArea>
+          <Cta safeArea={false}>
             <Button
               variant="primary"
               size="large"

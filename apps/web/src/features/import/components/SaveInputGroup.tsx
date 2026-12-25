@@ -33,6 +33,8 @@ const URL_ERROR: Partial<Record<SaveErrorKind, string>> = {
 const MEMO_ERROR = `메모는 ${MEMO_MAX_LENGTH}자까지 입력할 수 있어요.`;
 
 interface SaveInputGroupProps {
+  /** 메모 칸 안내 문구 — 시안이 화면마다 다르다 */
+  memoPlaceholder: string;
   value: SaveItemInput;
   onValueChange: (value: SaveItemInput) => void;
   /** 마지막 저장의 실패(`toSaveErrorKind`). 입력 칸 아래에 보일 것만 고른다, 없으면 null */
@@ -51,6 +53,7 @@ interface SaveInputGroupProps {
 }
 
 export function SaveInputGroup({
+  memoPlaceholder,
   value,
   onValueChange,
   error,
@@ -106,7 +109,7 @@ export function SaveInputGroup({
       />
       <TextArea
         aria-label="메모"
-        placeholder="내용을 입력해주세요."
+        placeholder={memoPlaceholder}
         value={value.memo}
         onChange={(event) =>
           onValueChange({ ...value, memo: event.target.value })
