@@ -1,4 +1,4 @@
-This is an Expo/React Native app shell that hosts the web app (`apps/web`) in a WebView. Screens are built in the web app; this app only owns the WebView, native-only features, and messages exchanged with the web. Team rules: `../../AGENTS.md`, `../../.claude/rules/mobile.md`.
+This is an Expo/React Native app shell that hosts the web app (`apps/web`) in a WebView. Screens are built in the web app; this app only owns the WebView, native-only features, and messages exchanged with the web. Team rules: `../../AGENTS.md`, `../../.claude/rules/mobile.md`. App code standards (`M-xx`): `../../docs/code-standards-mobile.md`.
 
 ## Expo has changed — do not trust your training data
 
