@@ -2,7 +2,8 @@
 
 /**
  * 내보내기 가이드의 단계(제목 · 설명 · 그림 · 점)와 아래 버튼 — 카카오톡 · 노션이 내용만 바꿔 쓴다(#378).
- * 단계는 옆으로 밀거나 점을 눌러 넘긴다. [카카오톡 열기] · [파일 올리기]는 모든 단계에 있어 넘기는 버튼이 따로 없다.
+ * 단계는 옆으로 밀거나 점을 눌러 넘긴다. 마우스로는 그림의 왼쪽 절반(이전) · 오른쪽 절반(다음)을 눌러도 넘긴다 —
+ * 손가락으로는 화면을 만지다 넘어갈 수 있어 두지 않는다. [카카오톡 열기] · [파일 올리기]는 모든 단계에 있어 넘기는 버튼이 따로 없다.
  * 안 보이는 단계는 `inert` 로 화면 낭독기와 Tab 에서 뺀다. 넘기면 몇 번째 단계인지 읽어 준다.
  * 파일 올리기 화면이 아직 없어 [파일 올리기]는 눌러도 옮기지 않는다 — 화면이 생기면 여기서 잇는다.
  */
@@ -13,7 +14,10 @@ import { Button } from '@/components/button/Button';
 import { Cta } from '@/components/cta/Cta';
 import { PageIndicator } from '@/components/page-indicator/PageIndicator';
 import type { Guide } from '@/features/bulk-import/guides';
-import { stepAfterSwipe } from '@/features/bulk-import/utils';
+import {
+  DRAG_START_DISTANCE,
+  stepAfterSwipe,
+} from '@/features/bulk-import/utils';
 import { cn } from '@/lib/cn';
 
 /** 시안 그림 크기 — 화면 폭에 맞춰 같은 비율로 늘고 준다 */
@@ -47,11 +51,19 @@ export function GuideSteps({ guide, spacing = 'default' }: GuideStepsProps) {
   const { steps, action } = guide;
   const [index, setIndex] = useState(0);
   const pointerStartX = useRef<number | null>(null);
+  const isDragged = useRef(false);
   const hasNext = action === 'nextThenUpload' && index < steps.length - 1;
 
   const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
     pointerStartX.current = event.clientX;
-    // 화면 밖에서 떼도 받게 붙잡는다
+    isDragged.current = false;
+  };
+  const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    if (pointerStartX.current === null || isDragged.current) return;
+    const distance = event.clientX - pointerStartX.current;
+    if (Math.abs(distance) < DRAG_START_DISTANCE) return;
+    isDragged.current = true;
+    // 화면 밖에서 떼도 받게 붙잡는다. 누르자마자 붙잡으면 그림의 버튼이 클릭을 받지 못한다
     event.currentTarget.setPointerCapture(event.pointerId);
   };
   const handlePointerUp = (event: PointerEvent<HTMLDivElement>) => {
@@ -64,12 +76,18 @@ export function GuideSteps({ guide, spacing = 'default' }: GuideStepsProps) {
   const handlePointerCancel = () => {
     pointerStartX.current = null;
   };
+  // 끌고 나서 뗀 자리가 버튼이면 클릭도 올 수 있어 거른다
+  const handleImageClick = (nextIndex: number) => {
+    if (!isDragged.current) setIndex(nextIndex);
+    isDragged.current = false;
+  };
 
   return (
     <>
       <div className="flex-1 pb-20">
         <div
           onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerCancel}
           className="touch-pan-y overflow-hidden select-none"
@@ -90,15 +108,36 @@ export function GuideSteps({ guide, spacing = 'default' }: GuideStepsProps) {
                 <p className="mt-12 typo-body-1-normal-regular whitespace-pre-line text-gray-500">
                   {step.description}
                 </p>
-                {/* 설명과 같은 내용을 보여 주는 그림이라 읽지 않는다. 넘길 때 비어 보이지 않게 모두 미리 받는다 */}
-                <Image
-                  {...IMAGE_SIZE}
-                  src={step.image}
-                  alt=""
-                  loading="eager"
-                  draggable={false}
-                  className={cn('h-auto w-full', IMAGE_CLASS[spacing])}
-                />
+                <div className={cn('relative', IMAGE_CLASS[spacing])}>
+                  {/* 설명과 같은 내용을 보여 주는 그림이라 읽지 않는다. 넘길 때 비어 보이지 않게 모두 미리 받는다 */}
+                  <Image
+                    {...IMAGE_SIZE}
+                    src={step.image}
+                    alt=""
+                    loading="eager"
+                    draggable={false}
+                    className="h-auto w-full"
+                  />
+                  {/* 마우스가 있는 기기에만 둔다. 키보드로는 점을 쓰면 돼 Tab 에서 뺀다 */}
+                  {stepIndex === index && index > 0 && (
+                    <button
+                      type="button"
+                      tabIndex={-1}
+                      aria-label="이전 단계"
+                      onClick={() => handleImageClick(index - 1)}
+                      className="absolute inset-y-0 left-0 hidden w-1/2 cursor-pointer pointer-fine:block"
+                    />
+                  )}
+                  {stepIndex === index && index < steps.length - 1 && (
+                    <button
+                      type="button"
+                      tabIndex={-1}
+                      aria-label="다음 단계"
+                      onClick={() => handleImageClick(index + 1)}
+                      className="absolute inset-y-0 right-0 hidden w-1/2 cursor-pointer pointer-fine:block"
+                    />
+                  )}
+                </div>
               </li>
             ))}
           </ol>

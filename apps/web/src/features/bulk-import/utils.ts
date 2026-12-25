@@ -220,6 +220,9 @@ export function toGuideDevice({
 /** 이만큼(px) 옆으로 밀어야 단계를 넘긴다 — 누르다 살짝 움직인 것과 가른다 */
 export const SWIPE_MIN_DISTANCE = 40;
 
+/** 이만큼(px) 움직이면 누른 것이 아니라 끄는 것으로 본다 */
+export const DRAG_START_DISTANCE = 5;
+
 interface SwipeInput {
   index: number;
   count: number;
