@@ -8,7 +8,7 @@
 
 C-13 두 곳은 #340 에서 고쳤다.
 
-아래 M-01 ~ M-12 는 앱 장부보다 먼저 병합된 공유 시트(#328)에서 나왔다.
+아래 M-01 ~ M-10 은 앱 장부보다 먼저 병합된 공유 시트(#328)에서 나왔다.
 
 ## M-01 RN 으로 그리는 화면은 결정 기록이 `확정` 된 뒤에 병합한다
 
@@ -28,10 +28,6 @@ C-13 두 곳은 #340 에서 고쳤다.
 
 - `docs/decisions/0026-expo-share-extension.md` — iOS 공유 확장이 앱과 다른 JS 런타임인지, 앱과 같이 쓰는 것(키체인 등)이 무엇인지 적지 않았다.
 - `docs/decisions/0027-android-share-activity.md` — RN 을 띄우지 않는 네이티브 화면(Kotlin)을 다른 안으로 적지 않았다.
-
-## M-12 접근성은 `role` · `aria-*` 로 준다
-
-- `apps/mobile/src/features/share/components/` 의 `link-preview-card.tsx` · `memo-field.tsx` · `sheet-failure.tsx` — `Text` 의 실시간 알림에 `accessibilityLiveRegion` 을 쓴다. RN 0.88 의 `Text` 는 `aria-live` 를 `accessibilityLiveRegion` 으로 바꾸지 않고(`View` 만 바꾼다) 네이티브도 `accessibilityLiveRegion` 만 읽어, `aria-live` 로 바꾸면 TalkBack 이 읽지 않는다. RN 이 `Text` 에서 `aria-live` 를 받으면 바꾼다.
 
 ## M-14 앱 시험은 Jest(`jest-expo` + React Native Testing Library)로
 

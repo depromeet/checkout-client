@@ -151,6 +151,7 @@ M-01 에 따라 RN 으로 그리는 화면에만 걸린다.
 ### M-12 접근성은 `role` · `aria-*` 로 주고, 글자 크기는 시스템 설정을 따른다 · `글`
 
 - 기준: 누르는 것 · 제목 · 상태는 RN 의 `role` · `aria-label` · `aria-*` 계열 props 로 준다(웹 C-42 · C-43 과 같은 말). 이름이 다른 값은 RN 문서를 따른다(`heading` · `img` · `slider`). `accessibilityRole` · `accessibilityLabel` 계열과 섞지 않는다.
+  RN 이 `aria-*` 를 넘기지 않는 자리는 `accessibility*` 를 그대로 쓰고 그 자리에 이유를 적는다 — RN 0.88 의 `Text` 는 `aria-live` 를 `accessibilityLiveRegion` 으로 바꾸지 않아(바꾸는 것은 `View` 뿐), `Text` 의 실시간 알림은 `accessibilityLiveRegion` 으로 준다.
   글자는 시스템 글자 크기 배율을 따른다(`allowFontScaling` 기본값). 끄거나 상한(`maxFontSizeMultiplier`)을 두면 그 자리에 이유를 적는다.
 - 왜: RN 문서는 두 계열을 나란히 두고 `role` 이 `accessibilityRole` 보다 먼저 적용된다고 적는다. 웹과 같은 말을 쓰면 웹 기준을 그대로 읽을 수 있다. 시스템 글자 크기를 끄면 큰 글자를 쓰는 사람이 못 읽는다 — 끄는 건 iOS 앱 확장에서 배율을 못 읽는 경우처럼 이유가 있을 때만이다.
 
