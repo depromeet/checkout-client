@@ -1,3 +1,4 @@
+import { LoadingStatus } from '@/components/loading-indicator/LoadingStatus';
 import { QueryBoundary } from '@/components/query-boundary/QueryBoundary';
 import { SignupConsentForm } from '@/features/consent/components/SignupConsentForm';
 import { SignupConsentGate } from '@/features/consent/components/SignupConsentGate';
@@ -11,7 +12,7 @@ export default function SignupConsentPage() {
     <div className="flex min-h-dvh flex-col">
       <SignupConsentHeader />
       {/* 머리는 경계 밖 — 내 정보를 못 받아도 뒤로 갈 수 있다(C-17). 경계 안은 브라우저에서만 그려 ?next 를 읽어도 미리 그리기가 멈추지 않는다 */}
-      <QueryBoundary fallback={<div aria-busy="true" className="flex-1" />}>
+      <QueryBoundary fallback={<LoadingStatus />}>
         <SignupConsentGate>
           <SignupConsentForm />
         </SignupConsentGate>
