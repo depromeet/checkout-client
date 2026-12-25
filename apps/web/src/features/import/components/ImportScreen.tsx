@@ -18,6 +18,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 
+import { ABOVE_BOTTOM_NAV } from '@/components/bottom-navigation/utils';
 import { QueryBoundary } from '@/components/query-boundary/QueryBoundary';
 import { Tab } from '@/components/tab/Tab';
 import { TabItem } from '@/components/tab/TabItem';
@@ -38,6 +39,7 @@ import {
   type ImportFilter,
   importFilterSchema,
 } from '@/lib/api/get-import-items.schema';
+import { cn } from '@/lib/cn';
 import { collectionItemRoute } from '@/lib/routes';
 import { useCloseOnHide } from '@/lib/useCloseOnHide';
 
@@ -189,12 +191,16 @@ export function ImportScreen() {
           />
         </QueryBoundary>
       </div>
-      {/* 하단 탭 바로 위에 붙인다 — 하단 탭 높이(줄 52 + 아래 안전 영역, `BottomNavigation`)만큼 띄운다.
+      {/* 하단 탭 바로 위에 붙인다 — 하단 탭 높이(`ABOVE_BOTTOM_NAV`)만큼 띄운다.
           키보드가 열린 동안은 하단 탭이 숨어 키보드 바로 위에 붙인다(#220).
-          ⚠️ C-56 예외: 하단 탭 높이 토큰(`bottom-nav/height` 56)이 실제 그림과 달라 같은 값을 그대로 쓴다 — 하단 탭 높이를 바꾸면 여기도 바꾼다.
           바탕은 목록과 같은 회색 — 이 칸은 목록 다음 줄에 제 자리를 차지해, 목록이 짧거나 맨 아래일 때 시트의 둥근 모서리 뒤로
           페이지 바탕(흰색)이 비친다. 시안(2787:18052)처럼 모서리 뒤가 목록 색으로 이어지게 한다(#283) */}
-      <div className="sticky bottom-[calc(52px+env(safe-area-inset-bottom))] bg-gray-0 in-data-keyboard-open:bottom-0">
+      <div
+        className={cn(
+          'sticky bg-gray-0 in-data-keyboard-open:bottom-0',
+          ABOVE_BOTTOM_NAV.bottom,
+        )}
+      >
         {toast !== null && (
           <div
             ref={holdToast}
