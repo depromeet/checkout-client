@@ -160,9 +160,15 @@ const appleUserSchema = z.object({
 
 const HANGUL = /[가-힣]/;
 
+/** 서버가 받는 이름 길이(UTF-16 기준) — 넘으면 로그인 요청 전체가 400 이다 */
+export const APPLE_USER_NAME_MAX_LENGTH = 100;
+
+/** 길이에 맞춰 자르다 이모지 같은 두 칸짜리 글자의 앞쪽만 남은 것 */
+const TRAILING_HALF_CHARACTER = /[\uD800-\uDBFF]$/;
+
 /**
  * 콜백 폼의 `user` 칸에서 서버에 보낼 이름 한 줄을 만든다. 칸이 없거나(두 번째 로그인부터) 모양이 다르거나 이름이 비었으면 null.
- * 한글 이름은 성 + 이름을 붙여 쓰고(서버 예시 "김나현"), 그 밖은 이름 · 성 순서로 띄어 쓴다.
+ * 한글 이름은 성 + 이름을 붙여 쓰고(서버 예시 "김나현"), 그 밖은 이름 · 성 순서로 띄어 쓴다. 서버가 받는 길이를 넘으면 자른다.
  */
 export function toAppleUserName(user: string | null): string | null {
   if (user === null) return null;
@@ -179,7 +185,10 @@ export function toAppleUserName(user: string | null): string | null {
   const name = HANGUL.test(`${lastName}${firstName}`)
     ? `${lastName}${firstName}`
     : `${firstName} ${lastName}`.trim();
-  return name === '' ? null : name;
+  if (name === '') return null;
+  return name
+    .slice(0, APPLE_USER_NAME_MAX_LENGTH)
+    .replace(TRAILING_HALF_CHARACTER, '');
 }
 
 /** 앱 웹뷰의 카카오톡 로그인을 시작하는 라우트 주소(POST) — 결정 기록 0024 */

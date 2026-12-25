@@ -5,7 +5,8 @@
 // 카카오 JavaScript 키가 없는 배포에서 카카오톡 로그인 시작이 던져 서버 오류가 남거나 쓰이지 않을 state 쿠키를 심음,
 // 다른 출처의 POST 가 카카오톡 로그인 state 를 덮어씀,
 // 애플 state 쿠키가 Lax 라 애플의 폼 POST 에 실리지 않음, 애플 콜백이 폼을 다음 주소에 다시 POST 하게 함(303 아님),
-// 애플이 첫 로그인 때만 주는 이름을 서버에 안 넘김
+// 애플이 첫 로그인 때만 주는 이름을 서버에 안 넘김, 첫 로그인이 실패하면 그 이름을 잃어 다시 로그인해도 닉네임이 "회원"이 됨,
+// 로그인에 성공한 뒤에도 이름이 남아 다른 애플 계정에 들어감, 우리가 시작하지 않은 콜백의 이름을 보관함
 import { NextRequest } from 'next/server';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -71,6 +72,28 @@ function appleForm(fields: Record<string, string>, cookie?: string) {
 
 function stateCookie(state: string, next: string) {
   return `checkout_oauth_state=${encodeURIComponent(JSON.stringify({ state, next }))}`;
+}
+
+/** 애플이 첫 로그인 때 콜백 폼의 `user` 칸에 싣는 값 */
+const APPLE_USER = JSON.stringify({
+  name: { firstName: '나현', lastName: '김' },
+  email: 'x@privaterelay.appleid.com',
+});
+
+function nameCookie(name: string) {
+  return `checkout_apple_name=${encodeURIComponent(name)}`;
+}
+
+/** 이름을 실어 서버에 보내는 애플 로그인 요청 */
+function appleLoginRequest(code: string, name: string) {
+  return expect.objectContaining({
+    method: 'POST',
+    body: JSON.stringify({
+      code,
+      redirectUri: `${ORIGIN}/auth/apple/callback`,
+      name,
+    }),
+  });
 }
 
 function setCookieOf(response: Response) {
@@ -426,10 +449,7 @@ describe('POST /auth/apple/callback', () => {
         {
           code: 'c1',
           state: 's1',
-          user: JSON.stringify({
-            name: { firstName: '나현', lastName: '김' },
-            email: 'x@privaterelay.appleid.com',
-          }),
+          user: APPLE_USER,
         },
         stateCookie('s1', '/items'),
       ),
@@ -449,6 +469,94 @@ describe('POST /auth/apple/callback', () => {
     expect(response.headers.get('location')).toBe(
       `${ORIGIN}/signup/consent?next=%2Fitems`,
     );
+  });
+
+  it('첫 로그인이 실패하면 이름을 콜백에만 실리는 쿠키에 보관한다', async () => {
+    fetchMock.mockRejectedValueOnce(new TypeError('fetch failed'));
+
+    const response = await appleCallback(
+      appleForm(
+        { code: 'c1', state: 's1', user: APPLE_USER },
+        stateCookie('s1', '/'),
+      ),
+    );
+
+    const saved = cookieOf(response, 'checkout_apple_name');
+    expect(decodeURIComponent(saved.value)).toBe('김나현');
+    // 다음 콜백도 애플 사이트에서 온 POST 다 — None + Secure 가 아니면 실리지 않는다
+    expect(saved.attributes).toEqual(
+      expect.arrayContaining([
+        'Path=/auth/apple/callback',
+        'HttpOnly',
+        'Secure',
+        'SameSite=none',
+      ]),
+    );
+  });
+
+  it('콜백에 이름이 없으면 보관한 이름을 서버에 넘기고, 성공하면 지운다', async () => {
+    fetchMock.mockResolvedValueOnce(respond(200, { data: LOGIN }));
+
+    const response = await appleCallback(
+      appleForm(
+        { code: 'c2', state: 's2' },
+        `${stateCookie('s2', '/')}; ${nameCookie('김나현')}`,
+      ),
+    );
+
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      expect.anything(),
+      appleLoginRequest('c2', '김나현'),
+    );
+    expect(cookieOf(response, 'checkout_apple_name')).toEqual({
+      value: '',
+      attributes: expect.arrayContaining([
+        'Path=/auth/apple/callback',
+        'Max-Age=0',
+      ]),
+    });
+  });
+
+  it('콜백에 이름이 있으면 보관한 이름보다 먼저 쓴다', async () => {
+    fetchMock.mockResolvedValueOnce(respond(200, { data: LOGIN }));
+
+    await appleCallback(
+      appleForm(
+        { code: 'c1', state: 's1', user: APPLE_USER },
+        `${stateCookie('s1', '/')}; ${nameCookie('Jane Doe')}`,
+      ),
+    );
+
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      expect.anything(),
+      appleLoginRequest('c1', '김나현'),
+    );
+  });
+
+  it('보관한 이름으로도 로그인에 실패하면 이름을 지우지 않는다', async () => {
+    fetchMock.mockRejectedValueOnce(new TypeError('fetch failed'));
+
+    const response = await appleCallback(
+      appleForm(
+        { code: 'c2', state: 's2' },
+        `${stateCookie('s2', '/')}; ${nameCookie('김나현')}`,
+      ),
+    );
+
+    expect(setCookieOf(response)).not.toContain('checkout_apple_name=');
+  });
+
+  it('state 가 다른 콜백의 이름은 보관하지 않는다', async () => {
+    const response = await appleCallback(
+      appleForm(
+        { code: 'c1', state: 'other', user: APPLE_USER },
+        stateCookie('s1', '/'),
+      ),
+    );
+
+    expect(setCookieOf(response)).not.toContain('checkout_apple_name=');
   });
 
   it('state 가 다르면 서버에 코드를 보내지 않고 로그인 실패로 돌려보낸다', async () => {

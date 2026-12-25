@@ -2,8 +2,11 @@ import { type NextRequest, NextResponse } from 'next/server';
 
 import { appleLogin } from '@/features/auth/auth-api';
 import {
+  clearAppleNameCookie,
   clearOAuthStateCookie,
+  readAppleNameCookie,
   readOAuthStateCookie,
+  setAppleNameCookie,
   setSessionCookies,
 } from '@/features/auth/server/cookies';
 import {
@@ -70,13 +73,15 @@ export async function POST(request: NextRequest) {
   if (code === null || saved === null || textOf(form, 'state') !== saved.state)
     return redirect(toLoginErrorPath('AUTH_INVALID_OAUTH_CODE', next));
 
+  // 애플은 이름을 첫 로그인 때만 준다 — 그 로그인이 실패했으면 보관해 둔 이름을 쓴다
+  const appleName = toAppleUserName(textOf(form, 'user'));
+
   try {
     // 서버는 이 주소로 애플과 코드를 바꾼다 — 애플 인가 요청에 보낸 주소와 같아야 한다
     const login = await appleLogin({
       code,
       redirectUri: toAppleRedirectUri(request.nextUrl.origin),
-      // 애플은 이름을 첫 로그인 때만 준다 — 그때 서버에 넘기지 않으면 다시 받을 수 없다
-      name: toAppleUserName(textOf(form, 'user')),
+      name: appleName ?? readAppleNameCookie(request),
     });
     // 약관 동의가 남았으면(첫 로그인 등) 가입 동의를 거쳐 가려던 곳으로 간다(A-1 · COMMON-03)
     const response = redirect(
@@ -90,8 +95,11 @@ export async function POST(request: NextRequest) {
       login.refreshToken,
       login.refreshTokenExpiresAt,
     );
+    clearAppleNameCookie(response);
     return response;
   } catch (error) {
-    return redirect(toLoginErrorPath(loginErrorCodeOf(error), next));
+    const response = redirect(toLoginErrorPath(loginErrorCodeOf(error), next));
+    if (appleName !== null) setAppleNameCookie(response, appleName);
+    return response;
   }
 }

@@ -3,6 +3,7 @@ import type { NextRequest, NextResponse } from 'next/server';
 
 import { z } from 'zod';
 
+import { APPLE_USER_NAME_MAX_LENGTH } from '@/features/auth/utils';
 import { AUTH_BASE_PATH, AUTH_ROUTES } from '@/lib/api/session-routes';
 
 // 인증 라우트(BFF)가 심는 쿠키 — 결정 기록 0011.
@@ -164,6 +165,46 @@ export function clearOAuthStateCookie(
     secure: isOAuthStateSecure(request, callbackPath),
     sameSite: OAUTH_STATE_SAME_SITE[callbackPath],
     path: callbackPath,
+    maxAge: 0,
+  });
+}
+
+/**
+ * 첫 애플 로그인이 실패했을 때 보관하는 이름. 애플은 이름을 첫 로그인 때만 주고, 그 로그인이 실패해도 다시 주지 않는다(스펙 A-10).
+ * 애플 콜백에서만 읽고, 로그인에 성공하면 지운다 — 남으면 같은 브라우저에서 다른 애플 계정으로 가입할 때 앞사람 이름이 들어간다.
+ */
+const APPLE_NAME_COOKIE = 'checkout_apple_name';
+/** 실패한 뒤 다시 로그인할 때까지 이름을 보관하는 시간(초) — 하루 */
+const APPLE_NAME_MAX_AGE_SECONDS = 24 * 60 * 60;
+
+/** 애플 콜백은 다른 사이트에서 온 POST 라 None 이어야 실린다. None 은 Secure 가 있어야 브라우저가 받는다 */
+const APPLE_NAME_COOKIE_OPTIONS = {
+  httpOnly: true,
+  secure: true,
+  sameSite: 'none',
+  path: AUTH_ROUTES.appleCallback,
+} as const;
+
+const appleNameSchema = z.string().min(1).max(APPLE_USER_NAME_MAX_LENGTH);
+
+export function setAppleNameCookie(response: NextResponse, name: string) {
+  response.cookies.set(APPLE_NAME_COOKIE, name, {
+    ...APPLE_NAME_COOKIE_OPTIONS,
+    maxAge: APPLE_NAME_MAX_AGE_SECONDS,
+  });
+}
+
+/** 없거나 서버가 받지 않는 길이면 null */
+export function readAppleNameCookie(request: NextRequest): string | null {
+  const cookie = request.cookies.get(APPLE_NAME_COOKIE);
+  if (cookie === undefined) return null;
+  const parsed = appleNameSchema.safeParse(cookie.value);
+  return parsed.success ? parsed.data : null;
+}
+
+export function clearAppleNameCookie(response: NextResponse) {
+  response.cookies.set(APPLE_NAME_COOKIE, '', {
+    ...APPLE_NAME_COOKIE_OPTIONS,
     maxAge: 0,
   });
 }

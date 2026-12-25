@@ -49,6 +49,15 @@ describe('toAppleUserName', () => {
     ).toBe('김나현');
   });
 
+  it('서버가 받는 100자를 넘으면 자른다 — 이모지가 반으로 잘리지 않는다', () => {
+    const nameOf = (firstName: string) =>
+      toAppleUserName(JSON.stringify({ name: { firstName } }));
+
+    expect(nameOf('a'.repeat(101))).toBe('a'.repeat(100));
+    // 반쪽 글자가 남으면 쿠키에 담을 때(encodeURIComponent) 던진다
+    expect(nameOf(`${'a'.repeat(99)}😀`)).toBe('a'.repeat(99));
+  });
+
   it('한글이 아니면 이름 · 성 순서로 띄어 쓴다', () => {
     expect(
       toAppleUserName(
