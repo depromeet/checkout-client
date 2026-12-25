@@ -2,6 +2,7 @@
 // 앞 계정의 액세스 토큰이 남아 새 로그인 뒤에도 쓰임, 실패 안내가 닫히지 않음,
 // 주소에 error 가 남아 새로고침 · 뒤로 가기에 다시 뜸 · 지우며 next 까지 지움 · 방문 기록을 쌓음,
 // 실패 안내가 가운데 묶음에 끼어 그래픽 · 버튼 자리를 밀어냄(#247),
+// 애플 로그인 링크에 돌아갈 곳이 안 실림 · 옛 앱에 애플 버튼이 보임,
 // 카카오톡에서 돌아온 뒤 서버 로그인 동안 로그인 화면이 남음 · 승인 없이 돌아오거나 뒤로 가기 캐시로 되살아나면 로딩이 남음(#329)
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -53,11 +54,40 @@ describe('LoginPanel', () => {
     );
   });
 
+  it('애플 로그인 링크에 돌아갈 곳을 싣는다', () => {
+    searchParams.current = new URLSearchParams({ next: '/items?tab=1' });
+
+    render(<LoginPanel />);
+
+    expect(
+      screen.getByRole('link', { name: 'Apple로 로그인' }),
+    ).toHaveAttribute('href', '/auth/apple/login?next=%2Fitems%3Ftab%3D1');
+  });
+
+  it('애플 화면을 앱 밖에서 여는 옛 앱에서는 애플 버튼만 숨긴다', () => {
+    vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(
+      `Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 ${toAppUserAgent('1.0.0')}`,
+    );
+
+    render(<LoginPanel />);
+
+    expect(
+      screen.queryByRole('link', { name: 'Apple로 로그인' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: '카카오 로그인' }),
+    ).toBeInTheDocument();
+  });
+
   it.each([
     ['AUTH_INVALID_OAUTH_CODE', '로그인하지 못했어요. 다시 로그인해 주세요.'],
     [
       'AUTH_OAUTH_UNAVAILABLE',
       '카카오에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.',
+    ],
+    [
+      'APPLE_UNAVAILABLE',
+      '애플에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.',
     ],
     ['AUTH_REDIRECT_URI_NOT_ALLOWED', '로그인하지 못했어요.'],
   ])('로그인이 %s 로 실패해 돌아오면 토스트로 알린다', (error, message) => {
@@ -126,17 +156,20 @@ describe('LoginPanel', () => {
     expect(centerGroup()).not.toContainElement(screen.getByRole('status'));
   });
 
-  it('로그인을 누르면 남아 있던 액세스 토큰을 지운다', async () => {
-    setAccessToken('previous-account');
-    render(<LoginPanel />);
-    const link = screen.getByRole('link', { name: '카카오 로그인' });
-    // jsdom 은 페이지 이동을 못 해 경고를 낸다 — 누른 뒤의 이동만 막는다
-    link.addEventListener('click', (event) => event.preventDefault());
+  it.each(['카카오 로그인', 'Apple로 로그인'])(
+    '%s 을 누르면 남아 있던 액세스 토큰을 지운다',
+    async (name) => {
+      setAccessToken('previous-account');
+      render(<LoginPanel />);
+      const link = screen.getByRole('link', { name });
+      // jsdom 은 페이지 이동을 못 해 경고를 낸다 — 누른 뒤의 이동만 막는다
+      link.addEventListener('click', (event) => event.preventDefault());
 
-    await userEvent.click(link);
+      await userEvent.click(link);
 
-    expect(getAccessToken()).toBeNull();
-  });
+      expect(getAccessToken()).toBeNull();
+    },
+  );
 
   it('카카오톡에 갔다 돌아오면(셸이 APP_ACTIVE 를 보냄) 로그인 화면 대신 다음 화면과 같은 로딩을 보이고, 코드가 안 오면 잠시 뒤 · 뒤로 가기 캐시로 되살아나면 로그인 화면으로 돌아온다', async () => {
     vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(

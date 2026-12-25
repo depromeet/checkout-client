@@ -18,28 +18,32 @@ import {
 import { ROUTES } from '@/lib/routes';
 
 /**
- * 로그인이 실패해 로그인 화면으로 돌아올 때 `?error=` 에 싣는 값. 서버 `AuthError` 의 코드를 그대로 쓴다.
+ * 로그인이 실패해 로그인 화면으로 돌아올 때 `?error=` 에 싣는 값. `APPLE_UNAVAILABLE` 말고는 서버 `AuthError` 의 코드를 그대로 쓴다.
  * - `AUTH_INVALID_OAUTH_CODE`: 인가 코드를 쓸 수 없다(서버 판단), state 가 다르거나 카카오가 코드를 안 줬다(웹 판단)
  * - `AUTH_REDIRECT_URI_NOT_ALLOWED`: 지금 웹 주소의 콜백이 서버 허용 목록에 없다(허용 목록에 없는 포트 · 미리보기 주소)
- * - `AUTH_OAUTH_UNAVAILABLE`: 서버 · 카카오에 닿지 못했다
+ * - `AUTH_OAUTH_UNAVAILABLE`: 카카오로 로그인하다 서버 · 카카오에 닿지 못했다
+ * - `APPLE_UNAVAILABLE`: 애플로 로그인하다 서버 · 애플에 닿지 못했다. 서버 코드는 카카오와 같아 어느 로그인이었는지는 웹이 가른다
  */
 export const LOGIN_ERROR_CODES = [
   'AUTH_INVALID_OAUTH_CODE',
   'AUTH_REDIRECT_URI_NOT_ALLOWED',
   'AUTH_OAUTH_UNAVAILABLE',
+  'APPLE_UNAVAILABLE',
 ] as const;
 
 export type LoginErrorCode = (typeof LOGIN_ERROR_CODES)[number];
 
 /**
  * 로그인 실패 토스트 문구. 서버 `AuthError` 문구(합쇼체)를 그대로 쓰지 않고 UX 라이팅 가이드(스펙 `ux-writing/UX_WRITING_GUIDE.md`)에 맞춰
- * 해요체로, 확인된 원인만, 다시 하면 풀릴 때만 재시도를 안내한다(#271 — 시안 · PRD 에 로그인 오류 상태가 없어 사용자 결정)
+ * 해요체로, 확인된 원인만, 다시 하면 풀릴 때만 재시도를 안내한다(#271 — 시안 · PRD 에 로그인 오류 상태가 없어 사용자 결정).
+ * 애플 문구는 시안 `5847:13629`
  */
 export const LOGIN_ERROR_MESSAGES: Record<LoginErrorCode, string> = {
   AUTH_INVALID_OAUTH_CODE: '로그인하지 못했어요. 다시 로그인해 주세요.',
   AUTH_REDIRECT_URI_NOT_ALLOWED: '로그인하지 못했어요.',
   AUTH_OAUTH_UNAVAILABLE:
     '카카오에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.',
+  APPLE_UNAVAILABLE: '애플에 연결하지 못했어요.\n잠시 후 다시 시도해 주세요.',
 };
 
 export function toLoginErrorCode(value: string | null): LoginErrorCode | null {
@@ -55,6 +59,12 @@ export function loginErrorCodeOf(error: unknown): LoginErrorCode {
       return 'AUTH_INVALID_OAUTH_CODE';
   }
   return 'AUTH_OAUTH_UNAVAILABLE';
+}
+
+/** 애플 로그인의 실패를 로그인 화면에 보일 코드로 — "연결 못 함"만 애플 문구로 바꾸고 나머지 원인은 카카오와 같다(COMMON-01) */
+export function appleLoginErrorCodeOf(error: unknown): LoginErrorCode {
+  const code = loginErrorCodeOf(error);
+  return code === 'AUTH_OAUTH_UNAVAILABLE' ? 'APPLE_UNAVAILABLE' : code;
 }
 
 /** 로그인 실패로 돌아갈 로그인 화면 주소. 다시 로그인하면 원래 가려던 곳(`next`)으로 간다 */
@@ -148,6 +158,41 @@ export function buildAppleAuthorizeUrl({
 /** 애플 로그인을 시작하는 주소 */
 export function toAppleLoginPath(next: string): string {
   return withNextPath(AUTH_ROUTES.appleLogin, next);
+}
+
+/**
+ * 애플이 웹에 내려 주는 공식 로그인 버튼 이미지 — https://developer.apple.com/documentation/signinwithapplerestapi/get-a-sign-in-with-apple-button-that-is-center-aligned.
+ * 시안(`5847:13589`)처럼 높이 52. 글자 크기는 높이에 따라 애플이 정한다. 폭은 좁은 휴대폰의 버튼 안에도 들어가는 값이고, 남는 폭은 버튼의 검정 바탕이 채운다.
+ */
+const APPLE_BUTTON_IMAGE_SIZE = { width: 240, height: 52 };
+
+export const APPLE_BUTTON_IMAGE = {
+  ...APPLE_BUTTON_IMAGE_SIZE,
+  src: `https://appleid.cdn-apple.com/appleid/button?${new URLSearchParams({
+    type: 'sign-in',
+    color: 'black',
+    border: 'false',
+    border_radius: '0',
+    width: String(APPLE_BUTTON_IMAGE_SIZE.width),
+    height: String(APPLE_BUTTON_IMAGE_SIZE.height),
+    // 화면 배율 3인 휴대폰에서도 흐리지 않게
+    scale: '3',
+    locale: 'ko_KR',
+  }).toString()}`,
+};
+
+/**
+ * 애플 화면을 웹뷰 안에서 여는 가장 낮은 앱 버전(#388). 그 전 앱은 인앱 브라우저로 열어 로그인이 앱에 남지 않는다(결정 기록 0019).
+ */
+const APPLE_LOGIN_MIN_APP_VERSION = '1.1.0';
+
+/** 여기서 애플 로그인을 끝낼 수 있나 — 브라우저는 늘, 앱 웹뷰는 셸이 새 버전일 때만. 아니면 버튼을 숨긴다 */
+export function canUseAppleLogin(userAgent: string): boolean {
+  const appVersion = readAppVersion(userAgent);
+  return (
+    appVersion === null ||
+    isAppVersionAtLeast(appVersion, APPLE_LOGIN_MIN_APP_VERSION)
+  );
 }
 
 /** 애플이 첫 로그인 때 콜백 폼의 `user` 칸에 싣는 JSON — 이름만 꺼내 쓴다 */

@@ -4,7 +4,8 @@
 // 집과 로고를 한 배율로 줄여 집이 시안보다 큼),
 // 옛 앱(셸이 카카오톡 주소를 못 넘김) · 브라우저에서 카카오톡 로그인(JS SDK)을 켜 로그인이 앱에 남지 않음,
 // 카카오톡에서 돌아와도 로그인 화면이 남음 · 승인 없이 돌아왔는데 로딩이 계속 남음 · 시작 전 화면 전환에 로딩이 뜸,
-// 애플이 준 이름을 성 · 이름 순서를 틀리게 합침 · 모양이 다른 user 칸에 콜백이 죽음
+// 애플이 준 이름을 성 · 이름 순서를 틀리게 합침 · 모양이 다른 user 칸에 콜백이 죽음,
+// 애플 화면을 앱 밖에서 여는 옛 앱에 애플 버튼을 보임 · 브라우저에서 애플 버튼을 숨김
 import { describe, expect, it } from 'vitest';
 
 import { toAppUserAgent } from '@checkout/shared';
@@ -18,6 +19,7 @@ import {
   LOGIN_INTRO_SCENE,
 } from '@/features/auth/login-intro';
 import {
+  canUseAppleLogin,
   canUseKakaoTalkLogin,
   isKakaoTalkLoginLoading,
   type KakaoTalkLoginEvent,
@@ -93,6 +95,20 @@ describe('toKakaoSdkLoginPath', () => {
     expect(toKakaoSdkLoginPath('https://evil.com')).toBe(
       '/auth/kakao/sdk-login',
     );
+  });
+});
+
+describe('canUseAppleLogin', () => {
+  const IOS =
+    'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)';
+
+  it('브라우저와 애플 화면을 앱 안에서 여는 셸(1.1.0 부터)에서 쓴다', () => {
+    expect(canUseAppleLogin(IOS)).toBe(true);
+    expect(canUseAppleLogin(`${IOS} ${toAppUserAgent('1.1.0')}`)).toBe(true);
+  });
+
+  it('옛 앱에서는 쓰지 않는다', () => {
+    expect(canUseAppleLogin(`${IOS} ${toAppUserAgent('1.0.0')}`)).toBe(false);
   });
 });
 

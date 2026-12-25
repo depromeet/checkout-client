@@ -10,7 +10,7 @@ import {
   setSessionCookies,
 } from '@/features/auth/server/cookies';
 import {
-  loginErrorCodeOf,
+  appleLoginErrorCodeOf,
   toAppleRedirectUri,
   toAppleUserName,
   toLoginErrorPath,
@@ -98,7 +98,9 @@ export async function POST(request: NextRequest) {
     clearAppleNameCookie(response);
     return response;
   } catch (error) {
-    const response = redirect(toLoginErrorPath(loginErrorCodeOf(error), next));
+    const response = redirect(
+      toLoginErrorPath(appleLoginErrorCodeOf(error), next),
+    );
     if (appleName !== null) setAppleNameCookie(response, appleName);
     return response;
   }

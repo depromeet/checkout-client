@@ -6,6 +6,7 @@
 // 다른 출처의 POST 가 카카오톡 로그인 state 를 덮어씀,
 // 애플 state 쿠키가 Lax 라 애플의 폼 POST 에 실리지 않음, 애플 콜백이 폼을 다음 주소에 다시 POST 하게 함(303 아님),
 // 애플이 첫 로그인 때만 주는 이름을 서버에 안 넘김, 첫 로그인이 실패하면 그 이름을 잃어 다시 로그인해도 닉네임이 "회원"이 됨,
+// 애플 로그인의 연결 실패에 "카카오에 연결하지 못했어요"가 뜸,
 // 로그인에 성공한 뒤에도 이름이 남아 다른 애플 계정에 들어감, 우리가 시작하지 않은 콜백의 이름을 보관함
 import { NextRequest } from 'next/server';
 
@@ -609,6 +610,26 @@ describe('POST /auth/apple/callback', () => {
       `${ORIGIN}/login?error=AUTH_REDIRECT_URI_NOT_ALLOWED`,
     );
     expect(setCookieOf(response)).not.toContain('checkout_refresh=');
+  });
+
+  it('서버에 닿지 못하거나 서버가 애플에 닿지 못하면 애플 문구의 코드를 싣는다', async () => {
+    fetchMock
+      .mockRejectedValueOnce(new TypeError('fetch failed'))
+      .mockResolvedValueOnce(
+        respond(503, { code: 'AUTH_OAUTH_UNAVAILABLE', message: 'x' }),
+      );
+
+    const unreachable = await appleCallback(
+      appleForm({ code: 'c1', state: 's1' }, stateCookie('s1', '/')),
+    );
+    const appleDown = await appleCallback(
+      appleForm({ code: 'c1', state: 's1' }, stateCookie('s1', '/')),
+    );
+
+    for (const response of [unreachable, appleDown])
+      expect(response.headers.get('location')).toBe(
+        `${ORIGIN}/login?error=APPLE_UNAVAILABLE`,
+      );
   });
 });
 

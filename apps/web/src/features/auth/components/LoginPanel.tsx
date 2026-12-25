@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * 로그인 화면 — 시안 `3015:120202`(COMMON-01). 배치는 시안 Content 프레임대로 그래픽(309)과 버튼 묶음(80)을 가운데에 모은다(사이 64 · 좌우 20).
+ * 로그인 화면 — 시안 `5847:13589`(COMMON-01). 배치는 시안 Content 프레임대로 그래픽(309)과 버튼 묶음(146, 버튼 사이 10)을 가운데에 모은다(사이 64 · 좌우 20).
  * 가운데는 상태 표시줄을 뺀 콘텐츠 영역 기준이다(#244, 디자인 답변 12/11) — 휴대폰 브라우저도 앱 웹뷰(셸이 상태 표시줄 아래부터 둔다, 결정 기록 0019)도
  * 상태 표시줄 아래가 화면이라 화면 가운데가 곧 콘텐츠 영역 가운데다. 위 안전 영역을 여기서 비우지 않는다 — Android 웹뷰는 셸이 비운 뒤에도
  * `env(safe-area-inset-top)` 을 상태 표시줄 높이로 줘서 두 번 비워진다(12/16 실기기 측정: 크롬 · 사파리 · iPhone 웹뷰 0, Android 웹뷰 30).
@@ -10,15 +10,17 @@
  * 로그인 실패(`?error=`)는 공용 Toast Negative 로 3초 띄운다(#271). 가운데 묶음 밖에 떠 있게 그려 그래픽 · 버튼 자리가 오류 없을 때와 같다(#247).
  */
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 
 import { WarningCircleIcon } from '@/components/icons/WarningCircleIcon';
 import { LoadingStatus } from '@/components/loading-indicator/LoadingStatus';
 import { Toast } from '@/components/toast/Toast';
+import { AppleLoginButton } from '@/features/auth/components/AppleLoginButton';
 import { KakaoLoginButton } from '@/features/auth/components/KakaoLoginButton';
 import { LoginIntro } from '@/features/auth/components/LoginIntro';
 import {
+  canUseAppleLogin,
   isKakaoTalkLoginLoading,
   type KakaoTalkLoginPhase,
   LOGIN_ERROR_MESSAGES,
@@ -38,6 +40,12 @@ const KAKAO_TALK_RETURN_WAIT_MS = 3_000;
 /** 로그인 실패 토스트가 떠 있는 시간 — 가져오기 저장 실패 토스트와 같다 */
 const LOGIN_ERROR_TOAST_MS = 3_000;
 
+// 사용자 에이전트는 화면이 떠 있는 동안 바뀌지 않아 구독할 것이 없다
+const subscribeNothing = () => () => undefined;
+const readCanUseAppleLogin = () => canUseAppleLogin(window.navigator.userAgent);
+// 서버가 그릴 때는 보인다고 둔다 — 숨기는 것은 옛 앱뿐이라 브라우저 · 새 앱에서 버튼이 뒤늦게 나타나지 않는다
+const readServerCanUseAppleLogin = () => true;
+
 export function LoginPanel() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -50,6 +58,11 @@ export function LoginPanel() {
   const [kakaoTalkPhase, setKakaoTalkPhase] =
     useState<KakaoTalkLoginPhase>('idle');
   const isKakaoTalkFlowActive = kakaoTalkPhase !== 'idle';
+  const isAppleLoginVisible = useSyncExternalStore(
+    subscribeNothing,
+    readCanUseAppleLogin,
+    readServerCanUseAppleLogin,
+  );
 
   // 주소의 error 를 지워 새로고침 · 뒤로 가기에 다시 뜨지 않게 한다. 방문 기록을 쌓지 않게 바꿔 끼운다
   useEffect(() => {
@@ -115,7 +128,7 @@ export function LoginPanel() {
           <LoginIntro />
         </section>
 
-        <div className="flex w-full flex-col px-20 pb-24">
+        <div className="flex w-full flex-col gap-10 px-20 pb-24">
           <KakaoLoginButton
             next={next}
             onStart={() =>
@@ -129,6 +142,7 @@ export function LoginPanel() {
               )
             }
           />
+          {isAppleLoginVisible && <AppleLoginButton next={next} />}
         </div>
       </div>
 
@@ -137,7 +151,9 @@ export function LoginPanel() {
       {errorCode !== null && (
         <div className="fixed inset-x-0 bottom-16 z-10 mx-auto mb-[env(safe-area-inset-bottom)] max-w-md px-20">
           <Toast status="negative" icon={WarningCircleIcon}>
-            {LOGIN_ERROR_MESSAGES[errorCode]}
+            <span className="whitespace-pre-line">
+              {LOGIN_ERROR_MESSAGES[errorCode]}
+            </span>
           </Toast>
         </div>
       )}
