@@ -10,11 +10,16 @@ import {
 } from '@checkout/shared';
 
 /**
- * 웹뷰 안에서 열어야 하는 남의 주소 — 카카오 로그인.
+ * 웹뷰 안에서 열어야 하는 남의 주소 — 카카오 · 애플 로그인.
  * 인가 화면을 웹뷰 밖에서 열면 로그인 뒤 BFF 가 심는 쿠키가 웹뷰에 남지 않는다(결정 기록 0011).
  * kauth 는 웹이 보내는 인가 주소(`features/auth/utils.ts`), accounts 는 카카오 계정 로그인 화면이다.
+ * appleid 는 애플 인가 · 로그인 화면이다. 앱도 웹 로그인을 쓴다(#361).
  */
-const IN_WEBVIEW_HOSTS = ['kauth.kakao.com', 'accounts.kakao.com'];
+const IN_WEBVIEW_HOSTS = [
+  'kauth.kakao.com',
+  'accounts.kakao.com',
+  'appleid.apple.com',
+];
 
 /**
  * 카카오 JS SDK 가 iOS 에서 카카오톡을 여는 유니버설 링크의 호스트(결정 기록 0024).
@@ -304,24 +309,32 @@ interface HoldRequest {
   appState: string | null | undefined;
   target: NavigationTarget;
   isTopFrame?: boolean;
+  /** 웹뷰가 알려 주는 이동의 종류. Android 는 늘 `other` 다(react-native-webview 문서) */
+  navigationType?: string;
 }
+
+/** 폼을 보내며 넘어가는 이동(react-native-webview 의 값) */
+const FORM_SUBMIT = 'formsubmit';
 
 /**
  * 앱이 뒤에 있는 동안 웹뷰가 우리 웹의 다른 문서로 넘어가려 하면 앱이 앞으로 올 때까지 붙잡을지.
  * iOS 웹뷰는 뒤에서 불러온 문서를 앞으로 와도 그리지 않아 흰 화면에 멈춘다 — 카카오톡에서 승인하면 카카오 SDK 가 앱이 뒤에 있는 채로
  * 로그인 콜백으로 옮긴다(결정 기록 0024, 2026-12-20 iPhone 14 실측). Android 는 그렇지 않아 붙잡지 않는다.
+ * 폼 전송은 붙잡지 않는다 — 앞으로 온 뒤 주소만 다시 열어 폼 내용이 사라진다. 애플은 로그인 결과를 폼으로 돌려보낸다(#388).
  */
 export function shouldHoldNavigation({
   platform,
   appState,
   target,
   isTopFrame,
+  navigationType,
 }: HoldRequest): boolean {
   return (
     platform === 'ios' &&
     APP_AWAY_STATES.includes(appState) &&
     target === 'webview' &&
-    isTopFrame === true
+    isTopFrame === true &&
+    navigationType !== FORM_SUBMIT
   );
 }
 

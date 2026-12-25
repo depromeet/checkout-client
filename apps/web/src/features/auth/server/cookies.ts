@@ -3,6 +3,7 @@ import type { NextRequest, NextResponse } from 'next/server';
 
 import { z } from 'zod';
 
+import { APPLE_USER_NAME_MAX_LENGTH } from '@/features/auth/utils';
 import { AUTH_BASE_PATH, AUTH_ROUTES } from '@/lib/api/session-routes';
 
 // 인증 라우트(BFF)가 심는 쿠키 — 결정 기록 0011.
@@ -20,9 +21,9 @@ const REFRESH_COOKIE_PATH = AUTH_BASE_PATH;
 const SESSION_COOKIE = 'checkout_session';
 const SESSION_COOKIE_VALUE = '1';
 
-/** 카카오 인가 요청의 state 와 로그인 뒤 갈 곳. 콜백에서만 읽고 바로 지운다 */
+/** 소셜 로그인 인가 요청의 state 와 로그인 뒤 갈 곳. 그 제공자의 콜백에서만 읽고 바로 지운다 */
 const OAUTH_STATE_COOKIE = 'checkout_oauth_state';
-/** 카카오 화면에서 로그인을 마칠 때까지 기다리는 시간(초) */
+/** 제공자 화면에서 로그인을 마칠 때까지 기다리는 시간(초) */
 const OAUTH_STATE_MAX_AGE_SECONDS = 10 * 60;
 
 function isSecure(request: NextRequest) {
@@ -102,17 +103,41 @@ const oauthStateSchema = z.object({
 
 export type OAuthState = z.infer<typeof oauthStateSchema>;
 
+/**
+ * state 쿠키가 실리는 경로 — 제공자가 인가 코드를 돌려보내는 콜백. 쿠키를 그 콜백에만 실어 다른 요청에 state 가 따라가지 않게 한다.
+ * 제공자가 늘면 그 콜백을 이 유니온에 더한다(#361)
+ */
+export type OAuthCallbackPath =
+  typeof AUTH_ROUTES.kakaoCallback | typeof AUTH_ROUTES.appleCallback;
+
+/**
+ * 콜백으로 돌아오는 요청에 state 쿠키가 실리게 하는 SameSite.
+ * 카카오는 다른 사이트에서 온 GET 이동이라 Lax 로 실린다. 애플은 다른 사이트에서 온 POST(`form_post`)라 Lax 쿠키가 실리지 않아 None 이어야 한다.
+ */
+const OAUTH_STATE_SAME_SITE: Record<OAuthCallbackPath, 'lax' | 'none'> = {
+  [AUTH_ROUTES.kakaoCallback]: 'lax',
+  [AUTH_ROUTES.appleCallback]: 'none',
+};
+
+/** 브라우저는 SameSite=None 쿠키를 Secure 없이는 받지 않는다 — None 이면 http 에서도 Secure 를 붙인다 */
+function isOAuthStateSecure(
+  request: NextRequest,
+  callbackPath: OAuthCallbackPath,
+) {
+  return OAUTH_STATE_SAME_SITE[callbackPath] === 'none' || isSecure(request);
+}
+
 export function setOAuthStateCookie(
   request: NextRequest,
   response: NextResponse,
   value: OAuthState,
+  callbackPath: OAuthCallbackPath,
 ) {
   response.cookies.set(OAUTH_STATE_COOKIE, JSON.stringify(value), {
     httpOnly: true,
-    secure: isSecure(request),
-    // 카카오에서 돌아오는 이동(다른 사이트에서 온 GET)에도 실려야 해서 Lax
-    sameSite: 'lax',
-    path: AUTH_ROUTES.kakaoCallback,
+    secure: isOAuthStateSecure(request, callbackPath),
+    sameSite: OAUTH_STATE_SAME_SITE[callbackPath],
+    path: callbackPath,
     maxAge: OAUTH_STATE_MAX_AGE_SECONDS,
   });
 }
@@ -129,15 +154,57 @@ export function readOAuthStateCookie(request: NextRequest): OAuthState | null {
   }
 }
 
+/** 심을 때와 같은 경로로 지워야 브라우저가 같은 쿠키로 본다 */
 export function clearOAuthStateCookie(
   request: NextRequest,
   response: NextResponse,
+  callbackPath: OAuthCallbackPath,
 ) {
   response.cookies.set(OAUTH_STATE_COOKIE, '', {
     httpOnly: true,
-    secure: isSecure(request),
-    sameSite: 'lax',
-    path: AUTH_ROUTES.kakaoCallback,
+    secure: isOAuthStateSecure(request, callbackPath),
+    sameSite: OAUTH_STATE_SAME_SITE[callbackPath],
+    path: callbackPath,
+    maxAge: 0,
+  });
+}
+
+/**
+ * 첫 애플 로그인이 실패했을 때 보관하는 이름. 애플은 이름을 첫 로그인 때만 주고, 그 로그인이 실패해도 다시 주지 않는다(스펙 A-10).
+ * 애플 콜백에서만 읽고, 로그인에 성공하면 지운다 — 남으면 같은 브라우저에서 다른 애플 계정으로 가입할 때 앞사람 이름이 들어간다.
+ */
+const APPLE_NAME_COOKIE = 'checkout_apple_name';
+/** 실패한 뒤 다시 로그인할 때까지 이름을 보관하는 시간(초) — 하루 */
+const APPLE_NAME_MAX_AGE_SECONDS = 24 * 60 * 60;
+
+/** 애플 콜백은 다른 사이트에서 온 POST 라 None 이어야 실린다. None 은 Secure 가 있어야 브라우저가 받는다 */
+const APPLE_NAME_COOKIE_OPTIONS = {
+  httpOnly: true,
+  secure: true,
+  sameSite: 'none',
+  path: AUTH_ROUTES.appleCallback,
+} as const;
+
+const appleNameSchema = z.string().min(1).max(APPLE_USER_NAME_MAX_LENGTH);
+
+export function setAppleNameCookie(response: NextResponse, name: string) {
+  response.cookies.set(APPLE_NAME_COOKIE, name, {
+    ...APPLE_NAME_COOKIE_OPTIONS,
+    maxAge: APPLE_NAME_MAX_AGE_SECONDS,
+  });
+}
+
+/** 없거나 서버가 받지 않는 길이면 null */
+export function readAppleNameCookie(request: NextRequest): string | null {
+  const cookie = request.cookies.get(APPLE_NAME_COOKIE);
+  if (cookie === undefined) return null;
+  const parsed = appleNameSchema.safeParse(cookie.value);
+  return parsed.success ? parsed.data : null;
+}
+
+export function clearAppleNameCookie(response: NextResponse) {
+  response.cookies.set(APPLE_NAME_COOKIE, '', {
+    ...APPLE_NAME_COOKIE_OPTIONS,
     maxAge: 0,
   });
 }

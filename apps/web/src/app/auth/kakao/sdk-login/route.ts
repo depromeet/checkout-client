@@ -7,7 +7,7 @@ import {
   isSameOrigin,
 } from '@/features/auth/server/responses';
 import { toKakaoRedirectUri } from '@/features/auth/utils';
-import { toSafeNextPath } from '@/lib/api/session-routes';
+import { AUTH_ROUTES, toSafeNextPath } from '@/lib/api/session-routes';
 import { getKakaoJavascriptKey } from '@/lib/env';
 
 /**
@@ -31,6 +31,11 @@ export function POST(request: NextRequest) {
   };
 
   const response = NextResponse.json({ data: body });
-  setOAuthStateCookie(request, response, { state, next });
+  setOAuthStateCookie(
+    request,
+    response,
+    { state, next },
+    AUTH_ROUTES.kakaoCallback,
+  );
   return response;
 }

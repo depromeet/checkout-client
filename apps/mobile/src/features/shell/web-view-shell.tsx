@@ -159,6 +159,7 @@ export function WebViewShell() {
       appState: AppState.currentState,
       target,
       isTopFrame: request.isTopFrame,
+      navigationType: request.navigationType,
     });
     if (hold) {
       heldUrlRef.current = request.url;

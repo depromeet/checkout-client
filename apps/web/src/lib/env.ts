@@ -13,11 +13,17 @@ const kakaoRestApiKeySchema = z.string().min(1);
  * 브라우저에 그대로 실리는 공개용 키지만, dev · 운영 앱이 달라 빌드에 박지 않고 서버가 로그인을 시작할 때 내려 준다.
  */
 const kakaoJavascriptKeySchema = z.string().min(1);
+/**
+ * 애플 로그인의 웹 client_id — 그 환경의 Services ID(앱의 Bundle ID 가 아니다). 인가 화면 주소의 `client_id`.
+ * dev · 운영이 달라 배포 환경마다 넣는다. 서버의 `APPLE_WEB_CLIENT_ID` 와 같은 값이어야 서버가 코드를 바꿀 수 있다.
+ */
+const appleClientIdSchema = z.string().min(1);
 /** GTM 컨테이너 ID(`GTM-` 로 시작) — 운영 배포에만 넣는다 */
 const gtmIdSchema = z.string().startsWith('GTM-');
 
 let cachedApiUrl: string | undefined;
 let cachedKakaoRestApiKey: string | undefined;
+let cachedAppleClientId: string | undefined;
 
 export function getApiUrl(): string {
   cachedApiUrl ??= apiUrlSchema.parse(process.env.API_URL);
@@ -40,6 +46,13 @@ export function getKakaoJavascriptKey(): string | null {
     kakaoJavascriptKeySchema.safeParse(process.env.KAKAO_JAVASCRIPT_KEY).data ??
     null
   );
+}
+
+export function getAppleClientId(): string {
+  cachedAppleClientId ??= appleClientIdSchema.parse(
+    process.env.APPLE_CLIENT_ID,
+  );
+  return cachedAppleClientId;
 }
 
 /**
