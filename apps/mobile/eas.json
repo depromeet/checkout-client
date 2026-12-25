@@ -8,23 +8,39 @@
       "developmentClient": true,
       "distribution": "internal",
       "env": {
+        "EXPO_PUBLIC_APP_VARIANT": "dev",
         "EXPO_PUBLIC_WEB_URL": "https://dev.check-out.dev"
       }
     },
     "preview": {
       "distribution": "internal",
       "env": {
+        "EXPO_PUBLIC_APP_VARIANT": "dev",
         "EXPO_PUBLIC_WEB_URL": "https://dev.check-out.dev"
+      }
+    },
+    "dev": {
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_APP_VARIANT": "dev",
+        "EXPO_PUBLIC_WEB_URL": "https://dev.check-out.dev",
+        "EXPO_PUBLIC_API_URL": "https://dev-api.check-out.dev"
       }
     },
     "production": {
       "autoIncrement": true,
       "env": {
+        "EXPO_PUBLIC_APP_VARIANT": "production",
         "EXPO_PUBLIC_WEB_URL": "https://check-out.dev"
       }
     }
   },
   "submit": {
+    "dev": {
+      "ios": {
+        "ascAppId": "6852024794"
+      }
+    },
     "production": {
       "ios": {
         "ascAppId": "6848149104"
