@@ -516,6 +516,14 @@
 - 왜: 잘못 누른 한 번이 되돌릴 수 없는 결과가 된다. 무엇이 사라지는지 안 쓰면 확인 창이 "예"를 누르는 습관이 된다.
 - 예시: `apps/web/src/features/collection/components/CollectionItemDeleteMenu.tsx`(저장물 삭제) · `apps/web/src/features/mypage/components/WithdrawReasonForm.tsx`(탈퇴).
 
+### C-67 화면을 떠나는 버튼은 앞 화면을 새로 열지 않고 돌아간다 · `예시`
+
+- 기준: 왼쪽 위 `<` · [취소]처럼 들어온 화면으로 돌아가는 버튼은 `<Link>` · `router.push` 로 앞 화면을 열지 않고 `goBackOrReplace(router, 들어오는 화면)`(`@/lib/history`)을 부른다. 탭 밖 화면의 머리는 `BackPageHeader` 를 쓰면 된다.
+  `router.back()` 만 부르지 않는다 — 주소로 바로 들어와 앞 기록이 없으면 앱 밖으로 나간다.
+  로그인이 끝나 앞 화면으로 돌아가면 안 되는 곳(가입 동의에서 나가기 · 탈퇴 완료)은 갈 곳으로 바꿔 끼운다(`replace`).
+- 왜: 앞 화면을 새로 열면 방문 기록에 한 칸이 더 쌓여, 거기서 기기 뒤로 가기 · 밀기를 했을 때 방금 나온 화면으로 다시 들어간다. 화면만 봐서는 안 보이고 한 번 더 뒤로 가 봐야 드러난다.
+- 예시: `apps/web/src/features/navigation/components/BackPageHeader.tsx` · `apps/web/src/features/collection/components/CollectionListHeader.tsx`.
+
 ## 테스트
 
 각 층은 다른 질문에 답한다. **같은 동작을 여러 층에서 겹쳐 보지 않고, 믿을 수 있는 가장 싼 층에서 한 번 본다.**
