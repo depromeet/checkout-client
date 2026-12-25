@@ -226,11 +226,14 @@ export function WebViewShell() {
         onShouldStartLoadWithRequest={handleShouldStartLoad}
         onOpenWindow={handleOpenWindow}
         onMessage={handleMessage}
+        onLoad={({ nativeEvent }) =>
+          sessionSync.noteSignal('load', nativeEvent)
+        }
         onNavigationStateChange={(navigation) => {
           canGoBackRef.current = navigation.canGoBack;
           forgetLoginHistory(navigation.url);
           setIsSwipeBackOn(canSwipeBack(navigation.url, WEB_URL.origin));
-          sessionSync.noteMove(navigation);
+          sessionSync.noteSignal('move', navigation);
         }}
         onContentProcessDidTerminate={handleContentProcessDidTerminate}
         onRenderProcessGone={handleRenderProcessGone}

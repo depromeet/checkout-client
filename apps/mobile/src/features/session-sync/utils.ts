@@ -25,6 +25,28 @@ export function isLoginCallback(url: string, webOrigin: string): boolean {
   return path !== null && LOGIN_CALLBACK_PATTERN.test(path);
 }
 
+interface WebViewSignal {
+  platform: string;
+  /** 웹뷰의 어느 신호인가 — `load` 는 `onLoad`, `move` 는 `onNavigationStateChange` */
+  kind: 'load' | 'move';
+  loading: boolean;
+}
+
+/**
+ * 웹뷰의 신호가 "그 주소의 화면이 떴다"인가. 두 신호 가운데 OS 마다 하나만 믿는다(react-native-webview 14.0.1). 화면 안 이동(`router.replace`)도 온다.
+ * - iOS 는 `onLoad`. `onNavigationStateChange` 는 문서를 열기 직전에도 `loading: false` 로 온다 —
+ *   로그인된 채로 연 `/login` 은 서버가 첫 화면으로 보내는데, 그때 믿으면 로그아웃된 줄 알고 멀쩡한 세션을 끝낸다
+ * - Android 는 `onNavigationStateChange`. 불러오는 동안 `loading: true` 로 온다. `onLoad` 에는 화면 안 이동이 오지 않는다
+ */
+export function isPageShown({
+  platform,
+  kind,
+  loading,
+}: WebViewSignal): boolean {
+  if (loading) return false;
+  return kind === (platform === 'ios' ? 'load' : 'move');
+}
+
 export type SyncReason =
   /** 앱을 켰거나 다시 열었다 */
   | 'opened'
