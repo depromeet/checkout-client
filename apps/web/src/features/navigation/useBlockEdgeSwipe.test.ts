@@ -1,0 +1,57 @@
+// 잡으려는 실패: 하단 탭이 있는 화면에서 왼쪽 끝을 밀어 다른 탭으로 가는 것, 안쪽 누르기 · 하단 탭이 없는 화면 · 브라우저 · Android 앱의 터치까지 막는 것
+import { renderHook } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { toAppUserAgent } from '@checkout/shared';
+
+import { useBlockEdgeSwipe } from '@/features/navigation/useBlockEdgeSwipe';
+
+const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X)';
+const ANDROID = 'Mozilla/5.0 (Linux; Android 13)';
+
+function stubUserAgent(userAgent: string) {
+  vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(userAgent);
+}
+
+/** `x` 자리에 손가락을 댄다. 화면이 그 터치를 막았는지 돌려준다 */
+function touchAt(x: number) {
+  const event = new Event('touchstart', { bubbles: true, cancelable: true });
+  Object.defineProperty(event, 'touches', { value: [{ clientX: x }] });
+  document.body.dispatchEvent(event);
+  return event.defaultPrevented;
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe('useBlockEdgeSwipe', () => {
+  it('iOS 앱에서 막는 화면이면 왼쪽 끝만 막는다', () => {
+    stubUserAgent(`${IPHONE} ${toAppUserAgent('1.1.0')}`);
+    renderHook(() => useBlockEdgeSwipe(true));
+
+    expect(touchAt(0)).toBe(true);
+    expect(touchAt(22)).toBe(false);
+  });
+
+  it('막지 않는 화면으로 옮기면 풀린다', () => {
+    stubUserAgent(`${IPHONE} ${toAppUserAgent('1.1.0')}`);
+    const { rerender } = renderHook(
+      ({ isBlocked }) => useBlockEdgeSwipe(isBlocked),
+      { initialProps: { isBlocked: true } },
+    );
+    rerender({ isBlocked: false });
+
+    expect(touchAt(0)).toBe(false);
+  });
+
+  it.each([
+    ['iPhone 브라우저', IPHONE],
+    ['Android 앱', `${ANDROID} ${toAppUserAgent('1.1.0')}`],
+  ])('%s 에서는 막지 않는다', (_, userAgent) => {
+    stubUserAgent(userAgent);
+    renderHook(() => useBlockEdgeSwipe(true));
+
+    expect(touchAt(0)).toBe(false);
+  });
+});
