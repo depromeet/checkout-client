@@ -6,13 +6,14 @@
 
 ## 정한 것
 
-- **빌드는 셋** — `apps/mobile/eas.json` 프로필.
+- **빌드는 넷** — `apps/mobile/eas.json` 프로필.
   - `development` — 개발용 빌드(`expo-dev-client`). 네이티브 모듈이 들어간 기능을 시험할 때. 내부 배포
   - `preview` — 팀원 · 시험용으로 나눠 주는 빌드. 내부 배포(Android 는 APK, iPhone 은 등록한 기기만)
+  - `dev` — dev 환경을 보는 앱(CheckOut Dev)을 TestFlight · Play 내부 테스트로 나눠 주는 빌드. 운영 앱과 번들 ID 가 달라 한 기기에 같이 깔린다(이슈 #391 에서 더함)
   - `production` — 스토어(Play · App Store)에 올리는 빌드
 - **어디서 만드나** — Mac 팀원은 평소 개발용 빌드를 로컬(`npx expo run:android` · `npx expo run:ios`)에서 만든다. 팀원에게 나눠 줄 빌드와 스토어 빌드만 EAS 서버에서 만든다. Windows 팀원은 EAS 가 만든 빌드를 받아 쓴다.
 - **EAS 프로젝트는 팀 조직 `checkoutdev` 아래**(`@checkoutdev/checkout`) — 팀원을 조직에 초대해 각자 빌드를 돌리고 받는다.
-- **웹 주소는 프로필마다** `eas.json` 의 `env` 로 — `development` · `preview` 는 dev 웹, `production` 은 운영 웹. 번들에 그대로 들어가는 공개 값이다.
+- **웹 주소는 프로필마다** `eas.json` 의 `env` 로 — `development` · `preview` · `dev` 는 dev 웹, `production` 은 운영 웹. 번들에 그대로 들어가는 공개 값이다.
 - **버전** — 사용자에게 보이는 `version` 은 `app.json` 에서 손으로 올린다. 빌드 번호(`versionCode` · `buildNumber`)는 EAS 가 들고(`appVersionSource: remote`) 스토어 빌드마다 올린다(`autoIncrement`).
 - **서명** — Android 키스토어 · iOS 인증서 · 프로파일은 EAS 가 만들고 보관한다(Expo 관리 자격 증명).
 - **디버깅** — 웹뷰 안의 웹은 Android 는 크롬 `chrome://inspect`, iOS 는 Mac 사파리 [개발자용] 메뉴로 본다(개발 중에만 열린다 — 셸의 `webviewDebuggingEnabled={__DEV__}`). 셸(RN) 쪽은 개발 서버 로그와 개발 메뉴로 본다. Android 실기기는 USB(`adb reverse tcp:8081 tcp:8081`), iPhone 은 같은 와이파이로 개발 서버에 붙는다.
