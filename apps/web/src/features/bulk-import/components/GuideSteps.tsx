@@ -20,7 +20,7 @@ import {
 } from '@/features/bulk-import/utils';
 import { cn } from '@/lib/cn';
 
-/** 시안 그림 크기 — 화면 폭에 맞춰 같은 비율로 늘고 준다 */
+/** 시안 그림 크기 — 좁은 화면에서는 같은 비율로 줄고, 넓은 화면에서는 이보다 커지지 않는다(PC 에서 그림이 버튼에 덜 가리게) */
 const IMAGE_SIZE = { width: 353, height: 320 };
 
 /** 카카오톡 앱을 여는 주소 — 앱 웹뷰에서는 셸이 웹 주소가 아닌 것을 OS 에 넘긴다 */
@@ -116,7 +116,7 @@ export function GuideSteps({ guide, spacing = 'default' }: GuideStepsProps) {
                     alt=""
                     loading="eager"
                     draggable={false}
-                    className="h-auto w-full"
+                    className="mx-auto h-auto max-w-full"
                   />
                   {/* 마우스가 있는 기기에만 둔다. 키보드로는 점을 쓰면 돼 Tab 에서 뺀다 */}
                   {stepIndex === index && index > 0 && (
