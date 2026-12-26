@@ -1,15 +1,18 @@
 // 잡으려는 실패: 가입 동의가 남은 회원이 안쪽 화면을 보는 것, 가입 동의로 보낼 때 돌아올 곳(지금 주소)을 잃는 것, 동의를 마친 회원을 가리는 것,
 // 확인 전에 안쪽 화면이 보이거나 아예 그려지지 않는 것, 확인 전에 로딩 없이 빈 화면인 것(#180)(서버에서도 그려 둬야 Next 가 페이지를 검증한다), 실패가 경계에 닿지 않는 것,
+// 가입 동의에서 뒤로 갔는데 가입 동의가 다시 뜨는 것 · 약관이 바뀐 회원까지 로그아웃시키는 것(#416),
 // 지금 주소를 라우터 훅으로 읽어 동적 주소(`[itemId]`) 아래에서 빌드가 멈추는 것(#104)
 import { QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { QueryErrorBoundary } from '@/components/query-boundary/QueryErrorBoundary';
+import { SignupConsentGate } from '@/features/consent/components/SignupConsentGate';
 import { myInfoSchema } from '@/features/member/api/get-my-info.schema';
 import { MemberGate } from '@/features/member/components/MemberGate';
 import { memberQueries } from '@/features/member/member-queries';
 import { ApiError } from '@/lib/api/api-error';
+import { clearSession } from '@/lib/api/session';
 import { withNextPath } from '@/lib/api/session-routes';
 import { makeQueryClient } from '@/lib/query/get-query-client';
 import { ROUTES } from '@/lib/routes';
@@ -19,6 +22,12 @@ const redirect = vi.fn();
 // 지금 주소는 브라우저 값으로 읽어야 한다 — 라우터 훅(usePathname 등)을 흉내 내지 않아, 부르면 시험이 깨진다(#104)
 vi.mock('next/navigation', () => ({
   redirect: (path: string) => redirect(path),
+  useSearchParams: () => new URLSearchParams(),
+}));
+
+vi.mock('@/lib/api/session', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/api/session')>()),
+  clearSession: vi.fn(),
 }));
 
 // 받기 전 · 실패를 만들 때 쓴다 — 캐시를 심은 시험에서는 불리지 않는다(staleTime)
@@ -29,7 +38,7 @@ vi.mock('@/features/member/member-api', async (importOriginal) => ({
   getMyInfo: () => getMyInfo(),
 }));
 
-function renderGate(termsAgreementRequired: boolean | null) {
+function makeClient(termsAgreementRequired: boolean | null) {
   const queryClient = makeQueryClient();
   if (termsAgreementRequired !== null)
     queryClient.setQueryData(
@@ -45,8 +54,12 @@ function renderGate(termsAgreementRequired: boolean | null) {
         aiTransferAgreed: true,
       }),
     );
+  return queryClient;
+}
+
+function renderGate(termsAgreementRequired: boolean | null) {
   render(
-    <QueryClientProvider client={queryClient}>
+    <QueryClientProvider client={makeClient(termsAgreementRequired)}>
       <QueryErrorBoundary>
         <MemberGate>
           <p>안쪽 화면</p>
@@ -116,5 +129,122 @@ describe('MemberGate', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       '요청을 처리하지 못했어요.',
     );
+  });
+
+  describe('가입 동의에서 뒤로 가 돌아왔을 때', () => {
+    const replaceMock = vi.fn();
+
+    beforeEach(() => {
+      replaceMock.mockReset();
+      vi.mocked(clearSession).mockReset().mockResolvedValue(undefined);
+      vi.stubGlobal('location', { ...window.location, replace: replaceMock });
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      window.sessionStorage.clear();
+    });
+
+    /** 저장된 문서를 새로 그린 것처럼 — jsdom 에는 문서를 연 방법이 없다 */
+    function stubHistoryLoad() {
+      class NavigationTiming {
+        type = 'back_forward';
+      }
+      vi.stubGlobal('PerformanceNavigationTiming', NavigationTiming);
+      vi.stubGlobal('performance', {
+        getEntriesByType: () => [new NavigationTiming()],
+      });
+    }
+
+    function restoreFromBackForwardCache() {
+      act(() => {
+        window.dispatchEvent(
+          new PageTransitionEvent('pageshow', { persisted: true }),
+        );
+      });
+    }
+
+    /** 가입 동의 양식을 보고 그 화면을 떠난다 */
+    function visitConsent() {
+      render(
+        <QueryClientProvider client={makeClient(true)}>
+          <SignupConsentGate>
+            <p>가입 동의 양식</p>
+          </SignupConsentGate>
+        </QueryClientProvider>,
+      );
+      cleanup();
+    }
+
+    it('동의가 남았으면 로그인을 지우고 로그인 화면으로 기록을 바꿔 보낸다', async () => {
+      visitConsent();
+      stubHistoryLoad();
+      renderGate(true);
+
+      expect(screen.getByRole('status')).toHaveTextContent('불러오는 중');
+      await waitFor(() =>
+        expect(replaceMock).toHaveBeenCalledWith(ROUTES.login),
+      );
+      expect(clearSession).toHaveBeenCalledTimes(1);
+      expect(redirect).not.toHaveBeenCalled();
+    });
+
+    it('로그인을 지우지 못해도 로그인 화면으로 보낸다', async () => {
+      vi.mocked(clearSession).mockRejectedValue(new Error('연결 끊김'));
+      visitConsent();
+      stubHistoryLoad();
+      renderGate(true);
+
+      await waitFor(() =>
+        expect(replaceMock).toHaveBeenCalledWith(ROUTES.login),
+      );
+    });
+
+    it('뒤로 가기 캐시에서 옛 화면이 되살아나도 로딩으로 가리고 로그인 화면으로 보낸다', async () => {
+      renderGate(false);
+      // 이 화면이 멈춰 있는 동안 같은 탭에서 가입 동의를 봤다
+      const { unmount } = render(
+        <QueryClientProvider client={makeClient(true)}>
+          <SignupConsentGate>
+            <p>가입 동의 양식</p>
+          </SignupConsentGate>
+        </QueryClientProvider>,
+      );
+      unmount();
+
+      restoreFromBackForwardCache();
+
+      expect(screen.getByText('안쪽 화면')).not.toBeVisible();
+      await waitFor(() =>
+        expect(replaceMock).toHaveBeenCalledWith(ROUTES.login),
+      );
+    });
+
+    it('가입 동의를 본 적 없으면(약관이 바뀐 회원) 로그인을 지우지 않고 가입 동의로 보낸다', () => {
+      stubHistoryLoad();
+      renderGate(true);
+
+      expect(redirect).toHaveBeenCalledWith(
+        withNextPath(ROUTES.signupConsent, '/chat?tab=1'),
+      );
+      expect(clearSession).not.toHaveBeenCalled();
+    });
+
+    it('뒤로 가기로 온 것이 아니면 가입 동의로 보낸다', () => {
+      visitConsent();
+      renderGate(true);
+
+      expect(redirect).toHaveBeenCalled();
+      expect(clearSession).not.toHaveBeenCalled();
+    });
+
+    it('동의를 마쳤으면 그 뒤 뒤로 가기에 로그인을 지우지 않는다', () => {
+      visitConsent();
+      renderGate(false);
+      restoreFromBackForwardCache();
+
+      expect(screen.getByText('안쪽 화면')).toBeVisible();
+      expect(clearSession).not.toHaveBeenCalled();
+    });
   });
 });
