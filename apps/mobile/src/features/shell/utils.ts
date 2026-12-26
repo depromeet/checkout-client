@@ -388,3 +388,25 @@ function parseUrl(url: string) {
     return null;
   }
 }
+
+/** 로그인 화면 · 로그인해야 보는 화면 — `apps/web/src/lib/routes.ts` 와 맞춘다 */
+const LOGIN_PATH = '/login';
+const MEMBER_PATHS = ['/chat', '/collection', '/import', '/mypage'];
+
+/**
+ * 지금 화면이 로그인의 시작(`login`)인지, 로그인을 마치고 들어온 화면(`member`)인지. 둘 다 아니면 null.
+ * 그 사이의 카카오 · 애플 · 가입 동의와 거기서 여는 약관은 null 이다 — 가입 동의에서는 뒤로 가면 로그인 화면이어야 해서(PRD COMMON-03) 마친 것으로 보지 않는다.
+ */
+export function toLoginStep(
+  url: string,
+  webOrigin: string,
+): 'login' | 'member' | null {
+  const parsed = parseUrl(url);
+  if (parsed === null || parsed.origin !== webOrigin) return null;
+  const { pathname } = parsed;
+  if (pathname === LOGIN_PATH) return 'login';
+  const isMember = MEMBER_PATHS.some(
+    (path) => pathname === path || pathname.startsWith(`${path}/`),
+  );
+  return isMember ? 'member' : null;
+}

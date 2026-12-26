@@ -1,10 +1,15 @@
 // 잡으려는 실패: 로그인 지우기 뒤 토큰이 남음, 로그인 지우기가 화면을 옮김(옮기기는 부르는 쪽이 한다),
 // 재발급이 응답 없이 멈춰 401 을 받은 요청이 끝없이 기다림,
-// 재발급 요청이 끊겨(탭 닫기 · 시간 제한) 서버가 바꾼 리프레시 쿠키를 못 받음(#300)
+// 재발급 요청이 끊겨(탭 닫기 · 시간 제한) 서버가 바꾼 리프레시 쿠키를 못 받음(#300),
+// 로그인 여부를 거꾸로 앎 · 묻지 못했을 때 로그인된 것으로 봄(#398)
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { getAccessToken, setAccessToken } from '@/lib/api/access-token';
-import { clearSession, refreshAccessToken } from '@/lib/api/session';
+import {
+  clearSession,
+  isSignedIn,
+  refreshAccessToken,
+} from '@/lib/api/session';
 
 const fetchMock = vi.fn<typeof fetch>();
 const assignMock = vi.fn();
@@ -47,6 +52,33 @@ describe('clearSession', () => {
     await expect(clearSession()).rejects.toMatchObject({ status: 502 });
     expect(getAccessToken()).toBeNull();
     expect(assignMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('isSignedIn', () => {
+  it('로그인 화면 요청을 proxy 가 다른 곳으로 보내면 로그인된 것이다', async () => {
+    // 따라가지 않은 리다이렉트 응답은 생성자로 못 만들어 종류만 바꾼다
+    const redirected = new Response(null);
+    Object.defineProperty(redirected, 'type', { value: 'opaqueredirect' });
+    fetchMock.mockResolvedValueOnce(redirected);
+
+    await expect(isSignedIn()).resolves.toBe(true);
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/login',
+      expect.objectContaining({ redirect: 'manual', cache: 'no-store' }),
+    );
+  });
+
+  it('로그인 화면이 그대로 오면 로그인 안 된 것이다', async () => {
+    fetchMock.mockResolvedValueOnce(new Response(null));
+
+    await expect(isSignedIn()).resolves.toBe(false);
+  });
+
+  it('응답을 못 받으면 로그인 안 된 것으로 본다', async () => {
+    fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+
+    await expect(isSignedIn()).resolves.toBe(false);
   });
 });
 

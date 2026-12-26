@@ -301,6 +301,13 @@ export function toKakaoLoginPath(next: string): string {
   return withNextPath(AUTH_ROUTES.kakaoLogin, next);
 }
 
+/** 링크를 새 탭 · 새 창 · 내려받기로 여는 누름인가 — 이때는 지금 화면이 그대로 남는다 */
+export function opensElsewhere(
+  event: Pick<MouseEvent, 'metaKey' | 'ctrlKey' | 'shiftKey' | 'altKey'>,
+): boolean {
+  return event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
+}
+
 const percent = (value: number, total: number) => `${(value / total) * 100}%`;
 
 /** 진입 모션 장면 — 폭은 시안 393 까지 늘고, 높이는 Figma 그래픽 묶음 비율(393:309)로 따라간다 */
