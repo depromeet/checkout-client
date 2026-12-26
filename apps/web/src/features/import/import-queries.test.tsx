@@ -158,6 +158,32 @@ describe('가져오기 탭에 다시 들어올 때', () => {
   });
 });
 
+describe('목록을 받기 전에 저장할 때', () => {
+  it('처음 받던 목록을 취소하고 다시 받아 새 카드를 놓치지 않는다', async () => {
+    const { result } = renderWithClient(() => {
+      useInfiniteQuery(importQueries.items('ALL'));
+      return useSaveItem();
+    }, makeQueryClient());
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    const [listRequest] = fetchMock.mock.calls;
+
+    fetchMock.mockResolvedValueOnce(
+      Response.json({
+        data: {
+          alreadySaved: false,
+          item: pendingCard,
+          saveLimit: { used: 1, limit: 20, resetAt: pendingCard.savedAt },
+        },
+      }),
+    );
+    act(() => result.current.mutate(LINK));
+
+    // 저장 요청 다음에 같은 목록을 한 번 더 받는다
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
+    expect(fetchMock.mock.calls[2][0]).toBe(listRequest[0]);
+  });
+});
+
 describe('가져오기 결과를 다른 탭에 반영', () => {
   it.each([
     { name: '분류 완료', items: [], completedItemIds: [pendingCard.itemId] },
