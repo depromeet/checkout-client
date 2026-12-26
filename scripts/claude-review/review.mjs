@@ -7,8 +7,19 @@
 // SDK 는 이 폴더의 package.json · pnpm-lock.yaml 로만 설치한다(워크스페이스 밖 — 플랫폼별 실행 파일이 커서
 // 팀원 설치에 섞지 않는다). 로컬: pnpm install --dir scripts/claude-review --ignore-workspace --frozen-lockfile
 
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+
+import {
+  formatPrd,
+  mergeDiffs,
+  parsePrd,
+  PRD_KINDS,
+  PRD_SIDES,
+  PRD_STATES,
+  readPrepared,
+  toMarker,
+} from './prd.mjs';
 
 const DIR = '.claude-review';
 const SEVERITIES = ['필수', '제안', '질문'];
@@ -83,6 +94,106 @@ const SCHEMA = {
   },
   required: ['findings', 'scope', 'checked'],
 };
+
+// PRD 대조 칸 — 준비가 된 PR 에만 더한다(지시문 "PRD 와 다른 점")
+const PRD_SCHEMA = {
+  type: 'object',
+  properties: {
+    compared: {
+      type: 'boolean',
+      description: '사용자가 겪는 동작 · 문구가 바뀌어 PRD 와 대조했으면 true',
+    },
+    reason: {
+      type: 'string',
+      description: '대조하지 않은 이유 한 문장. 대조했으면 빈 문자열',
+    },
+    ids: {
+      type: 'array',
+      items: { type: 'string' },
+      description: '실제로 대조한 요구사항 ID',
+    },
+    diffs: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          id: {
+            type: 'string',
+            description: '요구사항 ID. 가리킬 ID 가 없으면 빈 문자열',
+          },
+          kind: { type: 'string', enum: PRD_KINDS },
+          prd: {
+            type: 'string',
+            description:
+              'PRD 한 줄에서 그대로 옮긴 문장(고치거나 잇지 않는다). PRD 에 없고 prd-pending.md 의 + 줄에만 있으면 그 줄을 옮긴다. PRD 에 없음이면 빈 문자열',
+          },
+          path: {
+            type: 'string',
+            description: '레포 기준 파일 경로. 가리킬 코드가 없으면 빈 문자열',
+          },
+          line: { type: 'integer', description: '그 파일의 줄 번호. 없으면 0' },
+          now: {
+            type: 'string',
+            description: '지금 코드가 하는 동작 · 보여 주는 문구 한 문장',
+          },
+          side: { type: 'string', enum: PRD_SIDES },
+          pending: {
+            type: 'integer',
+            description:
+              '이 PRD 문장을 바꾸는 중인 spec PR 번호(prd-pending.md 에 있는 것만). 없으면 0',
+          },
+        },
+        required: [
+          'id',
+          'kind',
+          'prd',
+          'path',
+          'line',
+          'now',
+          'side',
+          'pending',
+        ],
+      },
+    },
+    previous: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          number: { type: 'integer', description: '앞 리뷰 목록의 번호' },
+          state: { type: 'string', enum: PRD_STATES },
+          why: {
+            type: 'string',
+            description: '지금 코드가 어떤지 한 문장(그 파일을 열어 보고)',
+          },
+        },
+        required: ['number', 'state', 'why'],
+      },
+      description: '앞 리뷰 목록의 모든 번호를 하나씩. 목록이 없으면 빈 배열',
+    },
+  },
+  required: ['compared', 'reason', 'ids', 'diffs', 'previous'],
+};
+
+/** 리뷰어에게 주는 PRD 대조 안내 — 준비가 안 됐으면 비어 있다 */
+export function prdPrompt(prepared) {
+  if (prepared.skipped) return [];
+  return [
+    `PRD 대조(지시문 "PRD 와 다른 점"): ${DIR}/prd.md (이번 PR 과 관련된 절) · ${DIR}/prd-all.md (전체, 찾기용) · ${DIR}/pr-body.md (PR 본문)`,
+    prepared.specPrs.length > 0
+      ? `PRD 를 바꾸는 중인 spec PR 의 줄: ${DIR}/prd-pending.md — 아직 병합되지 않았다. 코드가 이 줄과 맞아도 지금 PRD 와 다르면 적는다`
+      : 'PRD 를 바꾸는 중인 spec PR 은 없다.',
+    ...(prepared.previous.length > 0
+      ? [
+          '앞 리뷰에서 찾은 PRD 와 다른 점(diffs 에 다시 적지 않는다. 번호마다 그 파일을 열어 보고 prd.previous 에 판정을 적는다):',
+          ...prepared.previous.map(
+            (diff, index) =>
+              `${index + 1}. ${diff.id || '-'} · ${diff.kind} · PRD "${diff.prd}" · ${diff.path}:${diff.line} ${diff.now}`,
+          ),
+        ]
+      : []),
+  ];
+}
 
 // 공개 댓글에 키가 섞여 나가지 않게 — PR 안 글이 리뷰어에게 환경 변수를 읽어 적으라고 시킬 수 있다.
 // 줄 댓글 · 요약뿐 아니라 실패 글(result.json 의 error — 워크플로가 요약 댓글에 붙인다)도 가린다
@@ -207,16 +318,30 @@ export function placeLine(finding, diffText, lines, fileLength) {
 }
 
 const fileLength = (file) =>
-  existsSync(file) ? readFileSync(file, 'utf8').split('\n').length : null;
+  // 폴더 경로가 와도 던지지 않는다
+  statSync(file, { throwIfNoEntry: false })?.isFile()
+    ? readFileSync(file, 'utf8').split('\n').length
+    : null;
+
+const withPrd = (prepared) =>
+  prepared.skipped
+    ? SCHEMA
+    : {
+        ...SCHEMA,
+        properties: { ...SCHEMA.properties, prd: PRD_SCHEMA },
+        required: [...SCHEMA.required, 'prd'],
+      };
 
 async function review() {
   const { query } = await import('@anthropic-ai/claude-agent-sdk');
+  const prepared = readPrepared(DIR);
   const prompt = [
     '.github/claude-review.md 를 읽고 그대로 리뷰한다.',
     `레포: ${process.env.REPO} · PR #${process.env.PR}`,
     `범위(${process.env.KIND}, ${process.env.RANGE}): ${DIR}/review.diff`,
     `이미 달린 줄 댓글: ${DIR}/existing.jsonl (같은 줄 · 같은 내용이면 다시 달지 않는다)`,
     '지적은 댓글로 달지 않고 정해진 출력 형식의 칸으로만 낸다. 칸마다 설명을 지킨다.',
+    ...prdPrompt(prepared),
   ].join('\n');
 
   let result = null;
@@ -231,7 +356,7 @@ async function review() {
       permissionMode: 'dontAsk',
       // 레포 설정(훅 · CLAUDE.md)을 읽지 않는다 — 지시문이 AGENTS.md 를 직접 읽게 한다
       settingSources: [],
-      outputFormat: { type: 'json_schema', schema: SCHEMA },
+      outputFormat: { type: 'json_schema', schema: withPrd(prepared) },
     },
   })) {
     if (message.type === 'result') result = message;
@@ -253,6 +378,7 @@ async function review() {
           : null,
         scope: output.scope ?? '',
         checked: output.checked ?? '',
+        prd: output.prd ?? null,
         findings: Array.isArray(output.findings) ? output.findings : [],
         cost: result?.total_cost_usd ?? 0,
         turns: result?.num_turns ?? 0,
@@ -265,6 +391,54 @@ async function review() {
   console.log(
     `리뷰 ${failed ? '실패' : '끝'} · 지적 ${output.findings?.length ?? 0} · $${(result?.total_cost_usd ?? 0).toFixed(4)} · 턴 ${result?.num_turns ?? 0}`,
   );
+}
+
+/** 다른 점의 줄 번호를 실제 줄로 — 줄 댓글과 같이 모델이 diff 파일의 줄 번호를 낼 때가 있다. 못 찾으면 파일만 가리킨다 */
+function placeDiffs(prd, dir) {
+  const file = `${dir}/review.diff`;
+  if (!prd?.diffs?.length || !existsSync(file)) return prd ?? {};
+  const diffText = readFileSync(file, 'utf8');
+  return {
+    ...prd,
+    diffs: prd.diffs.map((diff) => {
+      const length = diff.path ? fileLength(diff.path) : null;
+      const line =
+        length !== null && diff.line > length
+          ? (fromDiffLine(diffText, diff.path, diff.line) ?? 0)
+          : diff.line;
+      return { ...diff, line };
+    }),
+  };
+}
+
+/** 요약에 붙일 PRD 절을 만들고, 다음 리뷰가 이어받을 목록을 파일로 남긴다(워크플로가 댓글에 숨겨 붙인다) */
+export function prdSection(result, dir = DIR) {
+  try {
+    return buildPrdSection(result, dir);
+  } catch (error) {
+    // PRD 쪽이 실패해도 리뷰 요약은 나가야 한다. 목록 파일을 쓰지 않아 옛 목록은 댓글에 남는다
+    console.log(`PRD 절을 만들지 못함 — ${error.message}`);
+    return '**PRD 와 다른 점**: 대조 안 함 — 결과를 정리하지 못함';
+  }
+}
+
+function buildPrdSection(result, dir) {
+  const prepared = readPrepared(dir);
+  const source = `${dir}/prd-source.md`;
+  const rows =
+    !prepared.skipped && existsSync(source)
+      ? parsePrd(readFileSync(source, 'utf8'))
+      : [];
+  const { diffs, dropped } = mergeDiffs(
+    placeDiffs(result.prd, dir),
+    prepared,
+    rows,
+  );
+  // 가린 뒤에 숨긴다 — base64 로 바꾸면 키 모양을 알아볼 수 없다
+  const safe = JSON.parse(redact(JSON.stringify(diffs)));
+  if (!prepared.previousUnknown)
+    writeFileSync(`${dir}/prd-marker.txt`, toMarker(safe));
+  return formatPrd({ prd: result.prd, prepared, diffs: safe, dropped, rows });
 }
 
 async function post() {
@@ -325,7 +499,10 @@ async function post() {
         `리뷰 게시 실패 ${response.status}: ${await response.text()}`,
       );
   }
-  writeFileSync(`${DIR}/summary.md`, redact(formatSummary(result, outside)));
+  writeFileSync(
+    `${DIR}/summary.md`,
+    redact(`${formatSummary(result, outside)}\n\n${prdSection(result)}`),
+  );
   console.log(`줄 댓글 ${comments.length} · 줄 밖 ${outside.size}`);
 }
 
