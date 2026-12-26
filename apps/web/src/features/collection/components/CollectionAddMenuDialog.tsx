@@ -7,6 +7,7 @@
  */
 import type { MouseEvent } from 'react';
 
+import { ABOVE_BOTTOM_NAV } from '@/components/bottom-navigation/utils';
 import {
   type ModalDialogMotion,
   useModalDialog,
@@ -14,6 +15,7 @@ import {
 import { Fab } from '@/components/fab/Fab';
 import { FabAction } from '@/components/fab-action/FabAction';
 import { ImportAppStack } from '@/features/bulk-import/components/ImportAppStack';
+import { cn } from '@/lib/cn';
 
 // 첫 포커스는 메뉴 자체로 — 사파리는 손가락으로 열어도 첫 버튼에 포커스 테두리를 그린다(`BottomSheet` 와 같다). 여닫는 움직임은 시안에 없다
 const MENU_MOTION: ModalDialogMotion = {
@@ -54,8 +56,11 @@ export function CollectionAddMenuDialog({
       onClose={handleClose}
       onClick={handleBackdropClick}
       tabIndex={-1}
-      // 폭은 앱 화면 칸(`app/layout.tsx` 의 max-w-md)과 같다. ⚠️ C-56 예외: 아래 여백은 + 버튼 자리(`CollectionAddMenu`)와 같은 값이다
-      className="mx-auto my-0 h-dvh max-h-none w-full max-w-md flex-col items-end justify-end gap-8 bg-transparent px-20 pb-[calc(72px+env(safe-area-inset-bottom))] outline-none backdrop:bg-black/60 open:flex"
+      // 폭은 앱 화면 칸(`app/layout.tsx` 의 max-w-md)과 같다. 아래 여백은 + 버튼 자리(`CollectionAddMenu`)와 같은 하단 탭 위 20 이다
+      className={cn(
+        'mx-auto my-0 h-dvh max-h-none w-full max-w-md flex-col items-end justify-end gap-8 bg-transparent px-20 outline-none backdrop:bg-black/60 open:flex',
+        ABOVE_BOTTOM_NAV.fabPaddingBottom,
+      )}
     >
       <FabAction leading={<ImportAppStack />} onClick={onSelectApp}>
         앱에서 가져오기

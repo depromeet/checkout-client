@@ -8,6 +8,7 @@
  */
 import { useState } from 'react';
 
+import { ABOVE_BOTTOM_NAV } from '@/components/bottom-navigation/utils';
 import { Fab } from '@/components/fab/Fab';
 import { Toast } from '@/components/toast/Toast';
 import { ImportSourceSheet } from '@/features/bulk-import/components/ImportSourceSheet';
@@ -16,6 +17,7 @@ import { CollectionFloatingToast } from '@/features/collection/components/Collec
 import { AiReagreeDialog } from '@/features/consent/components/AiReagreeDialog';
 import { ConsentRequiredDialog } from '@/features/consent/components/ConsentRequiredDialog';
 import { SaveLinkSheet } from '@/features/import/components/SaveLinkSheet';
+import { cn } from '@/lib/cn';
 import { isMobileDevice } from '@/lib/device';
 import { useCloseOnHide } from '@/lib/useCloseOnHide';
 
@@ -54,9 +56,14 @@ export function CollectionAddMenu() {
 
   return (
     <>
-      {/* 하단 탭(줄 52 + 안전 영역) 위 20 — 시안 값. ⚠️ C-56 예외: 하단 탭 높이는 토큰이 없어 `ImportScreen` 처럼 값으로 둔다.
+      {/* 하단 탭 위 20 — 시안 값(`ABOVE_BOTTOM_NAV`).
           앱 화면 칸 오른쪽 끝에 맞추려고 칸 폭의 자리를 깔고, 자리는 누르기를 뒤로 흘린다. 키보드가 열리면 하단 탭처럼 숨긴다 */}
-      <div className="pointer-events-none fixed inset-x-0 bottom-[calc(72px+env(safe-area-inset-bottom))] z-10 mx-auto flex max-w-md justify-end px-20 in-data-keyboard-open:hidden">
+      <div
+        className={cn(
+          'pointer-events-none fixed inset-x-0 z-10 mx-auto flex max-w-md justify-end px-20 in-data-keyboard-open:hidden',
+          ABOVE_BOTTOM_NAV.fabBottom,
+        )}
+      >
         <Fab
           variant="primary"
           aria-label="담기 메뉴 열기"
