@@ -35,7 +35,7 @@ C-13 두 곳은 #340 에서 고쳤다.
 
 ## M-12 접근성은 `role` · `aria-*` 로 준다
 
-- `apps/mobile/src/features/share/components/` 의 `dev-session-input.tsx` · `link-preview-card.tsx` · `memo-field.tsx` · `share-button.tsx` · `share-panels.tsx` · `share-sheet.tsx` · `share-toast.tsx` · `sheet-failure.tsx` · `sheet-header.tsx` — `accessibilityRole` · `accessibilityLabel` · `accessibilityState` · `accessibilityLiveRegion` · `accessibilityElementsHidden` 계열을 쓴다.
+- `apps/mobile/src/features/share/components/` 의 `link-preview-card.tsx` · `memo-field.tsx` · `share-button.tsx` · `share-panels.tsx` · `share-sheet.tsx` · `share-toast.tsx` · `sheet-failure.tsx` · `sheet-header.tsx` — `accessibilityRole` · `accessibilityLabel` · `accessibilityState` · `accessibilityLiveRegion` · `accessibilityElementsHidden` 계열을 쓴다.
 
 ## M-14 앱 시험은 Jest(`jest-expo` + React Native Testing Library)로
 
