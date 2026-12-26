@@ -1,10 +1,12 @@
 // 내보내기 가이드의 내용 — 문구 · 그림 · 버튼은 시안 `카카오톡_기종별가이드`(4917:14983) · `크롬 / 네이버 웨일 / 노션`(5356:6170) 그대로다.
-// 크롬 · 네이버 웨일은 시안을 고치는 중이라 아직 없다(#378).
 import type { StaticImageData } from 'next/image';
 
 import android1 from '@/assets/bulk-import/android-guide1.svg';
 import android2 from '@/assets/bulk-import/android-guide2.svg';
 import android3 from '@/assets/bulk-import/android-guide3.svg';
+import chrome1 from '@/assets/bulk-import/chrome-guide1.svg';
+import chrome2 from '@/assets/bulk-import/chrome-guide2.svg';
+import chrome3 from '@/assets/bulk-import/chrome-guide3.svg';
 import ios1 from '@/assets/bulk-import/ios-guide1.svg';
 import ios2 from '@/assets/bulk-import/ios-guide2.svg';
 import ios3 from '@/assets/bulk-import/ios-guide3.svg';
@@ -15,6 +17,9 @@ import mac3 from '@/assets/bulk-import/mac-guide3.svg';
 import notion1 from '@/assets/bulk-import/notion-guide1.svg';
 import notion2 from '@/assets/bulk-import/notion-guide2.svg';
 import notion3 from '@/assets/bulk-import/notion-guide3.svg';
+import whale1 from '@/assets/bulk-import/whale-guide1.svg';
+import whale2 from '@/assets/bulk-import/whale-guide2.svg';
+import whale3 from '@/assets/bulk-import/whale-guide3.svg';
 import windows1 from '@/assets/bulk-import/window-guide1.svg';
 import windows2 from '@/assets/bulk-import/window-guide2.svg';
 
@@ -34,6 +39,8 @@ export interface Guide {
 }
 
 export type KakaoTalkGuideDevice = 'android' | 'ios' | 'mac' | 'windows';
+
+export type BookmarkGuideBrowser = 'chrome' | 'whale';
 
 const OPEN_CHAT_SETTINGS = {
   title: '대화방 설정 열기',
@@ -121,6 +128,50 @@ export const KAKAO_TALK_GUIDES: Record<KakaoTalkGuideDevice, Guide> = {
           '저장 위치를 확인하고 ‘저장’을 눌러주세요.\n저장한 파일을 Checkout에 올리면 돼요.',
         image: windows2,
       },
+    ],
+  },
+};
+
+const UPLOAD_HTML = {
+  title: 'Checkout에 파일 올리기',
+  description: '저장한 HTML 파일을\nCheckout에 올려주세요.',
+};
+
+export const BOOKMARK_GUIDES: Record<BookmarkGuideBrowser, Guide> = {
+  chrome: {
+    action: 'nextThenUpload',
+    steps: [
+      {
+        title: '북마크 관리자 열기',
+        description:
+          '오른쪽 위 점 세 개 메뉴에서\n‘북마크 및 목록 › 북마크 관리자’를 눌러주세요.',
+        image: chrome1,
+      },
+      {
+        title: '북마크 내보내기',
+        description:
+          '북마크 관리자 오른쪽 위 점 세 개 메뉴에서\n‘북마크 내보내기’를 눌러 저장해주세요.',
+        image: chrome2,
+      },
+      { ...UPLOAD_HTML, image: chrome3 },
+    ],
+  },
+  whale: {
+    action: 'nextThenUpload',
+    steps: [
+      {
+        title: '북마크 관리자 열기',
+        description:
+          '오른쪽 위 ⋯ 메뉴에서\n‘북마크 › 북마크 관리자’를 눌러주세요.',
+        image: whale1,
+      },
+      {
+        title: '북마크 내보내기',
+        description:
+          '북마크 관리자에서 ‘북마크 내보내기’를\n눌러 저장해주세요.',
+        image: whale2,
+      },
+      { ...UPLOAD_HTML, image: whale3 },
     ],
   },
 };
