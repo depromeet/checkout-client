@@ -50,7 +50,7 @@ paths:
 ## RN 화면
 
 - 색 · 글자 · 그림자는 `@checkout/shared` 의 `designTokens`, 간격 · 반경 · 크기는 토큰 단계의 숫자. 토큰에 없는 시안 값은 `⚠️ C-56 예외:` 주석 (M-11).
-- 접근성은 `role` · `aria-*`(RN 이 넘기지 않는 `Text` 의 `aria-live` 는 `accessibilityLiveRegion` + 이유), 글자 크기는 시스템 배율을 따르고 끄면 이유를 적는다 (M-12).
+- 접근성은 `role` · `aria-*`(RN 이 바꿔 넘기지 않는 `Text` 의 `aria-live` · `ActivityIndicator` 의 `aria-label` 은 `accessibility*` + 이유), 글자 크기는 시스템 배율을 따르고 끄면 이유를 적는다 (M-12).
 - 앱 확장 안의 화면만 React Query 없이 리듀서 + 직접 호출. 본앱 RN 화면은 웹 React Query 기준 그대로 (M-13).
 
 ## 시험 · 확인
