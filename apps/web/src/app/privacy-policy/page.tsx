@@ -1,9 +1,10 @@
 import { PolicyDocumentBody } from '@/features/consent/components/PolicyDocumentBody';
-import { PRIVACY_POLICY_DOCUMENT } from '@/features/consent/documents';
+import { CURRENT_PRIVACY_POLICY_DOCUMENT } from '@/features/consent/current-documents';
 import { BackPageHeader } from '@/features/navigation/components/BackPageHeader';
 import { ROUTES } from '@/lib/routes';
 
 // 개인정보 처리방침(COMMON-04) — 시안 `COMMON-04 / 개인정보 처리방침`(2869:41450). 마이페이지와 가입 동의가 같이 연다.
+// 지금 시행 중인 글을 보인다 — 바뀐 글은 시행일까지 `/privacy-policy/upcoming`(#405).
 export default function PrivacyPolicyPage() {
   return (
     <>
@@ -11,7 +12,10 @@ export default function PrivacyPolicyPage() {
       <BackPageHeader backHref={ROUTES.mypage}>
         개인정보 처리방침
       </BackPageHeader>
-      <PolicyDocumentBody meta={null} document={PRIVACY_POLICY_DOCUMENT} />
+      <PolicyDocumentBody
+        meta={null}
+        document={CURRENT_PRIVACY_POLICY_DOCUMENT}
+      />
     </>
   );
 }

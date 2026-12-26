@@ -1,8 +1,13 @@
 /**
  * 약관 셋의 글 — 시안 `COMMON-04 / 서비스 이용약관`(2869:41418) · `COMMON-04 / 개인정보 처리방침`(4383:8650, 12/14 동기화) · `COMMON-03 / 외부 AI 처리 동의 전문`(2869:41328) 의 확정 글 그대로(12/9 동기화).
- * 애플 로그인으로 바뀐 문장은 시안 `5847:13756` · `5847:13795` · `5847:13864`(12/25 동기화) — 시안의 시행일은 "배포하는 날"이라 날짜는 아직 그대로다.
+ * 애플 로그인으로 바뀐 문장은 시안 `5847:13756` · `5847:13795` · `5847:13864`(12/25 동기화) — 시행일은 `terms-change.ts` 에서 온다.
+ * 이용약관 · 처리방침은 바뀐 글이다. 시행일까지 약관 화면은 `current-documents.ts` 를 보이고, 이 글은 약관 변경 공지에서 연다(#405).
+ * 이용약관 제7조 1 · 2항은 시안이 아니라 PRD COMMON-03(checkout-spec#83)의 확정 문구다 — 저장 한도가 매주로 바뀐다.
  * 칸마다 시안의 덩어리(문단 · 번호 목록 · 점 목록 · 표)를 순서대로 둔다.
  */
+
+import { TERMS_CHANGE_EFFECTIVE_AT } from '@/features/consent/terms-change';
+import { toEffectiveDateText } from '@/features/consent/utils';
 
 /** 칸 안의 덩어리 하나 — 시안에서 문단 · 번호 목록 · 점 목록 · 표 넷이 섞여 나온다 */
 export type PolicyBlock =
@@ -46,18 +51,20 @@ export interface PolicyDocument {
   addendum: string | null;
 }
 
-const paragraph = (text: string): PolicyParagraphBlock => ({
+export const paragraph = (text: string): PolicyParagraphBlock => ({
   kind: 'paragraph',
   text,
 });
-const numbered = (...items: string[]): PolicyListBlock => ({
+export const numbered = (...items: string[]): PolicyListBlock => ({
   kind: 'numbered',
   items,
 });
-const bulleted = (...items: string[]): PolicyListBlock => ({
+export const bulleted = (...items: string[]): PolicyListBlock => ({
   kind: 'bulleted',
   items,
 });
+
+const EFFECTIVE_DATE_TEXT = toEffectiveDateText(TERMS_CHANGE_EFFECTIVE_AT);
 
 export const TERMS_DOCUMENT: PolicyDocument = {
   intro: null,
@@ -128,8 +135,8 @@ export const TERMS_DOCUMENT: PolicyDocument = {
       title: '제7조 (이용 한도)',
       blocks: [
         numbered(
-          '링크 저장, 다시 정리하기, 카테고리 재분류, 챗봇 질문에는 하루 이용 한도가 있습니다. 한도는 서비스 화면에서 안내합니다.',
-          '한도는 회원마다 따로 세고, 매일 다시 채워집니다.',
+          '링크 · 이미지 저장, 다시 정리하기, 메모 자동 분류, 챗봇 질문에는 이용 한도가 있습니다. 한도는 서비스 화면에서 안내합니다.',
+          '한도는 회원마다 따로 세고, 저장 한도는 매주, 그 밖의 한도는 매일 다시 채워집니다.',
           '서비스 안정을 위해 드물게 한도에 이르기 전에 이용이 제한될 수 있습니다.',
           '메모와 질문에 입력할 수 있는 글자 수에는 제한이 있습니다.',
         ),
@@ -211,7 +218,7 @@ export const TERMS_DOCUMENT: PolicyDocument = {
     },
   ],
   closing: [],
-  addendum: '이 약관은 2026년 12월 12일부터 시행합니다.',
+  addendum: `이 약관은 ${EFFECTIVE_DATE_TEXT}부터 시행합니다.`,
 };
 
 /** 7. 국외 이전 표에서 옆 칸과 같을 때 시안이 쓰는 말 */
@@ -223,8 +230,7 @@ const GA_RETENTION =
   'Google Analytics에 설정한 데이터 보관 기간(최대 14개월)이 지나면 자동 삭제';
 
 export const PRIVACY_POLICY_DOCUMENT: PolicyDocument = {
-  intro:
-    '시행일: 2026년 12월 12일\n\nCheckOut 팀 (이하 "운영자")는 CheckOut 이용자의 개인정보를 개인정보 보호법에 따라 처리하며, 그 기준을 아래와 같이 알립니다.',
+  intro: `시행일: ${EFFECTIVE_DATE_TEXT}\n\nCheckOut 팀 (이하 "운영자")는 CheckOut 이용자의 개인정보를 개인정보 보호법에 따라 처리하며, 그 기준을 아래와 같이 알립니다.`,
   sections: [
     {
       title: '1. 처리 목적',
@@ -548,7 +554,7 @@ export const PRIVACY_POLICY_DOCUMENT: PolicyDocument = {
     },
   ],
   closing: [],
-  addendum: '이 처리방침은 2026년 12월 12일부터 시행합니다.',
+  addendum: `이 처리방침은 ${EFFECTIVE_DATE_TEXT}부터 시행합니다.`,
 };
 
 export const AI_CONSENT_DOCUMENT: PolicyDocument = {

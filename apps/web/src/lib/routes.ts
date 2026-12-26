@@ -18,6 +18,9 @@ export const ROUTES = {
   // 약관 화면 — 마이페이지와 가입 동의(#11)가 같이 연다
   terms: '/terms',
   privacyPolicy: '/privacy-policy',
+  // 시행 전인 바뀐 글 — 약관 변경 공지가 연다(#405)
+  termsUpcoming: '/terms/upcoming',
+  privacyPolicyUpcoming: '/privacy-policy/upcoming',
   aiConsent: '/ai-consent',
 } as const;
 
