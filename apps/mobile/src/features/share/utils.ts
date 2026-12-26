@@ -245,7 +245,10 @@ export function shareToastDuration(
   return screenReaderEnabled ? null : TOAST_DURATION_MS[kind];
 }
 
-/** [보러가기]는 웹과 같이 컬렉션에 있는 저장물만 상세로 보낸다. 가입은 앱 첫 화면에서 처리한다. */
+/**
+ * 앱의 어느 화면을 여나. [보러가기]는 웹과 같이 컬렉션에 있는 저장물만 상세로 보낸다. 가입은 앱 첫 화면에서 처리한다.
+ * 앱을 열라는 안내의 [CheckOut 열기]는 로그인 화면을 연다 — 앱에 로그인돼 있으면 웹이 첫 화면으로 보낸다(웹 `toProxyRedirect`).
+ */
 export function shareAppPath(state: ShareState): string {
   if (state.kind === 'duplicate') {
     return state.item.inCollection
@@ -341,7 +344,6 @@ export type SaveFailureKind =
 export type ConsentResult = 'agreed' | BlockedReason | 'failed';
 
 export type ShareEvent =
-  | { type: 'checkStarted' }
   | { type: 'opened'; check: OpenCheck }
   | { type: 'saveRequested'; memo: string }
   | { type: 'saveSucceeded'; result: SaveItemResult }
@@ -396,8 +398,6 @@ export function shareReducer(state: ShareState, event: ShareEvent): ShareState {
         ? { kind: 'ready', form, failure: null }
         : { kind: 'saving', form, memo: pendingMemo, panel: 'consent' };
     }
-    case 'checkStarted':
-      return state.kind === 'blocked' ? { kind: 'checking' } : state;
     case 'opened':
       return state.kind === 'checking' ? openedState(event.check) : state;
     case 'saveRequested':

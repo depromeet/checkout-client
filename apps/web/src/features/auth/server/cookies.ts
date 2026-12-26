@@ -3,15 +3,17 @@ import type { NextRequest, NextResponse } from 'next/server';
 
 import { z } from 'zod';
 
+import { WEB_REFRESH_COOKIE } from '@checkout/shared';
+
 import { APPLE_USER_NAME_MAX_LENGTH } from '@/features/auth/utils';
-import { AUTH_BASE_PATH, AUTH_ROUTES } from '@/lib/api/session-routes';
+import { AUTH_ROUTES } from '@/lib/api/session-routes';
 
 // 인증 라우트(BFF)가 심는 쿠키 — 결정 기록 0011.
 // 모두 httpOnly 라 스크립트가 못 읽는다. 로컬(http)에서는 Secure 를 붙이면 브라우저가 받지 않아 https 일 때만 붙인다.
 
-/** 리프레시 토큰. `/auth/*` 요청에만 실린다 */
-const REFRESH_COOKIE = 'checkout_refresh';
-const REFRESH_COOKIE_PATH = AUTH_BASE_PATH;
+/** 리프레시 토큰. `/auth/*` 요청에만 실린다. 앱 셸도 웹뷰에서 읽어 이름 · 경로를 공용에 둔다(결정 기록 0025) */
+const REFRESH_COOKIE = WEB_REFRESH_COOKIE.name;
+const REFRESH_COOKIE_PATH = WEB_REFRESH_COOKIE.path;
 
 /**
  * 로그인됨 표시 — 토큰이 아니라 "리프레시 쿠키가 있다"는 표시만 담는다. 모든 경로에 실려

@@ -21,7 +21,7 @@
 - 정의를 웹 · 앱이 따로 두면 이름이 어긋나도 모른다 — Close 는 타입 파일을 손으로 맞추다 "a real pain" 이었다고 적었다. 한 곳에 두면 컴파일에서 걸린다.
 - 타입은 컴파일 때만 지킨다. 웹뷰 안의 다른 문서도 `postMessage` 를 부를 수 있어(카카오 로그인 화면이 웹뷰 안에 뜬다), 받은 값은 런타임에 검사한다. 웹이 이미 쓰는 zod 를 쓴다.
 - 앱은 스토어에 나간 뒤에도 옛 버전이 몇 달씩 남고 웹은 배포하면 바로 바뀐다. 살펴본 사례 셋(Close · webview-bridge · sph.sh)이 모두 이 버전 차이를 설계에 넣었다.
-- 0011 에서 토큰은 웹(Next 가 심는 httpOnly 쿠키)이 들기로 했다. 공유 저장의 앱 세션도 셸이 카카오 인가를 따로 받아 만든다(#321 댓글, 12/17 확인) — 브리지로 토큰을 넘길 일이 없다.
+- 0011 에서 토큰은 웹(Next 가 심는 httpOnly 쿠키)이 들기로 했다. 공유 저장의 앱 세션도 셸이 웹뷰 쿠키로 서버에서 따로 받는다(0025) — 브리지로 토큰을 넘길 일이 없다.
 - 첫 메시지 둘은 답이 필요 없다. 쓰지 않는 응답 코드를 먼저 두지 않는다.
 
 ## 버린 안
@@ -40,7 +40,7 @@
 ## 알아 둘 것
 
 - 셸에 `onMessage` 가 있어야 웹뷰가 페이지에 `window.ReactNativeWebView` 를 넣는다(공식 안내). 보낸 문서의 주소는 Android 는 출처만(`http://localhost:4274`), iOS 는 전체 주소로 온다(12/17 실측) — 셸은 주소에서 출처를 꺼내 비교한다. 웹의 `sendToApp` 은 그 값이 없으면(브라우저) 아무것도 하지 않는다.
-- 셸은 `LOGOUT` · `WITHDRAW` 를 받아도 아직 할 일이 없다 — 앱이 든 세션이 없어서다. 공유 저장의 앱 세션이 생기면 그 핸들러에서 끊는다.
-- `LOGOUT` 은 사용자가 직접 로그아웃해 웹이 로그아웃됐을 때 간다 — 성공했을 때와, 서버 호출은 실패했지만 로그아웃 라우트가 쿠키를 지운 때(라우트가 실패를 답함). 출처 거절(403 `AUTH_FORBIDDEN_ORIGIN`)은 쿠키를 지우기 전에 돌아가 보내지 않는다. 라우트에 못 닿은 실패(네트워크 · 시간 초과)는 웹 로그인이 남아 있을 수 있어 보내지 않는다. 리프레시가 만료돼 로그인 화면으로 밀려나는 경우에는 가지 않는다 — 앱 세션(#326)이 생길 때 그 경우에도 끊어야 하는지 정한다.
+- 셸은 `LOGOUT` 을 받으면 공유 저장의 앱 전용 세션을 끝내고, `WITHDRAW` 를 받으면 기기에서 비운다(0025).
+- `LOGOUT` 은 사용자가 직접 로그아웃해 웹이 로그아웃됐을 때 간다 — 성공했을 때와, 서버 호출은 실패했지만 로그아웃 라우트가 쿠키를 지운 때(라우트가 실패를 답함). 출처 거절(403 `AUTH_FORBIDDEN_ORIGIN`)은 쿠키를 지우기 전에 돌아가 보내지 않는다. 라우트에 못 닿은 실패(네트워크 · 시간 초과)는 웹 로그인이 남아 있을 수 있어 보내지 않는다. 리프레시가 만료돼 로그인 화면으로 밀려나는 경우에는 가지 않는다 — 그때는 셸이 로그인 화면이 뜬 것을 보고 앱 세션을 끝낸다(0025).
 - 새 메시지는 만들기 전에 사람에게 묻는다(`.claude/rules/mobile.md`).
 - 참고한 공개 자료: [react-native-webview Guide](https://github.com/react-native-webview/react-native-webview/blob/master/docs/Guide.md) · [Close — Communicating with React Native Web Views](https://making.close.com/posts/react-native-webviews/) · [webview-bridge 하위 호환](https://gronxb.github.io/webview-bridge/backward-compatibility/new-method.html) · [sph.sh — WebView Communication Patterns](https://sph.sh/en/posts/mobile-micro-frontends-webview-communication-patterns/)

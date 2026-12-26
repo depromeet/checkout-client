@@ -12,3 +12,4 @@ export {
   webToAppMessageSchema,
 } from './app-bridge';
 export { designTokens } from './design-tokens';
+export { WEB_REFRESH_COOKIE } from './web-refresh-cookie';
