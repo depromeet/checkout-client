@@ -53,7 +53,9 @@ describe('KakaoLoginButton', () => {
       <KakaoLoginButton
         next="/items"
         onLeave={handleLeave}
+        onPrepare={() => undefined}
         onStart={() => undefined}
+        onStartFail={() => undefined}
         onAuthorized={() => undefined}
       />,
     );
@@ -72,7 +74,9 @@ describe('KakaoLoginButton', () => {
       <KakaoLoginButton
         next="/items"
         onLeave={() => undefined}
+        onPrepare={() => undefined}
         onStart={() => undefined}
+        onStartFail={() => undefined}
         onAuthorized={() => undefined}
       />,
     );
@@ -93,7 +97,9 @@ describe('KakaoLoginButton', () => {
       <KakaoLoginButton
         next="/items"
         onLeave={() => undefined}
+        onPrepare={() => undefined}
         onStart={() => undefined}
+        onStartFail={() => undefined}
         onAuthorized={() => undefined}
       />,
     );
@@ -111,7 +117,9 @@ describe('KakaoLoginButton', () => {
       <KakaoLoginButton
         next="/items"
         onLeave={() => undefined}
+        onPrepare={() => undefined}
         onStart={() => undefined}
+        onStartFail={() => undefined}
         onAuthorized={() => undefined}
       />,
     );

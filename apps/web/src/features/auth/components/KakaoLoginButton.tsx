@@ -27,8 +27,12 @@ interface KakaoLoginButtonProps extends Omit<
   next: string;
   /** 카카오 계정 화면으로 떠난다 */
   onLeave: () => void;
+  /** 카카오톡 로그인을 준비한다(눌러서 시작 값 · SDK 를 받는다) — 끝나면 `onStart` 나 `onStartFail` 을 부른다 */
+  onPrepare: () => void;
   /** 카카오톡 로그인을 시작했다(SDK 를 불렀다) */
   onStart: () => void;
+  /** 카카오톡 로그인을 시작하지 못했다 — 이어서 카카오 계정 화면으로 떠난다(`onLeave`) */
+  onStartFail: () => void;
   /** 카카오톡 로그인에서 코드를 받았다 */
   onAuthorized: () => void;
 }
@@ -36,7 +40,9 @@ interface KakaoLoginButtonProps extends Omit<
 export function KakaoLoginButton({
   next,
   onLeave,
+  onPrepare,
   onStart,
+  onStartFail,
   onAuthorized,
   className,
   ...props
@@ -57,9 +63,11 @@ export function KakaoLoginButton({
     event.preventDefault();
     if (isStartingRef.current) return;
     isStartingRef.current = true;
+    onPrepare();
     startKakaoTalkLogin(next, onAuthorized)
       .then(onStart)
       .catch(() => {
+        onStartFail();
         onLeave();
         window.location.assign(href);
       })
