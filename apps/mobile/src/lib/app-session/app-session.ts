@@ -12,6 +12,7 @@ import {
   needsReissue,
   parseStoredSession,
 } from '@/lib/app-session/utils';
+import { APP_BUNDLE_ID } from '@/lib/app-variant';
 
 // 앱 전용 세션 — 웹뷰가 없는 공유 확장이 서버를 부를 때 쓴다(결정 기록 0025).
 // 웹 세션(웹뷰의 httpOnly 쿠키)과 따로 둔 두 번째 로그인 묶음이라, 재발급해도 웹 세션의 토큰은 바뀌지 않는다.
@@ -22,9 +23,9 @@ const SESSION_KEY = 'app-session';
 
 /**
  * 앱과 공유 확장이 같이 읽는 키체인 묶음 — expo-share-extension 이 두 타깃에 다는 App Group(`group.` + 번들 ID) 이다.
- * App Group 은 키체인 공유 묶음으로도 쓸 수 있다. app.json 의 `ios.bundleIdentifier` 가 바뀌면 같이 바꾼다(다르면 시험이 실패한다).
+ * App Group 은 키체인 공유 묶음으로도 쓸 수 있다. 번들 ID 는 빌드 종류(dev · 운영)마다 달라 `app-variant.ts` 에서 받는다.
  */
-const ACCESS_GROUP = 'group.dev.checkout.app';
+const ACCESS_GROUP = `group.${APP_BUNDLE_ID}`;
 
 // 두 옵션은 iOS 에서만 쓰인다. 안드로이드는 공유 시트가 앱과 같은 프로세스라 묶음이 필요 없고,
 // expo-secure-store 가 Android Keystore 로 암호화해 앱 저장소에 둔다(백업 제외는 app.json 의 expo-secure-store 플러그인 기본값).

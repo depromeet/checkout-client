@@ -29,7 +29,7 @@
 
 - 베타 판이다. 정식판이 나오면 올리고, 최소 iOS 보정 플러그인을 지울 수 있는지 본다.
 - 공유 확장의 메모리 한도는 약 120MB 다. React Native 가 같이 뜨므로 실기기 Release 빌드에서 확인해야 한다. 확장 화면에는 React Query 같은 라이브러리를 들이지 않는다.
-- 확장에서 앱 열기(`openHostApp`)는 Apple 이 공식으로 열어 둔 방법이 아니다(응답자 체인으로 `UIApplication` 을 찾는 우회). iOS 업데이트나 앱 심사에서 막힐 수 있어 `useShareFlow` 의 `openApp` 한 곳에서만 부른다. 앱 URL 스킴(`checkoutapp`)이 있어야 한다. 빈 경로(`''`)로 부르면 6.0.0-beta 의 Swift 쪽이 경로를 나눠 첫 조각을 꺼내다 확장이 죽는다(Index out of range) — `'/'` 처럼 경로를 넣어 부른다.
+- 확장에서 앱 열기(`openHostApp`)는 Apple 이 공식으로 열어 둔 방법이 아니다(응답자 체인으로 `UIApplication` 을 찾는 우회). iOS 업데이트나 앱 심사에서 막힐 수 있어 `useShareFlow` 의 `openApp` 한 곳에서만 부른다. 앱 URL 스킴(운영 `checkoutapp` · dev 앱 `checkoutapp-dev`, `app.config.ts`)이 있어야 한다. 빈 경로(`''`)로 부르면 6.0.0-beta 의 Swift 쪽이 경로를 나눠 첫 조각을 꺼내다 확장이 죽는다(Index out of range) — `'/'` 처럼 경로를 넣어 부른다.
 - 네이티브 코드가 있어 Expo Go 로는 띄울 수 없다 — 개발 빌드가 필요하다(#323). 확장 번들은 metro 가 `index.share.js` 에서 따로 만든다(`metro.config.js`).
 
 ## 다시 열 조건

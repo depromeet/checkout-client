@@ -29,12 +29,14 @@ Android 실기기를 USB 로 붙이면 `adb reverse tcp:8081 tcp:8081` 로 개�
 
 ## EAS 빌드 (`eas.json`)
 
-| 프로필        | 무엇                                                     | 명령                                                                |
-| ------------- | -------------------------------------------------------- | ------------------------------------------------------------------- |
-| `development` | 개발용 빌드 — Windows · iPhone 실기기에 나눠 줄 때       | `npx eas-cli build --profile development --platform <android\|ios>` |
-| `preview`     | 팀원 · 시험용 빌드(Android APK, iPhone 은 등록한 기기만) | `npx eas-cli build --profile preview --platform <android\|ios>`     |
-| `production`  | 스토어용                                                 | `npx eas-cli build --profile production --platform <android\|ios>`  |
+| 프로필        | 무엇                                                                | 명령                                                                |
+| ------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `development` | 개발용 빌드 — Windows · iPhone 실기기에 나눠 줄 때                  | `npx eas-cli build --profile development --platform <android\|ios>` |
+| `preview`     | 팀원 · 시험용 빌드(Android APK, iPhone 은 등록한 기기만)            | `npx eas-cli build --profile preview --platform <android\|ios>`     |
+| `dev`         | dev 환경 앱(CheckOut Dev) — TestFlight · Play 내부 테스트로 나눌 때 | `npx eas-cli build --profile dev --platform <android\|ios>`         |
+| `production`  | 스토어용                                                            | `npx eas-cli build --profile production --platform <android\|ios>`  |
 
 - 무료 요금제는 서버 빌드 횟수가 한 달에 정해져 있다 — Mac 은 평소 로컬로 만들고, 나눠 줄 빌드만 서버로.
 - iPhone 에 깔려면 기기를 먼저 등록한다: `npx eas-cli device:create` 로 나온 링크를 그 iPhone 에서 열고, 그 뒤 빌드를 다시 만든다.
 - 웹 주소는 프로필마다 `eas.json` 의 `env` 가 정한다(`.env.local` 은 서버에 올라가지 않는다).
+- `dev` 빌드를 TestFlight 에 올릴 때는 빌드 종류를 앞에 붙인다: `EXPO_PUBLIC_APP_VARIANT=dev npx eas-cli submit --platform ios --profile dev`. `submit` 은 빌드 프로필의 `env` 를 읽지 않아, 빠뜨리면 운영 번들 ID 로 본다.

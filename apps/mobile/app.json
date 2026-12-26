@@ -1,23 +1,19 @@
 {
   "expo": {
-    "name": "CheckOut",
     "slug": "checkout",
     "owner": "checkoutdev",
-    "scheme": "checkoutapp",
     "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "dev.checkout.app",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "LSApplicationQueriesSchemes": ["kakaotalk"]
       }
     },
     "android": {
-      "package": "dev.checkout.app",
       "adaptiveIcon": {
         "backgroundColor": "#FF4524",
         "foregroundImage": "./assets/android-icon-foreground.png",
