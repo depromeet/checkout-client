@@ -8,6 +8,7 @@
  * 그래서 조회를 미룰 수 있는 `useQuery` 를 쓰고(C-17 예외) 하단 탭이 없는 화면이면 `enabled` 로 끈다. 받는 중 · 실패에는 탭을 가리기만 하고, 실패는 입구의 경계가 보인다.
  * `skipToken` 으로 끄지 않는다 — 같은 내 정보를 보는 화면들은 그릴 때마다 자기 설정을 조회에 덮어써, 하단 탭이 넣은 `skipToken` 이 남으면
  * 다른 화면이 켜 둔 내 정보를 무효화할 때 첫 시도가 실패하고 재시도(1초 뒤)에야 다시 받는다(#355).
+ * iOS 앱에서는 이 화면들의 밀어서 뒤로 가기도 막는다(`useBlockEdgeSwipe`).
  */
 import { usePathname } from 'next/navigation';
 
@@ -15,11 +16,13 @@ import { useQuery } from '@tanstack/react-query';
 
 import { memberQueries } from '@/features/member/member-queries';
 import { AppBottomNav } from '@/features/navigation/components/AppBottomNav';
+import { useBlockEdgeSwipe } from '@/features/navigation/useBlockEdgeSwipe';
 import { hasBottomNav, toActiveTab } from '@/features/navigation/utils';
 
 export function CurrentTabBottomNav() {
   const pathname = usePathname();
   const hasNav = hasBottomNav(pathname);
+  useBlockEdgeSwipe(hasNav);
   const { data } = useQuery({
     ...memberQueries.me(),
     enabled: hasNav,

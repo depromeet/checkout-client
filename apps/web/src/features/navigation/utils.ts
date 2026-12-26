@@ -25,6 +25,39 @@ export function hasBottomNav(pathname: string): boolean {
   return toActiveTab(pathname) !== null || pathname === ROUTES.import;
 }
 
+/** 앱에서 하단 탭을 눌렀을 때 방문 기록을 다루는 방법 — `back` 은 `steps` 칸 앞에 있는 그 탭으로 돌아간다 */
+export type TabMove =
+  { type: 'push' } | { type: 'replace' } | { type: 'back'; steps: number };
+
+interface TabMoveInput {
+  /** 이 앱의 방문 기록 경로 — 오래된 것부터. 모르면 빈 배열 */
+  history: string[];
+  /** `history` 에서 지금 화면의 자리 */
+  currentIndex: number;
+  pathname: string;
+  target: TabRoute;
+}
+
+/**
+ * 앱의 탭 이동 — 지나온 탭을 기록에 쌓지 않는다. 쌓으면 Android 뒤로 가기가 지나온 탭을 하나씩 거슬러 간다.
+ * 첫 화면(챗봇)만 밑에 남겨, 다른 탭에서 뒤로 가면 챗봇이고 챗봇에서 뒤로 가면 앱이 닫힌다.
+ * 가려는 탭이 이미 밑에 있으면(챗봇, 컬렉션에서 연 마이페이지 · 가져오기) 거기로 돌아간다 — 새로 열면 뒤로 갔을 때 같은 탭이 또 나온다.
+ * 마지막 로그인 화면보다 앞의 기록으로는 돌아가지 않는다 — 다른 계정으로 로그인했으면 앞 계정이 보던 화면이 저장된 채 되살아날 수 있다
+ */
+export function toTabMove({
+  history,
+  currentIndex,
+  pathname,
+  target,
+}: TabMoveInput): TabMove {
+  if (pathname === target) return { type: 'replace' };
+  const visited = history.slice(0, currentIndex);
+  const targetIndex = visited.lastIndexOf(target);
+  if (targetIndex > visited.lastIndexOf(ROUTES.login))
+    return { type: 'back', steps: currentIndex - targetIndex };
+  return pathname === ROUTES.chat ? { type: 'push' } : { type: 'replace' };
+}
+
 /**
  * 키보드가 열렸다고 볼 높이 차이(px) — 주소창이 접히고 펴지며 생기는 차이(수십)보다 크고, 휴대폰 키보드(수백)보다 작게.
  * 실기기에서 재어 맞춘다(#179)

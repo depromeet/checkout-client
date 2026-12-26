@@ -46,7 +46,7 @@ M 번호도 `scripts/check-standards-index.mjs` 가 인용을 검사한다(`pnpm
 
 **해당 없음**
 
-- Next 라우트 · 웹 화면: C-11 · C-14 · C-22 · C-65
+- Next 라우트 · 웹 화면: C-11 · C-14 · C-22 · C-65 · C-67
 - React Query · 조회 경계: C-16 · C-17 · C-23 · C-24 — 앱 확장 밖의 RN 화면이 React Query 를 들이면 그대로 적용한다(M-13)
 - Tailwind · 웹 공용 컴포넌트: C-30 · C-57 · C-58 · C-59 · C-60 · C-61 · C-62
 - 웹 시험 도구: C-36(Testing Library 셀렉터 — RNTL 을 들이면 그대로) · C-37(Playwright)

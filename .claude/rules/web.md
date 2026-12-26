@@ -17,7 +17,7 @@ paths:
 | 모든 `.tsx`                                | C-13 · C-18 · C-19 · C-20 · C-21 · C-42 · C-43               |
 | `<기능>-api.ts` · `api/*.schema.ts`        | C-26 · C-51 · C-52 · C-53                                    |
 | `<기능>-queries.ts`                        | C-23 · C-24 · C-26 · C-27                                    |
-| 화면 컴포넌트 (`features/**` · `page.tsx`) | C-14 · C-16 · C-17 · C-22 · C-25 · C-55 · C-65 · C-66        |
+| 화면 컴포넌트 (`features/**` · `page.tsx`) | C-14 · C-16 · C-17 · C-22 · C-25 · C-55 · C-65 · C-66 · C-67 |
 | 공용 `src/components/`                     | C-47 · C-57 · C-58 · C-59 · C-60 · C-61 · C-62               |
 | 테스트 (`*.test.ts(x)` · `e2e/`)           | C-33 · C-34 · C-35 · C-36 · C-37 · C-44 · C-45 · C-46 · C-49 |
 | 스타일 (클래스 · `globals.css`)            | C-30 · C-56                                                  |
@@ -54,6 +54,7 @@ paths:
 - 창은 부모가 연다 — 대상이 있으면 `useState<T | null>` 로 대상이 있을 때만 그리고, 대상이 없는 확인 창은 `useState(false)` 를 `open` 으로. 닫기는 `onOpenChange` (C-22).
 - 폼은 칸마다 에러 문구 · 칸 사이 조건이 있으면 React Hook Form + Zod, 칸 하나 · 독립이면 `useState` + `utils.ts` 순수 검사. 검사 결과는 칸 아래 안내 줄로, 빈 칸 필수 값은 `z.input` 으로 (C-65).
 - 삭제 · 탈퇴 · 동의 철회처럼 되돌릴 수 없는 작업은 공용 `Dialog` 로 확인받는다. 문구 · 버튼 모양은 시안 (C-66).
+- 왼쪽 위 `<` · [취소]처럼 들어온 화면으로 돌아가는 버튼은 `<Link>` · `router.push` 대신 `goBackOrReplace`(`@/lib/history`) — 새로 열면 뒤로 갔을 때 방금 나온 화면으로 다시 들어간다 (C-67).
 
 ## 공용 컴포넌트 (`src/components/`)
 

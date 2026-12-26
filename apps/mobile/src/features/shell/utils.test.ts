@@ -8,10 +8,12 @@
 // 카카오톡이 없을 때 카카오 계정 화면이 웹뷰 밖에서 열려 로그인이 앱에 남지 않음(결정 기록 0024) ·
 // 카카오톡 로그인 화면이 카카오톡의 원래 작업 위에 열려 승인 뒤 채팅방이 남음 · 페이지가 고른 다른 실행 방식(권한 넘기기 등)을 그대로 씀 ·
 // 앱이 잠깐 뒤에 있을 때(Face ID 창 등) 온 애플 로그인 결과(폼 전송)를 붙잡았다 주소만 다시 열어 로그인이 실패함 ·
+// 로그인 · 가입 동의에서 밀어서 뒤로 가기가 켜지거나, 탭 첫 화면(끄면 그 위 화면에서 밀 때 뒤가 하얗다) · 안쪽 화면에서 꺼짐 ·
 // 앱 → 웹 메시지가 웹의 받는 쪽에 JSON 문자열로 닿지 않음 · 받는 쪽이 없는 페이지에서 오류가 남
 import { describe, expect, it, vi } from 'vitest';
 
 import {
+  canSwipeBack,
   handleWebMessage,
   parseIntentUrl,
   shouldHoldNavigation,
@@ -150,6 +152,33 @@ describe('toNavigationTarget', () => {
 
   it('읽을 수 없는 주소는 열지 않는다', () => {
     expect(toNavigationTarget({ url: 'not a url' }, WEB_ORIGIN)).toBe('block');
+  });
+});
+
+describe('canSwipeBack', () => {
+  it.each([
+    ['탭 첫 화면', '/collection', true],
+    ['탭 첫 화면', '/chat', true],
+    ['탭 첫 화면', '/mypage', true],
+    ['쿼리가 붙은 로그인', '/login?next=%2Fchat', false],
+    ['가입 동의', '/signup/consent', false],
+    ['탭 아래 목록', '/collection/all', true],
+    ['저장물 상세', '/collection/items/7?from=all', true],
+    ['가져오기', '/import', true],
+    ['마이페이지 하위', '/mypage/account', true],
+    ['약관', '/terms', true],
+  ])('%s %s → %s', (_, path, expected) => {
+    expect(canSwipeBack(`${WEB_ORIGIN}${path}`, WEB_ORIGIN)).toBe(expected);
+  });
+
+  it('카카오 로그인 화면에서는 켠다 — 경로가 같아도 우리 웹이 아니다', () => {
+    expect(canSwipeBack('https://accounts.kakao.com/login', WEB_ORIGIN)).toBe(
+      true,
+    );
+  });
+
+  it('읽을 수 없는 주소면 끈다', () => {
+    expect(canSwipeBack('', WEB_ORIGIN)).toBe(false);
   });
 });
 
