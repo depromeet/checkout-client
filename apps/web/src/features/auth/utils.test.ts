@@ -104,12 +104,23 @@ describe('canUseAppleLogin', () => {
     'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)';
 
   it('브라우저와 애플 화면을 앱 안에서 여는 셸(1.1.0 부터)에서 쓴다', () => {
-    expect(canUseAppleLogin(IOS)).toBe(true);
-    expect(canUseAppleLogin(`${IOS} ${toAppUserAgent('1.1.0')}`)).toBe(true);
+    expect(canUseAppleLogin(IOS, true)).toBe(true);
+    expect(canUseAppleLogin(`${IOS} ${toAppUserAgent('1.1.0')}`, true)).toBe(
+      true,
+    );
+  });
+
+  it('웹에 열기 전에는 새 앱에서만 쓴다', () => {
+    expect(canUseAppleLogin(IOS, false)).toBe(false);
+    expect(canUseAppleLogin(`${IOS} ${toAppUserAgent('1.1.0')}`, false)).toBe(
+      true,
+    );
   });
 
   it('옛 앱에서는 쓰지 않는다', () => {
-    expect(canUseAppleLogin(`${IOS} ${toAppUserAgent('1.0.0')}`)).toBe(false);
+    expect(canUseAppleLogin(`${IOS} ${toAppUserAgent('1.0.0')}`, true)).toBe(
+      false,
+    );
   });
 });
 

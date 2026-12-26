@@ -2,7 +2,7 @@
 // 앞 계정의 액세스 토큰이 남아 새 로그인 뒤에도 쓰임, 실패 안내가 닫히지 않음,
 // 주소에 error 가 남아 새로고침 · 뒤로 가기에 다시 뜸 · 지우며 next 까지 지움 · 방문 기록을 쌓음,
 // 실패 안내가 가운데 묶음에 끼어 그래픽 · 버튼 자리를 밀어냄(#247),
-// 애플 로그인 링크에 돌아갈 곳이 안 실림 · 옛 앱에 애플 버튼이 보임,
+// 애플 로그인 링크에 돌아갈 곳이 안 실림 · 옛 앱에 애플 버튼이 보임 · 시행일 전 운영 웹에 보임 · 심사받는 새 앱에서 숨음(#405),
 // 카카오톡에서 돌아온 뒤 서버 로그인 동안 로그인 화면이 남음 · 승인 없이 돌아오거나 뒤로 가기 캐시로 되살아나면 로딩이 남음(#329),
 // 로그인한 뒤 뒤로 가기로 돌아오면 로그인 화면이 다시 보임 · 로그인하지 않고 돌아왔는데 로그인 화면이 안 나옴(#398),
 // 떠날 때 로딩으로 덮지 않아 iPhone 에서 밀어서 돌아오는 동안 로그인 화면이 비침 · 새 탭으로 열었거나 이동이 멈췄는데 로딩에 갇힘(#398),
@@ -106,7 +106,7 @@ describe('LoginPanel', () => {
   it('카카오 로그인 링크에 돌아갈 곳을 싣는다', () => {
     searchParams.current = new URLSearchParams({ next: '/items?tab=1' });
 
-    render(<LoginPanel />);
+    render(<LoginPanel isAppleLoginOpenOnWeb />);
 
     expect(screen.getByRole('link', { name: '카카오 로그인' })).toHaveAttribute(
       'href',
@@ -117,7 +117,7 @@ describe('LoginPanel', () => {
   it('애플 로그인 링크에 돌아갈 곳을 싣는다', () => {
     searchParams.current = new URLSearchParams({ next: '/items?tab=1' });
 
-    render(<LoginPanel />);
+    render(<LoginPanel isAppleLoginOpenOnWeb />);
 
     expect(
       screen.getByRole('link', { name: 'Apple로 로그인' }),
@@ -129,13 +129,29 @@ describe('LoginPanel', () => {
       `Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 ${toAppUserAgent('1.0.0')}`,
     );
 
-    render(<LoginPanel />);
+    render(<LoginPanel isAppleLoginOpenOnWeb />);
 
     expect(
       screen.queryByRole('link', { name: 'Apple로 로그인' }),
     ).not.toBeInTheDocument();
     expect(
       screen.getByRole('link', { name: '카카오 로그인' }),
+    ).toBeInTheDocument();
+  });
+
+  it('웹에 열기 전에는 브라우저에서 애플 버튼을 숨기고, 새 앱에서는 보인다', () => {
+    const { unmount } = render(<LoginPanel isAppleLoginOpenOnWeb={false} />);
+    expect(
+      screen.queryByRole('link', { name: 'Apple로 로그인' }),
+    ).not.toBeInTheDocument();
+    unmount();
+
+    vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(
+      `Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 ${toAppUserAgent('1.1.0')}`,
+    );
+    render(<LoginPanel isAppleLoginOpenOnWeb={false} />);
+    expect(
+      screen.getByRole('link', { name: 'Apple로 로그인' }),
     ).toBeInTheDocument();
   });
 
@@ -153,7 +169,7 @@ describe('LoginPanel', () => {
   ])('로그인이 %s 로 실패해 돌아오면 토스트로 알린다', (error, message) => {
     searchParams.current = new URLSearchParams({ error });
 
-    render(<LoginPanel />);
+    render(<LoginPanel isAppleLoginOpenOnWeb />);
 
     expect(screen.getByRole('status')).toHaveTextContent(message);
   });
@@ -163,7 +179,7 @@ describe('LoginPanel', () => {
     searchParams.current = new URLSearchParams({
       error: 'AUTH_OAUTH_UNAVAILABLE',
     });
-    render(<LoginPanel />);
+    render(<LoginPanel isAppleLoginOpenOnWeb />);
 
     act(() => vi.advanceTimersByTime(2_999));
     expect(screen.getByRole('status')).toBeInTheDocument();
@@ -178,7 +194,7 @@ describe('LoginPanel', () => {
       next: '/items',
     });
 
-    render(<LoginPanel />);
+    render(<LoginPanel isAppleLoginOpenOnWeb />);
 
     expect(router.replace).toHaveBeenCalledWith('/login?next=%2Fitems', {
       scroll: false,
@@ -189,7 +205,7 @@ describe('LoginPanel', () => {
   it('error 가 없으면 주소를 건드리지 않는다', () => {
     searchParams.current = new URLSearchParams({ next: '/items' });
 
-    render(<LoginPanel />);
+    render(<LoginPanel isAppleLoginOpenOnWeb />);
 
     expect(router.replace).not.toHaveBeenCalled();
   });
@@ -197,20 +213,20 @@ describe('LoginPanel', () => {
   it('모르는 error 값은 띄우지 않는다', () => {
     searchParams.current = new URLSearchParams({ error: '<script>' });
 
-    render(<LoginPanel />);
+    render(<LoginPanel isAppleLoginOpenOnWeb />);
 
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
   it('실패해도 그래픽 · 버튼 묶음은 오류 없을 때와 같다', () => {
-    const { unmount } = render(<LoginPanel />);
+    const { unmount } = render(<LoginPanel isAppleLoginOpenOnWeb />);
     const withoutError = centerGroup().outerHTML;
     unmount();
 
     searchParams.current = new URLSearchParams({
       error: 'AUTH_OAUTH_UNAVAILABLE',
     });
-    render(<LoginPanel />);
+    render(<LoginPanel isAppleLoginOpenOnWeb />);
 
     expect(centerGroup().outerHTML).toBe(withoutError);
     expect(centerGroup()).not.toContainElement(screen.getByRole('status'));
@@ -220,7 +236,7 @@ describe('LoginPanel', () => {
     '%s 을 누르면 남아 있던 액세스 토큰을 지운다',
     async (name) => {
       setAccessToken('previous-account');
-      render(<LoginPanel />);
+      render(<LoginPanel isAppleLoginOpenOnWeb />);
       const link = screen.getByRole('link', { name });
       // jsdom 은 페이지 이동을 못 해 경고를 낸다 — 누른 뒤의 이동만 막는다
       link.addEventListener('click', (event) => event.preventDefault());
@@ -235,7 +251,7 @@ describe('LoginPanel', () => {
     vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(
       `Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 ${toAppUserAgent('1.1.0')}`,
     );
-    render(<LoginPanel />);
+    render(<LoginPanel isAppleLoginOpenOnWeb />);
     await userEvent.click(screen.getByRole('link', { name: '카카오 로그인' }));
     const loginLink = () =>
       screen.queryByRole('link', { name: '카카오 로그인' });
@@ -280,7 +296,7 @@ describe('LoginPanel', () => {
         return Promise.resolve();
       },
     );
-    render(<LoginPanel />);
+    render(<LoginPanel isAppleLoginOpenOnWeb />);
     await userEvent.click(screen.getByRole('link', { name: '카카오 로그인' }));
 
     act(() => receiveCode());
@@ -303,7 +319,7 @@ describe('LoginPanel', () => {
           finishStart = resolve;
         }),
       );
-      render(<LoginPanel />);
+      render(<LoginPanel isAppleLoginOpenOnWeb />);
       const group = centerGroup();
 
       fireEvent.click(screen.getByRole('link', { name: '카카오 로그인' }));
@@ -327,7 +343,7 @@ describe('LoginPanel', () => {
       const assign = vi.fn();
       vi.stubGlobal('location', { ...window.location, assign });
       vi.mocked(startKakaoTalkLogin).mockRejectedValueOnce(new Error('SDK'));
-      render(<LoginPanel />);
+      render(<LoginPanel isAppleLoginOpenOnWeb />);
 
       fireEvent.click(screen.getByRole('link', { name: '카카오 로그인' }));
       await act(async () => {
@@ -345,7 +361,7 @@ describe('LoginPanel', () => {
     it.each(['카카오 로그인', 'Apple로 로그인'])(
       '%s 을 누르면 로그인 화면을 로딩으로 덮는다',
       (name) => {
-        render(<LoginPanel />);
+        render(<LoginPanel isAppleLoginOpenOnWeb />);
         expect(isCovered()).toBe(false);
 
         pressLogin(name);
@@ -357,7 +373,7 @@ describe('LoginPanel', () => {
     it.each(['카카오 로그인', 'Apple로 로그인'])(
       '%s 을 새 탭으로 열면 이 화면은 그대로 둔다',
       (name) => {
-        render(<LoginPanel />);
+        render(<LoginPanel isAppleLoginOpenOnWeb />);
 
         pressLogin(name, { metaKey: true });
 
@@ -367,7 +383,7 @@ describe('LoginPanel', () => {
 
     it('이동이 멈춰 화면에 남아 있으면 10초 뒤 로그인 화면으로 되돌린다', () => {
       vi.useFakeTimers();
-      render(<LoginPanel />);
+      render(<LoginPanel isAppleLoginOpenOnWeb />);
       pressLogin('카카오 로그인');
 
       act(() => vi.advanceTimersByTime(9_999));
@@ -401,7 +417,7 @@ describe('LoginPanel', () => {
 
     it('뒤로 가기 캐시에서 되살아났고 로그인돼 있으면 로딩을 보이며 돌아갈 곳으로 기록을 바꿔 보낸다', async () => {
       vi.mocked(isSignedIn).mockResolvedValueOnce(true);
-      render(<LoginPanel />);
+      render(<LoginPanel isAppleLoginOpenOnWeb />);
 
       restoreFromBackForwardCache();
 
@@ -413,7 +429,7 @@ describe('LoginPanel', () => {
       stubHistoryLoad();
       vi.mocked(isSignedIn).mockResolvedValueOnce(true);
 
-      render(<LoginPanel />);
+      render(<LoginPanel isAppleLoginOpenOnWeb />);
 
       await waitFor(() => expect(replaceMock).toHaveBeenCalledWith('/items'));
       expect(isCovered()).toBe(true);
@@ -423,7 +439,7 @@ describe('LoginPanel', () => {
       stubHistoryLoad();
       vi.mocked(isSignedIn).mockResolvedValueOnce(false);
 
-      render(<LoginPanel />);
+      render(<LoginPanel isAppleLoginOpenOnWeb />);
 
       await waitFor(() => expect(isCovered()).toBe(false));
       expect(replaceMock).not.toHaveBeenCalled();
@@ -432,7 +448,7 @@ describe('LoginPanel', () => {
     it('가입 동의가 남은 채 돌아왔으면 로그인을 지우고 로그인 화면을 보인다', async () => {
       vi.mocked(isSignedIn).mockResolvedValueOnce(true);
       vi.mocked(getMyInfo).mockResolvedValue(myInfo(true));
-      render(<LoginPanel />);
+      render(<LoginPanel isAppleLoginOpenOnWeb />);
 
       restoreFromBackForwardCache();
       expect(isCovered()).toBe(true);
@@ -445,7 +461,7 @@ describe('LoginPanel', () => {
     it('동의가 남았는지 모르면 로그인을 지우지 않고 돌아갈 곳으로 보낸다', async () => {
       vi.mocked(isSignedIn).mockResolvedValueOnce(true);
       vi.mocked(getMyInfo).mockRejectedValue(new Error('시간 초과'));
-      render(<LoginPanel />);
+      render(<LoginPanel isAppleLoginOpenOnWeb />);
 
       restoreFromBackForwardCache();
 
@@ -454,7 +470,7 @@ describe('LoginPanel', () => {
     });
 
     it('로그인하러 떠났다가 로그인하지 않고 돌아오면 덮은 것만 걷고, 그래픽은 처음부터 다시 그리지 않는다', async () => {
-      render(<LoginPanel />);
+      render(<LoginPanel isAppleLoginOpenOnWeb />);
       const group = centerGroup();
       pressLogin('카카오 로그인');
       expect(isCovered()).toBe(true);
@@ -467,7 +483,7 @@ describe('LoginPanel', () => {
     });
 
     it('뒤로 가기로 온 것이 아니면 묻지 않는다', () => {
-      render(<LoginPanel />);
+      render(<LoginPanel isAppleLoginOpenOnWeb />);
 
       expect(isSignedIn).not.toHaveBeenCalled();
     });
