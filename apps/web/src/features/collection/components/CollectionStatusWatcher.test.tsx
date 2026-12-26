@@ -1,9 +1,9 @@
 // 잡으려는 실패: 가져오기를 떠난 뒤 끝난 카드가 현황과 목록에 다르게 남거나,
-// 확인할 카드가 없는데도 목록을 새로 받거나 5초 확인을 계속하는 것.
+// 컬렉션에서 담은 링크가 정리가 끝나도 나타나지 않거나(#408), 확인할 카드가 없는데도 5초 확인을 계속하는 것.
 import { Activity, type ReactNode } from 'react';
 
 import { QueryClientProvider, focusManager } from '@tanstack/react-query';
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import * as collectionApi from '@/features/collection/collection-api';
@@ -11,11 +11,13 @@ import { CollectionDashboardContent } from '@/features/collection/components/Col
 import { CollectionList } from '@/features/collection/components/CollectionList';
 import { CollectionStatusWatcher } from '@/features/collection/components/CollectionStatusWatcher';
 import { getImportStatusSchema } from '@/features/import/api/get-import-status.schema';
+import { saveItemSchema } from '@/features/import/api/save-item.schema';
 import { ImportStatusWatcher } from '@/features/import/components/ImportStatusWatcher';
 import * as importApi from '@/features/import/import-api';
 import {
   importMutationKeys,
   importQueries,
+  useSaveItem,
 } from '@/features/import/import-queries';
 import { myInfoSchema } from '@/features/member/api/get-my-info.schema';
 import { memberQueries } from '@/features/member/member-queries';
@@ -61,18 +63,19 @@ const completed = getImportStatusSchema.parse({
 });
 const allImports = importQueries.items('ALL').queryKey;
 
-function setup(ids: number[]) {
+/** `cached` 가 거짓이면 가져오기 화면을 연 적이 없는 상태 — 목록은 서버에만 있다 */
+function setup(ids: number[], { cached } = { cached: true }) {
   const client = makeQueryClient();
   client.setQueryData(memberQueries.me().queryKey, me);
-  if (ids.length > 0) {
-    const page = getImportItemsSchema.parse({
-      counts: { all: ids.length, unclassified: 0 },
-      nextCursor: null,
-      items: ids.map((itemId) => ({ ...processing, itemId })),
-    });
+  const page = getImportItemsSchema.parse({
+    counts: { all: ids.length, unclassified: 0 },
+    nextCursor: null,
+    items: ids.map((itemId) => ({ ...processing, itemId })),
+  });
+  if (cached)
     client.setQueryData(allImports, { pages: [page], pageParams: [null] });
-  }
-  // 실제 쿼리와 구독을 쓰고 확인 요청의 시점 · 대상만 관찰한다.
+  // 실제 쿼리와 구독을 쓰고 요청의 시점 · 대상만 관찰한다.
+  const list = vi.spyOn(importApi, 'getImportItems').mockResolvedValue(page);
   const check = vi
     .spyOn(importApi, 'getImportStatus')
     .mockResolvedValue(completed);
@@ -82,7 +85,7 @@ function setup(ids: number[]) {
       {children}
     </QueryClientProvider>
   );
-  return { client, check, view };
+  return { client, check, list, view };
 }
 
 function list(count: number) {
@@ -187,12 +190,75 @@ it('저장 직후에도 5초 뒤 현황 4개가 5개가 되고, 전체 목록과
   expect(onCompleted).not.toHaveBeenCalled();
 });
 
-it('캐시가 없으면 가져오기 목록도 상태도 요청하지 않는다', async () => {
-  const { view, check } = setup([]);
-  const items = vi.spyOn(importApi, 'getImportItems');
+it('가져오기 화면을 연 적이 없어도 정리 중인 카드를 찾아 확인한다', async () => {
+  const { view, check } = setup([5], { cached: false });
+  render(view());
+  await advance(5_100);
+  expect(check.mock.calls.map(([ids]) => ids)).toEqual([[5]]);
+});
+
+it('컬렉션에서 담은 링크도 정리가 끝나면 현황에 들어간다', async () => {
+  const { client, view } = setup([], { cached: false });
+  client.setQueryData(collectionKeys.summary, summary(4));
+  vi.spyOn(collectionApi, 'getItemSummary').mockResolvedValue(summary(5));
+  vi.spyOn(importApi, 'saveItem').mockResolvedValue(
+    saveItemSchema.parse({
+      alreadySaved: false,
+      item: { ...processing, chip: 'PENDING' },
+      saveLimit: { used: 1, limit: 20, resetAt: savedAt },
+    }),
+  );
+  function SaveButton() {
+    const saveItem = useSaveItem();
+    const link = { url: processing.originalUrl, memo: '' };
+    return <button onClick={() => saveItem.mutate(link)}>담기</button>;
+  }
+  render(
+    view(
+      <>
+        <SaveButton />
+        <CollectionDashboardContent />
+      </>,
+    ),
+  );
+  await advance(10);
+  fireEvent.click(screen.getByRole('button', { name: '담기' }));
+  await advance(10);
+  expect(screen.getByRole('link', { name: /전체.*4/ })).toBeVisible();
+  await advance(5_100);
+  expect(screen.getByRole('link', { name: /전체.*5/ })).toBeVisible();
+});
+
+it('떠나 있는 동안 정리가 끝난 링크도 돌아오면 현황에 들어간다', async () => {
+  const { client, list, view } = setup([5]);
+  client.setQueryData(collectionKeys.summary, summary(4));
+  vi.spyOn(collectionApi, 'getItemSummary').mockResolvedValue(summary(5));
+  const tabs = () =>
+    view(
+      <Activity mode={pathname === ROUTES.collection ? 'visible' : 'hidden'}>
+        <CollectionDashboardContent />
+      </Activity>,
+    );
+  const { rerender } = render(tabs());
+  pathname = ROUTES.chat;
+  rerender(tabs());
+  // 끝난 카드는 서버 목록에서 빠진다 — 새로 받은 목록만 보면 끝난 줄 모른다
+  list.mockResolvedValue({
+    counts: { all: 0, unclassified: 0 },
+    items: [],
+    nextCursor: null,
+  });
+  await advance(10_000);
+  pathname = ROUTES.collection;
+  rerender(tabs());
+  await advance(5_100);
+  expect(screen.getByRole('link', { name: /전체.*5/ })).toBeVisible();
+});
+
+it('정리 중인 카드가 없으면 상태를 확인하지 않는다', async () => {
+  const { view, check } = setup([], { cached: false });
   render(view());
   await advance(30_000);
-  expect(items).not.toHaveBeenCalled();
   expect(check).not.toHaveBeenCalled();
 });
 
