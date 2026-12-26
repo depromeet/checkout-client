@@ -25,7 +25,7 @@ export function SheetHeader({
     <View style={styles.header}>
       <View style={styles.titleRow}>
         <Text
-          accessibilityRole="header"
+          role="heading"
           allowFontScaling={SHARE_FONT_SCALING}
           onLongPress={onLongPressTitle}
           style={styles.title}

@@ -104,6 +104,7 @@ export function SharePanels({
       leading:
         state.kind === 'checking' ? (
           <ActivityIndicator
+            // aria-label 로 바꾸지 않는다 — RN 0.88 의 ActivityIndicator 는 props 를 View 가 아니라 네이티브 컴포넌트에 그대로 넘겨 aria-label 이 accessibilityLabel 로 바뀌지 않고, 네이티브는 accessibilityLabel 만 읽는다(M-12)
             accessibilityLabel={SHARE_COPY.checking}
             color={designTokens.colors['gray-200']}
           />
@@ -140,10 +141,7 @@ export function SharePanels({
       >
         {(['form', 'consent'] as const).map((target) => (
           <Animated.View
-            accessibilityElementsHidden={target !== panel}
-            importantForAccessibility={
-              target === panel ? 'auto' : 'no-hide-descendants'
-            }
+            aria-hidden={target !== panel}
             key={target}
             onLayout={motion.measure(target)}
             pointerEvents={
