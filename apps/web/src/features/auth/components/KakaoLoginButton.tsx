@@ -1,9 +1,11 @@
 /**
- * 카카오 로그인 버튼 — 시안 로그인 화면(`3015:120202`)의 `Social Login / Property 1=Kakao`.
+ * 카카오 로그인 버튼 — 시안 로그인 화면(`5945:11754`)의 `Social Login / Property 1=Kakao`.
  * 이 화면에서만 쓰는 브랜드 버튼이고 인증 라우트로 가는 링크(`<a>`)라 공용 `Button`(`<button>` 만, 노랑 변형 없음)을 쓰지 않는다.
- * 크기는 시안대로 높이 56 · 모서리 12 · 좌우 40 · 칸 사이 8, 글자는 Body 1 Normal/Bold · gray/900.
+ * 크기는 시안대로 높이 56 · 모서리 12 · 칸 사이 8, 글자는 18 SemiBold · gray/900.
+ * 좌우 여백 40(시안 45)과 줄 높이 26(시안 27)은 시안과 다르지만, 버튼 크기가 고정이고 내용이 가운데라 보이는 모양은 같다.
+ * 글자와 말풍선이 18 인 것은 글자가 더 큰 애플 공식 버튼과 나란히 놓여서다.
  * 문구는 시안 "카카오 로그인" — PRD COMMON-01 의 12/3 "카카오로 시작하기" 뒤에 나온 시안을 따른다(12/10, 기획에 PRD 수정 요청).
- * 글자 앞 말풍선(16×16 · gray/900)은 시안 버튼 안에 바로 그린 벡터라 디자인 시스템 `Icon/` 세트(`components/icons`)가 아니다 —
+ * 글자 앞 말풍선(18×18 · gray/900)은 시안 버튼 안에 바로 그린 벡터라 디자인 시스템 `Icon/` 세트(`components/icons`)가 아니다 —
  * 이 버튼에서만 쓰여 같은 폴더 `KakaoBubble` 에 둔다(C-06 · C-13).
  * 앱 웹뷰(새 셸)에서는 링크로 가지 않고 카카오 JS SDK 로 카카오톡 로그인을 시작한다(결정 기록 0024). 시작하지 못하면 링크 주소로 간다.
  */
@@ -83,7 +85,7 @@ export function KakaoLoginButton({
       href={href}
       className={cn(
         // ⚠️ C-56 예외: 시안 바탕 #fee500(카카오 브랜드 노랑)은 변수가 붙어 있지 않고 토큰 파일에도 없어 시안 값 그대로 쓴다 — 토큰이 생기면 바꾼다
-        'inline-flex h-dimension-56 items-center justify-center gap-8 rounded-12 bg-[#fee500] px-40 typo-body-1-normal-bold text-gray-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900',
+        'inline-flex h-dimension-56 items-center justify-center gap-8 rounded-12 bg-[#fee500] px-40 typo-headline-1-bold text-gray-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900',
         className,
       )}
       onClick={handleClick}
