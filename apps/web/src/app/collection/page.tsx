@@ -5,6 +5,7 @@ import { CollectionAddMenu } from '@/features/collection/components/CollectionAd
 import { CollectionDashboardContent } from '@/features/collection/components/CollectionDashboardContent';
 import { CollectionHeader } from '@/features/collection/components/CollectionHeader';
 import { CollectionQueryBoundary } from '@/features/collection/components/CollectionQueryBoundary';
+import { isProductionDeploy } from '@/lib/env';
 
 export default function CollectionPage() {
   return (
@@ -16,8 +17,9 @@ export default function CollectionPage() {
       >
         <CollectionDashboardContent />
       </CollectionQueryBoundary>
-      {/* 현황을 받는 중이거나 받지 못해도 담을 수 있게 경계 밖에 둔다 */}
-      <CollectionAddMenu />
+      {/* 현황을 받는 중이거나 받지 못해도 담을 수 있게 경계 밖에 둔다.
+          다음 화면이 아직 없는 담기는 운영에서만 숨긴다 — 로컬 · dev · 미리보기에서는 이어서 만들며 확인한다(#409) */}
+      <CollectionAddMenu hideUnfinished={isProductionDeploy()} />
     </>
   );
 }
