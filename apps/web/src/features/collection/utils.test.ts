@@ -318,9 +318,9 @@ describe('fillShelfSlots', () => {
       'filler',
     ]);
   });
-  it('저장물이 0개면 4칸 모두 + 를 붙이고, 화면 낭독기로 닿는 링크는 첫 칸 하나다', () => {
-    expect(fillShelfSlots([]).map(addLink)).toEqual([
-      'link',
+  it('저장물이 0개면 4칸 모두 + 를 붙이고, 화면 낭독기로 닿는 버튼은 첫 칸 하나다', () => {
+    expect(fillShelfSlots([]).map(addButton)).toEqual([
+      'button',
       'pointerOnly',
       'pointerOnly',
       'pointerOnly',
@@ -328,23 +328,23 @@ describe('fillShelfSlots', () => {
   });
 
   it('저장물이 있으면 다음에 채워질 빈 칸 하나에만 + 를 붙인다', () => {
-    expect(fillShelfSlots([card(7), card(6)]).map(addLink)).toEqual([
+    expect(fillShelfSlots([card(7), card(6)]).map(addButton)).toEqual([
       'none',
       'none',
-      'link',
+      'button',
       'none',
     ]);
   });
 
   it('저장물이 4개면 + 를 붙일 칸이 없다', () => {
     expect(
-      fillShelfSlots([card(4), card(3), card(2), card(1)]).map(addLink),
+      fillShelfSlots([card(4), card(3), card(2), card(1)]).map(addButton),
     ).toEqual(['none', 'none', 'none', 'none']);
   });
 });
 
-const addLink = (slot: ShelfSlot) =>
-  slot.kind === 'filler' ? slot.addLink : 'none';
+const addButton = (slot: ShelfSlot) =>
+  slot.kind === 'filler' ? slot.addButton : 'none';
 
 describe('unconfirmedThumbnail', () => {
   it('서버가 고른 썸네일 주소를 그대로 쓴다', () => {

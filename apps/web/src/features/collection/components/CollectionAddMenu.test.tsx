@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { CollectionAddFab } from '@/features/collection/components/CollectionAddFab';
 import { CollectionAddMenu } from '@/features/collection/components/CollectionAddMenu';
 import { saveItemSchema } from '@/features/import/api/save-item.schema';
 import { importMutationKeys } from '@/features/import/import-queries';
@@ -99,7 +100,9 @@ function renderMenu(userAgent = IPHONE) {
   queryClient.setQueryData(memberQueries.me().queryKey, me);
   render(
     <QueryClientProvider client={queryClient}>
-      <CollectionAddMenu hideUnfinished={false} />
+      <CollectionAddMenu hideUnfinished={false}>
+        <CollectionAddFab />
+      </CollectionAddMenu>
     </QueryClientProvider>,
   );
   return queryClient;

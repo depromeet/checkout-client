@@ -2,11 +2,13 @@
 // 동작 줄이기·느린 이미지·키보드 이동에서 대체 그래픽이 숨은 채 남는 것.
 // 하단 탭보다 앞에 있는 담기 버튼의 높이를 대신 재어, 탭에 가린 선반에서 모션이 시작되는 것(#380 리뷰).
 // jsdom에 없는 화면 관찰·미디어 질의만 브라우저 경계에서 흉내 낸다(C-35).
-import { Activity, StrictMode } from 'react';
+import { Activity, type ReactNode, StrictMode } from 'react';
 
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { CollectionAddMenu } from '@/features/collection/components/CollectionAddMenu';
 import { RecentShelf } from '@/features/collection/components/RecentShelf';
 import { AppBottomNav } from '@/features/navigation/components/AppBottomNav';
 import { getItemSummarySchema } from '@/lib/api/get-item-summary.schema';
@@ -61,6 +63,17 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+const queryClient = new QueryClient();
+
+/** 빈 칸의 + 가 담기 메뉴를 열어, 메뉴를 둔 화면 안에 그린다 */
+function AddMenuScreen({ children }: { children: ReactNode }) {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <CollectionAddMenu hideUnfinished={false}>{children}</CollectionAddMenu>
+    </QueryClientProvider>
+  );
+}
+
 async function settle() {
   await act(async () => {});
 }
@@ -107,6 +120,7 @@ describe('컬렉션 첫 진입 모션', () => {
       <StrictMode>
         <RecentShelf recent={[]} />
       </StrictMode>,
+      { wrapper: AddMenuScreen },
     );
     await settle();
     expect(parts()).toHaveLength(5);
@@ -146,6 +160,7 @@ describe('컬렉션 첫 진입 모션', () => {
         </button>
         <AppBottomNav activeTab="/collection" />
       </>,
+      { wrapper: AddMenuScreen },
     );
     await settle();
 
@@ -155,7 +170,9 @@ describe('컬렉션 첫 진입 모션', () => {
   });
 
   it('실제 저장물은 움직이지 않고, 조회 갱신으로 새로 생긴 빈 칸에도 모션을 붙이지 않는다', async () => {
-    const view = render(<RecentShelf recent={TWO_ITEMS} />);
+    const view = render(<RecentShelf recent={TWO_ITEMS} />, {
+      wrapper: AddMenuScreen,
+    });
     await settle();
     expect(parts()).toHaveLength(2);
     const rows = within(shelf()).getAllByRole('list');
@@ -171,7 +188,9 @@ describe('컬렉션 첫 진입 모션', () => {
   });
 
   it('OPEN 모션을 기다리는 동안 저장물이 들어오면 새 간판과 저장물을 숨기지 않는다', async () => {
-    const view = render(<RecentShelf recent={[]} />);
+    const view = render(<RecentShelf recent={[]} />, {
+      wrapper: AddMenuScreen,
+    });
     await settle();
     view.rerender(<RecentShelf recent={TWO_ITEMS} />);
     await settle();
@@ -187,6 +206,7 @@ describe('컬렉션 첫 진입 모션', () => {
       <Activity mode="visible">
         <RecentShelf recent={[]} />
       </Activity>,
+      { wrapper: AddMenuScreen },
     );
     await settle();
     view.rerender(
@@ -206,23 +226,27 @@ describe('컬렉션 첫 진입 모션', () => {
   });
 
   it('라우트가 완전히 제거됐다 다시 들어와도 같은 탭 세션에서는 재생하지 않는다', async () => {
-    const view = render(<RecentShelf recent={[]} />);
+    const view = render(<RecentShelf recent={[]} />, {
+      wrapper: AddMenuScreen,
+    });
     await settle();
     view.unmount();
-    render(<RecentShelf recent={[]} />);
+    render(<RecentShelf recent={[]} />, { wrapper: AddMenuScreen });
     await settle();
     expect(shelf().querySelector('[data-entrance]')).toBeNull();
   });
 
   it('동작 줄이기에서는 완성 상태로 보이고, 도중에 켜도 숨은 그림을 즉시 보인다', async () => {
     motionPreference.matches = true;
-    const view = render(<RecentShelf recent={[]} />);
+    const view = render(<RecentShelf recent={[]} />, {
+      wrapper: AddMenuScreen,
+    });
     await settle();
     expect(shelf().querySelector('[data-entrance]')).toBeNull();
     view.unmount();
     window.sessionStorage.clear();
     motionPreference.matches = false;
-    render(<RecentShelf recent={[]} />);
+    render(<RecentShelf recent={[]} />, { wrapper: AddMenuScreen });
     await settle();
     motionPreference.matches = true;
     act(() => {
@@ -233,7 +257,7 @@ describe('컬렉션 첫 진입 모션', () => {
 
   it('이미지가 늦으면 대기를 끝내고, 나중에 받아도 모션을 시작하지 않는다', async () => {
     vi.useFakeTimers();
-    render(<RecentShelf recent={[]} />);
+    render(<RecentShelf recent={[]} />, { wrapper: AddMenuScreen });
     await settle();
     const row = within(shelf()).getAllByRole('list')[0];
     let completeImage = () => {};
@@ -256,12 +280,14 @@ describe('컬렉션 첫 진입 모션', () => {
     expect(row.querySelector('[data-entrance]')).toBeNull();
   });
 
-  it('보이기 전에 키보드로 가져오기 링크에 닿으면 즉시 보여 준다', async () => {
-    render(<RecentShelf recent={[]} />);
+  it('보이기 전에 키보드로 + 버튼에 닿으면 즉시 보여 준다', async () => {
+    render(<RecentShelf recent={[]} />, { wrapper: AddMenuScreen });
     await settle();
-    const link = within(shelf()).getByRole('link', { name: '정보 가져오기' });
-    expect(link).toHaveAttribute('data-entrance', 'pending');
-    fireEvent.focusIn(link);
-    expect(link).not.toHaveAttribute('data-entrance');
+    const button = within(shelf()).getByRole('button', {
+      name: '정보 가져오기',
+    });
+    expect(button).toHaveAttribute('data-entrance', 'pending');
+    fireEvent.focusIn(button);
+    expect(button).not.toHaveAttribute('data-entrance');
   });
 });
