@@ -16,7 +16,8 @@ interface WebViewMove {
 
 /**
  * 웹뷰의 이동을 앱 전용 세션에 잇는다 — 셸이 이미 보는 것(주소 · 앱이 앞으로 옴)만으로 웹 로그인을 알아채, 새 브리지 메시지가 필요 없다(결정 기록 0025).
- * - `noteRequest(url)`: 웹뷰가 맨 위 문서를 열려고 할 때
+ * - `noteRequest(url)`: 웹뷰가 맨 위 문서를 열려고 할 때. Android 는 폼 전송(애플 로그인의 콜백)을 묻지 않아 모르고 지나간다 —
+ *   앞 세션은 로그인 화면이 떴을 때 이미 끝냈으므로, 다음 화면이 뜨면 새로 받는다
  * - `noteSignal(kind, { url, loading })`: 웹뷰가 `onLoad` · `onNavigationStateChange` 를 부를 때 — 어느 것을 볼지는 `isPageShown` 이 고른다
  */
 export function useSessionSync() {
