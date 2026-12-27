@@ -71,9 +71,10 @@ export function ShareButton({
   return (
     <Pressable
       // 글자가 로딩으로 가려졌거나 두 글자가 겹쳐 있을 때만 정한다. 평소에는 안에 보이는 것을 그대로 읽는다
-      accessibilityLabel={busy || swap !== null ? label : undefined}
-      accessibilityRole="button"
-      accessibilityState={{ disabled: disabled || busy, busy }}
+      aria-busy={busy}
+      aria-disabled={disabled || busy}
+      aria-label={busy || swap !== null ? label : undefined}
+      role="button"
       disabled={disabled || busy}
       hitSlop={size === 'small' ? SMALL_HIT_SLOP : undefined}
       onPress={onPress}

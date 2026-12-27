@@ -120,8 +120,8 @@ export function ShareToast({ kind, onView }: ShareToastProps) {
         ]}
       >
         <Pressable
-          accessibilityLabel={`${message} ${SHARE_COPY.close}`}
-          accessibilityRole="button"
+          aria-label={`${message} ${SHARE_COPY.close}`}
+          role="button"
           onPress={dismiss}
           style={styles.message}
         >

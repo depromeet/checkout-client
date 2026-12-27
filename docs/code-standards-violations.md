@@ -8,7 +8,7 @@
 
 C-13 두 곳은 #340 에서 고쳤다.
 
-아래 M-01 ~ M-12 는 앱 장부보다 먼저 병합된 공유 시트(#328)에서 나왔다.
+아래 M-01 ~ M-10 은 앱 장부보다 먼저 병합된 공유 시트(#328)에서 나왔다.
 
 ## M-01 RN 으로 그리는 화면은 결정 기록이 `확정` 된 뒤에 병합한다
 
@@ -24,18 +24,10 @@ C-13 두 곳은 #340 에서 고쳤다.
 - `apps/mobile/plugins/with-android-share-activity.js` — `ShareActivity.kt` 를 문자열(`shareActivitySource`)로 만든다.
 - `apps/mobile/plugins/with-share-extension-clear-sheet.js` — 끼워 넣는 Swift 코드가 문자열(`METHODS_PATCH` · `ROOT_VIEW_PATCH`)이다.
 
-## M-06 번들 ID 에서 나오는 값은 앱 설정 한 곳에서 계산한다
-
-- `apps/mobile/src/lib/app-session/app-session.ts` 의 `ACCESS_GROUP`(`'group.dev.checkout.app'`) — App Group 을 번들 ID 에서 계산하지 않고 글자로 적었다. 앱 설정은 아직 `app.json` 이다(`app.config.ts` 없음).
-
 ## M-10 JS 진입점의 결정 기록에 앱과 같이 쓰는 것과 막는 방법을 적는다
 
 - `docs/decisions/0026-expo-share-extension.md` — iOS 공유 확장이 앱과 다른 JS 런타임인지, 앱과 같이 쓰는 것(키체인 등)이 무엇인지 적지 않았다.
 - `docs/decisions/0027-android-share-activity.md` — RN 을 띄우지 않는 네이티브 화면(Kotlin)을 다른 안으로 적지 않았다.
-
-## M-12 접근성은 `role` · `aria-*` 로 준다
-
-- `apps/mobile/src/features/share/components/` 의 `dev-session-input.tsx` · `link-preview-card.tsx` · `memo-field.tsx` · `share-button.tsx` · `share-panels.tsx` · `share-sheet.tsx` · `share-toast.tsx` · `sheet-failure.tsx` · `sheet-header.tsx` — `accessibilityRole` · `accessibilityLabel` · `accessibilityState` · `accessibilityLiveRegion` · `accessibilityElementsHidden` 계열을 쓴다.
 
 ## M-14 앱 시험은 Jest(`jest-expo` + React Native Testing Library)로
 
