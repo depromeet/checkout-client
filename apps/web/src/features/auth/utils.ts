@@ -186,13 +186,14 @@ export const APPLE_BUTTON_IMAGE = {
  */
 const APPLE_LOGIN_MIN_APP_VERSION = '1.1.0';
 
-/** 여기서 애플 로그인을 끝낼 수 있나 — 브라우저는 늘, 앱 웹뷰는 셸이 새 버전일 때만. 아니면 버튼을 숨긴다 */
-export function canUseAppleLogin(userAgent: string): boolean {
+/** 애플 버튼을 보이나 — 브라우저는 웹에 열었을 때(`isOpenOnWeb`), 앱 웹뷰는 셸이 새 버전일 때만. 앱에서는 심사자가 봐야 해 `isOpenOnWeb` 을 보지 않는다(#405) */
+export function canUseAppleLogin(
+  userAgent: string,
+  isOpenOnWeb: boolean,
+): boolean {
   const appVersion = readAppVersion(userAgent);
-  return (
-    appVersion === null ||
-    isAppVersionAtLeast(appVersion, APPLE_LOGIN_MIN_APP_VERSION)
-  );
+  if (appVersion === null) return isOpenOnWeb;
+  return isAppVersionAtLeast(appVersion, APPLE_LOGIN_MIN_APP_VERSION);
 }
 
 /** 애플이 첫 로그인 때 콜백 폼의 `user` 칸에 싣는 JSON — 이름만 꺼내 쓴다 */

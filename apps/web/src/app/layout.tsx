@@ -8,6 +8,8 @@ import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 
 import { Providers } from '@/app/providers';
 import { CollectionReturnToast } from '@/features/collection/components/CollectionReturnToast';
+import { TermsChangeNotice } from '@/features/consent/components/TermsChangeNotice';
+import { TERMS_CHANGE_EFFECTIVE_AT } from '@/features/consent/terms-change';
 import { CurrentTabBottomNav } from '@/features/navigation/components/CurrentTabBottomNav';
 import { KeyboardViewport } from '@/features/navigation/components/KeyboardViewport';
 import { getGtmId } from '@/lib/env';
@@ -52,6 +54,14 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
                 <Suspense>
                   <CurrentTabBottomNav />
                 </Suspense>
+                {/* 하단 탭과 한 Suspense 에 두면 서버가 그린 것과 순서가 어긋날 때가 있어 따로 둔다 */}
+                {TERMS_CHANGE_EFFECTIVE_AT !== null && (
+                  <Suspense>
+                    <TermsChangeNotice
+                      effectiveAt={TERMS_CHANGE_EFFECTIVE_AT}
+                    />
+                  </Suspense>
+                )}
               </CollectionReturnToast>
             </div>
           </div>

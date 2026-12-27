@@ -46,11 +46,12 @@ const LOGIN_ERROR_TOAST_MS = 3_000;
 
 // 사용자 에이전트는 화면이 떠 있는 동안 바뀌지 않아 구독할 것이 없다
 const subscribeNothing = () => () => undefined;
-const readCanUseAppleLogin = () => canUseAppleLogin(window.navigator.userAgent);
-// 서버가 그릴 때는 보인다고 둔다 — 숨기는 것은 옛 앱뿐이라 브라우저 · 새 앱에서 버튼이 뒤늦게 나타나지 않는다
-const readServerCanUseAppleLogin = () => true;
+interface LoginPanelProps {
+  /** 브라우저에서도 애플 로그인을 여나 — 운영은 약관 시행일까지 닫는다(#405) */
+  isAppleLoginOpenOnWeb: boolean;
+}
 
-export function LoginPanel() {
+export function LoginPanel({ isAppleLoginOpenOnWeb }: LoginPanelProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   // 처음 들어온 주소의 오류만 띄운다 — 아래에서 주소의 error 를 지워도 떠 있는 토스트는 그대로 둔다
@@ -67,8 +68,9 @@ export function LoginPanel() {
   const isCovered = isLeaveLoading || isKakaoTalkLoginOpening(kakaoTalkPhase);
   const isAppleLoginVisible = useSyncExternalStore(
     subscribeNothing,
-    readCanUseAppleLogin,
-    readServerCanUseAppleLogin,
+    () => canUseAppleLogin(window.navigator.userAgent, isAppleLoginOpenOnWeb),
+    // 서버가 그릴 때는 브라우저로 본다 — 웹에서 버튼이 뒤늦게 나타나거나 사라지지 않는다
+    () => isAppleLoginOpenOnWeb,
   );
 
   // 주소의 error 를 지워 새로고침 · 뒤로 가기에 다시 뜨지 않게 한다. 방문 기록을 쌓지 않게 바꿔 끼운다
