@@ -37,3 +37,17 @@ export function isOpenedFromHistory() {
         entry.type === 'back_forward',
     );
 }
+
+/** 같은 사이트의 방문 기록. `navigation` 이 없는 웹뷰(iOS 26.1 이하 등)는 알 수 없어 빈 기록으로 본다 */
+export function readVisitedPaths() {
+  // DOM 타입은 navigation 을 늘 있다고 보지만 없는 웹뷰가 있다
+  if (typeof window.navigation === 'undefined')
+    return { history: [], currentIndex: 0 };
+  const { currentEntry } = window.navigation;
+  return {
+    history: window.navigation
+      .entries()
+      .map(({ url }) => (url === null ? '' : new URL(url).pathname)),
+    currentIndex: currentEntry === null ? 0 : currentEntry.index,
+  };
+}
