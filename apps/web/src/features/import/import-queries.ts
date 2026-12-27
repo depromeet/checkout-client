@@ -136,15 +136,19 @@ function cachedCards(queryClient: QueryClient): ImportCard[] {
 }
 
 /**
- * 새로 저장한 카드를 전체 목록 맨 위에 붙인다. 목록을 아직 받지 못했으면 붙일 곳이 없어 처음부터 다시 받는다 —
- * 컬렉션의 상태 확인이 이 목록에서 확인할 카드를 찾는다(#408).
- * 처음 받는 중이면 무효화로는 보내 둔 요청(새 카드가 없는 응답)을 그대로 기다려, 취소하고 다시 보내는 `resetQueries` 를 쓴다
+ * 새로 저장한 카드를 전체 목록 맨 위에 붙인다 — 컬렉션의 상태 확인이 이 목록에서 확인할 카드를 찾는다(#408).
+ * 받는 중이던 응답에는 새 카드가 없을 수 있어, 그 요청을 취소하고 다시 받는다.
+ * 목록을 아직 받지 못했으면 붙일 곳이 없어 처음부터 다시 받는다. 이때 무효화로는 보내 둔 요청을 그대로 기다려 `resetQueries` 를 쓴다
  */
 function prependCard(queryClient: QueryClient, card: ImportCard) {
   const { queryKey } = importQueries.items('ALL');
-  if (queryClient.getQueryData(queryKey) === undefined)
+  if (queryClient.getQueryData(queryKey) === undefined) {
     void queryClient.resetQueries({ queryKey });
+    return;
+  }
   updateImportPages(queryClient, 'ALL', (pages) => prependToPages(pages, card));
+  if (queryClient.isFetching({ queryKey }) > 0)
+    void queryClient.invalidateQueries({ queryKey });
 }
 
 /**

@@ -2,6 +2,7 @@
 // 연타 시험은 fetch 에서 받은 요청을 세고 409 로 끝낸다.
 // 가져오기 탭에 다시 들어와도 전에 받은 목록을 그대로 써 정리 상태 칩이 옛 값으로 남는 것도 본다(#348).
 // 정리 완료 뒤 컬렉션이, 새 링크 저장 뒤 채팅이 기존 캐시를 계속 쓰는 것도 확인한다.
+// 목록을 받는 중에 저장하면 저장 전 응답이 새 카드를 덮어 상태 확인이 시작되지 않는 것도 본다(#408).
 import type { ReactNode } from 'react';
 
 import {
@@ -158,7 +159,7 @@ describe('가져오기 탭에 다시 들어올 때', () => {
   });
 });
 
-describe('목록을 받기 전에 저장할 때', () => {
+describe('목록을 받는 중에 저장할 때', () => {
   it('처음 받던 목록을 취소하고 다시 받아 새 카드를 놓치지 않는다', async () => {
     const { result } = renderWithClient(() => {
       useInfiniteQuery(importQueries.items('ALL'));
@@ -181,6 +182,52 @@ describe('목록을 받기 전에 저장할 때', () => {
     // 저장 요청 다음에 같은 목록을 한 번 더 받는다
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
     expect(fetchMock.mock.calls[2][0]).toBe(listRequest[0]);
+  });
+
+  it('다시 받던 목록의 응답이 저장보다 늦게 와도 새 카드가 남는다', async () => {
+    const client = makeQueryClient();
+    const { queryKey } = importQueries.items('ALL');
+    const pageOf = (items: unknown[]) =>
+      getImportItemsSchema.parse({
+        counts: { all: items.length, unclassified: 0 },
+        items,
+        nextCursor: null,
+      });
+    client.setQueryData(
+      queryKey,
+      { pages: [pageOf([])], pageParams: [null] },
+      { updatedAt: Date.now() - STATUS_POLL_INTERVAL_MS },
+    );
+    let answerOldList: (response: Response) => void = () => {};
+    fetchMock.mockReturnValueOnce(
+      new Promise((resolve) => {
+        answerOldList = resolve;
+      }),
+    );
+    const { result } = renderWithClient(() => {
+      useInfiniteQuery(importQueries.items('ALL'));
+      return useSaveItem();
+    }, client);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+
+    fetchMock
+      .mockResolvedValueOnce(
+        Response.json({
+          data: {
+            alreadySaved: false,
+            item: pendingCard,
+            saveLimit: { used: 1, limit: 20, resetAt: pendingCard.savedAt },
+          },
+        }),
+      )
+      .mockResolvedValueOnce(Response.json({ data: pageOf([pendingCard]) }));
+    await act(() => result.current.mutateAsync(LINK));
+    act(() => answerOldList(Response.json({ data: pageOf([]) })));
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+
+    expect(client.getQueryData(queryKey)).toMatchObject({
+      pages: [{ items: [{ itemId: pendingCard.itemId }] }],
+    });
   });
 });
 
