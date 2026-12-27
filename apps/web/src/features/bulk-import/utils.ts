@@ -1,4 +1,6 @@
-import type { KakaoTalkGuideDevice } from '@/features/bulk-import/guides';
+import { readAppVersion } from '@checkout/shared';
+
+import type { KakaoTalkGuideKind } from '@/features/bulk-import/guides';
 import type { KakaoLink } from '@/features/bulk-import/kakao-export';
 import { startOfKoreaDayMonthsAgo } from '@/lib/korea-date';
 import { isSafeUrl, toSafeExternalUrl, URL_MAX_LENGTH } from '@/lib/safe-url';
@@ -202,17 +204,20 @@ export function filterKakaoLinks(
 // ── 내보내기 가이드 ────────────────────────────────────
 
 /**
- * 카카오톡 가이드를 고를 기기. 넷 중 무엇도 아니면(리눅스 · 크롬북 등) `unknown` — 안드로이드 · iOS 를 직접 고르게 한다.
+ * 카카오톡 가이드의 종류. 휴대폰 · 태블릿은 우리 앱인지 웹인지로도 가른다.
+ * 기기를 모르면(리눅스 · 크롬북 · 데스크톱 사이트로 연 안드로이드) `unknown` — 안드로이드 · iOS 를 직접 고르게 한다.
  * iPad 사파리는 자기를 맥이라고 알려(데스크톱 사이트 기본) 손가락 입력이 있는 맥이면 iOS 로 본다 — 맥에는 터치 화면이 없다.
  */
-export function toGuideDevice({
+export function toKakaoTalkGuideKind({
   userAgent,
   maxTouchPoints,
 }: Pick<Navigator, 'userAgent' | 'maxTouchPoints'>):
-  KakaoTalkGuideDevice | 'unknown' {
-  if (/Android/i.test(userAgent)) return 'android';
-  if (/iPhone|iPad|iPod/i.test(userAgent)) return 'ios';
-  if (/Macintosh/i.test(userAgent)) return maxTouchPoints > 1 ? 'ios' : 'mac';
+  KakaoTalkGuideKind | 'unknown' {
+  const isApp = readAppVersion(userAgent) !== null;
+  const ios = isApp ? 'iosApp' : 'iosWeb';
+  if (/Android/i.test(userAgent)) return isApp ? 'androidApp' : 'androidWeb';
+  if (/iPhone|iPad|iPod/i.test(userAgent)) return ios;
+  if (/Macintosh/i.test(userAgent)) return maxTouchPoints > 1 ? ios : 'mac';
   if (/Windows NT/i.test(userAgent)) return 'windows';
   return 'unknown';
 }

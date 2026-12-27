@@ -18,7 +18,7 @@ import {
   siteOf,
   stepAfterSwipe,
   SWIPE_MIN_DISTANCE,
-  toGuideDevice,
+  toKakaoTalkGuideKind,
 } from '@/features/bulk-import/utils';
 
 describe('extractUrls', () => {
@@ -243,16 +243,21 @@ describe('overLimitCount', () => {
 
 const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Version/18.0';
 
-describe('toGuideDevice', () => {
+const APP = 'CheckOutApp/1.0.0';
+
+describe('toKakaoTalkGuideKind', () => {
   it.each([
-    ['Mozilla/5.0 (Linux; Android 15; Pixel 9)', 5, 'android'],
-    ['Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)', 5, 'ios'],
-    [MAC, 5, 'ios'],
+    ['Mozilla/5.0 (Linux; Android 15; Pixel 9)', 5, 'androidWeb'],
+    [`Mozilla/5.0 (Linux; Android 15; Pixel 9) ${APP}`, 5, 'androidApp'],
+    ['Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)', 5, 'iosWeb'],
+    [`Mozilla/5.0 (iPhone; CPU iPhone OS 18_0) ${APP}`, 5, 'iosApp'],
+    [MAC, 5, 'iosWeb'],
+    [`${MAC} ${APP}`, 5, 'iosApp'],
     [MAC, 0, 'mac'],
     ['Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 10, 'windows'],
     ['Mozilla/5.0 (X11; Linux x86_64)', 0, 'unknown'],
   ])('%s · 손가락 %i → %s', (userAgent, maxTouchPoints, expected) => {
-    expect(toGuideDevice({ userAgent, maxTouchPoints })).toBe(expected);
+    expect(toKakaoTalkGuideKind({ userAgent, maxTouchPoints })).toBe(expected);
   });
 });
 

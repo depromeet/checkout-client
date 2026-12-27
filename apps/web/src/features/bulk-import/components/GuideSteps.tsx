@@ -43,7 +43,7 @@ const INDICATOR_CLASS: Record<GuideSpacing, string> = {
 
 interface GuideStepsProps {
   guide: Guide;
-  /** wide = 카카오톡(40 · 40) · default = 브라우저 북마크 · 노션(40 · 20) · compact = 카카오톡에 기기를 고르는 줄이 있을 때(24 · 20) */
+  /** wide = 앱 · PC 의 카카오톡(40 · 40) · default = 휴대폰 웹의 카카오톡 · 브라우저 북마크 · 노션(40 · 20) · compact = 카카오톡에 기기를 고르는 줄이 있을 때(24 · 20) */
   spacing?: GuideSpacing;
 }
 
@@ -52,7 +52,11 @@ export function GuideSteps({ guide, spacing = 'default' }: GuideStepsProps) {
   const [index, setIndex] = useState(0);
   const pointerStartX = useRef<number | null>(null);
   const isDragged = useRef(false);
-  const hasNext = action === 'nextThenUpload' && index < steps.length - 1;
+  const isLast = index === steps.length - 1;
+  const hasNext = action === 'nextThenUpload' && !isLast;
+  const opensKakaoTalk =
+    action === 'openKakaoTalk' ||
+    (action === 'openKakaoTalkThenUpload' && !isLast);
 
   const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
     pointerStartX.current = event.clientX;
@@ -161,12 +165,12 @@ export function GuideSteps({ guide, spacing = 'default' }: GuideStepsProps) {
         </p>
       </div>
       <Cta safeArea className="sticky bottom-0">
-        {action === 'openKakaoTalk' && (
+        {opensKakaoTalk && (
           <Button onClick={() => window.location.assign(KAKAO_TALK_URL)}>
             카카오톡 열기
           </Button>
         )}
-        {action !== 'openKakaoTalk' && (
+        {!opensKakaoTalk && (
           <Button onClick={hasNext ? () => setIndex(index + 1) : undefined}>
             {hasNext ? '다음' : '파일 올리기'}
           </Button>

@@ -1,9 +1,12 @@
-// 내보내기 가이드의 내용 — 문구 · 그림 · 버튼은 시안 `카카오톡_기종별가이드`(4917:14983) · `크롬 / 네이버 웨일 / 노션`(5356:6170) 그대로다.
+// 내보내기 가이드의 내용 — 문구 · 그림 · 버튼은 시안 `카카오톡_기종별가이드`(4917:14983) · `크롬 / 네이버 웨일 / 노션`(5356:6170) ·
+// 휴대폰 웹의 카카오톡(6147:12035 ~ 6147:12314) 그대로다.
 import type { StaticImageData } from 'next/image';
 
 import android1 from '@/assets/bulk-import/android-guide1.svg';
 import android2 from '@/assets/bulk-import/android-guide2.svg';
 import android3 from '@/assets/bulk-import/android-guide3.svg';
+import androidWeb2 from '@/assets/bulk-import/android-web-guide.svg';
+import androidWeb3 from '@/assets/bulk-import/android-web-guide2.svg';
 import chrome1 from '@/assets/bulk-import/chrome-guide1.svg';
 import chrome2 from '@/assets/bulk-import/chrome-guide2.svg';
 import chrome3 from '@/assets/bulk-import/chrome-guide3.svg';
@@ -11,6 +14,7 @@ import ios1 from '@/assets/bulk-import/ios-guide1.svg';
 import ios2 from '@/assets/bulk-import/ios-guide2.svg';
 import ios3 from '@/assets/bulk-import/ios-guide3.svg';
 import ios4 from '@/assets/bulk-import/ios-guide4.svg';
+import iosWeb3 from '@/assets/bulk-import/ios-web-guide.svg';
 import mac1 from '@/assets/bulk-import/mac-guide1.svg';
 import mac2 from '@/assets/bulk-import/mac-guide2.svg';
 import mac3 from '@/assets/bulk-import/mac-guide3.svg';
@@ -30,15 +34,18 @@ export interface GuideStep {
   image: StaticImageData;
 }
 
-/** 아래 버튼이 하는 일 — `nextThenUpload` 는 마지막 단계 전까지 [다음] */
-export type GuideAction = 'openKakaoTalk' | 'upload' | 'nextThenUpload';
+/** 아래 버튼이 하는 일 — `…ThenUpload` 는 마지막 단계에서만 [파일 올리기]이고 그 전까지 [카카오톡 열기] · [다음] */
+export type GuideAction =
+  'openKakaoTalk' | 'openKakaoTalkThenUpload' | 'upload' | 'nextThenUpload';
 
 export interface Guide {
   steps: readonly GuideStep[];
   action: GuideAction;
 }
 
-export type KakaoTalkGuideDevice = 'android' | 'ios' | 'mac' | 'windows';
+/** 휴대폰은 앱이면 공유하기로 보내고, 웹이면 저장한 파일을 고른다(PRD IMPORT-08) */
+export type KakaoTalkGuideKind =
+  'androidApp' | 'iosApp' | 'androidWeb' | 'iosWeb' | 'mac' | 'windows';
 
 export type BookmarkGuideBrowser = 'chrome' | 'whale';
 
@@ -48,8 +55,15 @@ const OPEN_CHAT_SETTINGS = {
     '내보낼 카카오톡 대화방에서 오른쪽 위 ☰ 메뉴를\n누르고, 톱니바퀴 아이콘(설정)을 눌러주세요.',
 };
 
-export const KAKAO_TALK_GUIDES: Record<KakaoTalkGuideDevice, Guide> = {
-  android: {
+const SAVE_AS_DOCUMENT = {
+  title: '대화 내용 내보내기',
+  description:
+    '설정 › 대화 내용 내보내기에서\n‘모든 메시지 도큐먼트로 저장하기’를 선택해주세요.',
+  image: ios2,
+};
+
+export const KAKAO_TALK_GUIDES: Record<KakaoTalkGuideKind, Guide> = {
+  androidApp: {
     action: 'openKakaoTalk',
     steps: [
       { ...OPEN_CHAT_SETTINGS, image: android1 },
@@ -66,16 +80,11 @@ export const KAKAO_TALK_GUIDES: Record<KakaoTalkGuideDevice, Guide> = {
       },
     ],
   },
-  ios: {
+  iosApp: {
     action: 'openKakaoTalk',
     steps: [
       { ...OPEN_CHAT_SETTINGS, image: ios1 },
-      {
-        title: '대화 내용 내보내기',
-        description:
-          '설정 › 대화 내용 내보내기에서\n‘모든 메시지 도큐먼트로 저장하기’를 선택해주세요.',
-        image: ios2,
-      },
+      SAVE_AS_DOCUMENT,
       {
         title: '파일 앱에서 ZIP 파일 찾기',
         description:
@@ -87,6 +96,37 @@ export const KAKAO_TALK_GUIDES: Record<KakaoTalkGuideDevice, Guide> = {
         description:
           'ZIP 파일을 길게 눌러 ‘공유’를 누르고,\n공유 목록에서 Checkout을 선택해주세요.',
         image: ios4,
+      },
+    ],
+  },
+  androidWeb: {
+    action: 'openKakaoTalkThenUpload',
+    steps: [
+      { ...OPEN_CHAT_SETTINGS, image: android1 },
+      {
+        title: '모든 메시지 저장하기',
+        description:
+          '설정 › 대화 내용 내보내기에서\n‘모든 메시지 내부저장소에 저장’을 선택해주세요.',
+        image: androidWeb2,
+      },
+      {
+        title: 'CheckOut에 파일 올리기',
+        description:
+          '내 파일 › KakaoTalk › Chats 폴더에서\n방금 저장한 파일을 선택해주세요.',
+        image: androidWeb3,
+      },
+    ],
+  },
+  iosWeb: {
+    action: 'openKakaoTalkThenUpload',
+    steps: [
+      { ...OPEN_CHAT_SETTINGS, image: ios1 },
+      SAVE_AS_DOCUMENT,
+      {
+        title: 'CheckOut에 파일 올리기',
+        description:
+          '나의 iPhone › 카카오톡 폴더에서\n방금 저장한 ZIP 파일을 선택해주세요.',
+        image: iosWeb3,
       },
     ],
   },
