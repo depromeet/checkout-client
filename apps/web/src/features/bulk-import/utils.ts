@@ -205,7 +205,7 @@ export function filterKakaoLinks(
 
 /**
  * 카카오톡 가이드의 종류. 휴대폰 · 태블릿은 우리 앱인지 웹인지로도 가른다.
- * 기기를 모르면(리눅스 · 크롬북 · 데스크톱 사이트로 연 안드로이드) `unknown` — 안드로이드 · iOS 를 직접 고르게 한다.
+ * 리눅스 · 크롬북은 `otherPc`. 데스크톱 사이트로 연 안드로이드는 자기를 리눅스라고 알려, 손가락 입력이 있으면 `unknown` — 안드로이드 · iOS 를 직접 고르게 한다.
  * iPad 사파리는 자기를 맥이라고 알려(데스크톱 사이트 기본) 손가락 입력이 있는 맥이면 iOS 로 본다 — 맥에는 터치 화면이 없다.
  */
 export function toKakaoTalkGuideKind({
@@ -219,6 +219,7 @@ export function toKakaoTalkGuideKind({
   if (/iPhone|iPad|iPod/i.test(userAgent)) return ios;
   if (/Macintosh/i.test(userAgent)) return maxTouchPoints > 1 ? ios : 'mac';
   if (/Windows NT/i.test(userAgent)) return 'windows';
+  if (/CrOS/.test(userAgent) || maxTouchPoints === 0) return 'otherPc';
   return 'unknown';
 }
 

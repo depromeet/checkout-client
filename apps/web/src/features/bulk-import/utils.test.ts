@@ -255,7 +255,9 @@ describe('toKakaoTalkGuideKind', () => {
     [`${MAC} ${APP}`, 5, 'iosApp'],
     [MAC, 0, 'mac'],
     ['Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 10, 'windows'],
-    ['Mozilla/5.0 (X11; Linux x86_64)', 0, 'unknown'],
+    ['Mozilla/5.0 (X11; Linux x86_64)', 0, 'otherPc'],
+    ['Mozilla/5.0 (X11; CrOS x86_64 14541.0.0)', 10, 'otherPc'],
+    ['Mozilla/5.0 (X11; Linux x86_64)', 5, 'unknown'],
   ])('%s · 손가락 %i → %s', (userAgent, maxTouchPoints, expected) => {
     expect(toKakaoTalkGuideKind({ userAgent, maxTouchPoints })).toBe(expected);
   });

@@ -1,5 +1,5 @@
 // 내보내기 가이드의 내용 — 문구 · 그림 · 버튼은 시안 `카카오톡_기종별가이드`(4917:14983) · `크롬 / 네이버 웨일 / 노션`(5356:6170) ·
-// 휴대폰 웹의 카카오톡(6147:12035 ~ 6147:12314) 그대로다.
+// 휴대폰 웹의 카카오톡(6147:12035 ~ 6147:12314) · 기기를 구분하지 못한 PC(6155:12690) 그대로다.
 import type { StaticImageData } from 'next/image';
 
 import android1 from '@/assets/bulk-import/android-guide1.svg';
@@ -21,6 +21,7 @@ import mac3 from '@/assets/bulk-import/mac-guide3.svg';
 import notion1 from '@/assets/bulk-import/notion-guide1.svg';
 import notion2 from '@/assets/bulk-import/notion-guide2.svg';
 import notion3 from '@/assets/bulk-import/notion-guide3.svg';
+import pcWeb from '@/assets/bulk-import/pc-web-guide.svg';
 import whale1 from '@/assets/bulk-import/whale-guide1.svg';
 import whale2 from '@/assets/bulk-import/whale-guide2.svg';
 import whale3 from '@/assets/bulk-import/whale-guide3.svg';
@@ -43,9 +44,15 @@ export interface Guide {
   action: GuideAction;
 }
 
-/** 휴대폰은 앱이면 공유하기로 보내고, 웹이면 저장한 파일을 고른다(PRD IMPORT-08) */
+/** 휴대폰은 앱이면 공유하기로 보내고, 웹이면 저장한 파일을 고른다(PRD IMPORT-08). `otherPc` 는 맥 · 윈도우가 아닌 PC(리눅스 · 크롬북) */
 export type KakaoTalkGuideKind =
-  'androidApp' | 'iosApp' | 'androidWeb' | 'iosWeb' | 'mac' | 'windows';
+  | 'androidApp'
+  | 'iosApp'
+  | 'androidWeb'
+  | 'iosWeb'
+  | 'mac'
+  | 'windows'
+  | 'otherPc';
 
 export type BookmarkGuideBrowser = 'chrome' | 'whale';
 
@@ -167,6 +174,16 @@ export const KAKAO_TALK_GUIDES: Record<KakaoTalkGuideKind, Guide> = {
         description:
           '저장 위치를 확인하고 ‘저장’을 눌러주세요.\n저장한 파일을 Checkout에 올리면 돼요.',
         image: windows2,
+      },
+    ],
+  },
+  otherPc: {
+    action: 'upload',
+    steps: [
+      {
+        title: 'CheckOut에 파일 올리기',
+        description: '카카오톡에서 내보낸 대화 파일을\nCheckOut에 올려주세요.',
+        image: pcWeb,
       },
     ],
   },

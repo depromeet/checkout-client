@@ -4,6 +4,7 @@
  * 내보내기 가이드의 단계(제목 · 설명 · 그림 · 점)와 아래 버튼 — 카카오톡 · 브라우저 북마크 · 노션이 내용만 바꿔 쓴다(#378).
  * 단계는 옆으로 밀거나 점을 눌러 넘긴다. 마우스로는 그림의 왼쪽 절반(이전) · 오른쪽 절반(다음)을 눌러도 넘긴다 —
  * 손가락으로는 화면을 만지다 넘어갈 수 있어 두지 않는다. [카카오톡 열기] · [파일 올리기]는 모든 단계에 있어 넘기는 버튼이 따로 없다.
+ * 단계가 하나면 넘길 것이 없어 점과 단계 안내를 두지 않는다.
  * 안 보이는 단계는 `inert` 로 화면 낭독기와 Tab 에서 뺀다. 넘기면 몇 번째 단계인지 읽어 준다.
  * 파일 올리기 화면이 아직 없어 [파일 올리기]는 눌러도 옮기지 않는다 — 화면이 생기면 여기서 잇는다.
  */
@@ -146,23 +147,30 @@ export function GuideSteps({ guide, spacing = 'default' }: GuideStepsProps) {
             ))}
           </ol>
         </div>
-        <div
-          role="group"
-          aria-label="단계"
-          className={cn('flex justify-center gap-6', INDICATOR_CLASS[spacing])}
-        >
-          {steps.map((step, stepIndex) => (
-            <PageIndicator
-              key={step.title}
-              aria-label={`${stepIndex + 1}단계`}
-              aria-current={stepIndex === index ? 'step' : undefined}
-              onClick={() => setIndex(stepIndex)}
-            />
-          ))}
-        </div>
-        <p aria-live="polite" className="sr-only">
-          {`${steps.length}단계 중 ${index + 1}단계, ${steps[index].title}`}
-        </p>
+        {steps.length > 1 && (
+          <>
+            <div
+              role="group"
+              aria-label="단계"
+              className={cn(
+                'flex justify-center gap-6',
+                INDICATOR_CLASS[spacing],
+              )}
+            >
+              {steps.map((step, stepIndex) => (
+                <PageIndicator
+                  key={step.title}
+                  aria-label={`${stepIndex + 1}단계`}
+                  aria-current={stepIndex === index ? 'step' : undefined}
+                  onClick={() => setIndex(stepIndex)}
+                />
+              ))}
+            </div>
+            <p aria-live="polite" className="sr-only">
+              {`${steps.length}단계 중 ${index + 1}단계, ${steps[index].title}`}
+            </p>
+          </>
+        )}
       </div>
       <Cta safeArea className="sticky bottom-0">
         {opensKakaoTalk && (

@@ -2,7 +2,8 @@
 
 /**
  * 카카오톡 내보내기 가이드 — 앱인지 웹인지, 어떤 기기인지에 맞는 것을 보여 준다(시안 4917:14983 · 휴대폰 웹 6147:12380).
- * 기기를 알 수 없으면 안드로이드 · iOS 를 고르는 줄을 위에 둔다(시안 `기기 구분 불가시` 5420:5982). 바꾸면 첫 단계부터 본다.
+ * 휴대폰인데 기기를 알 수 없으면 안드로이드 · iOS 를 고르는 줄을 위에 둔다(시안 `기기 구분 불가시` 5420:5982). 바꾸면 첫 단계부터 본다.
+ * 앱은 늘 기기를 알 수 있어 이 화면은 웹에서만 나온다 — 휴대폰 웹의 가이드를 보여 준다(PRD IMPORT-08).
  * 기기는 브라우저만 알아 `useSyncExternalStore` 로 읽는다(C-18) — 서버가 그릴 때는 비워 둔다.
  */
 import { useState, useSyncExternalStore } from 'react';
@@ -20,7 +21,7 @@ const readServerKind = () => null;
 
 export function KakaoTalkGuide() {
   const kind = useSyncExternalStore(subscribe, readKind, readServerKind);
-  const [picked, setPicked] = useState<'androidApp' | 'iosApp'>('androidApp');
+  const [picked, setPicked] = useState<'androidWeb' | 'iosWeb'>('androidWeb');
 
   if (kind === null) return <div aria-busy="true" className="flex-1" />;
   if (kind !== 'unknown')
@@ -40,14 +41,14 @@ export function KakaoTalkGuide() {
         aria-label="기기"
         value={picked}
         onValueChange={(value) =>
-          setPicked(value === 'iosApp' ? 'iosApp' : 'androidApp')
+          setPicked(value === 'iosWeb' ? 'iosWeb' : 'androidWeb')
         }
         className="mx-20 mb-40"
       >
-        <SegmentedControlItem value="androidApp">
+        <SegmentedControlItem value="androidWeb">
           안드로이드
         </SegmentedControlItem>
-        <SegmentedControlItem value="iosApp">IOS</SegmentedControlItem>
+        <SegmentedControlItem value="iosWeb">IOS</SegmentedControlItem>
       </SegmentedControl>
       <GuideSteps
         key={picked}
