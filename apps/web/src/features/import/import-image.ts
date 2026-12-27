@@ -1,14 +1,15 @@
 /** 담을 수 없는 이유 (IMPORT-09). `gif` 에는 움직이는 WebP 도 든다. `unreadable` 은 받지 않는 형식이거나 깨진 파일이다 */
 export type ImageRejectReason = 'gif' | 'tooLong' | 'tooLarge' | 'unreadable';
 
+export interface PreparedImage {
+  /** 서버에 올릴 파일 — JPG 나 PNG 다 */
+  image: Blob;
+  /** 바꾸기 전 원본의 SHA-256. 서버가 이 값으로 이미 담은 이미지인지 본다 */
+  originalHash: string;
+}
+
 export type PrepareImageResult =
-  | {
-      kind: 'ready';
-      /** 서버에 올릴 파일 — JPG 나 PNG 다 */
-      image: Blob;
-      /** 바꾸기 전 원본의 SHA-256. 서버가 이 값으로 이미 담은 이미지인지 본다 */
-      originalHash: string;
-    }
+  | ({ kind: 'ready' } & PreparedImage)
   | { kind: 'rejected'; reason: ImageRejectReason };
 
 type ImageFormat = 'jpeg' | 'png' | 'webp' | 'heic' | 'gif';

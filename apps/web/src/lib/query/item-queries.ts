@@ -52,6 +52,15 @@ export function setItemLimit(
   );
 }
 
+/** 이번 주 이미지 한도를 I-11 응답 값으로 바꾼다. 서버가 아직 종류별 한도를 주지 않으면 그대로 둔다 */
+export function setImageLimit(queryClient: QueryClient, image: ItemDailyLimit) {
+  queryClient.setQueryData<ImportLimits>(importKeys.limits, (data) =>
+    data === undefined || data.saveByType === null
+      ? data
+      : { ...data, saveByType: { ...data.saveByType, image } },
+  );
+}
+
 export function invalidateItemLimits(queryClient: QueryClient) {
   void queryClient.invalidateQueries({
     queryKey: importKeys.limits,

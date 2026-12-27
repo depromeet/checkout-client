@@ -3,9 +3,18 @@ import {
   type ImportStatus,
 } from '@/features/import/api/get-import-status.schema';
 import {
+  saveImageSchema,
+  type SaveImageResult,
+} from '@/features/import/api/save-image.schema';
+import {
   saveItemSchema,
   type SaveItemResult,
 } from '@/features/import/api/save-item.schema';
+import {
+  uploadImageSchema,
+  type UploadImageResult,
+} from '@/features/import/api/upload-image.schema';
+import type { PreparedImage } from '@/features/import/import-image';
 import { api } from '@/lib/api/client';
 import {
   getImportItemsSchema,
@@ -16,11 +25,13 @@ import {
 // 가져오기가 부르는 서버 API — 주소를 정하고 부른 뒤 응답 스키마로 검사한 값을 돌려준다.
 // 캐시 · 다시 부르기는 조회 팩토리 · 뮤테이션 훅(import-queries.ts)이, 판단 · 캐시 바꾸기 계산은 utils.ts 가 한다.
 
-// 서버 `be/api-import.md` I-1 ~ I-5
+// 서버 `be/api-import.md` I-1 ~ I-5 · I-10 · I-11
 export const IMPORT_API = {
   save: '/items',
   items: '/import/items',
   status: '/import/items/status',
+  uploadImage: '/import/images',
+  saveImage: '/items/images',
 } as const;
 
 /** 정리 상태 목록을 한 번에 받을 수 — 서버 기본값과 같다 (1~50) */
@@ -65,4 +76,32 @@ export interface SaveItemInput {
 /** I-1 링크 저장. 새로 저장하면 201, 이미 저장한 링크면 200 + `alreadySaved` */
 export function saveItem(input: SaveItemInput): Promise<SaveItemResult> {
   return api.post(IMPORT_API.save, saveItemSchema, { body: input });
+}
+
+/** 이미지는 최대 10MB 라 기본 시간(10초)으로는 느린 통신에서 끊긴다 */
+const UPLOAD_TIMEOUT_MS = 60_000;
+
+/** I-10 이미지 올리기. 올리면 201, 이미 담은 이미지면 200 + `alreadySaved` */
+export function uploadImage({
+  image,
+  originalHash,
+}: PreparedImage): Promise<UploadImageResult> {
+  const body = new FormData();
+  body.append('file', image);
+  body.append('originalHash', originalHash);
+  return api.post(IMPORT_API.uploadImage, uploadImageSchema, {
+    body,
+    timeoutMs: UPLOAD_TIMEOUT_MS,
+  });
+}
+
+interface SaveImageInput {
+  imageId: string;
+  /** 비었거나 공백만이면 서버가 메모 없음으로 저장한다 */
+  memo: string;
+}
+
+/** I-11 이미지 한 장 담기. 새로 담으면 201, 이미 담은 이미지면 200 + `alreadySaved` */
+export function saveImage(input: SaveImageInput): Promise<SaveImageResult> {
+  return api.post(IMPORT_API.saveImage, saveImageSchema, { body: input });
 }

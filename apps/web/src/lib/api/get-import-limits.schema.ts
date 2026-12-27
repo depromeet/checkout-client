@@ -9,6 +9,13 @@ export const getImportLimitsSchema = z.object({
   save: itemDailyLimitSchema,
   retry: itemDailyLimitSchema,
   reclassify: itemDailyLimitSchema,
+  /**
+   * 링크 · 이미지를 따로 센 저장 한도. 서버가 일주일 한도로 바뀌기 전에는 null 이거나 필드가 없다(spec I-4)
+   */
+  saveByType: z
+    .object({ link: itemDailyLimitSchema, image: itemDailyLimitSchema })
+    .nullable()
+    .default(null),
 });
 
 export type ImportLimits = z.infer<typeof getImportLimitsSchema>;
