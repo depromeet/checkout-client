@@ -2,29 +2,28 @@
  * 진열 칸 중 남는 칸의 대체 그래픽 — 실루엣 (시안 대시보드_정보 0 · 저장물 4개 미만, 디자인 답변 12/8).
  * 그래픽은 칸 자리마다 고정이다 — 왼쪽 위부터 1 책 · 2 선물 · 3 쇼핑백 · 4 TV.
  * 저장물이 채워지면 그 자리의 그래픽을 대신한다.
- * + 를 얹은 칸만 가져오기 탭으로 가는 링크다. 나머지는 누를 수 없는 꾸밈이라 화면 낭독기에서 숨긴다.
+ * + 를 얹은 칸만 담기 메뉴를 여는 버튼이다. 나머지는 누를 수 없는 꾸밈이라 화면 낭독기에서 숨긴다.
  * 저장물 0개일 때 첫 칸 밖의 + 칸(`pointerOnly`)은 마우스 · 터치로만 누르고, 화면 낭독기 · Tab 순서에서는 뺀다
- * — 같은 이름 링크가 여러 번 들리지 않게 (리뷰 반영).
+ * — 같은 이름 버튼이 여러 번 들리지 않게 (리뷰 반영).
  * 자리 · + 는 시안(대시보드 — 저장물 0개 3657:49226) 그대로, + 는 24 틀 기준이다(디자인 답변 12/10).
  * 진열 칸 폭(`@container`)에 비례해 커진다 — 칸이 넓어져도 칸과 그래픽의 비율이 같다(#223).
  */
 import Image from 'next/image';
-import Link from 'next/link';
 
 import shelfFillerBag from '@/assets/collection/shelf-filler-bag.svg';
 import shelfFillerBook from '@/assets/collection/shelf-filler-book.svg';
 import shelfFillerGift from '@/assets/collection/shelf-filler-gift.svg';
 import shelfFillerPlus from '@/assets/collection/shelf-filler-plus.svg';
 import shelfFillerTv from '@/assets/collection/shelf-filler-tv.svg';
-import type { ShelfAddLink } from '@/features/collection/utils';
+import { useCollectionAddMenu } from '@/features/collection/components/CollectionAddMenu';
+import type { ShelfAddButton } from '@/features/collection/utils';
 import { cn } from '@/lib/cn';
-import { ROUTES } from '@/lib/routes';
 
 interface ShelfFillerProps {
   /** 진열 칸 자리 (0부터) */
   position: number;
-  /** + 를 얹고 가져오기 탭으로 가는 링크로 만들지 */
-  addLink: ShelfAddLink;
+  /** + 를 얹고 담기 메뉴를 여는 버튼으로 만들지 */
+  addButton: ShelfAddButton;
   className: string;
 }
 
@@ -70,9 +69,10 @@ const ENTRANCE_DELAYS = ['0.15s', '0.37s'];
 
 export function ShelfFiller({
   position,
-  addLink,
+  addButton,
   className,
 }: ShelfFillerProps) {
+  const addMenu = useCollectionAddMenu();
   const filler = FILLERS[position % FILLERS.length];
   const art = (
     <>
@@ -84,7 +84,7 @@ export function ShelfFiller({
         loading="eager"
         className="block h-auto w-full"
       />
-      {addLink === 'none' ? null : (
+      {addButton === 'none' ? null : (
         <Image
           src={shelfFillerPlus}
           alt=""
@@ -107,7 +107,7 @@ export function ShelfFiller({
 
   return (
     <div className={cn('relative', className)}>
-      {addLink === 'none' ? (
+      {addButton === 'none' ? (
         <div
           aria-hidden="true"
           className={artClass}
@@ -117,20 +117,22 @@ export function ShelfFiller({
           {art}
         </div>
       ) : (
-        <Link
+        <button
+          type="button"
           data-shelf-entrance-part
           style={entranceStyle}
-          href={ROUTES.import}
           aria-label="정보 가져오기"
-          aria-hidden={addLink === 'pointerOnly' ? true : undefined}
-          tabIndex={addLink === 'pointerOnly' ? -1 : undefined}
+          aria-haspopup="dialog"
+          aria-hidden={addButton === 'pointerOnly' ? true : undefined}
+          tabIndex={addButton === 'pointerOnly' ? -1 : undefined}
+          onClick={addMenu.open}
           className={cn(
             artClass,
             'rounded-8 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900',
           )}
         >
           {art}
-        </Link>
+        </button>
       )}
     </div>
   );
