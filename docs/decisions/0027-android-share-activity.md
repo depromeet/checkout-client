@@ -1,13 +1,14 @@
 # 0027 안드로이드 공유 시트는 창이 투명한 Activity 에 iOS 와 같은 React Native 화면을 띄운다
 
-- 상태: 제안
+- 상태: 제안 — #396 PR 리뷰에서 팀 확정 필요
 - 날짜: 2026-12-18
 - 정한 곳: 이슈 #326, PR #328
 
 ## 정한 것
 
 - 안드로이드에서도 공유하기로 CheckOut 을 고르면 앱으로 넘어가지 않고, 공유한 앱 위에 뜬 시트에서 바로 담는다(iOS 0026 과 같은 경험).
-- 로컬 config plugin(`apps/mobile/plugins/with-android-share-activity.js`)이 창이 투명한 `ShareActivity`(SEND `text/plain` 받기)를 더한다. 새 라이브러리는 없다.
+- `apps/mobile/modules/share-activity/android/ShareActivity.kt` 에 실제 소스를 두고, 로컬 config plugin(`apps/mobile/plugins/with-android-share-activity.js`)은 수정 없이 복사하고 매니페스트 · 테마만 연결한다. 창이 투명한 `ShareActivity` 가 SEND `text/plain` 을 받으며 새 라이브러리는 없다.
+- 클래스의 고정 패키지는 `dev.checkout.share` 다. 운영 · dev 앱 패키지와 독립적이며 매니페스트에는 전체 클래스 이름을 쓴다. Expo 58.1.2 의 `ReactActivityDelegateWrapper(activity, delegate)` 생성자를 써 앱 패키지의 `BuildConfig` 를 참조하지 않는다. 설치된 Expo 소스에서 기존 세 인자 생성자의 `isNewArchitectureEnabled` 는 사용되지 않고, 두 인자 생성자가 같은 delegate 로 위임하는 것을 확인했다.
 - 시트 안 화면은 iOS 와 같은 `ShareSheet` 를 앱 번들에 `shareExtension` 이름으로 등록해 쓴다. 딤과 아래 시트 틀만 안드로이드 전용이다(`components/android-share-sheet.tsx`).
 - 닫기는 `BackHandler.exitApp()` → ShareActivity 가 `finish()`, 앱 열기는 `Linking.openURL('<스킴>:///')` 다(`share-host.android.ts`, 스킴은 운영 `checkoutapp` · dev 앱 `checkoutapp-dev`). iOS 는 같은 이름의 `share-host.ts` 가 expo-share-extension 을 부른다.
 - 앱 세션(0025)은 앱과 같은 프로세스라 `expo-secure-store` 항목을 그대로 쓴다.
@@ -20,11 +21,20 @@
 
 ## 버린 안
 
+- RN 없이 Kotlin 네이티브 화면 — 앱 JS 런타임의 뒤로 가기 · 생명주기 간섭을 피할 수 있다. 대신 화면 · 상태 전이 · 세션 재발급 · API 오류 처리를 Kotlin 에도 구현하고 iOS 와 각각 유지해야 한다. 현재 검증된 RN 화면과 로직을 공유하는 쪽을 유지한다. 네이티브 안의 성능을 실측한 것은 아니다.
+- 투명 Activity 안에서 새 웹뷰로 웹 화면 띄우기 — 셸을 그대로 재사용하는 것은 아니며 공유 입력 · 닫기 · 앱 열기를 전달할 계약이 추가된다(M-09). 같은 앱 프로세스의 웹뷰는 웹 로그인 저장소를 함께 쓰는 안을 검토할 수 있지만, 세션 만료 · 앱 미기동 · 화면 분할 상태에서의 동작은 검증하지 않았다. 웹 화면을 한 벌로 배포할 수 있는 장점과 원격 페이지 로딩 · 실패 처리 비용을 비교해야 한다. 지금 웹에는 OS 공유 입력으로 시작하는 전용 라우트가 없어, iOS 와 같은 RN 흐름을 유지한다.
+
 - `expo-sharing` 공유 받기 — 공유할 때마다 CheckOut 앱으로 넘어간다(0026 에서 iOS 를 버린 이유와 같다).
 - 서드파티 공유 받기 라이브러리(`expo-share-intent` 등) — 이것도 앱을 여는 방식이고 의존성이 는다.
 - iOS 처럼 공유 화면만 따로 번들하기 — 안드로이드는 따로 React Native 를 띄우는 네이티브 코드가 늘어난다. 같은 앱 프로세스라 iOS 확장 같은 메모리 한도도 없다.
 
+## 두 벌 관리
+
+웹 `SaveLinkSheet` · `SaveLinkForm` 과 겹치는 링크 담기 · 메모 · 동의 안내는 0026 의 두 벌 관리 절차를 따른다. iOS · Android 는 `ShareSheet` 와 `share-messages.ts` 를 공유하고 플랫폼별 틀만 따로 둔다. 문구 · 시안을 고치는 작성자는 웹과 두 OS 를 함께 확인하고, RN 변경은 앱 빌드 배포에 포함한다.
+
 ## 알아 둘 것
+
+- 앱과 시트는 모듈 전역 값도 공유한다. `app-session.ts` 의 `reissuing` 은 재발급 요청을 하나로 묶고, 저장소는 같은 `expo-secure-store` 항목이다. 화면의 상태는 각 `useShareFlow` 인스턴스의 리듀서로 분리한다. 저장 결과를 앱 웹뷰에 곧바로 전달하는 새 브리지나 전역 화면 상태는 더하지 않는다.
 
 - ShareActivity 는 앱(MainActivity)과 같은 JS 런타임을 쓴다. 앱이 켜져 있으면 바로 뜨고, 꺼져 있으면 앱 번들 전체를 불러온 뒤 시트만 그린다. 개발 중에 JS 를 고치면 앱을 강제 종료하고 다시 공유해야 실린다.
 - 런타임이 같아서 시트가 떠 있는 동안 앱 쪽에도 같은 신호가 간다(12/24 PR #328 리뷰 — 실기기에서 드러났고 에뮬레이터 Android 16 에서 고친 것을 확인했다).
@@ -46,6 +56,7 @@
 
 ## 다시 열 조건
 
+웹에 OS 공유 전용 라우트와 인증 · 닫기 · 앱 열기 계약이 갖춰지면 웹뷰 안을 다시 비교한다.
 투명 Activity 가 제조사 · OS 버전에서 깨지면, Expo 가 공유한 앱 위에서 받는 공식 방법을 내면 — `expo-sharing` 이나 공식 방법을 다시 본다.
 런타임을 같이 써서 앱과 섞이는 문제가 또 나오면 — 시트를 앱과 떼어 띄우는 안을 다시 본다.
 
