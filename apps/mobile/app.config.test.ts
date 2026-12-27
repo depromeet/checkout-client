@@ -1,6 +1,6 @@
 // 잡으려는 실패:
 // - 앱 · 공유 확장의 권한 파일에 달린 App Group 과 앱 코드가 받는 App Group 이 어긋나, 앱 세션이 다른 키체인 묶음을 본다
-//   (오류 없이 로그인 안내만 나온다)
+//   (오류 없이 앱을 열라는 안내만 나온다)
 // - dev · 운영 앱이 같은 번들 ID · 스킴을 써 한 기기에서 서로 덮어쓰거나, 공유 시트의 [앱 열기]가 다른 쪽 앱으로 간다
 import { getAppGroup } from 'expo-share-extension/plugin/build';
 import { afterEach, describe, expect, it, vi } from 'vitest';
