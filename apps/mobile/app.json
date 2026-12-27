@@ -37,7 +37,6 @@
         }
       ],
       "./plugins/with-share-extension-deployment-target",
-      "./plugins/with-share-extension-clear-sheet",
       [
         "expo-share-extension",
         {

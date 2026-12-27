@@ -31,7 +31,7 @@ const MAX_SHEET_RATIO = 0.8;
 const SHEET_MARGIN = 10;
 /**
  * 이 값을 `nativeID` 로 단 뷰가 있는 동안 iOS 는 시트를 끌어내려도 닫지 않는다.
- * 찾는 쪽은 plugins/with-share-extension-clear-sheet.js 가 넣는 Swift 코드다 — 바꾸면 같이 바꾼다.
+ * 찾는 쪽은 patches/expo-share-extension@6.0.0-beta.patch 의 Swift 코드다 — 바꾸면 같이 바꾼다.
  */
 const HOLD_SHEET_ID = 'share-sheet-hold';
 

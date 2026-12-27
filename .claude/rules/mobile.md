@@ -37,7 +37,7 @@ paths:
 ## 네이티브 경계
 
 - `ios/` · `android/` 는 생성물 — 손대지 않는다. config plugin 은 기본 mod 로 설정만, dangerous mod 는 `modules/` 파일 복사 · 타깃 연결에만 (M-04).
-- 네이티브 코드는 진짜 소스 파일로(로컬 Expo 모듈 먼저). plugin 안에서 Kotlin · Swift 를 문자열로 만들지 않는다 (M-05).
+- 네이티브 코드는 진짜 소스 파일로(로컬 Expo 모듈 먼저). 라이브러리 소스 템플릿은 정확한 버전에 묶인 `pnpm patch` 로 고칠 수 있다. plugin 안에서 Kotlin · Swift 를 문자열로 만들지 않는다 (M-05).
 - 번들 ID 에서 나오는 값(App Group · 키체인 그룹 · 스킴)은 `app.config.ts` 에서 계산해 `extra` 로, JS 는 `Constants.expoConfig` 로 읽는다 (M-06).
 - 라이브러리는 RN 코어 → Expo SDK → 서드파티 순서, 설치는 `apps/mobile` 에서 `npx expo install` 로만. 다시 빌드가 필요하면 PR 의 "네이티브 빌드 필요" 칸에 표시. Expo 문서는 `expo` 메이저 버전 것을 본다 (M-07).
 
