@@ -1,10 +1,11 @@
-// PRD 대조 — 리뷰어가 읽을 PRD 를 준비하고(prepare), 리뷰어가 낸 "PRD 와 다른 점"을 원문과 맞춰 요약 댓글에 싣는다. 결정 기록 0005.
+// PRD 대조 — 리뷰어가 읽을 PRD 를 준비하고(prepare), 리뷰어가 낸 "PRD 와 다른 점"을 원문과 맞춰 줄 댓글과 요약에 싣는다. 결정 기록 0005.
 //
 //   node scripts/claude-review/prd.mjs prepare   # .claude-review/review.diff → prd.md · prd-all.md · prd-pending.md · pr-body.md · prd.json
 //
 // 리뷰어에게는 읽기 도구만 준다(웹 없음). 그래서 PRD(기획 레포 checkout-spec, 공개)는 여기서 미리 받는다.
 // 어느 단계가 실패해도 리뷰는 그대로 돈다 — prd.json 에 이유를 적고 요약에 "대조 안 함"으로 보인다.
 
+import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
@@ -291,53 +292,127 @@ export function mergeDiffs(prd, prepared, rows) {
   return { diffs: [...kept, ...added], dropped };
 }
 
-const cell = (text) =>
+const oneLine = (text) =>
   String(text ?? '')
     .replace(/<!--|-->/g, '')
     .replace(/\s+/g, ' ')
-    .replaceAll('|', '\\|')
     .trim();
 
-/** 요약 댓글의 "PRD 와 다른 점" 절 */
-export function formatPrd({ prd, prepared, diffs, dropped, rows }) {
+/** 같은 다른 점인지 알아보는 표시 — 줄 댓글에 숨겨 두고, 커밋을 더 올려도 다시 달지 않는다(sameDiff 와 같은 기준) */
+const threadMark = (diff) => {
+  const same = plain(diff.prd ?? '') || `${diff.path} ${diff.now}`;
+  const hash = createHash('sha256')
+    .update(JSON.stringify([diff.kind, diff.id, same]))
+    .digest('hex');
+  return `<!-- prd-diff: ${hash.slice(0, 16)} -->`;
+};
+
+const whereOf = (diff) =>
+  diff.path
+    ? `\`${oneLine(diff.path)}${diff.line > 0 ? `:${diff.line}` : ''}\``
+    : '';
+
+/** PRD 문장이 어디 있는지 — 원문 줄 링크, 들어올 spec PR, 그사이 바뀜 */
+function quoteSource(diff, { prepared, rows }) {
+  const line = quoteLine(rows, diff.prd);
+  if (line)
+    return ` ([${line}줄](https://github.com/${SPEC}/blob/${prepared.sha}/PRD.md?plain=1#L${line}))`;
+  if (diff.fromSpec && diff.pending)
+    return ` (spec #${diff.pending} 에 들어올 문장)`;
+  return rows.length > 0 ? ' (그사이 PRD 문장이 바뀜)' : '';
+}
+
+/** 다른 점 하나의 내용 — PRD 문장과 바꾸는 중인 spec PR */
+function diffDetails(diff, context) {
+  const parts = [];
+  if (diff.prd) {
+    // PRD 표에서 옮긴 줄은 칸 사이의 | 가 그대로 보이지 않게 잇는다
+    const quote = oneLine(diff.prd).replace(/\s*\|\s*/g, ' — ');
+    parts.push(`**PRD**${quoteSource(diff, context)}\n> ${quote}`);
+  }
+  if (diff.pending)
+    parts.push(
+      `**바뀌는 중** 이 부분을 [spec #${diff.pending}](https://github.com/${SPEC}/pull/${diff.pending}) 이 고치고 있다.`,
+    );
+  return parts;
+}
+
+/** 다른 점의 줄 댓글 본문 — 지금 코드 → PRD 문장 → 정할 것 */
+export function formatPrdComment(diff, line, context) {
+  const id = oneLine(diff.id);
+  return [
+    `**⚪ 질문 · ${diff.kind}${id ? ` · ${id}` : ''}** — ${oneLine(diff.now)}`,
+    ...diffDetails(diff, context),
+    ...(diff.line === line ? [] : [`**위치** ${whereOf(diff)}`]),
+    '**정할 것** PRD 를 고칠지 코드를 고칠지 정해 답글로 남긴다.',
+    threadMark(diff),
+  ].join('\n\n');
+}
+
+/**
+ * 다른 점마다 줄 댓글을 만든다. 이미 단 것은 건너뛴다.
+ * diff 밖 줄에는 GitHub 가 댓글을 받지 않아 같은 파일의 가장 가까운 줄에 단다. 파일이 diff 에 없으면 unplaced 로 돌려준다.
+ */
+export function prdComments(context, lines, existing) {
+  const comments = [];
+  const unplaced = [];
+  for (const diff of context.diffs) {
+    const mark = threadMark(diff);
+    if (existing.some((comment) => comment.body?.includes(mark))) continue;
+    const [line] = [...(lines.get(diff.path) ?? [])].sort(
+      (a, b) => Math.abs(a - diff.line) - Math.abs(b - diff.line),
+    );
+    if (line)
+      comments.push({
+        path: diff.path,
+        line,
+        side: 'RIGHT',
+        body: formatPrdComment(diff, line, context),
+      });
+    else unplaced.push(diff);
+  }
+  return { comments, unplaced };
+}
+
+/** 요약 댓글의 "PRD 와 다른 점" 절 — 자세한 내용은 줄 댓글에 있고, 줄 댓글을 못 단 것(unplaced)만 여기에 다 적는다 */
+export function formatPrd({
+  prd,
+  prepared,
+  diffs,
+  dropped,
+  rows,
+  unplaced = [],
+}) {
   const skipped =
     prepared.skipped ||
     (prd?.compared ? '' : prd?.reason || '리뷰어가 결과를 내지 않음');
   const lines = [];
   if (diffs.length > 0) {
     lines.push(
-      `**PRD 와 다른 점 ${diffs.length}** — 알리기만 한다. PRD 를 고칠지 코드를 고칠지는 사람이 정한다`,
+      `**PRD 와 다른 점 ${diffs.length}** — PRD 를 고칠지 코드를 고칠지 하나씩 정해 답글로 남긴다`,
       '',
-      '| ID | 차이 | PRD | 지금 코드 | 어디 |',
-      '| --- | --- | --- | --- | --- |',
       ...diffs.map((diff) => {
-        const line = diff.prd ? quoteLine(rows, diff.prd) : null;
-        const link = line
-          ? ` ([${line}줄](https://github.com/${SPEC}/blob/${prepared.sha}/PRD.md?plain=1#L${line}))`
-          : diff.fromSpec && diff.pending
-            ? ` (spec #${diff.pending} 에 들어올 문장)`
-            : diff.prd && rows.length > 0
-              ? ' (그사이 PRD 문장이 바뀜)'
-              : '';
-        const quote = diff.prd ? `${cell(diff.prd)}${link}` : '—';
-        const where = diff.path
-          ? `\`${cell(diff.path)}${diff.line > 0 ? `:${diff.line}` : ''}\` `
-          : '';
-        const pending = diff.pending
-          ? ` · 바뀌는 중 [spec #${diff.pending}](https://github.com/${SPEC}/pull/${diff.pending})`
-          : '';
-        return `| ${cell(diff.id) || '—'} | ${diff.kind}${pending} | ${quote} | ${where}${cell(diff.now)} | ${cell(diff.side)} |`;
+        const id = oneLine(diff.id);
+        const where = whereOf(diff);
+        const head = `- **${id ? `${id} · ` : ''}${diff.kind}** (${diff.side}) — ${oneLine(diff.now)}${where ? ` ${where}` : ''}`;
+        if (!unplaced.includes(diff)) return head;
+        return [
+          `${head} · 줄 댓글을 달 수 없어 여기에 적는다`,
+          ...diffDetails(diff, { prepared, rows }),
+        ]
+          .join('\n\n')
+          .replace(/\n(?=.)/g, '\n  ');
       }),
     );
     if (skipped)
       lines.push(
         '',
-        `이번 커밋분은 대조 안 함 — ${cell(skipped)}. 위는 앞 리뷰에서 찾은 것이다.`,
+        `이번 커밋분은 대조 안 함 — ${oneLine(skipped)}. 위는 앞 리뷰에서 찾은 것이다.`,
       );
   } else if (skipped) {
-    lines.push(`**PRD 와 다른 점**: 대조 안 함 — ${cell(skipped)}`);
+    lines.push(`**PRD 와 다른 점**: 대조 안 함 — ${oneLine(skipped)}`);
   } else {
-    const ids = (prd?.ids ?? []).map(cell).join(' · ');
+    const ids = (prd?.ids ?? []).map(oneLine).join(' · ');
     lines.push(`**PRD 와 다른 점**: 없음${ids ? ` (본 ID: ${ids})` : ''}`);
   }
   if (dropped > 0)
