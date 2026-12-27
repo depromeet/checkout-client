@@ -479,6 +479,7 @@ describe('toLoginStep', () => {
     ['챗봇', '/chat', 'member'],
     ['저장물 상세', '/collection/items/7?from=all', 'member'],
     ['가져오기', '/import', 'member'],
+    ['내보내기 가이드', '/bulk-import/kakaotalk/guide', 'member'],
     ['마이페이지 하위', '/mypage/account', 'member'],
     ['가입 동의', '/signup/consent', null],
     ['가입 동의에서 여는 약관', '/terms', null],
