@@ -14,7 +14,10 @@ import { makeQueryClient } from '@/lib/query/get-query-client';
 
 let pathname = '/chat';
 
-vi.mock('next/navigation', () => ({ usePathname: () => pathname }));
+vi.mock('next/navigation', () => ({
+  usePathname: () => pathname,
+  useRouter: () => ({}),
+}));
 
 // 탭 화면에서 내 정보를 묻는지 본다 — 캐시를 심은 경우엔 다시 묻지 않는다(staleTime)
 const getMyInfo = vi.fn<() => Promise<MyInfo>>(() => new Promise(() => {}));

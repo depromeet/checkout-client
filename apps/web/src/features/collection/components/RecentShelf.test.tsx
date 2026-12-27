@@ -11,6 +11,12 @@ import { RecentShelf } from '@/features/collection/components/RecentShelf';
 import { AppBottomNav } from '@/features/navigation/components/AppBottomNav';
 import { getItemSummarySchema } from '@/lib/api/get-item-summary.schema';
 
+// 하단 탭이 라우터를 읽는다
+vi.mock('next/navigation', () => ({
+  usePathname: () => '/collection',
+  useRouter: () => ({}),
+}));
+
 interface VisibilityEntry {
   target: Element;
   isIntersecting: boolean;
