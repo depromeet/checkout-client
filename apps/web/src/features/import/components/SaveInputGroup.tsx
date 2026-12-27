@@ -19,6 +19,7 @@ import { isTypingKey } from '@/components/text-field/utils';
 import type { SaveItemInput } from '@/features/import/import-api';
 import {
   isMemoAtLimit,
+  MEMO_LIMIT_MESSAGE,
   MEMO_MAX_LENGTH,
   type SaveErrorKind,
   saveLimitStatus,
@@ -30,7 +31,6 @@ const URL_ERROR: Partial<Record<SaveErrorKind, string>> = {
   invalidUrl: '링크 주소가 맞는지 확인해 주세요.',
   urlTooLong: '링크가 너무 길어요. 주소를 다시 확인해 주세요.',
 };
-const MEMO_ERROR = `메모는 ${MEMO_MAX_LENGTH}자까지 입력할 수 있어요.`;
 
 interface SaveInputGroupProps {
   /** 메모 칸 안내 문구 — 시안이 화면마다 다르다 */
@@ -66,7 +66,7 @@ export function SaveInputGroup({
   const urlError = error === null ? undefined : URL_ERROR[error];
   const memoError =
     isMemoAtLimit(value.memo) || error === 'memoTooLong'
-      ? MEMO_ERROR
+      ? MEMO_LIMIT_MESSAGE
       : undefined;
 
   const handleBlockedClick = (

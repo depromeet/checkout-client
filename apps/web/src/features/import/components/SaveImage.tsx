@@ -1,0 +1,323 @@
+'use client';
+
+/**
+ * 이미지로 담기 — 시안 `IMPORT-09 · 하나씩 담기`(4694:10839 · 5221:13482), PRD IMPORT-09.
+ * 부모가 `ref` 의 `start()` 로 사진첩을 연다. 고르면 기기에서 검사 · 변환한 뒤 시트를 열고, 메모를 쓰는 동안 뒤에서 올린다 —
+ * 올려야 이미 담은 이미지인지 알 수 있고, [담기]를 누를 때 기다리는 시간도 준다. 저장물은 [담기]를 눌러야 생긴다.
+ * 고를 때 올리지 못한 것은 따로 알리지 않는다 — [담기]가 다시 올리고, 그래도 안 되면 그때 알린다.
+ * 담는 중에는 닫지 않는다(`SaveLinkSheet` 와 같다). 닫을 때 비우면 내려가는 동안 빈 칸이 비쳐, 새로 고를 때 비운다.
+ */
+import {
+  type ChangeEvent,
+  type Ref,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from 'react';
+
+import { useQueryClient } from '@tanstack/react-query';
+
+import { BottomSheet } from '@/components/bottom-sheet/BottomSheet';
+import { Button } from '@/components/button/Button';
+import { LoadingIndicator } from '@/components/loading-indicator/LoadingIndicator';
+import { TextArea } from '@/components/text-area/TextArea';
+import { Toast } from '@/components/toast/Toast';
+import type { UploadImageResult } from '@/features/import/api/upload-image.schema';
+import { ImageLimitDialog } from '@/features/import/components/ImageLimitDialog';
+import { ImagePickerSlot } from '@/features/import/components/ImagePickerSlot';
+import { SaveLimitLabel } from '@/features/import/components/SaveLimitLabel';
+import { SheetToast } from '@/features/import/components/SheetToast';
+import {
+  type PreparedImage,
+  prepareImage,
+} from '@/features/import/import-image';
+import {
+  useSavePickedImage,
+  useUploadImage,
+} from '@/features/import/import-queries';
+import {
+  IMAGE_REJECT_MESSAGE,
+  IMAGE_SAVE_FAILED_MESSAGE,
+  isMemoAtLimit,
+  MEMO_LIMIT_MESSAGE,
+  MEMO_MAX_LENGTH,
+  toSaveErrorKind,
+} from '@/features/import/utils';
+import {
+  memberQueries,
+  useRefetchMeOnConsentBlock,
+} from '@/features/member/member-queries';
+import { isAiConsentWithdrawn } from '@/features/member/utils';
+import { itemQueries } from '@/lib/query/item-queries';
+import { isLimitUsedUp } from '@/lib/query/utils';
+import { useCloseOnHide } from '@/lib/useCloseOnHide';
+
+const TITLE = '이미지로 담기';
+
+// PC 의 파일 창은 `image/*` 만으로는 HEIC 를 숨길 수 있어 확장자를 함께 적는다. GIF 는 골라야 담을 수 없다고 알릴 수 있다
+const ACCEPT = 'image/*,.heic,.heif';
+
+export interface SaveImageHandle {
+  /** 사진첩을 연다. 브라우저가 막지 않게 누른 자리에서 바로 부른다 */
+  start: () => void;
+}
+
+export interface DuplicateImage {
+  itemId: number;
+  /** 고른 이미지의 주소 — 같은 이미지라 기존 저장물의 썸네일로 쓴다 */
+  previewUrl: string;
+}
+
+interface PickedImage {
+  prepared: PreparedImage;
+  previewUrl: string;
+  uploading: Promise<UploadImageResult>;
+}
+
+interface SaveImageProps {
+  ref: Ref<SaveImageHandle>;
+  /** 새로 담았을 때 — 시트는 이 컴포넌트가 닫는다 */
+  onSaved: () => void;
+  /** 시트를 열기 전에 고른 이미지를 담을 수 없을 때 — 시트가 없어 부모가 알린다 */
+  onPickFailed: (message: string) => void;
+  /** 이미 담은 이미지일 때 — 시트는 이 컴포넌트가 닫는다 */
+  onDuplicate: (image: DuplicateImage) => void;
+  /** 동의를 철회해 담을 수 없을 때 (COMMON-03) */
+  onConsentRequired: () => void;
+}
+
+export function SaveImage({
+  ref,
+  onSaved,
+  onPickFailed,
+  onDuplicate,
+  onConsentRequired,
+}: SaveImageProps) {
+  const queryClient = useQueryClient();
+  const upload = useUploadImage();
+  const save = useSavePickedImage();
+  const refetchMeOnConsentBlock = useRefetchMeOnConsentBlock();
+  const [open, setOpen] = useState(false);
+  // 시트는 처음 고른 뒤부터 그린다 — 닫힐 때 내려가는 모습은 남아야 해 `open` 으로 가르지 않는다
+  const [hasOpened, setHasOpened] = useState(false);
+  const [picked, setPicked] = useState<PickedImage | null>(null);
+  const [memo, setMemo] = useState('');
+  const [isLimitDialogOpen, setIsLimitDialogOpen] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  // 마지막으로 고른 차례 — 다시 고르거나 닫은 뒤에 늦게 온 결과를 버린다
+  const pickTurnRef = useRef(0);
+  // 다른 화면에 갔다 돌아오면 떠 있던 실패 토스트는 닫혀 있다(#170)
+  useCloseOnHide(() => setToast(null));
+
+  const openPicker = () => {
+    if (inputRef.current !== null) inputRef.current.click();
+  };
+
+  // 누를 때 캐시만 본다 — 받기 전이면 고르게 두고, 막히면 서버의 403 · 429 로 안내한다
+  const start = () => {
+    const me = queryClient.getQueryData(memberQueries.me().queryKey);
+    if (me !== undefined && isAiConsentWithdrawn(me)) {
+      onConsentRequired();
+      return;
+    }
+    const limits = queryClient.getQueryData(itemQueries.limits().queryKey);
+    const byType = limits === undefined ? null : limits.saveByType;
+    if (byType !== null && isLimitUsedUp(byType.image)) {
+      setIsLimitDialogOpen(true);
+      return;
+    }
+    openPicker();
+  };
+  useImperativeHandle(ref, () => ({ start }));
+
+  const close = () => {
+    pickTurnRef.current += 1;
+    setToast(null);
+    setOpen(false);
+  };
+
+  const handleOpenChange = (next: boolean) => {
+    if (!next && !save.isPending) close();
+  };
+
+  const showDuplicate = (itemId: number, previewUrl: string) => {
+    close();
+    onDuplicate({ itemId, previewUrl });
+  };
+
+  const releasePreview = () => {
+    if (picked !== null) URL.revokeObjectURL(picked.previewUrl);
+  };
+
+  const showPickFailure = (message: string) => {
+    if (open) setToast(message);
+    else onPickFailed(message);
+  };
+
+  const handlePick = async (file: File) => {
+    pickTurnRef.current += 1;
+    const turn = pickTurnRef.current;
+    const isStale = () => pickTurnRef.current !== turn;
+    setToast(null);
+
+    let result;
+    try {
+      result = await prepareImage(file);
+    } catch {
+      if (!isStale()) showPickFailure(IMAGE_SAVE_FAILED_MESSAGE);
+      return;
+    }
+    if (isStale()) return;
+    if (result.kind === 'rejected') {
+      showPickFailure(IMAGE_REJECT_MESSAGE[result.reason]);
+      return;
+    }
+
+    releasePreview();
+    const previewUrl = URL.createObjectURL(result.image);
+    const uploading = upload.mutateAsync(result);
+    setPicked({ prepared: result, previewUrl, uploading });
+    // 시트 안에서 다시 고를 때는 쓰던 메모를 둔다
+    if (!open) setMemo('');
+    setHasOpened(true);
+    setOpen(true);
+
+    try {
+      const uploaded = await uploading;
+      if (!isStale() && uploaded.alreadySaved)
+        showDuplicate(uploaded.savedItemId, previewUrl);
+    } catch (error) {
+      if (isStale()) return;
+      // 동의를 철회한 것만 바로 알린다. 그 밖의 실패는 [담기]가 다시 올린다
+      if (toSaveErrorKind(error) !== 'consentRequired') return;
+      if (error instanceof Error) refetchMeOnConsentBlock(error);
+      onConsentRequired();
+    }
+  };
+
+  const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const { files } = event.target;
+    const file = files === null ? null : files.item(0);
+    // 같은 사진을 다시 골라도 알 수 있게 비운다
+    event.target.value = '';
+    if (file !== null) void handlePick(file);
+  };
+
+  const handleRemove = () => {
+    pickTurnRef.current += 1;
+    releasePreview();
+    setPicked(null);
+  };
+
+  const handleSave = ({ prepared, uploading, previewUrl }: PickedImage) => {
+    // 앞 실패 토스트가 남아 있으면 내린다 — 또 실패하면 새로 뜬다
+    setToast(null);
+    save.mutate(
+      { prepared, uploading, memo },
+      {
+        onSuccess: (result) => {
+          if (result.kind === 'duplicate') {
+            showDuplicate(result.itemId, previewUrl);
+            return;
+          }
+          close();
+          onSaved();
+        },
+        onError: (error) => {
+          refetchMeOnConsentBlock(error);
+          const kind = toSaveErrorKind(error);
+          if (kind === 'consentRequired') onConsentRequired();
+          else if (kind === 'limitExceeded') setIsLimitDialogOpen(true);
+          else setToast(IMAGE_SAVE_FAILED_MESSAGE);
+        },
+      },
+    );
+  };
+
+  return (
+    <>
+      <input
+        ref={inputRef}
+        type="file"
+        accept={ACCEPT}
+        onChange={handleFileChange}
+        aria-label="담을 이미지"
+        hidden
+      />
+      {hasOpened && (
+        <BottomSheet
+          open={open}
+          onOpenChange={handleOpenChange}
+          handle
+          aria-label={TITLE}
+          closeOnBackdropClick
+        >
+          {/* 공용 시트 콘텐츠 자리의 위 8 을 걷어 시안 헤더(높이 56)가 손잡이 바로 아래에 붙게 한다 */}
+          <div className="-mt-8 flex h-56 items-center justify-between gap-8">
+            <h2 className="typo-heading-2-bold text-gray-850">{TITLE}</h2>
+            {/* 한도는 시트를 연 뒤에만 묻는다 */}
+            {open && <SaveLimitLabel variant="count" target="image" />}
+          </div>
+          <div className="flex flex-col gap-8 pb-12">
+            {toast !== null && (
+              <SheetToast onDone={() => setToast(null)}>
+                <Toast status="negative">{toast}</Toast>
+              </SheetToast>
+            )}
+            <div className="flex flex-col gap-40">
+              <div className="flex flex-col items-center gap-16">
+                <ImagePickerSlot
+                  src={picked === null ? null : picked.previewUrl}
+                  onPick={openPicker}
+                  onRemove={handleRemove}
+                  disabled={save.isPending}
+                />
+                <TextArea
+                  aria-label="메모"
+                  placeholder="메모를 쓰면 분류가 더 정확해져요."
+                  value={memo}
+                  onChange={(event) => setMemo(event.target.value)}
+                  readOnly={save.isPending}
+                  aria-invalid={isMemoAtLimit(memo)}
+                  helper={isMemoAtLimit(memo) ? MEMO_LIMIT_MESSAGE : undefined}
+                  showCounter
+                  maxLength={MEMO_MAX_LENGTH}
+                  className="w-full"
+                />
+              </div>
+              <div className="flex gap-8 *:flex-1">
+                <Button
+                  variant="secondary"
+                  disabled={save.isPending}
+                  onClick={close}
+                >
+                  취소
+                </Button>
+                <Button
+                  disabled={picked === null || save.isPending}
+                  onClick={() => {
+                    if (picked !== null) handleSave(picked);
+                  }}
+                >
+                  {save.isPending ? (
+                    <span className="flex items-center gap-6">
+                      <LoadingIndicator size={20} />
+                      담는 중
+                    </span>
+                  ) : (
+                    '담기'
+                  )}
+                </Button>
+              </div>
+            </div>
+          </div>
+        </BottomSheet>
+      )}
+      <ImageLimitDialog
+        open={isLimitDialogOpen}
+        onOpenChange={setIsLimitDialogOpen}
+      />
+    </>
+  );
+}
