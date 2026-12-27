@@ -1,6 +1,6 @@
 import { type BlockedReason, MEMO_MAX_LENGTH } from '@/features/share/utils';
 
-// 공유 시트 문구 — 담기 · 담음 · 이미 담음 · 로그인 안내는 공유 시트 시안을 따른다.
+// 공유 시트 문구 — 담기 · 담음 · 이미 담음은 공유 시트 시안을, 앱을 열라는 안내는 PRD 4-1 을 따른다.
 // 웹에 이미 있는 문구는 그대로 옮기고 근거를 옆에 적었다. 근거가 `임시` 인 것은 공유 시트에만 필요해 새로 쓴 문구라 디자인 · 기획 확인이 필요하다.
 
 export const SHARE_COPY = {
@@ -47,8 +47,12 @@ export const SHARE_COPY = {
   agreeAndSave: '동의하고 담기',
   /** 웹 공통 요청 실패 문구 */
   consentFailed: '요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.',
-  loginRequired: '로그인이 필요해요',
-  login: '로그인하기',
+  /**
+   * PRD 4-1 '로그인하지 않았거나 공유 시트의 로그인이 풀림' — 제목과 버튼.
+   * 앱에는 로그인돼 있고 공유 시트만 풀렸을 수도 있는데 시트는 둘을 가릴 수 없어, 로그인하라고 하지 않고 앱을 열라고 한다(IMPORT-07)
+   */
+  signedOutTitle: 'CheckOut 앱을 열어 주세요',
+  openCheckOut: 'CheckOut 열기',
   /** 웹 담기 영역 입력 오류(IMPORT-01) */
   invalidUrl: '링크 주소가 맞는지 확인해 주세요.',
   /** 웹 담기 영역 입력 오류(IMPORT-01) */
@@ -57,7 +61,8 @@ export const SHARE_COPY = {
 
 /** 담을 수 없는 이유마다 안내 */
 export const BLOCKED_COPY: Record<BlockedReason, string> = {
-  signedOut: 'CheckOut 앱에서 로그인한 뒤, 다시 공유해 주세요.',
+  /** PRD 4-1 — 위 `signedOutTitle` 의 설명 */
+  signedOut: '앱을 열고 다시 공유하면 정보를 담을 수 있어요.',
   /** 임시 */
   signupRequired: 'CheckOut 앱에서 가입을 마친 뒤 다시 공유해 주세요.',
 };

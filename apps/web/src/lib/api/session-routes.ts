@@ -2,10 +2,12 @@
 // API 클라이언트(401 → 재발급 → 로그인 화면)가 써야 해서 기반 코드인 lib/api 에 둔다.
 // 화면 경로(첫 화면 · 로그인 화면)는 화면 경로 상수 `ROUTES` 에서 꺼낸다(C-11).
 
+import { WEB_REFRESH_COOKIE } from '@checkout/shared';
+
 import { ROUTES } from '@/lib/routes';
 
-/** 인증 라우트 핸들러가 모인 곳. 리프레시 쿠키의 Path 이기도 하다 */
-export const AUTH_BASE_PATH = '/auth';
+/** 인증 라우트 핸들러가 모인 곳. 리프레시 쿠키의 Path 와 늘 같아야 해서 그 값을 그대로 쓴다 — 앱도 이 경로로 쿠키를 읽는다(결정 기록 0025) */
+export const AUTH_BASE_PATH = WEB_REFRESH_COOKIE.path;
 
 /**
  * 인증을 맡는 Next 라우트 핸들러(BFF). 리프레시 토큰 쿠키는 `Path=/auth` 라 이 아래로만 실린다.

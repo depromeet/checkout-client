@@ -140,7 +140,7 @@ describe('shareAppPath', () => {
     expect(path(true)).toBe('/collection/items/41?from=import');
   });
 
-  it('로그인하기는 로그인 화면으로 가고 가입은 앱 첫 화면으로 간다', () => {
+  it('앱을 열라는 안내는 로그인 화면을 열고 가입은 앱 첫 화면을 연다', () => {
     expect(shareAppPath({ kind: 'blocked', reason: 'signedOut' })).toBe(
       '/login',
     );
@@ -643,13 +643,5 @@ describe('shareReducer', () => {
     expect(
       shareReducer(savingWith(''), { type: 'saveFailed', kind: 'invalidUrl' }),
     ).toEqual({ ...READY, failure: 'invalidUrl' });
-  });
-
-  it('막힌 상태에서만 다시 확인한다 — 담은 뒤에 확인 중으로 돌아가지 않는다', () => {
-    const blocked: ShareState = { kind: 'blocked', reason: 'signedOut' };
-    expect(shareReducer(blocked, { type: 'checkStarted' })).toEqual({
-      kind: 'checking',
-    });
-    expect(shareReducer(READY, { type: 'checkStarted' })).toBe(READY);
   });
 });

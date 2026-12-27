@@ -12,7 +12,7 @@ const appIdentitySchema = z.object({
   extra: z.object({ appGroup: z.string().min(1) }),
 });
 
-/** 읽지 못하면 앱을 띄우지 않는다 — 다른 키체인 묶음을 조용히 보면 오류 없이 로그인 안내만 나온다 */
+/** 읽지 못하면 앱을 띄우지 않는다 — 다른 키체인 묶음을 조용히 보면 오류 없이 앱을 열라는 안내만 나온다 */
 function readAppIdentity() {
   const result = appIdentitySchema.safeParse(Constants.expoConfig);
   if (!result.success) {
