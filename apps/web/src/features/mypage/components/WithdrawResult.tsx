@@ -3,7 +3,7 @@
  * ⚠️ 임시: 시안 결과 안내 블록(가운데 · 사이 `spacing/24` · 안쪽 32/20, 제목 · 설명 묶음 사이 `spacing/12`)을 옮긴 것 — 공용 컴포넌트가 생기면 바꾼다.
  * 제목 `Heading 2/Bold` `gray/900` · 설명 `Body 1 Reading/Regular` `gray/500`.
  * 그림 자리는 두지 않는다 — 시안대로(12/10 결정). PRD COMMON-04 "이미지 자리 포함"과 달라 기획에 PRD 수정을 요청한다.
- * 버튼 칸은 디자인 시스템 `CTA`(완료 Single · 실패 Double — 취소 Secondary · 다시 시도하기 Primary).
+ * 버튼 칸은 디자인 시스템 `CTA`(완료 Single · 실패 Double — 취소 Secondary · 다시 시도하기 Primary). 아래에 기기 아래 안전 영역을 비운다.
  */
 import { Button } from '@/components/button/Button';
 import { Cta } from '@/components/cta/Cta';
@@ -50,13 +50,13 @@ export function WithdrawResult(props: WithdrawResultProps) {
         </div>
       </div>
       {props.variant === 'done' ? (
-        <Cta safeArea={false}>
+        <Cta safeArea>
           <Button variant="primary" size="large" onClick={props.onGoHome}>
             처음으로
           </Button>
         </Cta>
       ) : (
-        <Cta variant="double" safeArea={false}>
+        <Cta variant="double" safeArea>
           <Button
             variant="secondary"
             size="large"

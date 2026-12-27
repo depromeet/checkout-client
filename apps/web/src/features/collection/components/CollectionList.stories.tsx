@@ -62,7 +62,8 @@ interface CollectionListStoryArgs {
 
 const meta = {
   title: '컬렉션/저장물 목록',
-  parameters: { layout: 'fullscreen' },
+  // 머리의 뒤로 가기가 useRouter 를 쓴다
+  parameters: { layout: 'fullscreen', nextjs: { appDirectory: true } },
   render: ({ filter, count, items }: CollectionListStoryArgs) => {
     const { queryKey } = collectionQueries.list(filter);
     const client = makeQueryClient();

@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { toAppUserAgent } from '@checkout/shared';
 
-import { useBlockEdgeSwipe } from '@/features/navigation/useBlockEdgeSwipe';
+import { useBlockEdgeSwipe } from '@/lib/useBlockEdgeSwipe';
 
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X)';
 const ANDROID = 'Mozilla/5.0 (Linux; Android 13)';
