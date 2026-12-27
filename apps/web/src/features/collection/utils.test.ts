@@ -6,7 +6,7 @@
 // 진열대 + 가 다음에 채워질 칸이 아닌 곳에 붙는 것,
 // 상세 재분류 칸이 서버 상태와 다른 안내 · 버튼을 보이는 것,
 // 정리 실패 저장물의 메모 자동 분류 중에 실패 안내 · [다시 정리하기]가 남거나 재분류 칸과 분류 중 안내가 두 번 보이는 것(#266),
-// 컬렉션에 들어간 정리 실패 저장물에 정리 실패 안내가 남는 것,
+// 카테고리가 있는 정리 실패 저장물에 실패 원인이 보이지 않는 것(#424),
 // 저장물 상세에서 진입한 화면으로 돌아가지 못하거나 외부 주소로 이동하는 것,
 // 상세 주소의 잘못된 저장물 번호로 서버를 부르는 것,
 // 인스타그램 · X 프로필 · 스토리 같은 게시물이 아닌 주소를 임베드하거나 게시물 주소를 놓치는 것,
@@ -652,12 +652,19 @@ describe('detailNotice', () => {
       description: '내일 다시 시도할 수 있어요.',
     },
   ] as const)(
-    '카테고리 없는 정리 실패는 원인 안내를 보인다 ($failReason)',
+    '정리 실패는 카테고리가 있어도 없어도 원인 안내를 보인다 ($failReason)',
     ({ failReason, retry, title, description }) => {
-      expect(detailNotice(detail({ failReason, retry }))).toEqual({
-        title,
-        description,
-      });
+      const notice = { title, description };
+      expect(detailNotice(detail({ failReason, retry }))).toEqual(notice);
+      expect(
+        detailNotice(
+          detail({
+            failReason,
+            retry,
+            category: { code: 'ETC', name: '기타' },
+          }),
+        ),
+      ).toEqual(notice);
     },
   );
 
@@ -665,20 +672,6 @@ describe('detailNotice', () => {
     expect(
       detailNotice(detail({ failReason: 'DAILY_LIMIT', retry: 'AVAILABLE' })),
     ).toEqual({ title: '오늘의 정리 한도를 초과했어요.', description: null });
-  });
-
-  it('카테고리가 생긴 정리 실패는 원인 대신 원문 정보 안내를 보인다', () => {
-    expect(
-      detailNotice(
-        detail({
-          failReason: 'TEMPORARY',
-          category: { code: 'DESIGN', name: '디자인·아이디어' },
-        }),
-      ),
-    ).toEqual({
-      title: '원문 정보를 가져올 수 없어요.',
-      description: '링크와 추가된 정보는 그대로 볼 수 있어요.',
-    });
   });
 
   it('링크만 저장된 자료는 메모가 없을 때만 챗봇 안내를 더한다', () => {
