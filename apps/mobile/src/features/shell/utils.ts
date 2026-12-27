@@ -358,6 +358,27 @@ export function toLoadUrlScript(url: string): string {
   return `window.location.assign(${JSON.stringify(url)}); true;`;
 }
 
+/**
+ * 웹에서 열린 창 · 시트 · 메뉴를 닫는 스크립트. 웹뷰의 `goBack()` 은 사용자가 누르지 않고 쌓인 기록 칸을 건너뛰지만(#431)
+ * 페이지가 부르는 `history.back()` 은 건너뛰지 않아, 웹의 닫는 규칙(`useModalHistory`)이 그대로 돈다.
+ */
+export const CLOSE_MODAL_SCRIPT = 'window.history.back(); true;';
+
+interface BackPressState {
+  /** 웹에 창 · 시트 · 메뉴가 열려 있나(`MODAL_OPENED` · `MODAL_CLOSED`) */
+  isModalOpen: boolean;
+  canGoBack: boolean;
+}
+
+/** Android 뒤로 가기를 받았을 때 할 일 — 열린 창을 닫거나(PRD COMMON-06), 앞 화면으로 가거나, OS 에 맡긴다(앱 닫기) */
+export function toBackStep({
+  isModalOpen,
+  canGoBack,
+}: BackPressState): 'close-modal' | 'go-back' | 'leave-app' {
+  if (isModalOpen) return 'close-modal';
+  return canGoBack ? 'go-back' : 'leave-app';
+}
+
 /** 웹 → 앱 메시지마다 셸이 할 일 — 메시지가 늘면 타입 오류로 빠진 곳이 드러난다 */
 export type BridgeHandlers = Record<WebToAppMessage['type'], () => void>;
 

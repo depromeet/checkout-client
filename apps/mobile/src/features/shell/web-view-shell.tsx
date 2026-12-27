@@ -24,14 +24,15 @@ import {
 } from '@/features/session-sync/sync-app-session';
 import { useSessionSync } from '@/features/session-sync/use-session-sync';
 import {
-  type BridgeHandlers,
   canSwipeBack,
+  CLOSE_MODAL_SCRIPT,
   handleWebMessage,
   type IntentExtra,
   type NavigationTarget,
   type OpenStep,
   shouldHoldNavigation,
   toAppToWebScript,
+  toBackStep,
   toLoadUrlScript,
   toLoginStep,
   toNavigationTarget,
@@ -56,6 +57,8 @@ type ShellWebView = WebView<object>;
 export function WebViewShell() {
   const webViewRef = useRef<ShellWebView>(null);
   const canGoBackRef = useRef(false);
+  // 웹에 창 · 시트 · 메뉴가 열려 있나 — 웹이 메시지로 알려 준다
+  const isModalOpenRef = useRef(false);
   // 로그인 화면을 지나 아직 회원 화면에 닿지 않았나 — 닿으면 로그인 기록을 지운다(Android)
   const isLoggingInRef = useRef(false);
   const [startUrl, setStartUrl] = useState<string | null>(null);
@@ -77,6 +80,7 @@ export function WebViewShell() {
       // 이전 웹뷰에서 보류한 이동이 앱 복귀 시 공유 시트의 새 목적지를 덮지 않게 한다.
       heldUrlRef.current = null;
       canGoBackRef.current = false;
+      isModalOpenRef.current = false;
       setStartUrl(WEB_URL.origin + path);
       setWebViewKey((key) => key + 1);
     });
@@ -94,7 +98,8 @@ export function WebViewShell() {
     };
   }, []);
 
-  // Android 하드웨어 뒤로 가기 — 웹 기록이 있으면 뒤로 가고(웹의 열린 창 · 시트도 이 기록으로 닫힌다, #178), 없으면 기본 동작(앱 닫기)
+  // Android 하드웨어 뒤로 가기 — 웹에 창 · 시트 · 메뉴가 열려 있으면 그것만 닫고(PRD COMMON-06), 웹 기록이 있으면 뒤로 가고, 없으면 기본 동작(앱 닫기).
+  // 메시지를 보내지 않는 옛 웹의 창은 웹 기록으로 닫힌다(#178)
   // 앱이 켜질 때 한 번만 등록한다 — 나중에 등록한 쪽이 먼저 받아서, 다시 등록하면 앱이 뒤에 있어도 공유 시트보다 먼저 받는다(결정 기록 0027)
   useEffect(() => {
     if (Platform.OS !== 'android') return;
@@ -102,8 +107,15 @@ export function WebViewShell() {
       'hardwareBackPress',
       () => {
         const webView = webViewRef.current;
-        if (!canGoBackRef.current || webView === null) return false;
-        webView.goBack();
+        if (webView === null) return false;
+        const step = toBackStep({
+          isModalOpen: isModalOpenRef.current,
+          canGoBack: canGoBackRef.current,
+        });
+        if (step === 'leave-app') return false;
+        if (step === 'close-modal')
+          webView.injectJavaScript(CLOSE_MODAL_SCRIPT);
+        else webView.goBack();
         return true;
       },
     );
@@ -148,6 +160,7 @@ export function WebViewShell() {
 
   function handleRenderProcessGone() {
     canGoBackRef.current = false;
+    isModalOpenRef.current = false;
     setWebViewKey((key) => key + 1);
   }
 
@@ -168,7 +181,15 @@ export function WebViewShell() {
 
   // 웹 → 앱 메시지 — 우리 웹이 보낸 것만 처리한다. `onMessage` 가 있어야 웹뷰가 페이지에 `window.ReactNativeWebView` 를 넣는다
   function handleMessage(event: WebViewMessageEvent) {
-    handleWebMessage(event.nativeEvent, WEB_URL.origin, BRIDGE_HANDLERS);
+    handleWebMessage(event.nativeEvent, WEB_URL.origin, {
+      ...SESSION_HANDLERS,
+      MODAL_OPENED: () => {
+        isModalOpenRef.current = true;
+      },
+      MODAL_CLOSED: () => {
+        isModalOpenRef.current = false;
+      },
+    });
   }
 
   // 다른 앱이 없을 때의 대체 주소(카카오 계정 화면)를 이 웹뷰에서 연다 — 로그인 쿠키가 웹뷰에 남게(결정 기록 0024)
@@ -247,8 +268,8 @@ export function WebViewShell() {
   );
 }
 
-/** 웹 → 앱 메시지마다 셸이 할 일 — 공유 시트가 쓰는 앱 전용 세션도 끊는다(결정 기록 0025) */
-const BRIDGE_HANDLERS: BridgeHandlers = {
+/** 웹에서 로그아웃 · 탈퇴하면 공유 시트가 쓰는 앱 전용 세션도 끊는다(결정 기록 0025) */
+const SESSION_HANDLERS = {
   LOGOUT: endSessionAfterLogout,
   WITHDRAW: clearSessionAfterWithdrawal,
 };

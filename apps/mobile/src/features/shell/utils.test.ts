@@ -10,7 +10,8 @@
 // 앱이 잠깐 뒤에 있을 때(Face ID 창 등) 온 애플 로그인 결과(폼 전송)를 붙잡았다 주소만 다시 열어 로그인이 실패함 ·
 // 로그인 · 가입 동의에서 밀어서 뒤로 가기가 켜지거나, 탭 첫 화면(끄면 그 위 화면에서 밀 때 뒤가 하얗다) · 안쪽 화면에서 꺼짐 ·
 // 앱 → 웹 메시지가 웹의 받는 쪽에 JSON 문자열로 닿지 않음 · 받는 쪽이 없는 페이지에서 오류가 남
-// 로그인을 마친 화면을 못 알아봐 Android 뒤로 가기가 로그인 화면으로 감 · 가입 동의 · 약관을 마친 화면으로 봐 뒤로 가면 로그인 화면 대신 앱이 닫힘(#398)
+// 로그인을 마친 화면을 못 알아봐 Android 뒤로 가기가 로그인 화면으로 감 · 가입 동의 · 약관을 마친 화면으로 봐 뒤로 가면 로그인 화면 대신 앱이 닫힘(#398) ·
+// 웹에 창 · 시트가 열려 있는데 Android 뒤로 가기가 앱을 닫거나 앞 화면으로 감(#431)
 import { describe, expect, it, vi } from 'vitest';
 
 import {
@@ -19,6 +20,7 @@ import {
   parseIntentUrl,
   shouldHoldNavigation,
   toAppToWebScript,
+  toBackStep,
   toLoadUrlScript,
   toLoginStep,
   toNavigationTarget,
@@ -343,7 +345,12 @@ describe('parseIntentUrl', () => {
 
 describe('handleWebMessage', () => {
   function createHandlers() {
-    return { LOGOUT: vi.fn(), WITHDRAW: vi.fn() };
+    return {
+      LOGOUT: vi.fn(),
+      WITHDRAW: vi.fn(),
+      MODAL_OPENED: vi.fn(),
+      MODAL_CLOSED: vi.fn(),
+    };
   }
 
   it('우리 웹이 보낸 메시지를 맞는 할 일로 보낸다', () => {
@@ -485,5 +492,23 @@ describe('toLoginStep', () => {
     expect(
       toLoginStep('https://accounts.kakao.com/login', WEB_ORIGIN),
     ).toBeNull();
+  });
+});
+
+describe('toBackStep', () => {
+  it('창 · 시트가 열려 있으면 돌아갈 기록이 있든 없든 그것만 닫는다', () => {
+    expect(toBackStep({ isModalOpen: true, canGoBack: false })).toBe(
+      'close-modal',
+    );
+    expect(toBackStep({ isModalOpen: true, canGoBack: true })).toBe(
+      'close-modal',
+    );
+  });
+
+  it('열린 것이 없으면 앞 화면으로 가고, 첫 화면이면 OS 에 맡긴다', () => {
+    expect(toBackStep({ isModalOpen: false, canGoBack: true })).toBe('go-back');
+    expect(toBackStep({ isModalOpen: false, canGoBack: false })).toBe(
+      'leave-app',
+    );
   });
 });

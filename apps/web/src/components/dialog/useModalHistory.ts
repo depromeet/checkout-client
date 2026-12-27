@@ -2,6 +2,8 @@
 
 import { useEffect, useEffectEvent, useRef } from 'react';
 
+import { sendToApp } from '@/lib/app-bridge';
+
 /**
  * 휴대폰 뒤로 가기(Android 버튼 · 제스처, iOS 왼쪽 끝 밀기 — 앱의 창 · 시트는 밀기를 막는다)가 페이지 대신 열린 창 · 시트 · 메뉴를 닫도록 방문 기록에 칸을 쌓는다.
  * `open` 이 켜져 있는 동안 칸을 쥐고, 뒤로 가기로 그 칸이 걷히면 `onBack` 을 부른다 — 실제로 닫는 일은 부모가 `open` 을 내릴 때 한다(C-22).
@@ -15,6 +17,8 @@ import { useEffect, useEffectEvent, useRef } from 'react';
  *   `back()` 은 비동기라 바로 부르면 같은 렌더에서 열린 다음 창이 그 뒤로 가기를 받아 닫힌다 — 다음 창이 열려 있으면 걷지 않고 넘겨준다.
  * - 열린 채 화면째 사라지면(다른 페이지로 이동 · 탈퇴 완료 화면으로 바뀜) 걷지 않는다 — 걷으면 그 화면이 쌓은 기록과 엇갈려 이동이 취소된다.
  *   열린 채 화면을 옮기는 곳은 `leaveModalHistory` 로 칸을 먼저 걷고 옮긴다.
+ * 앱에는 열리고 닫힌 것을 알린다(결정 기록 0020) — 누르지 않아도 저절로 열린 창(약관 변경 공지)의 칸은 Android 웹뷰의 뒤로 가기가 건너뛰어 앱이 닫힌다.
+ * 앱은 열려 있는 동안 웹뷰의 뒤로 가기 대신 페이지의 `history.back()` 을 부른다 — 이것은 칸을 건너뛰지 않아 위 규칙대로 닫힌다(#431).
  * 열린 것 목록을 모듈 변수로 따로 들지 않고(C-27) 브라우저가 이미 가진 상태 — 맨 위 기록의 표시와 열린 `<dialog>` · 그려진 메뉴 판 — 만 본다.
  */
 export function useModalHistory(open: boolean, onBack: () => void) {
@@ -45,9 +49,14 @@ export function useModalHistory(open: boolean, onBack: () => void) {
       });
     };
     window.addEventListener('popstate', handlePopState);
+    sendToApp({ type: 'MODAL_OPENED' });
+    // 열린 채 문서째 떠나면(로그인이 풀려 로그인 화면으로) 효과가 정리되지 않는다 — 앱이 열린 줄 알고 있지 않게 여기서 알린다
+    window.addEventListener('pagehide', notifyModalClosed);
     return () => {
       window.clearTimeout(restoreTimer);
       window.removeEventListener('popstate', handlePopState);
+      window.removeEventListener('pagehide', notifyModalClosed);
+      queueMicrotask(notifyIfAllClosed);
     };
   }, [open]);
 }
@@ -93,6 +102,18 @@ function restoreModalHistory() {
   if (isModalHistoryEntry(window.history.state)) return;
   window.addEventListener('popstate', releaseModalHistory, { once: true });
   window.history.forward();
+}
+
+function notifyModalClosed() {
+  sendToApp({ type: 'MODAL_CLOSED' });
+}
+
+/** 하나가 닫혔을 때 — 남은 창이 칸을 쥐고 있거나(시트 위의 중복 창만 닫음) 다음 창이 이어받았으면 아직 열린 것이다 */
+function notifyIfAllClosed() {
+  const isHeld =
+    isModalHistoryEntry(window.history.state) &&
+    document.querySelector(OPEN_HOLDER_SELECTOR) !== null;
+  if (!isHeld) notifyModalClosed();
 }
 
 /** 버튼 · Esc · 바깥 눌러 닫은 뒤 — 맨 위가 아직 우리 칸이고 칸을 넘겨받을 열린 것이 없으면 걷는다 */

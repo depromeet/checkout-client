@@ -13,6 +13,10 @@ export const webToAppMessageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('LOGOUT') }),
   // 회원 탈퇴가 끝났다
   z.object({ type: z.literal('WITHDRAW') }),
+  // 창 · 시트 · 메뉴가 열렸다 — 닫힐 때까지 Android 뒤로 가기는 그것을 닫는 데 쓴다(#431)
+  z.object({ type: z.literal('MODAL_OPENED') }),
+  // 열린 창 · 시트 · 메뉴가 하나도 남지 않았다
+  z.object({ type: z.literal('MODAL_CLOSED') }),
 ]);
 
 export type WebToAppMessage = z.infer<typeof webToAppMessageSchema>;

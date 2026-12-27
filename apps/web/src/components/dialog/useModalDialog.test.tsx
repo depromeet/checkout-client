@@ -4,7 +4,8 @@
 // 창이 열린 채 화면을 옮길 때 쌓은 칸이 남거나, 열린 채 화면째 바뀌었는데 칸을 걷어 그 이동이 취소되는 것,
 // 엄격 모드에서 처음부터 열린 창이 칸을 두 번 쌓는 것,
 // 부모가 닫기를 막는 동안(담는 중) 뒤로 가기를 누르면 칸만 걷히거나, 브라우저가 창을 닫아 화면에서만 사라지는 것(#387),
-// iOS 앱에서 창 · 시트가 열렸는데 왼쪽 끝을 밀 수 있거나, 닫은 뒤에도 막혀 있는 것
+// iOS 앱에서 창 · 시트가 열렸는데 왼쪽 끝을 밀 수 있거나, 닫은 뒤에도 막혀 있는 것,
+// 앱에 열림 · 닫힘을 알리지 않거나, 아직 창이 남았는데 닫혔다고 알려 Android 뒤로 가기가 앱을 닫는 것(#431)
 import { StrictMode, useState } from 'react';
 
 import { act, fireEvent, render, screen } from '@testing-library/react';
@@ -367,5 +368,58 @@ describe('useModalDialog — iOS 앱의 밀어서 뒤로 가기', () => {
     rerender(<Sheets first={false} />);
     await flush();
     expect(touchLeftEdge()).toBe(false);
+  });
+});
+
+describe('useModalDialog — 앱에 열림 · 닫힘 알리기', () => {
+  const postMessage = vi.fn();
+
+  beforeEach(() => {
+    postMessage.mockReset();
+    Reflect.set(window, 'ReactNativeWebView', { postMessage });
+  });
+
+  afterEach(() => {
+    Reflect.deleteProperty(window, 'ReactNativeWebView');
+  });
+
+  function lastMessage(): unknown {
+    const messages = postMessage.mock.calls.map(([message]) => message);
+    return messages[messages.length - 1];
+  }
+
+  it('열면 열렸다고, 닫으면 닫혔다고 알린다', async () => {
+    const { rerender } = render(<Sheets first />);
+    expect(lastMessage()).toBe('{"type":"MODAL_OPENED"}');
+
+    rerender(<Sheets first={false} />);
+    await flush();
+    expect(lastMessage()).toBe('{"type":"MODAL_CLOSED"}');
+  });
+
+  it('창 둘 중 하나만 닫으면 닫혔다고 알리지 않는다', async () => {
+    const { rerender } = render(<Sheets first second />);
+    rerender(<Sheets first second={false} />);
+    await flush();
+    expect(postMessage).not.toHaveBeenCalledWith('{"type":"MODAL_CLOSED"}');
+  });
+
+  it('창에서 창으로 넘어가면 마지막에 열린 것으로 남는다', async () => {
+    const { rerender } = render(<Sheets first />);
+    rerender(<Sheets first={false} second />);
+    await flush();
+    expect(lastMessage()).toBe('{"type":"MODAL_OPENED"}');
+  });
+
+  it('뒤로 가기를 눌러도 처리 중이라 그대로면 닫혔다고 알리지 않는다', async () => {
+    render(<LockableSheet isLocked />);
+    await goBack();
+    expect(postMessage).not.toHaveBeenCalledWith('{"type":"MODAL_CLOSED"}');
+  });
+
+  it('열린 채 문서를 떠나면 닫혔다고 알린다', () => {
+    render(<Sheets first />);
+    window.dispatchEvent(new Event('pagehide'));
+    expect(lastMessage()).toBe('{"type":"MODAL_CLOSED"}');
   });
 });
