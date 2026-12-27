@@ -1,4 +1,5 @@
 // 잡으려는 실패: 동의를 마친 회원에게 양식을 다시 보여 A-4 를 또 저장하는 것, 돌아갈 곳(?next)을 잃는 것, 동의가 남은 회원에게 양식을 가리는 것
+// 뒤로 갔을 때 쓸 표시는 MemberGate 시험이 이 입구를 그려 같이 본다
 // 불러오는 중 · 실패는 경계(QueryBoundary 시험)가 본다
 import { QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';

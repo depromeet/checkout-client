@@ -2,6 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 
 import { getMyInfo } from '@/features/member/member-api';
 import { clearSession, isSignedIn } from '@/lib/api/session';
+import { isOpenedFromHistory } from '@/lib/history';
 
 /**
  * 로그인하러 떠났다가 뒤로 가기로 돌아오는 흐름 — `idle` 처음 들어옴 · `leaving` 로그인하러 떠나는 중 ·
@@ -24,14 +25,6 @@ interface LoginReturn {
 
 // 문서를 연 방법은 바뀌지 않아 구독할 것이 없다
 const subscribeNothing = () => () => undefined;
-const readIsHistoryLoad = () =>
-  window.performance
-    .getEntriesByType('navigation')
-    .some(
-      (entry) =>
-        entry instanceof PerformanceNavigationTiming &&
-        entry.type === 'back_forward',
-    );
 const readServerIsHistoryLoad = () => false;
 
 /**
@@ -62,7 +55,7 @@ export function useLeaveLoginOnReturn(next: string): LoginReturn {
   const [phase, setPhase] = useState<LoginReturnPhase>('idle');
   const isHistoryLoad = useSyncExternalStore(
     subscribeNothing,
-    readIsHistoryLoad,
+    isOpenedFromHistory,
     readServerIsHistoryLoad,
   );
 
