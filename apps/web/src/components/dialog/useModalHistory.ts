@@ -3,7 +3,7 @@
 import { useEffect, useEffectEvent, useRef } from 'react';
 
 /**
- * 휴대폰 뒤로 가기(Android 버튼 · 제스처, iOS 왼쪽 끝 밀기)가 페이지 대신 열린 창 · 시트 · 메뉴를 닫도록 방문 기록에 칸을 쌓는다.
+ * 휴대폰 뒤로 가기(Android 버튼 · 제스처, iOS 왼쪽 끝 밀기 — 앱의 창 · 시트는 밀기를 막는다)가 페이지 대신 열린 창 · 시트 · 메뉴를 닫도록 방문 기록에 칸을 쌓는다.
  * `open` 이 켜져 있는 동안 칸을 쥐고, 뒤로 가기로 그 칸이 걷히면 `onBack` 을 부른다 — 실제로 닫는 일은 부모가 `open` 을 내릴 때 한다(C-22).
  * `<dialog>` 에 묶이지 않는다 — `useModalDialog`(`Dialog` · `BottomSheet`)와 공용 `Menu` 를 여는 쪽이 같이 쓴다. 기록 규칙:
  * - 칸은 열린 것 수와 상관없이 하나다. 맨 위 기록의 `history.state` 에 표시(`MODAL_HISTORY_KEY`)가 있으면 그것이 우리 칸이고,

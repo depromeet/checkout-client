@@ -16,8 +16,8 @@ import { useQuery } from '@tanstack/react-query';
 
 import { memberQueries } from '@/features/member/member-queries';
 import { AppBottomNav } from '@/features/navigation/components/AppBottomNav';
-import { useBlockEdgeSwipe } from '@/features/navigation/useBlockEdgeSwipe';
 import { hasBottomNav, toActiveTab } from '@/features/navigation/utils';
+import { useBlockEdgeSwipe } from '@/lib/useBlockEdgeSwipe';
 
 export function CurrentTabBottomNav() {
   const pathname = usePathname();

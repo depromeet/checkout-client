@@ -3,6 +3,7 @@
 import { type SyntheticEvent, useEffect, useEffectEvent, useRef } from 'react';
 
 import { useModalHistory } from '@/components/dialog/useModalHistory';
+import { useBlockEdgeSwipe } from '@/lib/useBlockEdgeSwipe';
 
 /** 여닫을 때의 움직임 — `BottomSheet` 가 준다. 없으면 바로 열고 닫는다(`Dialog`) */
 export interface ModalDialogMotion {
@@ -28,6 +29,7 @@ const CLOSING_DATA_KEY = 'modalClosing';
  * `motion` 을 주면(`BottomSheet`) 연 뒤 여는 모션을 돌리고, 닫을 때는 닫는 모션이 끝난 뒤 `close()` 한다 — 그사이 다시 열리면 모션을 멈추고 열린 채 둔다.
  *
  * 휴대폰 뒤로 가기가 페이지 대신 열린 창을 닫도록 방문 기록 칸은 `useModalHistory` 가 맡는다 — 칸 규칙은 그 훅에 있다.
+ * iOS 앱에서는 열려 있는 동안 왼쪽 끝을 밀어 뒤로 가는 것을 막는다(`useBlockEdgeSwipe`).
  * 닫히는 모션 중인 창은 `data-modal-closing` 으로 표시해 칸을 넘겨받을 창으로 세지 않게 한다.
  */
 export function useModalDialog(
@@ -80,6 +82,7 @@ export function useModalDialog(
   }, [open]);
 
   useModalHistory(open, () => onOpenChange(false));
+  useBlockEdgeSwipe(open);
 
   const handleCancel = (event: SyntheticEvent<HTMLDialogElement>) => {
     event.preventDefault();
