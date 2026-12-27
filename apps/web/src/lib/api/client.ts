@@ -17,7 +17,7 @@ type QueryValue = string | number | boolean | null | undefined;
 export interface RequestOptions {
   /** 주소 뒤 `?` 쿼리. 값이 null·undefined 인 키는 빠지고, 배열은 같은 키로 여러 번 붙는다 */
   query?: Record<string, QueryValue | QueryValue[]>;
-  /** JSON 으로 보낼 본문 */
+  /** JSON 으로 보낼 본문. 파일을 올릴 때는 `FormData` 를 그대로 넘긴다 */
   body?: unknown;
   /** React Query 의 `signal` 을 넘기면 화면을 떠날 때 요청도 멈춘다 */
   signal?: AbortSignal;
@@ -95,9 +95,16 @@ function parseBody(text: string): unknown {
 
 function buildHeaders(body: unknown, accessToken: string | null) {
   const headers: Record<string, string> = {};
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  // FormData 는 칸을 나누는 값(boundary)까지 브라우저가 정해 직접 적지 않는다
+  if (body !== undefined && !(body instanceof FormData))
+    headers['Content-Type'] = 'application/json';
   if (accessToken !== null) headers.Authorization = `Bearer ${accessToken}`;
   return headers;
+}
+
+function toRequestBody(body: unknown) {
+  if (body === undefined) return undefined;
+  return body instanceof FormData ? body : JSON.stringify(body);
 }
 
 async function send(
@@ -111,7 +118,7 @@ async function send(
     const response = await fetch(url, {
       method,
       headers: buildHeaders(body, accessToken),
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: toRequestBody(body),
       signal: timeout.signal,
       keepalive,
     });

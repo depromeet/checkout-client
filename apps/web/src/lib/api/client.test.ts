@@ -115,6 +115,21 @@ describe('api', () => {
     log.mockRestore();
   });
 
+  it('파일은 JSON 으로 바꾸지 않고, 칸을 나누는 값은 브라우저가 정하게 둔다', async () => {
+    fetchMock.mockResolvedValueOnce(
+      respond(201, { data: { id: 1, title: '첫 글' } }),
+    );
+    const body = new FormData();
+    body.append('file', new Blob(['a']));
+
+    await api.post('/files', itemSchema, { body });
+
+    const [, init] = fetchMock.mock.calls[0];
+    if (init === undefined) throw new Error('요청 설정 없이 불렀다');
+    expect(init.body).toBe(body);
+    expect(new Headers(init.headers).has('Content-Type')).toBe(false);
+  });
+
   it('응답을 못 받으면 network 에러가 된다', async () => {
     fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
 
