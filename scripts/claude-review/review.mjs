@@ -14,6 +14,7 @@ import {
   formatPrd,
   mergeDiffs,
   parsePrd,
+  prdComments,
   PRD_KINDS,
   PRD_SIDES,
   PRD_STATES,
@@ -129,9 +130,14 @@ const PRD_SCHEMA = {
           },
           path: {
             type: 'string',
-            description: '레포 기준 파일 경로. 가리킬 코드가 없으면 빈 문자열',
+            description:
+              '레포 기준 파일 경로. 이번 diff 에서 그 동작을 바꾼 파일. 가리킬 코드가 없으면 빈 문자열',
           },
-          line: { type: 'integer', description: '그 파일의 줄 번호. 없으면 0' },
+          line: {
+            type: 'integer',
+            description:
+              '바뀐 파일의 실제 줄 번호(diff 의 + 쪽). 이 줄에 댓글이 달린다. 없으면 0',
+          },
           now: {
             type: 'string',
             description: '지금 코드가 하는 동작 · 보여 주는 문구 한 문장',
@@ -224,12 +230,14 @@ export function formatFinding(finding) {
 }
 
 /** 요약 댓글 본문 — 결론 한 줄 → 지적 표 → 본 범위 */
-export function formatSummary(result, outsidePaths = new Set()) {
+export function formatSummary(result, outsidePaths = new Set(), prdCount = 0) {
   const count = (severity) =>
     result.findings.filter((finding) => finding.severity === severity).length;
   const lines = [];
   if (result.findings.length === 0) {
-    lines.push('**지적 없음**');
+    lines.push(
+      `**지적 없음**${prdCount > 0 ? ` · PRD 와 다른 점 ${prdCount}` : ''}`,
+    );
   } else {
     const must = count('필수');
     lines.push(
@@ -411,18 +419,28 @@ function placeDiffs(prd, dir) {
   };
 }
 
-/** 요약에 붙일 PRD 절을 만들고, 다음 리뷰가 이어받을 목록을 파일로 남긴다(워크플로가 댓글에 숨겨 붙인다) */
-export function prdSection(result, dir = DIR) {
+/**
+ * 다른 점의 줄 댓글(comments)과 요약에 붙일 절(section)을 만들고, 다음 리뷰가 이어받을 목록을 파일로 남긴다(워크플로가 댓글에 숨겨 붙인다).
+ * lines 는 줄 댓글을 달 수 있는 줄(commentableLines), existing 은 이미 달린 줄 댓글이다.
+ */
+export function prdReview(
+  result,
+  { dir = DIR, lines = new Map(), existing = [] } = {},
+) {
   try {
-    return buildPrdSection(result, dir);
+    return buildPrdReview(result, dir, lines, existing);
   } catch (error) {
     // PRD 쪽이 실패해도 리뷰 요약은 나가야 한다. 목록 파일을 쓰지 않아 옛 목록은 댓글에 남는다
     console.log(`PRD 절을 만들지 못함 — ${error.message}`);
-    return '**PRD 와 다른 점**: 대조 안 함 — 결과를 정리하지 못함';
+    return {
+      comments: [],
+      count: 0,
+      section: '**PRD 와 다른 점**: 대조 안 함 — 결과를 정리하지 못함',
+    };
   }
 }
 
-function buildPrdSection(result, dir) {
+function buildPrdReview(result, dir, lines, existing) {
   const prepared = readPrepared(dir);
   const source = `${dir}/prd-source.md`;
   const rows =
@@ -438,7 +456,13 @@ function buildPrdSection(result, dir) {
   const safe = JSON.parse(redact(JSON.stringify(diffs)));
   if (!prepared.previousUnknown)
     writeFileSync(`${dir}/prd-marker.txt`, toMarker(safe));
-  return formatPrd({ prd: result.prd, prepared, diffs: safe, dropped, rows });
+  const context = { prd: result.prd, prepared, diffs: safe, dropped, rows };
+  const { comments, unplaced } = prdComments(context, lines, existing);
+  return {
+    comments,
+    count: safe.length,
+    section: formatPrd({ ...context, unplaced }),
+  };
 }
 
 async function post() {
@@ -477,6 +501,9 @@ async function post() {
     }
   }
 
+  const prd = prdReview(result, { lines, existing });
+  comments.push(...prd.comments);
+
   if (comments.length > 0) {
     const response = await fetch(
       `https://api.github.com/repos/${REPO}/pulls/${PR}/reviews`,
@@ -501,9 +528,11 @@ async function post() {
   }
   writeFileSync(
     `${DIR}/summary.md`,
-    redact(`${formatSummary(result, outside)}\n\n${prdSection(result)}`),
+    redact(`${formatSummary(result, outside, prd.count)}\n\n${prd.section}`),
   );
-  console.log(`줄 댓글 ${comments.length} · 줄 밖 ${outside.size}`);
+  console.log(
+    `줄 댓글 ${comments.length}(PRD ${prd.comments.length}) · 줄 밖 ${outside.size}`,
+  );
 }
 
 if (

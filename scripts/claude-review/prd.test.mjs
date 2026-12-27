@@ -1,5 +1,6 @@
 // 잡으려는 실패: 지어낸 PRD 인용이 공개 댓글로 나가는 것, 커밋을 더 올리면 앞에서 찾은 다른 점이 사라지는 것,
-// 결정 기록(지난 결정)을 지금 결론으로 읽는 것, PRD 를 못 받았는데 "다른 점 없음"으로 보이는 것
+// 결정 기록(지난 결정)을 지금 결론으로 읽는 것, PRD 를 못 받았는데 "다른 점 없음"으로 보이는 것,
+// 다른 점을 아무도 못 보고 넘어가는 것, 커밋을 올릴 때마다 같은 댓글이 또 달리는 것
 import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -12,6 +13,7 @@ import {
   fromMarker,
   mergeDiffs,
   parsePrd,
+  prdComments,
   pendingLines,
   pendingText,
   quoteLine,
@@ -19,7 +21,7 @@ import {
   targetPrefixes,
   toMarker,
 } from './prd.mjs';
-import { prdPrompt, prdSection } from './review.mjs';
+import { formatSummary, prdPrompt, prdReview } from './review.mjs';
 
 const PRD = `# PRD
 ## 3. 기능 목록
@@ -180,8 +182,10 @@ test('PRD 보다 먼저 만든 기능 — 열린 spec PR 의 문장이나 번호
       diffs: list,
       dropped: 0,
       rows,
+      unplaced: list,
     });
   assert.match(show(diffs, prepared), /spec #87 에 들어올 문장/);
+  assert.match(show(diffs, prepared), /바뀌는 중\*\*.*\[spec #87\]/);
   // spec PR 이 닫히면 "바뀌는 중"도 "들어올 문장"도 아니다
   const later = mergeDiffs({}, { ...READY, previous: diffs }, rows).diffs;
   assert.doesNotMatch(show(later, READY), /spec #87/);
@@ -240,13 +244,13 @@ test('요약 — 있음 · 없음 · 대조 안 함이 서로 다르게 보인�
       rows,
       ...over,
     });
-  const table = show({
-    diffs: [{ ...DIFF, now: 'a|b\n<!-- x -->', pending: 83 }],
-  });
-  assert.match(table, /PRD 와 다른 점 1/);
-  assert.match(table, /PRD\.md\?plain=1#L6/);
-  assert.match(table, /바뀌는 중 \[spec #83\]/);
-  assert.match(table, /a\\\|b x/);
+  const list = show({ diffs: [{ ...DIFF, now: 'a|b\n<!-- x -->' }] });
+  assert.match(list, /PRD 와 다른 점 1/);
+  assert.match(
+    list,
+    /^- \*\*IMPORT-01 · PRD 와 다름\*\* \(웹\) — a\|b x `apps/m,
+  );
+  assert.doesNotMatch(list, /\| --- \||200자까지다/);
   assert.equal(show(), '**PRD 와 다른 점**: 없음 (본 ID: CHAT-06)');
   assert.match(
     show({ prepared: { ...READY, skipped: 'PRD 를 받지 못함' }, prd: null }),
@@ -295,7 +299,7 @@ test('결과 파일에서 요약 절까지 — 키 모양은 숨긴 표시에서
       previous: [],
     },
   };
-  assert.doesNotMatch(prdSection(result, dir), /sk-ant/);
+  assert.doesNotMatch(prdReview(result, { dir }).section, /sk-ant/);
   const [saved] = fromMarker(readFileSync(`${dir}/prd-marker.txt`, 'utf8'));
   assert.equal(saved.now, '키 [가림]');
 });
@@ -313,18 +317,18 @@ test('다른 점의 줄 번호가 diff 파일의 것이면 실제 줄로 바꾸�
   writeFileSync(`${dir}/prd.json`, JSON.stringify(READY));
   writeFileSync(`${dir}/prd-source.md`, PRD);
   const show = (line) =>
-    prdSection(
+    prdReview(
       { prd: { compared: true, diffs: [{ ...DIFF, path: file, line }] } },
-      dir,
-    );
+      { dir },
+    ).section;
   assert.match(show(54), /`\.nvmrc:1`/);
   assert.match(show(900), /`\.nvmrc`/);
   // 폴더를 가리켜도 던지지 않는다
   assert.match(
-    prdSection(
+    prdReview(
       { prd: { compared: true, diffs: [{ ...DIFF, path: 'scripts' }] } },
-      dir,
-    ),
+      { dir },
+    ).section,
     /다른 점 1/,
   );
 });
@@ -332,7 +336,7 @@ test('다른 점의 줄 번호가 diff 파일의 것이면 실제 줄로 바꾸�
 test('PRD 쪽 파일이 망가져도 리뷰 요약은 나가고, 옛 목록을 덮어쓰지 않는다', () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'prd-'));
   writeFileSync(`${dir}/prd.json`, '{망가짐');
-  assert.match(prdSection({ prd: null }, dir), /대조 안 함/);
+  assert.match(prdReview({ prd: null }, { dir }).section, /대조 안 함/);
   assert.equal(existsSync(`${dir}/prd-marker.txt`), false);
 });
 
@@ -341,5 +345,60 @@ test('준비가 안 됐으면 리뷰어에게 PRD 이야기를 하지 않고, �
   assert.match(
     prdPrompt({ ...READY, previous: [DIFF] }).join('\n'),
     /1\. IMPORT-01 · PRD 와 다름/,
+  );
+});
+
+test('다른 점마다 줄 댓글 하나 — PRD 문장 · 링크 · 정할 것을 싣고, 이미 단 것은 다시 달지 않는다', () => {
+  const inTable = {
+    ...DIFF,
+    id: 'IMPORT-07',
+    prd: '로그인 풀림 | "CheckOut 앱을 열어 주세요"를 보여 준다',
+    line: 40,
+    pending: 83,
+  };
+  const context = { prepared: READY, rows, diffs: [DIFF, inTable] };
+  const lines = new Map([[DIFF.path, new Set([2, 3, 9])]]);
+  const { comments, unplaced } = prdComments(context, lines, []);
+  assert.deepEqual(
+    comments.map(({ path: file, line, side }) => [file, line, side]),
+    [
+      [DIFF.path, 3, 'RIGHT'],
+      [DIFF.path, 9, 'RIGHT'], // 40번 줄은 diff 밖 → 같은 파일의 가까운 줄
+    ],
+  );
+  assert.deepEqual(unplaced, []);
+  const [first, second] = comments.map((comment) => comment.body);
+  assert.match(first, /질문 · PRD 와 다름 · IMPORT-01\*\* — 메모를 300자까지/);
+  assert.match(first, /PRD\.md\?plain=1#L6\)\)\n> 메모는 200자까지다/);
+  assert.match(first, /\*\*정할 것\*\*/);
+  assert.doesNotMatch(first, /\*\*위치\*\*/);
+  assert.match(second, /> 로그인 풀림 — "CheckOut/);
+  assert.match(second, /\*\*위치\*\* `[^`]+:40`/);
+  assert.match(second, /\*\*바뀌는 중\*\*.*\[spec #83\]/);
+  // 다음 리뷰 — 줄이 밀려도 같은 다른 점이다
+  const moved = { ...context, diffs: [{ ...DIFF, line: 9 }, inTable] };
+  const again = prdComments(moved, lines, comments);
+  assert.deepEqual(again, { comments: [], unplaced: [] });
+});
+
+test('줄 댓글을 달 수 없는 다른 점은 요약에 PRD 문장까지 적는다', () => {
+  const context = {
+    prd: { compared: true },
+    prepared: READY,
+    rows,
+    diffs: [DIFF, { ...DIFF, id: 'CHAT-06', path: '', line: 0 }],
+    dropped: 0,
+  };
+  const { comments, unplaced } = prdComments(context, new Map(), []);
+  assert.deepEqual([comments.length, unplaced.length], [0, 2]);
+  const text = formatPrd({ ...context, unplaced });
+  assert.equal(text.match(/^ {2}> 메모는 200자까지다$/gm).length, 2);
+});
+
+test('지적이 없어도 PRD 와 다른 점이 있으면 요약 첫 줄에 보인다', () => {
+  const result = { findings: [], scope: 'x', checked: '' };
+  assert.match(
+    formatSummary(result, new Set(), 2),
+    /^\*\*지적 없음\*\* · PRD 와 다른 점 2\n/,
   );
 });
