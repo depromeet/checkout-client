@@ -5,7 +5,7 @@
  * 가입 동의를 마친 회원에게 시행일 전날까지, 기기마다 한 번 띄운다. 어떻게 닫든 닫으면 다시 띄우지 않는다.
  * 하단 탭(`CurrentTabBottomNav`)처럼 루트 레이아웃에 두고 하단 탭이 있는 화면에서만 연다 — 바뀐 글을 열면 닫힌 것으로 치지 않고 시트가 내려가고, 돌아오면 다시 열려 다른 글도 읽을 수 있다.
  * 내 정보는 하단 탭과 같은 까닭으로 `useQuery` 로 읽는다(C-17 예외) — 받는 중 · 실패에는 띄우지 않는다.
- * 이유 문구는 시안의 "Apple 로그인 추가"에 저장 한도 변경(checkout-spec#83)을 더했다. 시행일이 지나면 지운다.
+ * 이유 문구는 시안의 "Apple 로그인 추가"에 이미지 담기 추가와 저장 한도 변경(checkout-spec#83)을 더했다. 시행일이 지나면 지운다.
  * ⚠️ 시안 색 중 토큰이 없는 #f7f7f9 · #191f28 · #ebebed 는 가장 가까운 `gray/0` · `gray/900` · `gray/100` 을 쓴다.
  */
 import Link from 'next/link';
@@ -85,8 +85,8 @@ export function TermsChangeNotice({ effectiveAt }: TermsChangeNoticeProps) {
         변경돼요
       </h2>
       <p className="typo-body-2-reading-regular text-gray-500">
-        Apple 로그인 추가와 저장 한도 변경에 따라 이용약관과 개인정보 처리방침의
-        일부 내용이 변경돼요.
+        Apple 로그인과 이미지 담기 추가, 저장 한도 변경에 따라 이용약관과
+        개인정보 처리방침의 일부 내용이 변경돼요.
       </p>
       <dl className="mt-12 flex items-center justify-between rounded-10 bg-gray-0 px-16 py-12">
         <dt className="typo-label-1-normal-medium text-gray-500">시행일</dt>
