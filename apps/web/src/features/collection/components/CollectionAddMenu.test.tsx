@@ -1,7 +1,7 @@
 // 잡으려는 실패: 메뉴가 열리거나 닫히지 않는 것, 메뉴에서 다른 시트가 열리거나 둘이 함께 열리는 것,
 // 휴대폰에서 브라우저 북마크를 누를 수 있거나 PC 에서 막히는 것, 링크로 담기 시트의 문구가 가져오기 탭 것으로 나오는 것,
 // 담았는데 시트가 남거나 알림이 없는 것, 담는 중에 시트가 닫혀 결과 안내를 볼 수 없는 것, 취소했는데 쓰던 글이 남는 것,
-// 컬렉션에 들어오기만 해도 저장 한도를 묻는 것
+// 컬렉션에 들어오기만 해도 저장 한도를 묻는 것, [이미지로 담기]가 사진첩을 열지 않거나 담을 수 없는 이미지를 골라도 알림이 없는 것
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -233,6 +233,25 @@ describe('CollectionAddMenu', () => {
       new Event('cancel', { cancelable: true }),
     );
     expect(openDialogs()).toEqual(['링크로 담기']);
+  });
+
+  it('[이미지로 담기]를 누르면 메뉴를 닫고 사진첩을 열며, 담을 수 없는 이미지면 까닭을 알린다', async () => {
+    const openPicker = vi
+      .spyOn(HTMLInputElement.prototype, 'click')
+      .mockImplementation(() => {});
+    renderMenu();
+    openFromMenu('이미지로 담기');
+    expect(openDialogs()).toEqual([]);
+    expect(openPicker).toHaveBeenCalledOnce();
+
+    const gif = new File(['GIF89a'], 'a.gif');
+    fireEvent.change(screen.getByLabelText('담을 이미지'), {
+      target: { files: { item: () => gif, length: 1 } },
+    });
+    expect(
+      await screen.findByText('GIF는 담을 수 없어요.'),
+    ).toBeInTheDocument();
+    expect(openDialogs()).toEqual([]);
   });
 
   it('링크로 담기를 열기 전에는 저장 한도를 보지 않는다', () => {
