@@ -99,7 +99,7 @@ function renderMenu(userAgent = IPHONE) {
   queryClient.setQueryData(memberQueries.me().queryKey, me);
   render(
     <QueryClientProvider client={queryClient}>
-      <CollectionAddMenu />
+      <CollectionAddMenu hideUnfinished={false} />
     </QueryClientProvider>,
   );
   return queryClient;

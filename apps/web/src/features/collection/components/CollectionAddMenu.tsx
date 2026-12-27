@@ -26,7 +26,12 @@ type OpenedPanel = 'menu' | 'link' | 'source';
 /** 동의 철회 동안 띄우는 창 — 담으려 하면 안내 창, [다시 동의하기]를 누르면 다시 동의 확인 창 */
 type ConsentDialog = 'required' | 'reagree';
 
-export function CollectionAddMenu() {
+interface CollectionAddMenuProps {
+  /** 다음 화면이 아직 없는 담기를 숨길지 */
+  hideUnfinished: boolean;
+}
+
+export function CollectionAddMenu({ hideUnfinished }: CollectionAddMenuProps) {
   const [opened, setOpened] = useState<OpenedPanel | null>(null);
   const [consentDialog, setConsentDialog] = useState<ConsentDialog | null>(
     null,
@@ -80,6 +85,7 @@ export function CollectionAddMenu() {
         onOpenChange={handleOpenChange}
         onSelectLink={handleSelectLink}
         onSelectApp={handleSelectApp}
+        hideUnfinished={hideUnfinished}
       />
       {hasOpenedLink && (
         <SaveLinkSheet

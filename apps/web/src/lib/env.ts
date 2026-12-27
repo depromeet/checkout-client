@@ -64,12 +64,17 @@ export function getApiUrlForRewrites(): string | null {
   return parsed.success ? parsed.data : null;
 }
 
+/** 운영 배포(Vercel `VERCEL_ENV=production`)인지. 로컬 · dev · PR 미리보기는 거짓이다 */
+export function isProductionDeploy(): boolean {
+  return process.env.VERCEL_ENV === 'production';
+}
+
 /**
- * GTM 컨테이너 ID. 운영 배포(Vercel `VERCEL_ENV=production`)일 때만 돌려준다.
+ * GTM 컨테이너 ID. 운영 배포(`isProductionDeploy`)일 때만 돌려준다.
  * 로컬 · dev · PR 미리보기는 null — 운영 통계에 개발 트래픽이 섞이지 않게 GTM 을 싣지 않는다.
  * 운영인데 값이 없거나 모양이 틀리면 빌드에서 멈춘다(통계가 조용히 빠지지 않게).
  */
 export function getGtmId(): string | null {
-  if (process.env.VERCEL_ENV !== 'production') return null;
+  if (!isProductionDeploy()) return null;
   return gtmIdSchema.parse(process.env.GTM_ID);
 }
