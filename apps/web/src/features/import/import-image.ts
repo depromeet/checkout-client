@@ -1,0 +1,199 @@
+/** 담을 수 없는 이유 (IMPORT-09). `unreadable` 은 받지 않는 형식이거나 깨진 파일이다 */
+export type ImageRejectReason = 'gif' | 'tooLong' | 'tooLarge' | 'unreadable';
+
+export type PrepareImageResult =
+  | {
+      kind: 'ready';
+      /** 서버에 올릴 파일 — JPG 나 PNG 다 */
+      image: Blob;
+      /** 바꾸기 전 원본의 SHA-256. 서버가 이 값으로 이미 담은 이미지인지 본다 */
+      originalHash: string;
+    }
+  | { kind: 'rejected'; reason: ImageRejectReason };
+
+type ImageFormat = 'jpeg' | 'png' | 'webp' | 'heic' | 'gif';
+
+interface ImageSize {
+  width: number;
+  height: number;
+}
+
+// 서버 `ImageUpload.kt` · spec `be/api-import.md` I-10 의 기준. 서버는 줄이지 않고 넘으면 거절한다
+const MAX_BYTES = 10 * 1024 * 1024;
+const MAX_SIDE = 2576;
+const PATCH_SIDE = 28;
+const MAX_PATCHES = 4784;
+const LONG_CAPTURE_RATIO = 3;
+const LONG_CAPTURE_MAX_WIDTH = 1440;
+const LONG_CAPTURE_MAX_HEIGHT = 8000;
+
+const JPEG_QUALITY = 0.9;
+
+// ── 형식 ───────────────────────────────────────────────
+
+const HEADER_LENGTH = 12;
+const HEIC_BRANDS = new Set([
+  'heic',
+  'heix',
+  'heim',
+  'heis',
+  'hevc',
+  'hevx',
+  'mif1',
+  'msf1',
+]);
+
+/** 확장자는 틀릴 수 있어 서버처럼 파일 앞부분으로 형식을 본다. 받지 않는 형식이면 null */
+async function readImageFormat(file: Blob): Promise<ImageFormat | null> {
+  const bytes = new Uint8Array(
+    await file.slice(0, HEADER_LENGTH).arrayBuffer(),
+  );
+  const header = String.fromCharCode(...bytes);
+  if (header.startsWith('\xff\xd8\xff')) return 'jpeg';
+  if (header.startsWith('\x89PNG\r\n\x1a\n')) return 'png';
+  if (header.startsWith('GIF8')) return 'gif';
+  if (header.startsWith('RIFF') && header.endsWith('WEBP')) return 'webp';
+  if (header.slice(4, 8) === 'ftyp' && HEIC_BRANDS.has(header.slice(8)))
+    return 'heic';
+  return null;
+}
+
+// ── 크기 ───────────────────────────────────────────────
+
+const patchesOf = (side: number) => Math.ceil(side / PATCH_SIDE);
+
+/** 비율을 유지해 서버 기준 안으로 줄인 크기. 작은 이미지는 그대로다. 줄여도 너무 긴 캡처면 null */
+export function fitImageSize({ width, height }: ImageSize): ImageSize | null {
+  if (height > width * LONG_CAPTURE_RATIO) {
+    const fittedWidth = Math.min(width, LONG_CAPTURE_MAX_WIDTH);
+    // 내리면 세로가 딱 3배가 되어 서버가 일반 이미지로 보고 거절할 수 있다
+    const fittedHeight = Math.ceil((height * fittedWidth) / width);
+    return fittedHeight > LONG_CAPTURE_MAX_HEIGHT
+      ? null
+      : { width: fittedWidth, height: fittedHeight };
+  }
+
+  const longSide = Math.max(width, height);
+  let side = Math.min(longSide, MAX_SIDE);
+  const sizeAt = (nextSide: number): ImageSize => ({
+    width: Math.max(1, Math.round((width * nextSide) / longSide)),
+    height: Math.max(1, Math.round((height * nextSide) / longSide)),
+  });
+  let size = sizeAt(side);
+  // 칸 수는 올림이라 식 하나로 구할 수 없다. 1px 씩 줄여 기준에 드는 가장 큰 크기를 찾는다
+  while (patchesOf(size.width) * patchesOf(size.height) > MAX_PATCHES) {
+    side -= 1;
+    size = sizeAt(side);
+  }
+  return size;
+}
+
+/** 다시 압축하지 않고 원본을 그대로 올려도 되는지. 긴 변만 1px 줄 때도 있어 가로 · 세로를 모두 본다 */
+export function canKeepFile(
+  format: ImageFormat,
+  original: ImageSize,
+  fitted: ImageSize,
+) {
+  return (
+    (format === 'jpeg' || format === 'png') &&
+    fitted.width === original.width &&
+    fitted.height === original.height
+  );
+}
+
+// ── 변환 ───────────────────────────────────────────────
+
+/** 브라우저가 읽지 못하는 파일이면 null */
+async function decodeImage(
+  file: Blob,
+  format: ImageFormat,
+): Promise<ImageBitmap | null> {
+  try {
+    return await createImageBitmap(file);
+  } catch {
+    if (format !== 'heic') return null;
+  }
+  // HEIC 를 직접 읽는 브라우저는 사파리뿐이다. 디코더가 3MB 라 필요할 때만 받는다. 받지 못한 것은 파일 탓이 아니라 그대로 던진다
+  const { heicTo } = await import('heic-to/csp');
+  try {
+    return await heicTo({ blob: file, type: 'bitmap' });
+  } catch {
+    return null;
+  }
+}
+
+function hasTransparentPixel({ data }: ImageData) {
+  for (let alphaAt = 3; alphaAt < data.length; alphaAt += 4) {
+    if (data[alphaAt] !== 255) return true;
+  }
+  return false;
+}
+
+function encodeImage(
+  bitmap: ImageBitmap,
+  { width, height }: ImageSize,
+  format: ImageFormat,
+): Promise<Blob> {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext('2d');
+  if (context === null) throw new Error('캔버스를 쓸 수 없습니다');
+  context.imageSmoothingQuality = 'high';
+  context.drawImage(bitmap, 0, 0, width, height);
+
+  // JPG 에는 투명이 없어 투명한 곳이 검게 나온다
+  const keepsPng =
+    format === 'png' ||
+    (format === 'webp' &&
+      hasTransparentPixel(context.getImageData(0, 0, width, height)));
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(
+      (blob) => {
+        // 사파리는 캔버스 메모리에 상한이 있다. 여러 장을 이어 바꿀 때 쌓이지 않게 바로 비운다
+        canvas.width = 0;
+        canvas.height = 0;
+        if (blob === null) reject(new Error('이미지를 바꾸지 못했습니다'));
+        else resolve(blob);
+      },
+      keepsPng ? 'image/png' : 'image/jpeg',
+      JPEG_QUALITY,
+    );
+  });
+}
+
+async function hashOf(file: Blob) {
+  const digest = await crypto.subtle.digest(
+    'SHA-256',
+    await file.arrayBuffer(),
+  );
+  return Array.from(new Uint8Array(digest), (byte) =>
+    byte.toString(16).padStart(2, '0'),
+  ).join('');
+}
+
+/**
+ * 고른 이미지를 서버가 받는 형식과 크기로 바꾼다 (IMPORT-09). 이미 기준에 맞는 JPG · PNG 는 다시 압축하지 않고 그대로 준다.
+ * 담을 수 없는 이미지는 이유를 돌려주고, 파일과 상관없는 실패(HEIC 디코더를 받지 못함 등)는 던진다
+ */
+export async function prepareImage(file: Blob): Promise<PrepareImageResult> {
+  const format = await readImageFormat(file);
+  if (format === null) return { kind: 'rejected', reason: 'unreadable' };
+  if (format === 'gif') return { kind: 'rejected', reason: 'gif' };
+
+  const bitmap = await decodeImage(file, format);
+  if (bitmap === null) return { kind: 'rejected', reason: 'unreadable' };
+  try {
+    const size = fitImageSize(bitmap);
+    if (size === null) return { kind: 'rejected', reason: 'tooLong' };
+
+    // 형식을 파일 이름으로 정한 `type` 은 틀릴 수 있어 내용으로 본 형식으로 바꿔 단다
+    const image = canKeepFile(format, bitmap, size)
+      ? file.slice(0, file.size, `image/${format}`)
+      : await encodeImage(bitmap, size, format);
+    if (image.size > MAX_BYTES) return { kind: 'rejected', reason: 'tooLarge' };
+    return { kind: 'ready', image, originalHash: await hashOf(file) };
+  } finally {
+    bitmap.close();
+  }
+}

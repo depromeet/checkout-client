@@ -1,0 +1,99 @@
+// @vitest-environment node
+// 잡으려는 실패: 서버가 거절하는 크기로 줄이는 것, 작은 이미지를 키우는 것, 긴 캡처를 일반 이미지처럼 줄여 글자가 뭉개지는 것,
+// 너무 긴 캡처를 올리는 것, 확장자만 바꾼 GIF 를 받는 것, 줄여야 하는 사진의 원본을 그대로 올리는 것
+// 실제 변환(캔버스 · HEIC)은 브라우저에서만 돌아 여기서 보지 않는다. jsdom 의 Blob 에는 arrayBuffer 가 없어 node 로 돌린다
+import { describe, expect, it } from 'vitest';
+
+import {
+  canKeepFile,
+  fitImageSize,
+  prepareImage,
+} from '@/features/import/import-image';
+
+describe('fitImageSize', () => {
+  it.each([
+    ['기준 안이면 그대로', [800, 600], [800, 600]],
+    ['휴대폰 사진', [4032, 3024], [2212, 1659]],
+    ['세로 사진', [3024, 4032], [1659, 2212]],
+    ['한 변만 넘는 가로 이미지', [5152, 1000], [2576, 500]],
+    ['긴 캡처는 가로 1,440 까지만 줄인다', [2000, 9000], [1440, 6480]],
+    ['기준 안의 긴 캡처는 그대로', [1440, 8000], [1440, 8000]],
+    ['세로가 딱 3배면 일반 이미지다', [1000, 3000], [859, 2576]],
+  ])('%s', (_name, [width = 0, height = 0], [fitWidth, fitHeight]) => {
+    expect(fitImageSize({ width, height })).toEqual({
+      width: fitWidth,
+      height: fitHeight,
+    });
+  });
+
+  it('줄여도 세로가 8,000px 를 넘는 긴 캡처는 담을 수 없다', () => {
+    expect(fitImageSize({ width: 1179, height: 10000 })).toBeNull();
+    expect(fitImageSize({ width: 1440, height: 8001 })).toBeNull();
+  });
+
+  it('비율이 어떻든 서버 기준 안으로 줄인다', () => {
+    // 서버 `ImageUpload.kt` 의 `fits()` 를 옮긴 것이다
+    const isAccepted = (width: number, height: number) =>
+      height > width * 3
+        ? width <= 1440 && height <= 8000
+        : width <= 2576 &&
+          height <= 2576 &&
+          Math.ceil(width / 28) * Math.ceil(height / 28) <= 4784;
+
+    const rejected: string[] = [];
+    for (let width = 1; width <= 9000; width += 97) {
+      for (let height = 1; height <= 9000; height += 89) {
+        const size = fitImageSize({ width, height });
+        if (size !== null && !isAccepted(size.width, size.height))
+          rejected.push(`${width}x${height}`);
+      }
+    }
+    // 세로가 3배를 조금 넘는 긴 캡처 — 반올림하다 일반 이미지가 되기 쉽다
+    for (let width = 1441; width <= 2600; width += 1) {
+      const size = fitImageSize({ width, height: width * 3 + 1 });
+      if (size === null || !isAccepted(size.width, size.height))
+        rejected.push(`${width}x${width * 3 + 1}`);
+    }
+    expect(rejected).toEqual([]);
+  });
+});
+
+describe('canKeepFile', () => {
+  const small = { width: 800, height: 600 };
+
+  it('기준에 맞는 JPG · PNG 만 원본을 그대로 올린다', () => {
+    expect(canKeepFile('jpeg', small, small)).toBe(true);
+    expect(canKeepFile('png', small, small)).toBe(true);
+    expect(canKeepFile('webp', small, small)).toBe(false);
+    expect(canKeepFile('heic', small, small)).toBe(false);
+  });
+
+  it('세로만 1px 줄어도 원본을 올리지 않는다', () => {
+    const original = { width: 1000, height: 2577 };
+    const fitted = { width: 1000, height: 2576 };
+    expect(fitImageSize(original)).toEqual(fitted);
+    expect(canKeepFile('jpeg', original, fitted)).toBe(false);
+  });
+});
+
+describe('prepareImage', () => {
+  it('이름이 JPG 여도 내용이 GIF 면 GIF 로 알린다', async () => {
+    const file = new File(['GIF89a......'], 'photo.jpg', {
+      type: 'image/jpeg',
+    });
+    expect(await prepareImage(file)).toEqual({
+      kind: 'rejected',
+      reason: 'gif',
+    });
+  });
+
+  it('이미지가 아니면 읽을 수 없다고 알린다', async () => {
+    const file = new File(['%PDF-1.7 ....'], 'photo.png', {
+      type: 'image/png',
+    });
+    expect(await prepareImage(file)).toEqual({
+      kind: 'rejected',
+      reason: 'unreadable',
+    });
+  });
+});
