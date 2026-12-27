@@ -1,4 +1,4 @@
-/** 담을 수 없는 이유 (IMPORT-09). `unreadable` 은 받지 않는 형식이거나 깨진 파일이다 */
+/** 담을 수 없는 이유 (IMPORT-09). `gif` 에는 움직이는 WebP 도 든다. `unreadable` 은 받지 않는 형식이거나 깨진 파일이다 */
 export type ImageRejectReason = 'gif' | 'tooLong' | 'tooLarge' | 'unreadable';
 
 export type PrepareImageResult =
@@ -31,7 +31,11 @@ const JPEG_QUALITY = 0.9;
 
 // ── 형식 ───────────────────────────────────────────────
 
-const HEADER_LENGTH = 12;
+const HEADER_LENGTH = 21;
+// WebP 는 확장 머리(`VP8X`)의 21번째 바이트에 움직임 표시가 있다. 확장 머리가 없으면 움직이지 않는다
+// 형식: https://developers.google.com/speed/webp/docs/riff_container#extended_file_format
+const WEBP_FLAGS_AT = 20;
+const WEBP_ANIMATION_FLAG = 0b10;
 const HEIC_BRANDS = new Set([
   'heic',
   'heix',
@@ -52,8 +56,14 @@ async function readImageFormat(file: Blob): Promise<ImageFormat | null> {
   if (header.startsWith('\xff\xd8\xff')) return 'jpeg';
   if (header.startsWith('\x89PNG\r\n\x1a\n')) return 'png';
   if (header.startsWith('GIF8')) return 'gif';
-  if (header.startsWith('RIFF') && header.endsWith('WEBP')) return 'webp';
-  if (header.slice(4, 8) === 'ftyp' && HEIC_BRANDS.has(header.slice(8)))
+  if (header.startsWith('RIFF') && header.slice(8, 12) === 'WEBP') {
+    const isAnimated =
+      header.slice(12, 16) === 'VP8X' &&
+      (header.charCodeAt(WEBP_FLAGS_AT) & WEBP_ANIMATION_FLAG) !== 0;
+    // 정지 이미지로 바꾸면 GIF 처럼 한 장면만 남는다
+    return isAnimated ? 'gif' : 'webp';
+  }
+  if (header.slice(4, 8) === 'ftyp' && HEIC_BRANDS.has(header.slice(8, 12)))
     return 'heic';
   return null;
 }

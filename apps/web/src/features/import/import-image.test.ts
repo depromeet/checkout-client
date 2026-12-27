@@ -1,6 +1,6 @@
 // @vitest-environment node
 // 잡으려는 실패: 서버가 거절하는 크기로 줄이는 것, 작은 이미지를 키우는 것, 긴 캡처를 일반 이미지처럼 줄여 글자가 뭉개지는 것,
-// 너무 긴 캡처를 올리는 것, 확장자만 바꾼 GIF 를 받는 것, 줄여야 하는 사진의 원본을 그대로 올리는 것
+// 너무 긴 캡처를 올리는 것, 확장자만 바꾼 GIF 나 움직이는 WebP 를 받는 것, 줄여야 하는 사진의 원본을 그대로 올리는 것
 // 실제 변환(캔버스 · HEIC)은 브라우저에서만 돌아 여기서 보지 않는다. jsdom 의 Blob 에는 arrayBuffer 가 없어 node 로 돌린다
 import { describe, expect, it } from 'vitest';
 
@@ -85,6 +85,18 @@ describe('prepareImage', () => {
       kind: 'rejected',
       reason: 'gif',
     });
+  });
+
+  it('움직이는 WebP 만 GIF 처럼 막는다', async () => {
+    // `VP8X` 뒤 길이 4바이트 다음이 표시 바이트다 — 0x02 움직임, 0x10 투명
+    const webpWith = (flags: number) =>
+      new Blob([
+        'RIFF\0\0\0\0WEBPVP8X\n\0\0\0',
+        new Uint8Array([flags, 0, 0, 0]),
+      ]);
+    const rejectedAsGif = { kind: 'rejected', reason: 'gif' };
+    expect(await prepareImage(webpWith(0x12))).toEqual(rejectedAsGif);
+    expect(await prepareImage(webpWith(0x10))).not.toEqual(rejectedAsGif);
   });
 
   it('이미지가 아니면 읽을 수 없다고 알린다', async () => {
