@@ -10,7 +10,7 @@ import type { SharedContent } from '@/features/share/utils';
 
 /**
  * iOS는 시트 뒤에 시스템이 딤을 그린다.
- * 확장에서는 RN이 키보드 높이를 0으로 받아 네이티브에서 이 화면 전체를 올린다(plugins/with-share-extension-clear-sheet).
+ * 확장에서는 RN이 키보드 높이를 0으로 받아 네이티브에서 이 화면 전체를 올린다(expo-share-extension 의 Swift 패치).
  */
 export function IosShareSheet(props: SharedContent) {
   return (

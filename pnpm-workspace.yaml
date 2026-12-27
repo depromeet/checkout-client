@@ -26,3 +26,7 @@ minimumReleaseAge: 10080
 trustPolicy: no-downgrade
 # 딸려 오는 패키지가 레지스트리가 아닌 곳(git·URL)에서 오면 막는다
 blockExoticSubdeps: true
+
+# iOS 공유 시트의 네이티브 동작 — 결정 기록 0026
+patchedDependencies:
+  expo-share-extension@6.0.0-beta: patches/expo-share-extension@6.0.0-beta.patch
