@@ -3,7 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { sharePathFromUrl } from '@/lib/share-routes';
 
 describe('sharePathFromUrl', () => {
-  it.each(['/login', '/import', '/collection/items/41?from=import'])(
+  it('로그인 화면에는 공유 시트에서 왔다는 표시를 붙인다 — 웹이 온보딩을 건너뛴다', () => {
+    expect(sharePathFromUrl('checkoutapp:///login')).toBe('/login?from=share');
+  });
+
+  it.each(['/import', '/collection/items/41?from=import'])(
     '공유 시트가 여는 %s 경로를 그대로 전달한다',
     (path) => {
       expect(sharePathFromUrl(`checkoutapp://${path}`)).toBe(path);

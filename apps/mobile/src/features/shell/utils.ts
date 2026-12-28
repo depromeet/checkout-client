@@ -6,6 +6,7 @@ import {
   APP_TO_WEB_RECEIVER,
   type AppToWebMessage,
   parseWebToAppMessage,
+  WEB_REFRESH_COOKIE,
   type WebToAppMessage,
 } from '@checkout/shared';
 
@@ -364,7 +365,39 @@ export function toLoadUrlScript(url: string): string {
  */
 export const CLOSE_MODAL_SCRIPT = 'window.history.back(); true;';
 
+/** 이 상태 코드부터 서비스에 문제가 생긴 것으로 본다 — 404 는 웹이 자기 화면(없는 페이지)을 그린다 */
+const SERVER_ERROR_STATUS = 500;
+
+/** 웹이 HTTP 오류로 답했을 때 불러오기 실패 화면을 띄울지 — 우리 웹의 서버 오류만. 카카오 · 애플 화면의 오류는 그쪽 화면이 알린다 */
+export function isServiceDown(
+  { url, statusCode }: { url: string; statusCode: number },
+  webOrigin: string,
+): boolean {
+  const parsed = parseUrl(url);
+  return (
+    parsed !== null &&
+    parsed.origin === webOrigin &&
+    statusCode >= SERVER_ERROR_STATUS
+  );
+}
+
+/** 로그인이 오가는 경로 — `apps/web/src/lib/api/session-routes.ts` 의 `AUTH_BASE_PATH` 와 맞춘다 */
+const AUTH_PATH_PREFIX = `${WEB_REFRESH_COOKIE.path}/`;
+
+/**
+ * [다시 불러오기]가 열 주소 — 못 연 우리 웹 화면이면 그 화면, 아니면 첫 화면.
+ * 로그인 중에 쓰는 경로(`/auth/…`)와 카카오 · 애플 주소는 한 번 쓰고 버리는 값이 들어 있어 다시 열지 않는다.
+ */
+export function toRetryUrl(failedUrl: string, webUrl: URL): string {
+  const parsed = parseUrl(failedUrl);
+  if (parsed === null || parsed.origin !== webUrl.origin) return webUrl.href;
+  if (parsed.pathname.startsWith(AUTH_PATH_PREFIX)) return webUrl.href;
+  return parsed.href;
+}
+
 interface BackPressState {
+  /** 불러오기 실패 화면이 떠 있나 — 가려진 웹뷰를 뒤로 보내지 않는다 */
+  isLoadFailed: boolean;
   /** 웹에 창 · 시트 · 메뉴가 열려 있나(`MODAL_OPENED` · `MODAL_CLOSED`) */
   isModalOpen: boolean;
   canGoBack: boolean;
@@ -372,9 +405,11 @@ interface BackPressState {
 
 /** Android 뒤로 가기를 받았을 때 할 일 — 열린 창을 닫거나(PRD COMMON-06), 앞 화면으로 가거나, OS 에 맡긴다(앱 닫기) */
 export function toBackStep({
+  isLoadFailed,
   isModalOpen,
   canGoBack,
 }: BackPressState): 'close-modal' | 'go-back' | 'leave-app' {
+  if (isLoadFailed) return 'leave-app';
   if (isModalOpen) return 'close-modal';
   return canGoBack ? 'go-back' : 'leave-app';
 }

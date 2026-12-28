@@ -36,6 +36,15 @@
           "style": "dark"
         }
       ],
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#FF4524",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 275,
+          "android": { "imageWidth": 170 }
+        }
+      ],
       "./plugins/with-share-extension-deployment-target",
       [
         "expo-share-extension",

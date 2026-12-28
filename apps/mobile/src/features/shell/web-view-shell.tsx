@@ -9,11 +9,14 @@ import {
 } from 'react-native';
 
 import * as IntentLauncher from 'expo-intent-launcher';
+import * as SplashScreen from 'expo-splash-screen';
 import * as WebBrowser from 'expo-web-browser';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 import type {
   ShouldStartLoadRequest,
+  WebViewErrorEvent,
+  WebViewHttpErrorEvent,
   WebViewMessageEvent,
   WebViewOpenWindowEvent,
 } from 'react-native-webview/lib/WebViewTypes';
@@ -23,11 +26,13 @@ import {
   endSessionAfterLogout,
 } from '@/features/session-sync/sync-app-session';
 import { useSessionSync } from '@/features/session-sync/use-session-sync';
+import { LoadFailureScreen } from '@/features/shell/load-failure-screen';
 import {
   canSwipeBack,
   CLOSE_MODAL_SCRIPT,
   handleWebMessage,
   type IntentExtra,
+  isServiceDown,
   type NavigationTarget,
   type OpenStep,
   shouldHoldNavigation,
@@ -37,16 +42,21 @@ import {
   toLoginStep,
   toNavigationTarget,
   toOtherAppSteps,
+  toRetryUrl,
 } from '@/features/shell/utils';
 import { APP_USER_AGENT, WEB_URL } from '@/lib/config';
 import { sharePathFromUrl } from '@/lib/share-routes';
 import { flushWebViewCookies } from '@/lib/webview-cookies';
+
+// 스플래시는 첫 화면이 뜨거나 불러오지 못했을 때 셸이 내린다 — 기본은 RN 이 뜨자마자 내려가 흰 화면이 낀다(PRD COMMON-10)
+void SplashScreen.preventAutoHideAsync();
 
 // react-native-webview 14.0.1 의 타입은 추가 속성 제네릭 기본값이 `undefined` 라 속성 타입이 never 가 된다 — 빈 객체로 정한다
 type ShellWebView = WebView<object>;
 
 /**
  * 앱 화면 전체 — 웹(`apps/web`)을 웹뷰 하나로 띄운다. 화면 · 탭 · 세션은 웹이 맡는다(결정 기록 0011).
+ * 스플래시를 첫 화면이 뜰 때까지 두고, 웹을 아예 불러오지 못하면 실패 화면으로 덮는다(0031).
  * 공유 시트가 지정한 화면 열기, 외부 주소 넘기기, Android 뒤로 가기 · iOS 밀어서 뒤로 가기, 위 안전 영역, 죽은 웹뷰 복구를 맡는다.
  * 웹이 보낸 메시지를 받고(결정 기록 0020) 사용자 에이전트에 앱 표시를 덧붙여 웹이 앱 안인지 알게 한다(0021).
  * 웹 로그인이 바뀌면 공유 시트가 쓰는 앱 전용 세션을 맞춘다(0025, `useSessionSync`).
@@ -69,6 +79,54 @@ export function WebViewShell() {
   // 앱이 뒤에 있는 동안 붙잡아 둔 이동 주소 — 앞으로 오면 연다(shouldHoldNavigation)
   const heldUrlRef = useRef<string | null>(null);
   const sessionSync = useSessionSync();
+  // 못 연 주소 — 있으면 실패 화면으로 웹뷰를 덮는다. 다시 불러와 화면이 뜰 때까지 덮어 둔다
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const [isRetrying, setIsRetrying] = useState(false);
+  // 웹뷰를 새로 띄운 뒤 실패했나 — 서버 오류는 오류 문서가 다 뜨면 `onLoad` 도 와서, 그것을 성공으로 보지 않으려고 쥔다
+  const hasFailedRef = useRef(false);
+  const isLoadFailedRef = useRef(false);
+
+  /** 웹뷰를 버리고 새로 띄운다 — 앞 웹뷰의 기록 · 열린 창 · 실패는 이어지지 않는다 */
+  function resetWebView() {
+    canGoBackRef.current = false;
+    isModalOpenRef.current = false;
+    hasFailedRef.current = false;
+    setWebViewKey((key) => key + 1);
+  }
+
+  function handleLoadFail(url: string) {
+    hasFailedRef.current = true;
+    isLoadFailedRef.current = true;
+    setFailedUrl(url);
+    setIsRetrying(false);
+    SplashScreen.hide();
+  }
+
+  function handleLoadSuccess() {
+    SplashScreen.hide();
+    if (hasFailedRef.current) return;
+    isLoadFailedRef.current = false;
+    setFailedUrl(null);
+    setIsRetrying(false);
+  }
+
+  function handleRetry() {
+    if (failedUrl === null) return;
+    setIsRetrying(true);
+    setStartUrl(toRetryUrl(failedUrl, WEB_URL));
+    resetWebView();
+  }
+
+  function handleError(event: WebViewErrorEvent) {
+    // 라이브러리의 기본 오류 화면을 띄우지 않는다
+    event.preventDefault();
+    handleLoadFail(event.nativeEvent.url);
+  }
+
+  function handleHttpError({ nativeEvent }: WebViewHttpErrorEvent) {
+    if (isServiceDown(nativeEvent, WEB_URL.origin))
+      handleLoadFail(nativeEvent.url);
+  }
 
   // 앱이 꺼져 있으면 첫 주소부터 공유 시트가 요청한 화면으로 연다.
   // 이미 떠 있는 앱에 새 요청이 먼저 도착하면 늦게 온 첫 주소로 덮어쓰지 않는다.
@@ -81,6 +139,7 @@ export function WebViewShell() {
       heldUrlRef.current = null;
       canGoBackRef.current = false;
       isModalOpenRef.current = false;
+      hasFailedRef.current = false;
       setStartUrl(WEB_URL.origin + path);
       setWebViewKey((key) => key + 1);
     });
@@ -109,6 +168,7 @@ export function WebViewShell() {
         const webView = webViewRef.current;
         if (webView === null) return false;
         const step = toBackStep({
+          isLoadFailed: isLoadFailedRef.current,
           isModalOpen: isModalOpenRef.current,
           canGoBack: canGoBackRef.current,
         });
@@ -158,12 +218,6 @@ export function WebViewShell() {
     webView.reload();
   }
 
-  function handleRenderProcessGone() {
-    canGoBackRef.current = false;
-    isModalOpenRef.current = false;
-    setWebViewKey((key) => key + 1);
-  }
-
   // 로그인을 마치고 회원 화면에 닿으면 그 앞 기록(로그인 · 카카오 · 애플 화면)을 지운다 — 남으면 챗봇에서 뒤로 가기를 눌렀을 때
   // 앱이 닫히지 않고, 로그인 화면으로 갔다가 웹이 돌려보내 챗봇이 다시 나온다(#398). iOS 웹뷰에는 기록을 지우는 기능이 없고 뒤로 가기로 앱을 닫지도 않는다
   function forgetLoginHistory(url: string) {
@@ -199,6 +253,21 @@ export function WebViewShell() {
     webView.injectJavaScript(toLoadUrlScript(url));
   }
 
+  /** 웹뷰 밖으로 나갈 주소를 판정대로 연다. 열지 못하면 웹에 알려 웹이 토스트를 띄운다(PRD COMMON-06, 결정 기록 0020) */
+  async function openOutside(
+    target: Exclude<NavigationTarget, 'webview'>,
+    url: string,
+  ) {
+    if (target === 'block') return;
+    const opened =
+      target === 'browser'
+        ? await openInBrowser(url)
+        : await openInOtherApp(url, loadInWebView);
+    const webView = webViewRef.current;
+    if (opened || webView === null) return;
+    webView.injectJavaScript(toAppToWebScript({ type: 'OPEN_LINK_FAILED' }));
+  }
+
   // 웹뷰가 주소를 열기 전마다 불린다. Android 는 첫 주소(startUrl)에는 부르지 않는다(react-native-webview 문서)
   function handleShouldStartLoad(request: ShouldStartLoadRequest) {
     const target = toNavigationTarget(request, WEB_URL.origin);
@@ -217,7 +286,7 @@ export function WebViewShell() {
       if (request.isTopFrame !== false) sessionSync.noteRequest(request.url);
       return true;
     }
-    openOutside(target, request.url, loadInWebView);
+    void openOutside(target, request.url);
     return false;
   }
 
@@ -226,7 +295,7 @@ export function WebViewShell() {
     const url = event.nativeEvent.targetUrl;
     const target = toNavigationTarget({ url }, WEB_URL.origin);
     if (target !== 'webview') {
-      openOutside(target, url, loadInWebView);
+      void openOutside(target, url);
       return;
     }
     // 우리 웹을 새 창으로 열려는 경우 — 창을 늘리지 않고 지금 웹뷰에서 연다
@@ -247,9 +316,12 @@ export function WebViewShell() {
         onShouldStartLoadWithRequest={handleShouldStartLoad}
         onOpenWindow={handleOpenWindow}
         onMessage={handleMessage}
-        onLoad={({ nativeEvent }) =>
-          sessionSync.noteSignal('load', nativeEvent)
-        }
+        onLoad={({ nativeEvent }) => {
+          handleLoadSuccess();
+          sessionSync.noteSignal('load', nativeEvent);
+        }}
+        onError={handleError}
+        onHttpError={handleHttpError}
         onNavigationStateChange={(navigation) => {
           canGoBackRef.current = navigation.canGoBack;
           forgetLoginHistory(navigation.url);
@@ -257,13 +329,16 @@ export function WebViewShell() {
           sessionSync.noteSignal('move', navigation);
         }}
         onContentProcessDidTerminate={handleContentProcessDidTerminate}
-        onRenderProcessGone={handleRenderProcessGone}
+        onRenderProcessGone={resetWebView}
         // iOS 키보드 위 이전 · 다음 · 완료 막대를 숨긴다 — 웹에서는 못 끄고, 그만큼 입력 화면이 가려졌다(#367)
         hideKeyboardAccessoryView
         // iOS 화면 왼쪽 끝을 밀어 뒤로 가기 — 라이브러리 기본값은 꺼짐이다. 로그인 · 가입 동의에서는 끈다(canSwipeBack)
         allowsBackForwardNavigationGestures={isSwipeBackOn}
         webviewDebuggingEnabled={__DEV__}
       />
+      {failedUrl !== null && (
+        <LoadFailureScreen isRetrying={isRetrying} onRetry={handleRetry} />
+      )}
     </View>
   );
 }
@@ -274,10 +349,7 @@ const SESSION_HANDLERS = {
   WITHDRAW: clearSessionAfterWithdrawal,
 };
 
-// 바깥으로 여는 일이 실패해도 사용자에게 알리지 않는다(장부 C-25) — 셸은 화면 · 문구를 만들지 않고(앱 규칙),
-// 웹에 넘겨 띄울 안내 문구가 PRD · 시안에 아직 없다. 문구가 정해지면 웹에 알려 웹이 띄운다. 그때까지는 개발 로그로만 남긴다
-
-/** 인앱 브라우저로 연다. 열었으면 true — 이미 하나가 열려 있으면 실패한다 */
+/** 인앱 브라우저로 연다. 열었으면 true — 이미 하나가 열려 있어도 실패로 오지 않는다(expo-web-browser 58 iOS 는 `locked` 로 답한다) */
 async function openInBrowser(url: string) {
   return WebBrowser.openBrowserAsync(url).then(
     () => true,
@@ -341,26 +413,17 @@ function openStep(step: OpenStep, loadInWebView: (url: string) => void) {
   }
 }
 
-/** 다른 앱 주소를 연다 — 해 볼 차례(`toOtherAppSteps`)대로, 앞의 것이 열리면 멈춘다 */
+/** 다른 앱 주소를 연다 — 해 볼 차례(`toOtherAppSteps`)대로, 앞의 것이 열리면 멈춘다. 하나도 못 열면 false */
 async function openInOtherApp(
   url: string,
   loadInWebView: (url: string) => void,
 ) {
   for (const step of toOtherAppSteps(url)) {
     // 차례대로 하나씩 해 봐야 한다 — 앞이 열렸으면 뒤를 열지 않는다
-    if (await openStep(step, loadInWebView)) return;
+    if (await openStep(step, loadInWebView)) return true;
   }
   console.warn('다른 앱 주소를 열지 못했습니다', url);
-}
-
-/** 웹뷰 밖으로 나갈 주소를 판정대로 연다 */
-function openOutside(
-  target: Exclude<NavigationTarget, 'webview'>,
-  url: string,
-  loadInWebView: (url: string) => void,
-) {
-  if (target === 'browser') void openInBrowser(url);
-  if (target === 'os') void openInOtherApp(url, loadInWebView);
+  return false;
 }
 
 /** 웹 화면 배경색 — 셸이 비운 위 안전 영역이 웹과 이어져 보이게 같은 색으로 둔다 */

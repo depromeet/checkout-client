@@ -17,6 +17,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   canSwipeBack,
   handleWebMessage,
+  isServiceDown,
   parseIntentUrl,
   shouldHoldNavigation,
   toAppToWebScript,
@@ -25,6 +26,7 @@ import {
   toLoginStep,
   toNavigationTarget,
   toOtherAppSteps,
+  toRetryUrl,
 } from '@/features/shell/utils';
 
 const WEB_ORIGIN = 'https://dev.check-out.dev';
@@ -498,18 +500,58 @@ describe('toLoginStep', () => {
 
 describe('toBackStep', () => {
   it('창 · 시트가 열려 있으면 돌아갈 기록이 있든 없든 그것만 닫는다', () => {
-    expect(toBackStep({ isModalOpen: true, canGoBack: false })).toBe(
-      'close-modal',
-    );
-    expect(toBackStep({ isModalOpen: true, canGoBack: true })).toBe(
-      'close-modal',
-    );
+    expect(
+      toBackStep({ isLoadFailed: false, isModalOpen: true, canGoBack: false }),
+    ).toBe('close-modal');
+    expect(
+      toBackStep({ isLoadFailed: false, isModalOpen: true, canGoBack: true }),
+    ).toBe('close-modal');
   });
 
   it('열린 것이 없으면 앞 화면으로 가고, 첫 화면이면 OS 에 맡긴다', () => {
-    expect(toBackStep({ isModalOpen: false, canGoBack: true })).toBe('go-back');
-    expect(toBackStep({ isModalOpen: false, canGoBack: false })).toBe(
-      'leave-app',
-    );
+    expect(
+      toBackStep({ isLoadFailed: false, isModalOpen: false, canGoBack: true }),
+    ).toBe('go-back');
+    expect(
+      toBackStep({ isLoadFailed: false, isModalOpen: false, canGoBack: false }),
+    ).toBe('leave-app');
   });
+
+  it('불러오기 실패 화면이 떠 있으면 가려진 웹뷰를 움직이지 않고 OS 에 맡긴다', () => {
+    expect(
+      toBackStep({ isLoadFailed: true, isModalOpen: true, canGoBack: true }),
+    ).toBe('leave-app');
+  });
+});
+
+describe('isServiceDown', () => {
+  it.each([
+    [`${WEB_ORIGIN}/chat`, 500, true],
+    [`${WEB_ORIGIN}/chat`, 503, true],
+    [`${WEB_ORIGIN}/no-page`, 404, false],
+    ['https://kauth.kakao.com/oauth/authorize', 500, false],
+    ['not a url', 500, false],
+  ])('%s 이 %i 로 답하면 %s', (url, statusCode, expected) => {
+    expect(isServiceDown({ url, statusCode }, WEB_ORIGIN)).toBe(expected);
+  });
+});
+
+describe('toRetryUrl', () => {
+  const webUrl = new URL(WEB_ORIGIN);
+
+  it('못 연 우리 화면은 주소 그대로 다시 연다', () => {
+    const url = `${WEB_ORIGIN}/collection/items/41?from=import`;
+    expect(toRetryUrl(url, webUrl)).toBe(url);
+  });
+
+  it.each([
+    `${WEB_ORIGIN}/auth/kakao/callback?code=abc&state=def`,
+    'https://kauth.kakao.com/oauth/authorize?state=def',
+    '',
+  ])(
+    '한 번 쓰고 버리는 로그인 주소 · 남의 주소 · 빈 주소(%s)면 첫 화면을 연다',
+    (url) => {
+      expect(toRetryUrl(url, webUrl)).toBe(webUrl.href);
+    },
+  );
 });
