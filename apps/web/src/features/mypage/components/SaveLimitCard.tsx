@@ -18,7 +18,7 @@ export function SaveLimitCard() {
 
   if (limits === undefined) return null;
   const { saveByType } = limits;
-  if (saveByType === undefined || saveByType === null) return null;
+  if (saveByType === null) return null;
 
   return (
     <section

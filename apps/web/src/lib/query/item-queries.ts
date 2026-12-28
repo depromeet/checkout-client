@@ -51,7 +51,7 @@ export function setItemLimit(
     if (data === undefined) return data;
     const next = { ...data, [key]: limit };
     // 링크 저장 한도는 두 곳에 같은 값으로 온다 — 마이페이지가 옛 개수를 보이지 않게 함께 고친다
-    if (key === 'save' && data.saveByType)
+    if (key === 'save' && data.saveByType !== null)
       next.saveByType = { ...data.saveByType, link: limit };
     return next;
   });
