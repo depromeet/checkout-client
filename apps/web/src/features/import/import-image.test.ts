@@ -1,8 +1,9 @@
 // @vitest-environment node
 // 잡으려는 실패: 서버가 거절하는 크기로 줄이는 것, 작은 이미지를 키우는 것, 긴 캡처를 일반 이미지처럼 줄여 글자가 뭉개지는 것,
-// 너무 긴 캡처를 올리는 것, 확장자만 바꾼 GIF 나 움직이는 WebP 를 받는 것, 줄여야 하는 사진의 원본을 그대로 올리는 것
+// 너무 긴 캡처를 올리는 것, 확장자만 바꾼 GIF 나 움직이는 WebP 를 받는 것, 줄여야 하는 사진의 원본을 그대로 올리는 것,
+// 고른 파일을 두 번 읽어 Android 크롬에서 멀쩡한 사진을 담지 못하는 것
 // 실제 변환(캔버스 · HEIC)은 브라우저에서만 돌아 여기서 보지 않는다. jsdom 의 Blob 에는 arrayBuffer 가 없어 node 로 돌린다
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   canKeepFile,
@@ -76,7 +77,42 @@ describe('canKeepFile', () => {
   });
 });
 
+/** 고른 직후의 Android 크롬처럼 한 번만 읽히는 파일. 잘라 낸 조각을 읽어도 한 번으로 센다 */
+class ReadOnceBlob extends Blob {
+  private reads = { count: 0 };
+
+  override async arrayBuffer() {
+    this.reads.count += 1;
+    if (this.reads.count > 1) throw new Error('NotReadableError');
+    return super.arrayBuffer();
+  }
+
+  override slice(start?: number, end?: number, type?: string) {
+    const part = new ReadOnceBlob([super.slice(start, end)], { type });
+    part.reads = this.reads;
+    return part;
+  }
+}
+
 describe('prepareImage', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('한 번만 읽히는 파일도 담을 수 있다', async () => {
+    // node 에는 이미지를 펼치는 함수가 없다. 브라우저처럼 파일을 읽는 것만 흉내 낸다
+    vi.stubGlobal('createImageBitmap', async (blob: Blob) => {
+      await blob.arrayBuffer();
+      return { width: 800, height: 600, close: () => {} };
+    });
+    const content = new Uint8Array([0xff, 0xd8, 0xff, 0xe0]);
+
+    expect(await prepareImage(new ReadOnceBlob([content]))).toMatchObject({
+      kind: 'ready',
+      image: { size: content.length, type: 'image/jpeg' },
+    });
+  });
+
   it('이름이 JPG 여도 내용이 GIF 면 GIF 로 알린다', async () => {
     const file = new File(['GIF89a......'], 'photo.jpg', {
       type: 'image/jpeg',

@@ -186,7 +186,9 @@ async function hashOf(file: Blob) {
  * 고른 이미지를 서버가 받는 형식과 크기로 바꾼다 (IMPORT-09). 이미 기준에 맞는 JPG · PNG 는 다시 압축하지 않고 그대로 준다.
  * 담을 수 없는 이미지는 이유를 돌려주고, 파일과 상관없는 실패(HEIC 디코더를 받지 못함 등)는 던진다
  */
-export async function prepareImage(file: Blob): Promise<PrepareImageResult> {
+export async function prepareImage(picked: Blob): Promise<PrepareImageResult> {
+  // Android 크롬은 고른 직후 같은 파일을 여러 번 읽으면 실패한다(#440 실기기 확인). 한 번만 메모리로 읽어 두고 쓴다
+  const file = new Blob([await picked.arrayBuffer()], { type: picked.type });
   const format = await readImageFormat(file);
   if (format === null) return { kind: 'rejected', reason: 'unreadable' };
   if (format === 'gif') return { kind: 'rejected', reason: 'gif' };
