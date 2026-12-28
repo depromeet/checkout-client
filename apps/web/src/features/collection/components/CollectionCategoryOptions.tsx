@@ -29,7 +29,7 @@ export function CollectionCategoryOptions({
 
   return (
     // 칸 사이는 시안 사진에서 잰 값(줄 간격 약 42)에 가장 가까운 간격 토큰
-    <div className="flex flex-col gap-20 py-12">
+    <div className="flex flex-col gap-20 py-20">
       {data.categories.map((category) => (
         <Radio
           key={category.code}

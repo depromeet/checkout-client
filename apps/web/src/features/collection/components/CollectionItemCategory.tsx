@@ -1,11 +1,9 @@
 'use client';
 
 /**
- * 상세 카테고리 줄과 고르기 시트 (PROCESS-02 · INSIGHT-05, spec S-7 · S-8). 시안 `INSIGHT-05 · 카테고리 변경 시트`(3658:116069).
+ * 상세 카테고리 줄과 고르기 시트 (PROCESS-02 · INSIGHT-05, spec S-7 · S-8). 시안 5804:27478.
  * 줄의 › 를 누르면 시트가 열리고, 고른 뒤 [확인]을 누르면 보낸다. 미분류로 되돌릴 수는 없어 처음엔 아무것도 골라져 있지 않다.
- * 시트는 시안대로 머리줄(제목 + X)을 켜 X 로 닫는다 — 머리줄이 없으면 닫을 길이 없었다(#198).
- * 제목 "카테고리 변경"은 시안 자리가 견본 글자("바텀시트 타이틀")라 디자인에 물어 정했다(12/10).
- * 닫기 이름 "닫기"는 시안에 글자가 없어 공용 시트 쓰임새와 맞췄다.
+ * 시트에 X 는 두지 않는다 — 바깥 누르기 · 손잡이 끌기 · Esc · 뒤로 가기로 닫는다 (12/26 확정, 시안 5804:27478).
  * 동의를 철회한 동안은 › 를 숨기고 글자만 보인다 — 시안 "정리 완료 · 동의 철회 후"(3177:30605)대로(12/10 결정).
  *   PRD COMMON-03 "막은 버튼(…카테고리…)은 숨기지 않는다"와 달라 기획에 PRD 수정을 요청한다. 모르고 보냈다가 403 이 오면 안내 창을 띄운다.
  * ⚠️ 임시 문구: 실패 "카테고리를 바꾸지 못했어요." 는 시안 · PRD 에 없어 사용자가 정한 임시 문구다
@@ -111,7 +109,7 @@ export function CollectionItemCategory({
         <span className="shrink-0 typo-body-2-reading-bold text-gray-900">
           카테고리
         </span>
-        <span className="flex min-w-0 items-center gap-4 typo-body-2-reading-regular text-gray-500">
+        <span className="flex min-w-0 items-center gap-8 typo-body-2-reading-regular text-gray-500">
           <span className="truncate">{name}</span>
           <CaretRightIcon className="size-dimension-20 shrink-0" />
         </span>
@@ -119,11 +117,11 @@ export function CollectionItemCategory({
       <BottomSheet
         open={isSheetOpen}
         onOpenChange={setIsSheetOpen}
-        title={SHEET_TITLE}
-        closeLabel="닫기"
+        aria-label={SHEET_TITLE}
         handle
+        closeOnBackdropClick
         footer={
-          <Cta safeArea={false}>
+          <Cta safeArea={false} className="pb-8">
             <Button
               variant="primary"
               size="large"
@@ -135,8 +133,12 @@ export function CollectionItemCategory({
           </Cta>
         }
       >
+        {/* 공용 시트 콘텐츠 자리의 위 8 을 걷어 시안 헤더(높이 56)가 손잡이 바로 아래에 붙게 한다 */}
+        <h2 className="-mt-8 flex h-56 items-center typo-heading-2-bold text-gray-850">
+          {SHEET_TITLE}
+        </h2>
         <fieldset>
-          <legend className="pt-8 typo-body-2-normal-regular text-gray-500">
+          <legend className="typo-label-1-normal-regular text-gray-500">
             {SHEET_DESCRIPTION}
           </legend>
           <CollectionQueryBoundary>

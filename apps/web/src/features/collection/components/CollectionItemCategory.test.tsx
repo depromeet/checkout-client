@@ -4,7 +4,7 @@
 // 숨겨 살려 둔 앞 상세의 시트 라디오와 묶음 이름이 겹쳐 선택 표시가 옮겨 가지 않는 것(QA).
 // 카테고리 목록은 캐시에 심고 고르기 뮤테이션 훅만 흉내 낸다 (C-35)
 import { QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { z } from 'zod';
@@ -157,11 +157,14 @@ describe('CollectionItemCategory', () => {
     ).toBeChecked();
   });
 
-  it('머리줄 X 를 누르면 고르지 않고 닫는다', async () => {
+  it('X 버튼 없이 Esc(cancel)로 고르지 않고 닫는다', async () => {
     renderCategory();
     const sheet = await openSheet();
 
-    await userEvent.click(screen.getByRole('button', { name: '닫기' }));
+    expect(
+      screen.queryByRole('button', { name: '닫기' }),
+    ).not.toBeInTheDocument();
+    fireEvent(sheet, new Event('cancel', { cancelable: true }));
 
     expect(sheet).not.toHaveAttribute('open');
     expect(chooseCategory.mutate).not.toHaveBeenCalled();
