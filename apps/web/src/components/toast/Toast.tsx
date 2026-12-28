@@ -5,7 +5,7 @@
  * 아이콘은 상태마다 정해져 있다 — Default `Icon/info` · Positive `Icon/check-circle` · Negative `Icon/warning-circle`, 모두 Fill=True.
  * Positive · Negative 는 아이콘 뒤에 흰 원(16)이 있어 안쪽 기호가 희게 보인다. 화면이 다른 아이콘을 써야 하면 `icon` 으로 바꿔 끼운다(Fill=True 로 그린다).
  * 스낵바는 화면 시안이 아이콘 칸을 끈 경우가 있어(메모 삭제 4005:22089) `icon={null}` 이면 아이콘 없이 그린다.
- * `text`는 북마크 변경 실패 시안의 문구 전용 변형이다.
+ * `text`는 아이콘 없이 문구만 있는 변형이다 — 없는 저장물에서 돌아온 알림이 쓴다. 북마크 변경 실패는 Negative 다(시안 5804:28015).
  * 띄우고 닫는 시간은 시안에 없어 이 컴포넌트는 모양만 그린다.
  * 쓰는 토큰: `radius/16` · `spacing/16` · `spacing/12` · `spacing/8` · 효과 `Glass/Clear` · 아이콘 `dimension/20` · 버튼 `dimension/36` · `radius/8`,
  * 색 바탕 `white` 85% · 글자 `gray/700` · 아이콘 `gray/200` · `foreground/positive/primary` · `primary/500` · 버튼 `gray/50` · `gray/600`.
