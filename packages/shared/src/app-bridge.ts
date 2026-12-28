@@ -41,6 +41,8 @@ export const appToWebMessageSchema = z.discriminatedUnion('type', [
   // 앱이 다시 앞으로 왔다(다른 앱 · 홈 화면에서 돌아옴). Android 웹뷰는 이때 페이지에 가려짐 · 보임 신호를 주지 않아(12/19 실기기)
   // 카카오톡에서 돌아온 순간을 웹이 스스로 모른다(결정 기록 0024)
   z.object({ type: z.literal('APP_ACTIVE') }),
+  // 바깥 링크(인앱 브라우저 · 다른 앱)를 열지 못했다 — 웹이 토스트로 알린다(PRD COMMON-06, #436)
+  z.object({ type: z.literal('OPEN_LINK_FAILED') }),
 ]);
 
 export type AppToWebMessage = z.infer<typeof appToWebMessageSchema>;
