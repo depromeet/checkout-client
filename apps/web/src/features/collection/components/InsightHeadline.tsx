@@ -87,6 +87,7 @@ export function InsightHeadline({ insight, totalCount }: InsightHeadlineProps) {
               <CategoryArt
                 thumbnailUrl={art.at(order) ?? null}
                 categoryCode={shown.category.code}
+                ratio="3:4"
                 sizes="76px"
               />
             </div>

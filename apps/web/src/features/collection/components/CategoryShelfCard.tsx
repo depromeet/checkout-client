@@ -17,6 +17,7 @@ export function CategoryShelfCard({ category }: CategoryShelfCardProps) {
     <CategoryArt
       thumbnailUrl={category.thumbnailUrl}
       categoryCode={category.code}
+      ratio="3:4"
       sizes="93px"
     />
   );

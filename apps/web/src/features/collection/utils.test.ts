@@ -1,5 +1,6 @@
 // 잡으려는 실패: 북마크를 연달아 누르다 실패하면 화면이 서버와 다른 상태로 남거나, 북마크 개수가 틀어짐
 // 최근 담아둔 정보의 칸 수·순서와 한국 자정 기준 저장 시점(7일 뒤 날짜 · 다른 해)을 확인한다.
+// 목록 카드가 정리 중 · 정리 멈춤을 잘못 가르거나 제목 줄이 비는 것(#449),
 // 썸네일 비율에 따라 흐린 배경(blur)과 자르기(crop)를 잘못 고르는 것, 메모 없는 C 카드의 제목 줄이 비는 것,
 // 지운 저장물이 최근 저장한 정보에 남거나 다른 저장물이 빠지는 것,
 // 미확인 카드 폴더에 썸네일 없는 자리나 쓸 수 없는 주소를 넣는 것,
@@ -40,6 +41,8 @@ import {
   isDetailInProgress,
   isFirstBookmarkPress,
   isStoppedByConsent,
+  listCardStatus,
+  listCardTitle,
   memoChange,
   nextBookmarkAction,
   parseItemId,
@@ -526,6 +529,45 @@ describe('savedAgoLabel', () => {
         new Date('2027-02-01T09:00:00+09:00'),
       ),
     ).toBe('01.01 저장');
+  });
+});
+
+describe('listCardStatus', () => {
+  it.each([
+    { processStatus: 'PENDING', withdrawn: false, status: 'ORGANIZING' },
+    { processStatus: 'PROCESSING', withdrawn: false, status: 'ORGANIZING' },
+    { processStatus: 'PROCESSING', withdrawn: true, status: 'STOPPED' },
+    { processStatus: 'FAILED', withdrawn: false, status: 'READY' },
+    { processStatus: 'DONE', withdrawn: true, status: 'READY' },
+  ] as const)(
+    '$processStatus · 동의 철회 $withdrawn 이면 $status',
+    ({ processStatus, withdrawn, status }) => {
+      expect(listCardStatus({ processStatus }, withdrawn)).toBe(status);
+    },
+  );
+});
+
+describe('listCardTitle', () => {
+  const base = {
+    cardType: 'C',
+    title: null,
+    memo: null,
+    platformName: null,
+    originalUrl: 'https://10.0.0.1/a',
+  } as const;
+
+  it.each([
+    { name: '제목', item: { ...base, cardType: 'B', title: 'UX 요약' } },
+    { name: '메모', item: { ...base, memo: 'UX 요약', platformName: '쿠팡' } },
+  ] as const)('$name 이 있으면 그대로 보인다', ({ item }) => {
+    expect(listCardTitle(item)).toBe('UX 요약');
+  });
+
+  it('메모가 비면 플랫폼 이름, 그것도 없으면 원문 주소다', () => {
+    expect(listCardTitle({ ...base, memo: ' ', platformName: '쿠팡' })).toBe(
+      '쿠팡에서 담은 링크',
+    );
+    expect(listCardTitle(base)).toBe('https://10.0.0.1/a');
   });
 });
 

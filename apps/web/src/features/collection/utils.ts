@@ -6,6 +6,7 @@ import type {
   SummaryCategory,
 } from '@/lib/api/get-item-summary.schema';
 import type { ItemDetail } from '@/lib/api/get-item.schema';
+import type { ListCard } from '@/lib/api/get-items.schema';
 import type { ItemDailyLimit } from '@/lib/api/import-card.schema';
 import type { FailReason } from '@/lib/api/item.schema';
 import {
@@ -322,6 +323,48 @@ export function savedAgoLabel(savedAt: string, now: Date) {
   // `2026.11.30` 에서 앞의 `20` 또는 `2026.` 을 뗀다
   const isSameYear = toKoreaDay(savedAt).year === toKoreaDay(now).year;
   return `${formatKoreaDate(savedAt).slice(isSameYear ? 5 : 2)} 저장`;
+}
+
+// ── 목록 카드 ────────────────────────────────────────────────
+
+/** 목록 카드의 정리 상태. `READY` 만 상세로 간다 */
+export type ListCardStatus = 'READY' | 'ORGANIZING' | 'STOPPED';
+
+/**
+ * 정리 전 · 정리 중은 모두 "정리 중"으로 보인다 (IMPORT-04). 외부 AI 전송 동의를 철회한 동안에는 정리가 멈춘 것이다 (COMMON-03).
+ * 메모로 분류 중 · 다시 정리 중은 이미 볼 수 있는 저장물이라 보통 카드다
+ */
+export function listCardStatus(
+  item: Pick<ListCard, 'processStatus'>,
+  isConsentWithdrawn: boolean,
+): ListCardStatus {
+  if (!isOrganizing(item)) return 'READY';
+  return isConsentWithdrawn ? 'STOPPED' : 'ORGANIZING';
+}
+
+/**
+ * 목록 카드의 제목 줄 (PRD 4-3 저장물 카드 유형). A · B 는 제목, C 는 메모다.
+ * 메모가 없으면 "{플랫폼 이름}에서 담은 링크", 플랫폼 이름도 없으면 원문 주소다
+ */
+export function listCardTitle(
+  item: Pick<
+    ListCard,
+    'cardType' | 'title' | 'memo' | 'platformName' | 'originalUrl'
+  >,
+) {
+  if (item.cardType !== 'C' && item.title !== null) return item.title;
+  if (hasMemo(item)) return item.memo;
+  const platformName = (item.platformName ?? '').trim();
+  return platformName === ''
+    ? item.originalUrl
+    : `${platformName}에서 담은 링크`;
+}
+
+/** 빈칸뿐인 메모는 없는 것으로 본다 */
+export function hasMemo<T extends Pick<ListCard, 'memo'>>(
+  item: T,
+): item is T & { memo: string } {
+  return item.memo !== null && item.memo.trim() !== '';
 }
 
 // ── 상세 정리 상태 안내 ───────────────────────────────────────
