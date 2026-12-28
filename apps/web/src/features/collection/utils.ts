@@ -1,7 +1,10 @@
 import type { ViewEntryPath } from '@/features/collection/api/view-item.schema';
 import { ApiError } from '@/lib/api/api-error';
 import type { ItemCard } from '@/lib/api/collection-item.schema';
-import type { ItemSummary } from '@/lib/api/get-item-summary.schema';
+import type {
+  ItemSummary,
+  SummaryCategory,
+} from '@/lib/api/get-item-summary.schema';
 import type { ItemDetail } from '@/lib/api/get-item.schema';
 import type { ItemDailyLimit } from '@/lib/api/import-card.schema';
 import type { FailReason } from '@/lib/api/item.schema';
@@ -134,6 +137,57 @@ function confirmedBefore(requests: BookmarkRequest[]) {
 }
 
 // ── 컬렉션 탭 (대시보드) ──────────────────────────────
+
+/** 대시보드의 개수 표기 — 세 자리마다 쉼표 (INSIGHT-03) */
+export function formatCount(count: number) {
+  return count.toLocaleString('ko-KR');
+}
+
+/** 진열대에서 늘 맨 뒤에 두고 PICK 을 붙이지 않는 카테고리 */
+const LAST_CATEGORY_CODE = 'ETC';
+
+/** 카테고리 진열대의 한 칸 */
+export interface ShelfCategory extends SummaryCategory {
+  isPick: boolean;
+}
+
+/**
+ * 카테고리 진열대에 보일 카테고리와 순서 (INSIGHT-03).
+ * 많이 담은 순서다. 개수가 같으면 받은 순서(S-1 은 카테고리 고정 순서로 준다)를 지키고, 기타는 개수와 상관없이 맨 뒤다.
+ * 0개인 카테고리는 뺀다. PICK 은 2개 이상 보일 때 맨 앞 하나에만 붙는다 — 기타는 맨 뒤라 그때 맨 앞에 오지 않는다
+ */
+export function shelfCategories(
+  categories: SummaryCategory[],
+): ShelfCategory[] {
+  const visible = categories
+    .filter((category) => category.count > 0)
+    .sort((a, b) => {
+      const lastDiff =
+        Number(a.code === LAST_CATEGORY_CODE) -
+        Number(b.code === LAST_CATEGORY_CODE);
+      return lastDiff === 0 ? b.count - a.count : lastDiff;
+    });
+  return visible.map((category, index) => ({
+    ...category,
+    isPick: index === 0 && visible.length > 1,
+  }));
+}
+
+/** 인사이트 문장 옆 그림 자리 수 (INSIGHT-07) */
+const INSIGHT_ART_COUNT = 3;
+
+/**
+ * 인사이트 문장 옆 그림 3장. null 은 그 카테고리의 대체 이미지 자리다 (INSIGHT-07).
+ * 쓸 수 있는 썸네일이 하나도 없으면 빈 배열 — 빨간 폴더 그림을 보여 준다
+ */
+export function insightArt(thumbnailUrls: string[]): (string | null)[] {
+  const usable = thumbnailUrls.filter(isSafeUrl).slice(0, INSIGHT_ART_COUNT);
+  if (usable.length === 0) return [];
+  return Array.from(
+    { length: INSIGHT_ART_COUNT },
+    (_, position) => usable.at(position) ?? null,
+  );
+}
 
 /** 최근 담아둔 정보 진열 칸 수. 모양과 자리는 고정이다 (INSIGHT-03) */
 export const SHELF_SLOT_COUNT = 4;

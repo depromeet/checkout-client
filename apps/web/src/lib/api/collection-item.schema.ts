@@ -31,6 +31,15 @@ export const categorySchema = z.object({
   name: z.string(),
 });
 
+/**
+ * 보여 주기만 하는 카테고리 (S-1 `categories` · S-15). `code` 는 늘어날 수 있어 정해진 목록으로 검사하지 않는다 —
+ * 모르는 값이 와도 화면을 계속 보여 준다. 이름은 늘 응답의 `name` 을 쓴다 (spec be/api-collection.md 7절)
+ */
+export const displayCategorySchema = z.object({
+  code: z.string(),
+  name: z.string(),
+});
+
 /** 저장물 카드 (S-1 `recent` · S-2 `items`). 카테고리와 원문 주소는 넣지 않는다 (INSIGHT-04) */
 export const itemCardSchema = z.object({
   itemId: z.number().int(),
@@ -53,4 +62,5 @@ export const itemCardSchema = z.object({
 export type ItemCardType = z.infer<typeof itemCardTypeSchema>;
 export type CategoryCode = z.infer<typeof categoryCodeSchema>;
 export type Category = z.infer<typeof categorySchema>;
+export type DisplayCategory = z.infer<typeof displayCategorySchema>;
 export type ItemCard = z.infer<typeof itemCardSchema>;

@@ -1,8 +1,22 @@
 import { z } from 'zod';
 
-import { itemCardSchema } from '@/lib/api/collection-item.schema';
+import {
+  displayCategorySchema,
+  itemCardSchema,
+} from '@/lib/api/collection-item.schema';
 
 const countSchema = z.object({ count: z.number().int().nonnegative() });
+
+/**
+ * S-1 `categories` 의 한 칸 — 카테고리 진열대 (INSIGHT-03). 0개인 카테고리도 S-8 순서로 모두 온다.
+ * 서버가 아직 주지 않아(depromeet/checkout-server#384) 아래 응답에는 넣지 않았다. 개발 서버에 올라오면 넣는다
+ */
+export const summaryCategorySchema = displayCategorySchema.extend({
+  /** 정리 중인 저장물은 세지 않는다 */
+  count: z.number().int().nonnegative(),
+  /** 그 카테고리에서 썸네일이 있는 가장 최근 저장물 1개의 썸네일. 하나도 없으면 null */
+  thumbnailUrl: z.string().nullable(),
+});
 
 // S-1 `GET /api/v1/items/summary` — 현황 카드
 // 저장물이 0개면 개수는 모두 0, recent 는 [], lastSavedAt 은 null. 네 값은 같은 시점에 읽는다
@@ -21,4 +35,5 @@ export const getItemSummarySchema = z.object({
   recent: z.array(itemCardSchema).max(4),
 });
 
+export type SummaryCategory = z.infer<typeof summaryCategorySchema>;
 export type ItemSummary = z.infer<typeof getItemSummarySchema>;
