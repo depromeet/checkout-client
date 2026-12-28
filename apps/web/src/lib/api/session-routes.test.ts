@@ -27,6 +27,7 @@ describe('toSafeNextPath', () => {
     ['인증 라우트', '/auth/kakao/callback'],
     ['가입 동의', '/signup/consent'],
     ['돌아갈 곳이 붙은 가입 동의', '/signup/consent?next=/chat'],
+    ['다시 동의에서 여는 회원탈퇴', '/signup/withdraw'],
   ])('%s 이면 첫 화면으로 바꾼다', (_, value) => {
     expect(toSafeNextPath(value)).toBe('/');
   });
@@ -66,6 +67,7 @@ describe('toProxyRedirect', () => {
     ['/mypage/account', '/login?next=%2Fmypage%2Faccount'],
     // 가입 동의는 돌아갈 곳에서 빠진다 — 로그인 뒤 콜백이 동의가 남았으면 다시 보낸다
     ['/signup/consent', '/login'],
+    ['/signup/withdraw', '/login'],
   ])(
     '로그인 안 된 사람이 회원 화면(%s)에 오면 로그인 화면으로',
     (pathname, to) => {

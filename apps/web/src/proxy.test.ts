@@ -22,14 +22,13 @@ describe('proxy matcher', () => {
     },
   );
 
-  // 첫 화면과 가입 동의는 아래 화면이 없는 한 장이라 뺀다
-  it.each(
-    MEMBER_ROUTES.filter(
-      (route) => route !== ROUTES.home && route !== ROUTES.signupConsent,
-    ),
-  )('%s 아래 화면에서도 proxy 가 돈다', (route) => {
-    expect(runsProxy(`${route}/detail`)).toBe(true);
-  });
+  // 첫 화면은 아래 화면이 없는 한 장이라 뺀다
+  it.each(MEMBER_ROUTES.filter((route) => route !== ROUTES.home))(
+    '%s 아래 화면에서도 proxy 가 돈다',
+    (route) => {
+      expect(runsProxy(`${route}/detail`)).toBe(true);
+    },
+  );
 
   it.each(['/auth/refresh', '/auth/kakao/callback', ROUTES.terms])(
     '%s 는 proxy 를 거치지 않는다',

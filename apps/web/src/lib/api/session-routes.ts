@@ -36,7 +36,7 @@ const SAME_ORIGIN_PROBE = 'http://same-origin.invalid';
 /**
  * 로그인 뒤 돌아갈 곳(`?next=`)을 우리 사이트 안의 경로로만 받는다.
  * 밖으로 보내는 주소(`https://…` · `//evil.com` · `/\evil.com`)와, 로그인 · 인증 · 가입 동의 경로(다시 돌아오면 맴돈다)는 첫 화면으로 바꾼다.
- * 가입 동의는 동의를 마치면 `?next=` 로 가는 화면이라, 그곳이 다시 가입 동의면 양식이 한 번 더 뜬다.
+ * 가입 동의는 동의를 마치면 `?next=` 로 가는 화면이라, 그곳이 다시 가입 동의면 양식이 한 번 더 뜬다. 거기서 여는 회원탈퇴도 동의한 뒤 갈 곳이 아니다.
  * 문자열 모양만 보면 `/<탭>/evil.com` 처럼 URL 파서가 지우는 글자로 빠져나가므로, 실제로 풀어 본 주소로 판정한다.
  * 풀어 본 경로가 `//` 로 시작하면(`/.//evil.com` → `//evil.com`) 다시 쓸 때 다른 사이트가 되므로 막는다.
  */
@@ -50,7 +50,8 @@ export function toSafeNextPath(value: string | null | undefined): string {
   if (
     isUnder(path, ROUTES.login) ||
     isUnder(path, AUTH_BASE_PATH) ||
-    isUnder(path, ROUTES.signupConsent)
+    isUnder(path, ROUTES.signupConsent) ||
+    isUnder(path, ROUTES.signupWithdraw)
   )
     return ROUTES.home;
   return path;
@@ -84,6 +85,7 @@ export const MEMBER_ROUTES = [
   ROUTES.bulkImport,
   ROUTES.mypage,
   ROUTES.signupConsent,
+  ROUTES.signupWithdraw,
 ] as const;
 
 interface ProxyRequest {
