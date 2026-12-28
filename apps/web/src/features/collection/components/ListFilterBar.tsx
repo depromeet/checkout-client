@@ -23,14 +23,15 @@ export function ListFilterBar({
       <p className="typo-label-1-normal-medium text-gray-700">
         {formatCount(count)}개
       </p>
-      {/* 누를 자리를 넓히되 글자 자리는 그대로 — 안쪽 여백만큼 바깥으로 뺀다 */}
+      {/* 누를 자리를 넓히되 글자 자리는 그대로 — 안쪽 여백만큼 바깥으로 뺀다.
+          누를 수 없으면 꺼진 모양 그대로 버튼 전체를 반투명하게 한다(디자인 답변 12/28) */}
       <button
         type="button"
         aria-pressed={isUnconfirmedOnly}
         disabled={unconfirmedCount === 0}
         onClick={() => onUnconfirmedOnlyChange(!isUnconfirmedOnly)}
         className={cn(
-          '-m-10 flex items-center gap-6 rounded-8 p-10 typo-label-2-medium focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gray-900 disabled:text-gray-200',
+          '-m-10 flex items-center gap-6 rounded-8 p-10 typo-label-2-medium focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gray-900 disabled:opacity-50',
           isUnconfirmedOnly ? 'text-primary-500' : 'text-gray-400',
         )}
       >
