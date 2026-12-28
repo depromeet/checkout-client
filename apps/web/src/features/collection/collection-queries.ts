@@ -13,6 +13,7 @@ import {
   getCategories,
   getItem,
   getItems,
+  getItemStatuses,
   getItemSummary,
   reclassifyItem,
   recordItemView,
@@ -105,6 +106,13 @@ export const collectionQueries = {
         state.data !== undefined && isDetailInProgress(state.data)
           ? DETAIL_POLL_INTERVAL_MS
           : false,
+    }),
+
+  /** S-12 정리 상태 확인. 지웠거나 없는 저장물은 `items` 에서 빠진다 */
+  statuses: (itemIds: readonly number[]) =>
+    queryOptions({
+      queryKey: [...collectionKeys.all, 'statuses', itemIds] as const,
+      queryFn: ({ signal }) => getItemStatuses(itemIds, signal),
     }),
 
   /** S-8 고를 수 있는 카테고리. 서버가 고정 8개를 주므로 한 번 받으면 다시 받지 않는다 */

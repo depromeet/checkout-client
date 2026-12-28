@@ -2,7 +2,7 @@
 
 /**
  * 이미 담은 이미지 안내 — 시안 `IMPORT-09 · 하나씩 담기 · 중복인 경우`(5299:14797).
- * 서버는 기존 저장물의 id 만 줘 제목 · 정리 상태는 상세(S-3)로 받는다. 받지 못해도 창은 쓸 수 있어 경계로 감싸지 않는다(C-17 예외) —
+ * 서버는 기존 저장물의 id 만 줘 제목 · 정리 상태는 정리 상태 확인(S-12)으로 받는다. 받지 못해도 창은 쓸 수 있어 경계로 감싸지 않는다(C-17 예외) —
  * 받기 전 · 실패 · 제목이 없을 때는 제목 자리를 비우고, [보러가기]는 상세로 간다(상세가 정리 중 · 실패를 그린다).
  * [보러가기]는 정리 중이면 컬렉션 전체 목록, 아니면 상세로 간다(PRD 4-1 '이미 저장한 링크').
  * 부모가 대상이 있을 때만 그린다(C-22).
@@ -39,11 +39,13 @@ export function CollectionDuplicateImageSheet({
   onClose,
 }: CollectionDuplicateImageSheetProps) {
   const router = useRouter();
-  const { data: item } = useQuery(collectionQueries.detail(image.itemId));
+  const { data } = useQuery(collectionQueries.statuses([image.itemId]));
+  // 그새 지운 저장물이면 목록이 비어 온다 — 상세가 없는 저장물 화면을 그린다
+  const item = data === undefined ? undefined : data.items.at(0);
   const viewHref =
     item !== undefined && isOrganizing(item)
       ? ROUTES.collectionAll
-      : collectionItemRoute(image.itemId, 'dashboard');
+      : collectionItemRoute(image.itemId, 'duplicate');
 
   // 창이 쌓은 기록 칸을 먼저 걷고 옮긴다. 새 탭 열기 같은 클릭은 브라우저에 맡긴다(`DuplicateDialog` 와 같다)
   const handleView = (event: MouseEvent<HTMLAnchorElement>) => {

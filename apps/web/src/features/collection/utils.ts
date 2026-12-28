@@ -585,6 +585,7 @@ const COLLECTION_ITEM_NAVIGATION = {
     entryPath: 'COLLECTION',
   },
   import: { backHref: ROUTES.import, entryPath: 'IMPORT_DETAIL' },
+  duplicate: { backHref: ROUTES.collection, entryPath: 'DUPLICATE' },
 } as const satisfies Record<
   CollectionItemSource,
   { backHref: string; entryPath: ViewEntryPath }

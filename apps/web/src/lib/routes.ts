@@ -35,7 +35,7 @@ export const LOGIN_FROM_SHARE = 'share';
 
 /** 저장물 상세에 들어온 화면 — 상세 주소의 `from` 값. 돌아갈 곳 · 조회 기록 값은 `features/collection/utils.ts` */
 export type CollectionItemSource =
-  'dashboard' | 'all' | 'unconfirmed' | 'bookmarked' | 'import';
+  'dashboard' | 'all' | 'unconfirmed' | 'bookmarked' | 'import' | 'duplicate';
 
 /** 저장물 상세 주소의 앞부분 — 뒤에 저장물 번호가 붙는다. 주소가 상세인지 볼 때도 이것으로 본다(`route-prefetch.ts`) */
 export const COLLECTION_ITEM_PATH_PREFIX = `${ROUTES.collection}/items/`;
