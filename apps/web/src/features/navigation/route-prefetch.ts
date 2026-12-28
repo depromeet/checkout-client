@@ -65,6 +65,8 @@ export function routeInfiniteQuery<
  * 실패하면 캐시에서 지운다 — 실패가 남아 있으면 그 화면에 들어갔을 때 조회가 다시 시도하지 않고 곧바로 실패 화면을 그린다
  * (React Query 는 경계가 다시 시도를 누르기 전에는 실패한 조회를 화면이 붙을 때 다시 받지 않는다).
  * 지우면 화면이 평소처럼 직접 받고, 그때의 실패는 화면의 경계가 보인다. 그 조회를 보고 있는 화면이 있으면 지우지 않는다.
+ * 지금 화면이 기다리는 조회도 지우지 않는다 — 미리 받는 중에 그 화면에 들어온 것이라, 지우면 화면이 처음부터 다시 받아 실패 화면이 늦게 뜬다.
+ * 기다리는(로딩 표시 중인) 화면은 관찰자 수에 잡히지 않아 주소로 가린다.
  * 실패한 키는 `failed` 에 적어 다시 미리 받지 않는다 — 부르는 쪽이 들고 있는 동안
  */
 export function prefetchOnce(
@@ -80,7 +82,10 @@ export function prefetchOnce(
     if (
       query === undefined ||
       query.state.status !== 'error' ||
-      query.getObserversCount() > 0
+      query.getObserversCount() > 0 ||
+      prefetchesForHref(window.location.pathname).some(
+        (current) => hashKey(current.queryKey) === hash,
+      )
     )
       return;
     failed.add(hash);
