@@ -2,7 +2,8 @@
 // 이미지를 뺐는데 담을 수 있거나 메모까지 사라지는 것, 이미 담은 이미지인데 메모를 다 쓴 뒤에야 알리는 것,
 // 닫은 뒤 늦게 온 올리기 결과가 창을 띄우는 것, 저장에 실패하면 이미지 · 메모를 잃거나 알림이 내려가지 않는 것,
 // 한도를 다 썼거나 동의를 철회했는데 사진첩이 열리는 것, 빼거나 닫은 이미지가 끝까지 올라가는 것,
-// 실패한 올리기를 쥐고 있어 [담기]를 눌러도 계속 실패하는 것
+// 실패한 올리기를 쥐고 있어 [담기]를 눌러도 계속 실패하는 것,
+// 여러 장을 골랐는데 한 장만 담거나 담을 수 없는 이미지 때문에 나머지까지 못 담는 것, 시트에서 다시 고를 때 여러 장이 골라지는 것
 import { createRef } from 'react';
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -14,6 +15,7 @@ import {
   SaveImage,
   type SaveImageHandle,
 } from '@/features/import/components/SaveImage';
+import type { PreparedImage } from '@/features/import/import-image';
 import type { SavePickedImageResult } from '@/features/import/import-queries';
 import { myInfoSchema } from '@/features/member/api/get-my-info.schema';
 import { memberQueries } from '@/features/member/member-queries';
@@ -50,6 +52,7 @@ const GIF = new File(['GIF89a'], 'a.gif');
 
 const onSaved = vi.fn();
 const onPickFailed = vi.fn();
+const onPickMany = vi.fn<(images: PreparedImage[]) => void>();
 const onDuplicate = vi.fn();
 const onConsentRequired = vi.fn();
 let openPicker = vi.fn();
@@ -90,6 +93,7 @@ afterEach(() => {
     save,
     onSaved,
     onPickFailed,
+    onPickMany,
     onDuplicate,
     onConsentRequired,
   ])
@@ -128,6 +132,7 @@ function renderSaveImage({ used = 0, aiTransferAgreed = true } = {}) {
         ref={ref}
         onSaved={onSaved}
         onPickFailed={onPickFailed}
+        onPickMany={onPickMany}
         onDuplicate={onDuplicate}
         onConsentRequired={onConsentRequired}
       />
@@ -139,11 +144,13 @@ function renderSaveImage({ used = 0, aiTransferAgreed = true } = {}) {
     });
 }
 
-async function pick(file: File) {
-  const input = screen.getByLabelText('담을 이미지');
+const fileInput = () => screen.getByLabelText<HTMLInputElement>('담을 이미지');
+
+async function pick(...files: File[]) {
+  const input = fileInput();
   await act(async () => {
     fireEvent.change(input, {
-      target: { files: { item: () => file, length: 1 } },
+      target: { files },
     });
     // 파일 읽기 · 해시는 마이크로태스크로 끝나지 않는다
     await new Promise((resolve) => setTimeout(resolve, 50));
@@ -157,6 +164,51 @@ const press = (name: string) =>
   fireEvent.click(screen.getByRole('button', { name }));
 const writeMemo = (value: string) =>
   fireEvent.change(memoBox(), { target: { value } });
+
+describe('SaveImage — 여러 장', () => {
+  it('두 장 이상 고르면 시트 없이 고른 순서대로 넘긴다', async () => {
+    renderSaveImage();
+    const second = new File([new Uint8Array([...PNG_SIGNATURE, 1])], 'b.png');
+    await pick(PNG, second);
+    expect(sheet()).not.toBeInTheDocument();
+    expect(upload).not.toHaveBeenCalled();
+    expect(onPickFailed).not.toHaveBeenCalled();
+    expect(onPickMany).toHaveBeenCalledOnce();
+    const [images] = onPickMany.mock.calls[0];
+    expect(images.map(({ image }) => image.size)).toEqual([
+      PNG.size,
+      second.size,
+    ]);
+  });
+
+  it('담을 수 없는 이미지만 빼고 몇 개를 뺐는지 알린다', async () => {
+    renderSaveImage();
+    await pick(GIF, PNG, GIF);
+    expect(onPickFailed).toHaveBeenCalledExactlyOnceWith(
+      '담을 수 없는 이미지 2개는 제외했어요.',
+    );
+    expect(onPickMany.mock.calls[0][0]).toHaveLength(1);
+  });
+
+  it('모두 담을 수 없으면 알리기만 하고 넘기지 않는다', async () => {
+    renderSaveImage();
+    await pick(GIF, GIF);
+    expect(onPickFailed).toHaveBeenCalledExactlyOnceWith(
+      '담을 수 없는 이미지 2개는 제외했어요.',
+    );
+    expect(onPickMany).not.toHaveBeenCalled();
+  });
+
+  it('처음에는 여러 장, 시트에서 다시 고를 때는 한 장만 고른다', async () => {
+    const start = renderSaveImage();
+    start();
+    expect(fileInput().multiple).toBe(true);
+    await pick(PNG);
+    press('이미지 빼기');
+    press('이미지 고르기');
+    expect(fileInput().multiple).toBe(false);
+  });
+});
 
 describe('SaveImage', () => {
   it('고르면 시트를 열고 이미지 한도에서 남은 개수를 보인다', async () => {

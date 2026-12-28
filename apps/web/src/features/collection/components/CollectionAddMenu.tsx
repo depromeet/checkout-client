@@ -137,6 +137,8 @@ export function CollectionAddMenu({
           setToast({ status: 'positive', message: '이미지를 담았어요.' })
         }
         onPickFailed={(message) => setToast({ status: 'negative', message })}
+        // 담는 중 화면이 생기면 여기서 잇는다(#439)
+        onPickMany={() => {}}
         onDuplicate={setDuplicateImage}
         onConsentRequired={() => setIsConsentDialogOpen(true)}
       />

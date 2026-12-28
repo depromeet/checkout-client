@@ -254,7 +254,7 @@ describe('CollectionAddMenu', () => {
 
     const gif = new File(['GIF89a'], 'a.gif');
     fireEvent.change(screen.getByLabelText('담을 이미지'), {
-      target: { files: { item: () => gif, length: 1 } },
+      target: { files: [gif] },
     });
     expect(
       await screen.findByText('GIF는 담을 수 없어요.'),

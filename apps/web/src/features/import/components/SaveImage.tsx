@@ -2,7 +2,7 @@
 
 /**
  * 이미지로 담기 — 시안 `IMPORT-09 · 하나씩 담기`(4694:10839 · 5221:13482), PRD IMPORT-09.
- * 부모가 `ref` 의 `start()` 로 사진첩을 연다. 고르면 기기에서 검사 · 변환한 뒤 시트를 열고, 메모를 쓰는 동안 뒤에서 올린다 —
+ * 부모가 `ref` 의 `start()` 로 사진첩을 연다. 두 장 이상 고르면 메모 없이 담는 것이라 시트를 열지 않고 부모에게 넘긴다(`onPickMany`). 한 장을 고르면 기기에서 검사 · 변환한 뒤 시트를 열고, 메모를 쓰는 동안 뒤에서 올린다 —
  * 올려야 이미 담은 이미지인지 알 수 있고, [담기]를 누를 때 기다리는 시간도 준다. 저장물은 [담기]를 눌러야 생긴다.
  * 고를 때 올리지 못한 것은 따로 알리지 않는다 — [담기]가 다시 올리고, 그래도 안 되면 그때 알린다.
  * 빼거나 닫은 이미지의 올리기는 멈춘다 — 담지 않을 사진이 데이터를 쓰고 서버에 남지 않게 한다.
@@ -31,6 +31,7 @@ import { SheetToast } from '@/features/import/components/SheetToast';
 import {
   type PreparedImage,
   prepareImage,
+  prepareImages,
 } from '@/features/import/import-image';
 import {
   useSavePickedImage,
@@ -39,6 +40,7 @@ import {
 import {
   IMAGE_REJECT_MESSAGE,
   IMAGE_SAVE_FAILED_MESSAGE,
+  imagesExcludedMessage,
   isMemoAtLimit,
   MEMO_LIMIT_MESSAGE,
   MEMO_MAX_LENGTH,
@@ -84,6 +86,8 @@ interface SaveImageProps {
   onSaved: () => void;
   /** 시트를 열기 전에 고른 이미지를 담을 수 없을 때 — 시트가 없어 부모가 알린다 */
   onPickFailed: (message: string) => void;
+  /** 두 장 이상 골랐을 때 — 담을 수 없는 이미지를 뺀 나머지를 고른 순서대로 준다. 남은 것이 없으면 부르지 않는다 */
+  onPickMany: (images: PreparedImage[]) => void;
   /** 이미 담은 이미지일 때 — 시트는 이 컴포넌트가 닫는다 */
   onDuplicate: (image: DuplicateImage) => void;
   /** 동의를 철회해 담을 수 없을 때 (COMMON-03) */
@@ -94,6 +98,7 @@ export function SaveImage({
   ref,
   onSaved,
   onPickFailed,
+  onPickMany,
   onDuplicate,
   onConsentRequired,
 }: SaveImageProps) {
@@ -116,8 +121,11 @@ export function SaveImage({
   // 다른 화면에 갔다 돌아오면 떠 있던 실패 토스트는 닫혀 있다(#170)
   useCloseOnHide(() => setToast(null));
 
-  const openPicker = () => {
-    if (inputRef.current !== null) inputRef.current.click();
+  // 시트에서 다시 고를 때는 한 장만 고른다. 여는 자리에서 바로 바꿔야 해 props 로 두지 않는다
+  const openPicker = ({ multiple }: { multiple: boolean }) => {
+    if (inputRef.current === null) return;
+    inputRef.current.multiple = multiple;
+    inputRef.current.click();
   };
 
   // 누를 때 캐시만 본다 — 받기 전이면 고르게 두고, 막히면 서버의 403 · 429 로 안내한다
@@ -133,7 +141,7 @@ export function SaveImage({
       setIsLimitDialogOpen(true);
       return;
     }
-    openPicker();
+    openPicker({ multiple: true });
   };
   const cancelPick = () => {
     pickTurnRef.current += 1;
@@ -222,12 +230,30 @@ export function SaveImage({
     }
   };
 
+  const handlePickMany = async (files: File[]) => {
+    pickTurnRef.current += 1;
+    const turn = pickTurnRef.current;
+    const isStale = () => pickTurnRef.current !== turn;
+
+    let prepared;
+    try {
+      prepared = await prepareImages(files);
+    } catch {
+      if (!isStale()) onPickFailed(IMAGE_SAVE_FAILED_MESSAGE);
+      return;
+    }
+    if (isStale()) return;
+    const { images, rejectedCount } = prepared;
+    if (rejectedCount > 0) onPickFailed(imagesExcludedMessage(rejectedCount));
+    if (images.length > 0) onPickMany(images);
+  };
+
   const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
-    const { files } = event.target;
-    const file = files === null ? null : files.item(0);
+    const files = event.target.files === null ? [] : [...event.target.files];
     // 같은 사진을 다시 골라도 알 수 있게 비운다
     event.target.value = '';
-    if (file !== null) void handlePick(file);
+    if (files.length > 1) void handlePickMany(files);
+    else if (files.length === 1) void handlePick(files[0]);
   };
 
   const handleRemove = () => {
@@ -295,7 +321,7 @@ export function SaveImage({
               <div className="flex flex-col items-center gap-16">
                 <ImagePickerSlot
                   src={picked === null ? null : picked.previewUrl}
-                  onPick={openPicker}
+                  onPick={() => openPicker({ multiple: false })}
                   onRemove={handleRemove}
                   disabled={save.isPending}
                 />

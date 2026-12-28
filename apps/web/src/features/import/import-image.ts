@@ -221,3 +221,28 @@ export async function prepareImage(picked: Blob): Promise<PrepareImageResult> {
     bitmap.close();
   }
 }
+
+export interface PreparedImages {
+  /** 담을 수 있는 이미지 — 고른 순서 그대로다 */
+  images: PreparedImage[];
+  /** 담을 수 없어 뺀 장수 */
+  rejectedCount: number;
+}
+
+/**
+ * 여러 장을 바꾸고 담을 수 없는 것만 뺀다 (IMPORT-09). 함께 펼치면 휴대폰 메모리가 모자랄 수 있어 한 장씩 한다.
+ * 파일과 상관없는 실패는 `prepareImage` 처럼 던진다 — 여러 장은 모두 담거나 하나도 담지 않는다
+ */
+export async function prepareImages(
+  files: readonly Blob[],
+): Promise<PreparedImages> {
+  const images: PreparedImage[] = [];
+  let rejectedCount = 0;
+  for (const file of files) {
+    const result = await prepareImage(file);
+    if (result.kind === 'ready')
+      images.push({ image: result.image, originalHash: result.originalHash });
+    else rejectedCount += 1;
+  }
+  return { images, rejectedCount };
+}

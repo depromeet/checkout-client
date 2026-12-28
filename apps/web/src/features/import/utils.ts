@@ -132,6 +132,10 @@ export const IMAGE_REJECT_MESSAGE: Record<ImageRejectReason, string> = {
   broken: '파일이 손상되어 열 수 없어요.',
 };
 
+/** 여러 장을 골라 담을 수 없는 것만 뺐을 때의 토스트 (PRD IMPORT-09) */
+export const imagesExcludedMessage = (count: number) =>
+  `담을 수 없는 이미지 ${count}개는 제외했어요.`;
+
 /** 올린 이미지를 더 쓸 수 없는지 — 올린 지 24시간이 지났거나 담은 뒤 지웠다 (스펙 I-11). 다시 올리면 담을 수 있다 */
 export function isUploadedImageGone(error: unknown) {
   return error instanceof ApiError && error.code === 'ITEM_IMAGE_NOT_FOUND';
