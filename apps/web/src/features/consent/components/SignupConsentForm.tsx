@@ -8,12 +8,10 @@
  * "만 18세 이상"은 서버 약관 종류가 아니라 화면에서만 받는다.
  * 실패하면 버튼 칸 위에 실패 문구를 띄운다(시안에 실패 모양이 없다). 저장하는 동안과 저장된 뒤 옮겨 가는 사이에는 버튼을 잠가 두 번 보내지 않는다.
  * 시안 값(`2981:124238` · `2981:126641`): 머리 글 칸 위아래 24 · 좌우 20 · 사이 8, 체크 칸 좌우 20 · 사이 8(모두 동의 줄 · 구분선 · 항목 묶음),
- * 줄마다 위아래 10, 항목 줄 높이 28, 외부 AI 설명은 줄 아래 6 · 왼쪽 28. 아래 버튼 칸은 공용 `Cta` Single + 안전 영역.
- * "보기"는 시안 `Text Action` Size=M(12/9 이름 바뀌기 전 S) 모양이지만 공용 `TextAction` 은 지금 화면에서 실행하는 `<button>` 이라, 이동하는 `Link` 로 직접 그렸다.
+ * 항목 줄은 다시 동의와 같이 쓰는 `ConsentCheckItem`. 아래 버튼 칸은 공용 `Cta` Single + 안전 영역.
  * "보기"는 이용약관 · 처리방침 · 외부 AI 전송 동의 전문으로 간다(PRD COMMON-03).
  * 첫 항목은 PRD COMMON-03(12/4 확정) "[필수] 만 18세 이상이에요"(시안도 같다).
  */
-import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 
@@ -21,10 +19,11 @@ import { Button } from '@/components/button/Button';
 import { Checkbox } from '@/components/checkbox/Checkbox';
 import { Cta } from '@/components/cta/Cta';
 import { Divider } from '@/components/divider/Divider';
+import { ConsentCheckItem } from '@/features/consent/components/ConsentCheckItem';
+import { TERMS_ITEMS } from '@/features/consent/terms-items';
 import type { TermsType } from '@/features/member/api/terms-type.schema';
 import { useAgreeTerms } from '@/features/member/member-queries';
 import { toSafeNextPath } from '@/lib/api/session-routes';
-import { ROUTES } from '@/lib/routes';
 
 type ConsentKey = 'age' | 'terms' | 'privacy' | 'aiTransfer';
 
@@ -49,22 +48,19 @@ const CONSENT_ITEMS: ConsentItem[] = [
   {
     key: 'terms',
     termsType: 'SERVICE',
-    label: '[필수] 서비스 이용약관',
-    documentHref: ROUTES.terms,
+    ...TERMS_ITEMS.SERVICE,
     description: null,
   },
   {
     key: 'privacy',
     termsType: 'PRIVACY',
-    label: '[필수] 개인정보 수집 · 이용',
-    documentHref: ROUTES.privacyPolicy,
+    ...TERMS_ITEMS.PRIVACY,
     description: null,
   },
   {
     key: 'aiTransfer',
     termsType: 'AI_TRANSFER',
-    label: '[필수] 외부 AI 전송 동의(처리위탁 · 국외 이전)',
-    documentHref: ROUTES.aiConsent,
+    ...TERMS_ITEMS.AI_TRANSFER,
     description:
       '담아둔 정보를 정리하고 채팅 답변을 만들 때 외부 AI 서비스로 보내요.',
   },
@@ -123,35 +119,16 @@ export function SignupConsentForm() {
           <Divider />
           <div className="flex flex-col">
             {CONSENT_ITEMS.map((item) => (
-              <div key={item.key} className="flex flex-col gap-6 py-10">
-                {/* 높이 28 은 최소 높이다 — "[필수] 외부 AI 전송 동의(…)" 는 좁은 폭에서 두 줄이라 고정하면 아래 설명과 겹친다(#214) */}
-                <div className="flex min-h-dimension-28 items-center gap-8">
-                  <Checkbox
-                    checked={agreed.includes(item.key)}
-                    onChange={(event) =>
-                      handleToggleItem(item.key, event.target.checked)
-                    }
-                    className="min-w-0 flex-1"
-                  >
-                    {item.label}
-                  </Checkbox>
-                  {item.documentHref !== null && (
-                    <Link
-                      href={item.documentHref}
-                      aria-label={`${item.label} 보기`}
-                      className="shrink-0 px-4 typo-label-1-reading-medium text-gray-400 underline focus-visible:outline-2 focus-visible:outline-gray-900"
-                    >
-                      보기
-                    </Link>
-                  )}
-                </div>
-                {item.description !== null && (
-                  // ⚠️ C-56 예외: 왼쪽 28(상자 20 + 사이 8) — spacing 토큰에 28 이 없다
-                  <p className="pl-[28px] typo-label-1-reading-regular text-gray-500">
-                    {item.description}
-                  </p>
-                )}
-              </div>
+              <ConsentCheckItem
+                key={item.key}
+                label={item.label}
+                documentHref={item.documentHref}
+                description={item.description}
+                checked={agreed.includes(item.key)}
+                onCheckedChange={(checked) =>
+                  handleToggleItem(item.key, checked)
+                }
+              />
             ))}
           </div>
         </fieldset>
