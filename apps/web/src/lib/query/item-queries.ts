@@ -47,9 +47,14 @@ export function setItemLimit(
   key: 'save' | 'retry' | 'reclassify',
   limit: ItemDailyLimit,
 ) {
-  queryClient.setQueryData<ImportLimits>(importKeys.limits, (data) =>
-    data === undefined ? data : { ...data, [key]: limit },
-  );
+  queryClient.setQueryData<ImportLimits>(importKeys.limits, (data) => {
+    if (data === undefined) return data;
+    const next = { ...data, [key]: limit };
+    // 링크 저장 한도는 두 곳에 같은 값으로 온다 — 마이페이지가 옛 개수를 보이지 않게 함께 고친다
+    if (key === 'save' && data.saveByType)
+      next.saveByType = { ...data.saveByType, link: limit };
+    return next;
+  });
 }
 
 /** 이번 주 이미지 한도를 I-11 응답 값으로 바꾼다. 서버가 아직 종류별 한도를 주지 않으면 그대로 둔다 */

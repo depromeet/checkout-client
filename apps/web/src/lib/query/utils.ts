@@ -14,6 +14,11 @@ export function isAlreadyPending(
   return pendingVariables.some((pending) => hashKey([pending]) === key);
 }
 
+/** 한도까지 남은 개수 — 동시에 저장해 used 가 limit 을 넘어도 음수로 보이지 않게 한다 */
+export function remainingCount({ used, limit }: ItemDailyLimit) {
+  return Math.max(limit - used, 0);
+}
+
 /** 오늘 한도를 다 썼나 — 서버가 준 쓴 횟수가 한도에 닿았으면 더 보낼 수 없다 */
 export function isLimitUsedUp({ used, limit }: ItemDailyLimit) {
   return used >= limit;
