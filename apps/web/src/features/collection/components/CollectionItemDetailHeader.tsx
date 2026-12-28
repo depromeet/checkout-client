@@ -25,7 +25,7 @@ export function CollectionItemDetailHeader({
     <header className="flex h-dimension-56 items-center px-8">
       <IconButton
         variant="ghost"
-        size="medium"
+        size="large"
         icon={CaretLeftIcon}
         aria-label="뒤로 가기"
         onClick={() => goBackOrReplace(router, backHref)}

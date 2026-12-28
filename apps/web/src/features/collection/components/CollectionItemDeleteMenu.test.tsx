@@ -1,4 +1,4 @@
-// 잡으려는 실패: ⋯ 메뉴의 [저장물 삭제]가 확인 창을 열지 않는 것, [취소]가 지우는 것,
+// 잡으려는 실패: ⋯ 메뉴의 [정보 삭제]가 확인 창을 열지 않는 것, [취소]가 지우는 것,
 // 지웠는데 앞 화면으로 돌아가지 않거나 창이 쌓은 기록 칸을 남긴 채 돌아가는 것, 앞 기록이 있는데 목록을 바꿔 끼워 기록에 두 번 남기는 것, 보내는 중 · 옮기는 사이 버튼이 다시 눌리는 것,
 // 삭제가 실패했는데 창이 남아 토스트를 가리는 것,
 // ⋯ 메뉴를 연 채 휴대폰 뒤로 가기를 누르면 메뉴째 앞 화면으로 나가는 것, 메뉴 → 삭제 확인 창에서 뒤로 가기 한 번에 창이 닫히지 않거나 화면까지 나가는 것
@@ -48,7 +48,7 @@ function renderMenu() {
 
 async function openDialog(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole('button', { name: '더보기' }));
-  await user.click(screen.getByRole('menuitem', { name: '저장물 삭제' }));
+  await user.click(screen.getByRole('menuitem', { name: '정보 삭제' }));
   return screen.getByRole('dialog', { name: '이 정보를 삭제할까요?' });
 }
 
@@ -88,7 +88,7 @@ afterEach(() => {
 });
 
 describe('CollectionItemDeleteMenu', () => {
-  it('⋯ 메뉴의 [저장물 삭제]는 메뉴를 닫고 확인 창을 연다', async () => {
+  it('⋯ 메뉴의 [정보 삭제]는 메뉴를 닫고 확인 창을 연다', async () => {
     const user = userEvent.setup();
     renderMenu();
 
