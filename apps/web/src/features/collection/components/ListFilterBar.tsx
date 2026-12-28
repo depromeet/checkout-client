@@ -36,6 +36,7 @@ export function ListFilterBar({
         )}
       >
         <CheckIcon
+          bold
           className={cn(
             'size-dimension-16',
             !isUnconfirmedOnly && 'text-gray-200',

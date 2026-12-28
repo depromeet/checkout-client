@@ -62,7 +62,10 @@ export function CategoryPickerSheet({
             >
               <span className="min-w-0 truncate">{name}</span>
               {code === value && (
-                <CheckIcon className="size-dimension-24 shrink-0 text-primary-500" />
+                <CheckIcon
+                  bold
+                  className="size-dimension-24 shrink-0 text-primary-500"
+                />
               )}
             </button>
           </li>
