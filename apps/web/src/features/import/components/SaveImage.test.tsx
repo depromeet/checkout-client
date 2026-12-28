@@ -3,7 +3,8 @@
 // 닫은 뒤 늦게 온 올리기 결과가 창을 띄우는 것, 저장에 실패하면 이미지 · 메모를 잃거나 알림이 내려가지 않는 것,
 // 한도를 다 썼거나 동의를 철회했는데 사진첩이 열리는 것, 빼거나 닫은 이미지가 끝까지 올라가는 것,
 // 실패한 올리기를 쥐고 있어 [담기]를 눌러도 계속 실패하는 것,
-// 여러 장을 골랐는데 한 장만 담거나 담을 수 없는 이미지 때문에 나머지까지 못 담는 것, 시트에서 다시 고를 때 여러 장이 골라지는 것
+// 여러 장을 골랐는데 한 장만 담거나 담을 수 없는 이미지 때문에 나머지까지 못 담는 것, 시트에서 다시 고를 때 여러 장이 골라지는 것,
+// 남은 개수보다 많이 골랐는데 그대로 넘어가는 것
 import { createRef } from 'react';
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -197,6 +198,31 @@ describe('SaveImage — 여러 장', () => {
       '담을 수 없는 이미지 2개는 제외했어요.',
     );
     expect(onPickMany).not.toHaveBeenCalled();
+  });
+
+  it('이번 주 남은 개수보다 많으면 뺄 이미지를 고른 뒤 나머지만 넘긴다', async () => {
+    URL.createObjectURL = vi
+      .fn()
+      .mockReturnValueOnce('blob:http://localhost/1')
+      .mockReturnValueOnce('blob:http://localhost/2');
+    renderSaveImage({ used: 19 });
+    await pick(PNG, GIF, PNG);
+    expect(onPickMany).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole('dialog', {
+        name: '이미지 2개 중 1개 이상 제외해 주세요',
+      }),
+    ).toBeInTheDocument();
+    // 화면을 덮으므로 부모 대신 이 화면이 알린다
+    expect(onPickFailed).not.toHaveBeenCalled();
+    expect(
+      screen.getByText('담을 수 없는 이미지 1개는 제외했어요.'),
+    ).toBeInTheDocument();
+    press('1번째 이미지 제외');
+    press('1개 담기');
+    expect(onPickMany.mock.calls[0][0]).toHaveLength(1);
+    expect(URL.revokeObjectURL).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('처음에는 여러 장, 시트에서 다시 고를 때는 한 장만 고른다', async () => {

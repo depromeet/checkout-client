@@ -2,7 +2,7 @@
 
 /**
  * 이미지로 담기 — 시안 `IMPORT-09 · 하나씩 담기`(4694:10839 · 5221:13482), PRD IMPORT-09.
- * 부모가 `ref` 의 `start()` 로 사진첩을 연다. 두 장 이상 고르면 메모 없이 담는 것이라 시트를 열지 않고 부모에게 넘긴다(`onPickMany`). 한 장을 고르면 기기에서 검사 · 변환한 뒤 시트를 열고, 메모를 쓰는 동안 뒤에서 올린다 —
+ * 부모가 `ref` 의 `start()` 로 사진첩을 연다. 두 장 이상 고르면 메모 없이 담는 것이라 시트를 열지 않고 부모에게 넘긴다(`onPickMany`). 이번 주 남은 개수보다 많으면 뺄 이미지를 먼저 고르게 한다(`ImageExclusionScreen`). 한 장을 고르면 기기에서 검사 · 변환한 뒤 시트를 열고, 메모를 쓰는 동안 뒤에서 올린다 —
  * 올려야 이미 담은 이미지인지 알 수 있고, [담기]를 누를 때 기다리는 시간도 준다. 저장물은 [담기]를 눌러야 생긴다.
  * 고를 때 올리지 못한 것은 따로 알리지 않는다 — [담기]가 다시 올리고, 그래도 안 되면 그때 알린다.
  * 빼거나 닫은 이미지의 올리기는 멈춘다 — 담지 않을 사진이 데이터를 쓰고 서버에 남지 않게 한다.
@@ -24,6 +24,10 @@ import { LoadingIndicator } from '@/components/loading-indicator/LoadingIndicato
 import { TextArea } from '@/components/text-area/TextArea';
 import { Toast } from '@/components/toast/Toast';
 import type { UploadImageResult } from '@/features/import/api/upload-image.schema';
+import {
+  ImageExclusionScreen,
+  type ImagePreview,
+} from '@/features/import/components/ImageExclusionScreen';
 import { ImageLimitDialog } from '@/features/import/components/ImageLimitDialog';
 import { ImagePickerSlot } from '@/features/import/components/ImagePickerSlot';
 import { SaveLimitLabel } from '@/features/import/components/SaveLimitLabel';
@@ -52,7 +56,7 @@ import {
 } from '@/features/member/member-queries';
 import { isAiConsentWithdrawn } from '@/features/member/utils';
 import { itemQueries } from '@/lib/query/item-queries';
-import { isLimitUsedUp } from '@/lib/query/utils';
+import { isLimitUsedUp, remainingCount } from '@/lib/query/utils';
 import { useCloseOnHide } from '@/lib/useCloseOnHide';
 
 const TITLE = '이미지로 담기';
@@ -80,13 +84,20 @@ interface PickedImage {
   uploading: Promise<UploadImageResult> | null;
 }
 
+/** 이번 주 남은 개수보다 많이 고른 이미지 */
+interface OverLimitPick {
+  images: ImagePreview[];
+  limit: number;
+  rejectedCount: number;
+}
+
 interface SaveImageProps {
   ref: Ref<SaveImageHandle>;
   /** 새로 담았을 때 — 시트는 이 컴포넌트가 닫는다 */
   onSaved: () => void;
   /** 시트를 열기 전에 고른 이미지를 담을 수 없을 때 — 시트가 없어 부모가 알린다 */
   onPickFailed: (message: string) => void;
-  /** 두 장 이상 골랐을 때 — 담을 수 없는 이미지를 뺀 나머지를 고른 순서대로 준다. 남은 것이 없으면 부르지 않는다 */
+  /** 두 장 이상 골랐을 때 — 담을 수 없는 이미지와 한도에 맞춰 제외한 이미지를 뺀 나머지를 고른 순서대로 준다. 남은 것이 없으면 부르지 않는다 */
   onPickMany: (images: PreparedImage[]) => void;
   /** 이미 담은 이미지일 때 — 시트는 이 컴포넌트가 닫는다 */
   onDuplicate: (image: DuplicateImage) => void;
@@ -113,13 +124,29 @@ export function SaveImage({
   const [memo, setMemo] = useState('');
   const [isLimitDialogOpen, setIsLimitDialogOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [overLimit, setOverLimit] = useState<OverLimitPick | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   // 마지막으로 고른 차례 — 다시 고르거나 닫은 뒤에 늦게 온 결과를 버린다
   const pickTurnRef = useRef(0);
   // 지금 올리는 이미지를 멈추는 손잡이
   const uploadAbortRef = useRef<AbortController | null>(null);
+  const clearRejectedNotice = () =>
+    setOverLimit((pick) =>
+      pick === null ? pick : { ...pick, rejectedCount: 0 },
+    );
+
   // 다른 화면에 갔다 돌아오면 떠 있던 실패 토스트는 닫혀 있다(#170)
-  useCloseOnHide(() => setToast(null));
+  useCloseOnHide(() => {
+    setToast(null);
+    clearRejectedNotice();
+  });
+
+  /** 이번 주 이미지 한도 — 아직 받지 못했거나 서버가 종류별 한도를 주지 않으면 null */
+  const readImageLimit = () => {
+    const limits = queryClient.getQueryData(itemQueries.limits().queryKey);
+    if (limits === undefined || limits.saveByType === null) return null;
+    return limits.saveByType.image;
+  };
 
   // 시트에서 다시 고를 때는 한 장만 고른다. 여는 자리에서 바로 바꿔야 해 props 로 두지 않는다
   const openPicker = ({ multiple }: { multiple: boolean }) => {
@@ -135,9 +162,8 @@ export function SaveImage({
       onConsentRequired();
       return;
     }
-    const limits = queryClient.getQueryData(itemQueries.limits().queryKey);
-    const byType = limits === undefined ? null : limits.saveByType;
-    if (byType !== null && isLimitUsedUp(byType.image)) {
+    const limit = readImageLimit();
+    if (limit !== null && isLimitUsedUp(limit)) {
       setIsLimitDialogOpen(true);
       return;
     }
@@ -244,8 +270,33 @@ export function SaveImage({
     }
     if (isStale()) return;
     const { images, rejectedCount } = prepared;
+    // 한 번에 올릴 수 있는 장수는 아직 정해지지 않아(PRD IMPORT-09 결정 필요) 이번 주 남은 개수만 본다
+    const limit = readImageLimit();
+    if (limit !== null && images.length > remainingCount(limit)) {
+      // 고르는 사이 다른 기기에서 다 썼으면 제외할 것이 없다
+      if (isLimitUsedUp(limit)) {
+        setIsLimitDialogOpen(true);
+        return;
+      }
+      setOverLimit({
+        images: images.map((image) => ({
+          prepared: image,
+          previewUrl: URL.createObjectURL(image.image),
+        })),
+        limit: remainingCount(limit),
+        rejectedCount,
+      });
+      return;
+    }
     if (rejectedCount > 0) onPickFailed(imagesExcludedMessage(rejectedCount));
     if (images.length > 0) onPickMany(images);
+  };
+
+  const closeOverLimit = () => {
+    if (overLimit !== null)
+      for (const { previewUrl } of overLimit.images)
+        URL.revokeObjectURL(previewUrl);
+    setOverLimit(null);
   };
 
   const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
@@ -366,6 +417,18 @@ export function SaveImage({
           </div>
         </BottomSheet>
       )}
+      <ImageExclusionScreen
+        open={overLimit !== null}
+        images={overLimit === null ? [] : overLimit.images}
+        limit={overLimit === null ? 0 : overLimit.limit}
+        rejectedCount={overLimit === null ? 0 : overLimit.rejectedCount}
+        onRejectedNoticeDone={clearRejectedNotice}
+        onSave={(images) => {
+          closeOverLimit();
+          onPickMany(images);
+        }}
+        onClose={closeOverLimit}
+      />
       <ImageLimitDialog
         open={isLimitDialogOpen}
         onOpenChange={setIsLimitDialogOpen}
