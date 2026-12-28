@@ -4,9 +4,11 @@
 // - 401 뒤 재발급 · 다시 보내기를 하지 않거나, 다시 보낸 요청도 401 인데 세션을 남긴다
 // - 서버가 거절한 세션을 키체인에 남기거나, 연결 끊김만으로 세션을 지운다
 // - 재발급을 기다리는 동안 앱에서 로그아웃하거나 계정을 바꿨는데, 늦게 온 답이 앞 계정의 세션을 되살리거나 새 계정의 세션을 덮고 지운다
+// - iOS 에서 앱을 지웠다 다시 깔고 열기 전에 공유하면, 키체인에 남은 예전 계정의 세션으로 담긴다(#407)
+// - 키체인에 쓰지 못했는데 설치 표시만 남아, 앱을 지우기 전 세션이 되살아난다
 // - 빌드의 App Group 과 다른 키체인 묶음을 봐서 앱과 확장이 세션을 나누지 못한다(오류 없이 앱을 열라는 안내만 나온다)
 //
-// 흉내 내는 것: 키체인(네이티브 모듈이라 node 에서 못 부른다)과 서버 호출 한 겹(`request`).
+// 흉내 내는 것: 키체인 · 설치 표시(네이티브 모듈이라 node 에서 못 부른다)와 서버 호출 한 겹(`request`).
 // 재발급 순서 · 동시성은 진짜 서버로 재현하기 어려워 여기서 본다(C-44). 응답 모양은 시뮬레이터에서 dev 서버로 확인한다.
 import * as SecureStore from 'expo-secure-store';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -18,12 +20,15 @@ import {
   authorizedRequest,
   prepareAppSession,
   readAppSession,
+  startAppSession,
 } from '@/lib/app-session/app-session';
 import { AppSessionEndedError } from '@/lib/app-session/app-session-error';
 import { APP_GROUP } from '@/lib/app-variant';
 
 const keychain = new Map<string, string>();
 const events: string[] = [];
+/** 지금 깔린 앱이 세션을 저장한 적이 있나 — 앱을 지우면 거짓이 되고, 키체인은 그대로다 */
+let installMarked = false;
 
 vi.mock('expo-secure-store', () => ({
   WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'WHEN_UNLOCKED_THIS_DEVICE_ONLY',
@@ -38,6 +43,13 @@ vi.mock('expo-secure-store', () => ({
     events.push('clear');
     keychain.delete(key);
   }),
+}));
+
+vi.mock('@/lib/app-session/install-mark', () => ({
+  hasInstallMark: () => installMarked,
+  leaveInstallMark: () => {
+    installMarked = true;
+  },
 }));
 
 vi.mock('@/lib/api/client', () => ({ request: vi.fn() }));
@@ -88,6 +100,7 @@ function serve(handlers: {
 
 beforeEach(() => {
   keychain.clear();
+  installMarked = true;
   events.length = 0;
   requestMock.mockReset();
 });
@@ -268,6 +281,45 @@ describe('답을 기다리는 동안 앱에서 로그인이 바뀌면', () => {
       authorizedRequest('GET', '/members/me', okSchema),
     ).rejects.toMatchObject({ reason: 'rejected' });
     expect(await readAppSession()).toMatchObject({ accessToken: 'next' });
+  });
+});
+
+describe('앱을 지웠다 다시 깔고 열기 전이면', () => {
+  beforeEach(() => {
+    storeSession('before-reinstall', 1_800_000);
+    installMarked = false;
+  });
+
+  it('키체인에 남은 예전 세션을 쓰지 않는다 — 서버를 부르지 않고 세션이 없다고 알린다', async () => {
+    serve({
+      reissue: async () => tokenPair('new', 1_800_000),
+      api: async () => ({ accessToken: 'ok' }),
+    });
+
+    await expect(
+      authorizedRequest('POST', '/items', okSchema),
+    ).rejects.toMatchObject({ reason: 'missing' });
+    expect(events).toEqual([]);
+  });
+
+  it('앱에서 새로 받은 세션은 쓴다', async () => {
+    requestMock.mockResolvedValue(tokenPair('new', 1_800_000));
+
+    await startAppSession('web-refresh', () => true);
+
+    expect(await readAppSession()).toMatchObject({ accessToken: 'new' });
+  });
+
+  it('새 세션을 키체인에 쓰지 못하면 예전 세션도 되살아나지 않는다', async () => {
+    requestMock.mockResolvedValue(tokenPair('new', 1_800_000));
+    vi.mocked(SecureStore.setItemAsync).mockRejectedValueOnce(
+      new Error('keychain'),
+    );
+
+    await expect(startAppSession('web-refresh', () => true)).rejects.toThrow(
+      'keychain',
+    );
+    expect(await readAppSession()).toBeNull();
   });
 });
 

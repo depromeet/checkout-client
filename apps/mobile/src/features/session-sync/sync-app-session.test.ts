@@ -7,9 +7,10 @@
 // - 쿠키를 잠깐 못 읽은 것만으로 멀쩡한 세션을 끝낸다
 // - 로그아웃할 때 연결이 끊겨 서버에 알리지 못하면 기기에 토큰이 남는다
 // - 공유 시트가 재발급 응답을 놓쳐 폐기된 토큰만 남았는데 앱을 열어도 복구되지 않는다
+// - iOS 에서 다시 깐 앱을 열었는데, 앱을 지우기 전 세션이 키체인과 서버에 남는다(#407)
 // - 웹이 쓰는 리프레시 토큰을 앱이 재발급하거나 로그아웃해 웹 로그인이 풀린다
 //
-// 흉내 내는 것: 웹뷰 쿠키 · 키체인(네이티브라 node 에서 못 부른다)과 서버 호출 한 겹(`request`).
+// 흉내 내는 것: 웹뷰 쿠키 · 키체인 · 설치 표시(네이티브라 node 에서 못 부른다)과 서버 호출 한 겹(`request`).
 // 늦은 응답 · 실패가 겹치는 순서는 진짜 서버로 재현하기 어려워 여기서 본다(C-44). 정상 흐름은 시뮬레이터 · 에뮬레이터에서 확인한다.
 import * as SecureStore from 'expo-secure-store';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -26,6 +27,8 @@ import { appSessionSchema } from '@/lib/app-session/utils';
 import { readWebViewCookie } from '@/lib/webview-cookies';
 
 const keychain = new Map<string, string>();
+/** 지금 깔린 앱이 세션을 저장한 적이 있나 — 앱을 지우면 거짓이 되고, 키체인은 그대로다 */
+let installMarked = false;
 
 vi.mock('expo-secure-store', () => ({
   WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'WHEN_UNLOCKED_THIS_DEVICE_ONLY',
@@ -36,6 +39,12 @@ vi.mock('expo-secure-store', () => ({
   deleteItemAsync: vi.fn(async (key: string) => {
     keychain.delete(key);
   }),
+}));
+vi.mock('@/lib/app-session/install-mark', () => ({
+  hasInstallMark: () => installMarked,
+  leaveInstallMark: () => {
+    installMarked = true;
+  },
 }));
 vi.mock('@/lib/api/client', () => ({ request: vi.fn() }));
 vi.mock('@/lib/webview-cookies', () => ({ readWebViewCookie: vi.fn() }));
@@ -122,6 +131,7 @@ function held(session: unknown) {
 
 beforeEach(() => {
   keychain.clear();
+  installMarked = true;
   sent = [];
   vi.mocked(SecureStore.setItemAsync).mockClear();
   cookieMock.mockReset().mockResolvedValue('web-refresh');
@@ -321,6 +331,43 @@ describe('로그아웃 · 탈퇴', () => {
 
     expect(await readAppSession()).toBeNull();
     expect(sent).toEqual([]);
+  });
+});
+
+describe('앱을 지웠다 다시 깐 뒤 처음 열면', () => {
+  beforeEach(() => {
+    store('before-reinstall', 30);
+    installMarked = false;
+  });
+
+  it('로그인 화면이 뜰 때 예전 세션을 키체인과 서버에서 지운다', async () => {
+    cookieMock.mockResolvedValue(null);
+
+    await syncAppSession('loggedOut');
+
+    expect(keychain.size).toBe(0);
+    expect(sentTo('/auth/logout')[0]).toContain('before-reinstall-refresh');
+  });
+
+  it('로그인하면 새로 받은 세션을 쓴다', async () => {
+    await syncAppSession('loggedOut');
+    await syncAppSession('loggedIn');
+
+    expect(await readAppSession()).toMatchObject({
+      refreshToken: 'new-refresh',
+    });
+  });
+});
+
+it('설치 표시가 생기기 전 버전에서 업데이트했으면, 앱을 열 때 새로 받는다', async () => {
+  store('before-update', 30);
+  installMarked = false;
+
+  await syncAppSession('opened');
+
+  expect(sentTo(SHARE_SESSION)).toHaveLength(1);
+  expect(await readAppSession()).toMatchObject({
+    refreshToken: 'new-refresh',
   });
 });
 

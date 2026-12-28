@@ -8,6 +8,10 @@ import { reissueSchema } from '@/lib/app-session/api/reissue.schema';
 import { shareSessionSchema } from '@/lib/app-session/api/share-session.schema';
 import { AppSessionEndedError } from '@/lib/app-session/app-session-error';
 import {
+  hasInstallMark,
+  leaveInstallMark,
+} from '@/lib/app-session/install-mark';
+import {
   type AppSession,
   isRefreshExpired,
   needsReissue,
@@ -38,19 +42,32 @@ const AUTH_API = {
   logout: '/auth/logout',
 } as const;
 
-export async function readAppSession(): Promise<AppSession | null> {
+/** 키체인에 든 그대로 — iOS 에서는 앱을 지우기 전 것일 수 있다. 서버를 부르는 데 쓸 세션은 `readAppSession` 으로 읽는다 */
+async function readKeychainSession(): Promise<AppSession | null> {
   return parseStoredSession(
     await SecureStore.getItemAsync(SESSION_KEY, STORE_OPTIONS),
   );
 }
 
-/** 새 토큰 쌍을 앱 세션으로 둔다 */
+/**
+ * 쓸 수 있는 앱 세션. 지금 깔린 앱이 저장한 것이 아니면 없는 것으로 본다 —
+ * iOS 키체인은 앱을 지워도 남아, 다시 깔고 앱을 열기 전에 공유하면 예전 계정에 담긴다(#407).
+ */
+export async function readAppSession(): Promise<AppSession | null> {
+  return hasInstallMark() ? readKeychainSession() : null;
+}
+
+/**
+ * 새 토큰 쌍을 앱 세션으로 둔다. 설치 표시는 키체인에 쓴 뒤에 남긴다 —
+ * 먼저 남기면 키체인에 쓰지 못했을 때 앱을 지우기 전 세션이 되살아난다.
+ */
 async function saveAppSession(session: AppSession): Promise<void> {
   await SecureStore.setItemAsync(
     SESSION_KEY,
     JSON.stringify(session),
     STORE_OPTIONS,
   );
+  leaveInstallMark();
 }
 
 export async function clearAppSession(): Promise<void> {
@@ -220,9 +237,10 @@ export async function renewAppSession(): Promise<void> {
 /**
  * 앱 세션을 끝낸다 — 키체인을 먼저 비우고 서버에서도 지운다(A-3).
  * 서버의 답은 기다리지 않는다. 알리지 못해도 이 기기에서는 이미 끝났고, 이어지는 새 로그인이 이것을 기다리지 않게 한다.
+ * 앱을 지우기 전 세션도 끝낸다 — 다시 깐 앱을 처음 열 때가 서버에서 그것을 지울 유일한 때다.
  */
 export async function endAppSession(): Promise<void> {
-  const session = await readAppSession();
+  const session = await readKeychainSession();
   await clearAppSession();
   if (session !== null) void revoke(session);
 }
