@@ -2,14 +2,16 @@ import { z } from 'zod';
 
 /**
  * S-11 요청의 `entryPath` — 들어온 곳. DASHBOARD 현황의 최근 저장한 정보, COLLECTION 목록,
- * CATEGORY 카테고리별 목록, IMPORT_DETAIL 가져오기 탭, DUPLICATE 이미 담은 것 안내의 [보러가기].
- * 값은 서버 제안이고 PRD OQ-07 이 닫히면 맞춘다
+ * CATEGORY 카테고리별 목록, IMPORT_DETAIL 가져오기 탭, ATTENTION 확인이 필요한 정보,
+ * DUPLICATE 이미 담은 것 안내의 [보러가기]. 값은 서버 제안이고 PRD OQ-07 이 닫히면 맞춘다.
+ * 서버가 모르는 값을 받으면 기록만 건너뛰고 204 다 — 먼저 보내도 된다
  */
 export const viewEntryPathSchema = z.enum([
   'DASHBOARD',
   'COLLECTION',
   'CATEGORY',
   'IMPORT_DETAIL',
+  'ATTENTION',
   'DUPLICATE',
 ]);
 

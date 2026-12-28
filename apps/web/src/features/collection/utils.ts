@@ -1,3 +1,4 @@
+import { MEMO_MAX_LENGTH } from '@/features/collection/api/update-item-memo.schema';
 import type { ViewEntryPath } from '@/features/collection/api/view-item.schema';
 import { ApiError, SessionExpiredError } from '@/lib/api/api-error';
 import type { ItemCard } from '@/lib/api/collection-item.schema';
@@ -5,7 +6,7 @@ import type {
   ItemSummary,
   SummaryCategory,
 } from '@/lib/api/get-item-summary.schema';
-import type { ItemDetail } from '@/lib/api/get-item.schema';
+import type { ItemDetail, RetryState } from '@/lib/api/get-item.schema';
 import type {
   ItemPage,
   ItemTypeFilter,
@@ -532,6 +533,28 @@ export function hasMemo<T extends Pick<ListCard, 'memo'>>(
   return item.memo !== null && item.memo.trim() !== '';
 }
 
+// ── 확인이 필요한 정보 ─────────────────────────────────────────
+
+/** 확인이 필요한 정보 카드의 [다시 정리하기] */
+export type AttentionRetryButton = 'hidden' | 'enabled' | 'loading';
+
+/**
+ * 하루 한도로 실패한 날(`WAIT_NEXT_DAY`)과 오늘 다시 정리 횟수를 다 쓴 뒤에는 버튼을 숨긴다 (PRD 4-1 하루 한도).
+ * 목록은 받은 때의 값이라, 다른 카드에서 마지막 횟수를 쓴 것은 한도(I-4)로 가른다
+ */
+export function attentionRetryButton(
+  retry: RetryState,
+  isRetryLimitUsedUp: boolean,
+): AttentionRetryButton {
+  if (retry === 'IN_PROGRESS') return 'loading';
+  return retry === 'AVAILABLE' && !isRetryLimitUsedUp ? 'enabled' : 'hidden';
+}
+
+/** 제목이 없으면 원문 주소다 — 플랫폼 이름은 위 줄에 따로 있다 (시안 5804:26980) */
+export function attentionTitle(card: Pick<ListCard, 'title' | 'originalUrl'>) {
+  return card.title ?? card.originalUrl;
+}
+
 // ── 상세 정리 상태 안내 ───────────────────────────────────────
 
 /** 정리가 아직 끝나지 않았다 — 정리 전 · 정리 중 (spec S-3 `processStatus`) */
@@ -809,6 +832,9 @@ export interface DetailToast {
   undo: (() => void) | null;
 }
 
+/** 메모가 최대 길이에 닿았을 때 칸 아래 안내 */
+export const MEMO_LIMIT_ERROR = `메모는 ${MEMO_MAX_LENGTH}자까지 입력할 수 있어요.`;
+
 /** 메모 칸을 벗어날 때 보낼 일 — `none` 그대로, `save` 쓰기 · 고치기, `delete` 지우기 */
 export type MemoChange = 'none' | 'save' | 'delete';
 
@@ -871,6 +897,10 @@ const COLLECTION_ITEM_NAVIGATION = {
   bookmarked: {
     backHref: ROUTES.collectionBookmarked,
     entryPath: 'COLLECTION',
+  },
+  attention: {
+    backHref: ROUTES.collectionAttention,
+    entryPath: 'ATTENTION',
   },
   import: { backHref: ROUTES.import, entryPath: 'IMPORT_DETAIL' },
   duplicate: { backHref: ROUTES.collection, entryPath: 'DUPLICATE' },

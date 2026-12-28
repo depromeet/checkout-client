@@ -1,0 +1,112 @@
+'use client';
+
+/**
+ * "메모가 필요해요" 카드 (PRD 4-1, 시안 5804:27003 · 메모 쓰는 중 5804:27040).
+ * 상세의 메모 칸(`CollectionItemMemo`)은 칸을 벗어나면 저장하지만, 여기는 쓰면 [취소] · [저장]이 나오고 [저장]을 눌러야 저장한다.
+ * 저장하지 못하면 쓴 글을 그대로 둔다. 동의를 철회한 동안은 칸을 꺼진 모양으로 두고 누르면 안내 창을 띄운다 (COMMON-03).
+ */
+import { type KeyboardEvent, type MouseEvent, useState } from 'react';
+
+import { TextArea } from '@/components/text-area/TextArea';
+import { isTypingKey } from '@/components/text-field/utils';
+import type { AttentionItem } from '@/features/collection/api/get-attention-items.schema';
+import { MEMO_MAX_LENGTH } from '@/features/collection/api/update-item-memo.schema';
+import { useUpdateItemMemo } from '@/features/collection/collection-queries';
+import { AttentionCard } from '@/features/collection/components/AttentionCard';
+import { attentionTitle, MEMO_LIMIT_ERROR } from '@/features/collection/utils';
+import { isMemoAtLimit } from '@/features/import/utils';
+import { useRefetchMeOnConsentBlock } from '@/features/member/member-queries';
+import { isConsentRequiredError } from '@/features/member/utils';
+
+interface AttentionMemoCardProps {
+  item: AttentionItem;
+  now: Date;
+  isConsentWithdrawn: boolean;
+  /** 동의가 없어 막혔을 때 — 화면이 안내 창을 띄운다 */
+  onConsentRequired: () => void;
+  /** 저장했다 — 화면이 목록에서 빼고 알린다 */
+  onSaved: () => void;
+  /** 저장하지 못했다 — 화면이 알린다 */
+  onSaveFailed: (error: Error) => void;
+}
+
+const ACTION_CLASS =
+  '-my-8 px-6 py-8 typo-body-2-normal-bold focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gray-900';
+
+export function AttentionMemoCard({
+  item,
+  now,
+  isConsentWithdrawn,
+  onConsentRequired,
+  onSaved,
+  onSaveFailed,
+}: AttentionMemoCardProps) {
+  const updateMemo = useUpdateItemMemo(item.card.itemId);
+  const refetchMeOnConsentBlock = useRefetchMeOnConsentBlock();
+  const [draft, setDraft] = useState('');
+  const isAtLimit = isMemoAtLimit(draft);
+
+  const handleSave = () => {
+    updateMemo.mutate(draft, {
+      onSuccess: onSaved,
+      onError: (error) => {
+        refetchMeOnConsentBlock(error);
+        if (isConsentRequiredError(error)) onConsentRequired();
+        else onSaveFailed(error);
+      },
+    });
+  };
+
+  // 창을 닫으면 브라우저가 포커스를 열기 전 자리로 돌려보내, 꺼진 칸에 포커스가 남지 않게 먼저 뺀다
+  const handleBlockedClick = (event: MouseEvent<HTMLTextAreaElement>) => {
+    event.currentTarget.blur();
+    onConsentRequired();
+  };
+  const handleBlockedKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (!isTypingKey(event)) return;
+    event.currentTarget.blur();
+    onConsentRequired();
+  };
+
+  return (
+    <AttentionCard card={item.card} now={now}>
+      <TextArea
+        aria-label={`${attentionTitle(item.card)} 메모`}
+        placeholder="예: 거실 인테리어 참고"
+        value={draft}
+        readOnly={isConsentWithdrawn || updateMemo.isPending}
+        onChange={(event) => setDraft(event.target.value)}
+        aria-disabled={isConsentWithdrawn}
+        onClick={isConsentWithdrawn ? handleBlockedClick : undefined}
+        onKeyDown={isConsentWithdrawn ? handleBlockedKeyDown : undefined}
+        aria-invalid={isAtLimit}
+        helper={isAtLimit ? MEMO_LIMIT_ERROR : undefined}
+        showCounter
+        maxLength={MEMO_MAX_LENGTH}
+        send={
+          draft === '' ? undefined : (
+            // 글자 자리는 시안대로 두고 누를 자리만 넓힌다 — 오른쪽 끝 안쪽 여백만큼 바깥으로 뺀다
+            <span className="-mr-6 flex">
+              <button
+                type="button"
+                disabled={updateMemo.isPending}
+                onClick={() => setDraft('')}
+                className={`${ACTION_CLASS} text-gray-300`}
+              >
+                취소
+              </button>
+              <button
+                type="button"
+                disabled={draft.trim() === '' || updateMemo.isPending}
+                onClick={handleSave}
+                className={`${ACTION_CLASS} text-primary-500 disabled:text-gray-200`}
+              >
+                저장
+              </button>
+            </span>
+          )
+        }
+      />
+    </AttentionCard>
+  );
+}
