@@ -3,7 +3,7 @@
 /**
  * 서비스 하단 탭 — 공용 `BottomNavigation` 에 탭 셋을 잇고 지금 탭을 켠다.
  * 어느 화면에서 보일지는 부르는 쪽(`CurrentTabBottomNav`)이 정한다.
- * 순서는 디자인 시스템 시안 `Bottom Navigation`(Active=Collection · Chat · MY)을 따른다.
+ * ⚠️ 임시(#448): 디자인 시스템 시안 `Bottom Navigation` 의 셋째는 MY 지만 가져오기를 둔다(`TAB_ROUTES`). 배포 뒤 되돌린다.
  * 앱에서는 탭을 옮겨도 지나온 탭을 방문 기록에 쌓지 않는다(`useAppTabNavigation`).
  * 칸은 아이콘만 그리고 이름은 `aria-label` 로 읽힌다 — 켜진 탭은 Fill 아이콘(`BottomNavItem`).
  */
@@ -12,9 +12,9 @@ import type { ComponentType } from 'react';
 import { BottomNavigation } from '@/components/bottom-navigation/BottomNavigation';
 import { BottomNavItem } from '@/components/bottom-navigation/BottomNavItem';
 import { ChatIcon } from '@/components/icons/ChatIcon';
+import { DownloadSimpleIcon } from '@/components/icons/DownloadSimpleIcon';
 import { FolderSimpleIcon } from '@/components/icons/FolderSimpleIcon';
 import type { FillIconProps } from '@/components/icons/SvgIcon';
-import { UserIcon } from '@/components/icons/UserIcon';
 import { useAppTabNavigation } from '@/features/navigation/useAppTabNavigation';
 import { TAB_ROUTES, type TabRoute } from '@/features/navigation/utils';
 import { ROUTES } from '@/lib/routes';
@@ -27,11 +27,11 @@ interface TabItem {
 const TAB_ITEMS: Record<TabRoute, TabItem> = {
   [ROUTES.collection]: { label: '컬렉션', icon: FolderSimpleIcon },
   [ROUTES.chat]: { label: '챗봇', icon: ChatIcon },
-  [ROUTES.mypage]: { label: '마이페이지', icon: UserIcon },
+  [ROUTES.import]: { label: '가져오기', icon: DownloadSimpleIcon },
 };
 
 interface AppBottomNavProps {
-  /** 지금 탭 — 어느 탭 화면도 아니면(가져오기 · 404) null 이라 켜진 탭이 없다 */
+  /** 지금 탭 — 어느 탭 화면도 아니면(404) null 이라 켜진 탭이 없다 */
   activeTab: TabRoute | null;
 }
 

@@ -1,16 +1,12 @@
 // 잡으려는 실패: 컬렉션 현황을 받는 동안 머리줄 아래가 로딩 없이 빈 화면인 것(#272),
-// 눌러도 반응이 없는 담기 버튼이 운영에 나가거나, 링크로 담기까지 숨는 것(#409)
+// 덜 된 담기 메뉴가 12월 29일 운영 배포에 나가는 것(#448)
 import { QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import CollectionPage from '@/app/collection/page';
 import { collectionQueries } from '@/features/collection/collection-queries';
 import { makeQueryClient } from '@/lib/query/get-query-client';
-
-afterEach(() => {
-  vi.unstubAllEnvs();
-});
 
 function renderPage() {
   const client = makeQueryClient();
@@ -34,21 +30,15 @@ describe('CollectionPage', () => {
     expect(screen.getByRole('link', { name: '마이페이지' })).toBeVisible();
   });
 
-  it.each([
-    { vercelEnv: 'production', unfinished: 0 },
-    { vercelEnv: 'preview', unfinished: 2 },
-    { vercelEnv: undefined, unfinished: 2 },
-  ])(
-    'VERCEL_ENV 가 $vercelEnv 면 다음 화면이 없는 담기 버튼 수는 $unfinished',
-    ({ vercelEnv, unfinished }) => {
-      vi.stubEnv('VERCEL_ENV', vercelEnv);
-      renderPage();
+  it('덜 된 담기 메뉴를 두지 않는다(#448)', () => {
+    renderPage();
 
-      // 메뉴는 누르기 전에도 닫힌 채 그려져 있다
-      expect(
-        screen.queryAllByText(/^(앱에서 가져오기|이미지로 담기)$/),
-      ).toHaveLength(unfinished);
-      expect(screen.getByText('링크로 담기')).toBeInTheDocument();
-    },
-  );
+    expect(
+      screen.queryByRole('button', { name: '담기 메뉴 열기' }),
+    ).not.toBeInTheDocument();
+    // 메뉴는 닫혀 있어도 그려지므로 글자로도 본다
+    expect(
+      screen.queryByText(/^(앱에서 가져오기|이미지로 담기|링크로 담기)$/),
+    ).not.toBeInTheDocument();
+  });
 });

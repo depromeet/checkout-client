@@ -3,7 +3,6 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import type { z } from 'zod';
 
 import { collectionQueries } from '@/features/collection/collection-queries';
-import { CollectionAddMenu } from '@/features/collection/components/CollectionAddMenu';
 import { CollectionDashboardContent } from '@/features/collection/components/CollectionDashboardContent';
 import {
   getItemSummarySchema,
@@ -76,9 +75,7 @@ const meta = {
     });
     return (
       <QueryClientProvider client={client}>
-        <CollectionAddMenu hideUnfinished={false}>
-          <CollectionDashboardContent />
-        </CollectionAddMenu>
+        <CollectionDashboardContent />
       </QueryClientProvider>
     );
   },
@@ -163,7 +160,7 @@ export const CardCases: Story = {
   },
 };
 
-/** 시안 "대시보드 — 저장물 0개" — 4칸 모두 대체 그래픽. 아래 이동 버튼은 두지 않는다(#419) */
+/** 시안 "대시보드 — 저장물 0개" — 4칸 모두 대체 그래픽, 이동 버튼은 '정보 가져오기' */
 export const Empty: Story = {
   args: {
     summary: getItemSummarySchema.parse({
