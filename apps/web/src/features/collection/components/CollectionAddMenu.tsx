@@ -10,11 +10,11 @@
  */
 import { createContext, type ReactNode, use, useState } from 'react';
 
+import { FloatingToast } from '@/components/toast/FloatingToast';
 import { Toast } from '@/components/toast/Toast';
 import { ImportSourceSheet } from '@/features/bulk-import/components/ImportSourceSheet';
 import { CollectionAddMenuDialog } from '@/features/collection/components/CollectionAddMenuDialog';
 import { useCollectionAddMenuRequest } from '@/features/collection/components/CollectionAddMenuRequest';
-import { CollectionFloatingToast } from '@/features/collection/components/CollectionFloatingToast';
 import { AiReagreeDialog } from '@/features/consent/components/AiReagreeDialog';
 import { ConsentRequiredDialog } from '@/features/consent/components/ConsentRequiredDialog';
 import { SaveLinkSheet } from '@/features/import/components/SaveLinkSheet';
@@ -123,9 +123,9 @@ export function CollectionAddMenu({
         onOpenChange={handleConsentDialogChange}
       />
       {isSavedToastOpen && (
-        <CollectionFloatingToast onDone={() => setIsSavedToastOpen(false)}>
+        <FloatingToast onDone={() => setIsSavedToastOpen(false)}>
           <Toast status="positive">링크를 담았어요.</Toast>
-        </CollectionFloatingToast>
+        </FloatingToast>
       )}
     </CollectionAddMenuContext>
   );

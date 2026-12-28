@@ -3,19 +3,19 @@
 /**
  * 북마크 변경 실패 토스트 — 상세(그 저장물만)와 목록(컬렉션 전체)이 쓴다.
  * 같은 저장물의 마지막 요청이 실패했을 때만 알린다 — 북마크 상태는 그 요청이 끝날 때 정리된다.
- * 자리 · 시간 · 모션은 시안 Toast 공통 규칙(2981:22855)대로 `CollectionFloatingToast` 가 맡는다.
+ * 자리 · 시간 · 모션은 시안 Toast 공통 규칙(2981:22855)대로 `FloatingToast` 가 맡는다.
  * #161 에서 공용 자리를 만들 때 이 토스트만 옮기지 않아 상세 [원문 보기]를 가렸던 것을 맞췄다(#265)
  */
 import { useEffect, useState } from 'react';
 
 import { matchMutation, useQueryClient } from '@tanstack/react-query';
 
+import { FloatingToast } from '@/components/toast/FloatingToast';
 import { Toast } from '@/components/toast/Toast';
 import {
   COLLECTION_BOOKMARK_MUTATION_KEY,
   bookmarkMutationKey,
 } from '@/features/collection/collection-queries';
-import { CollectionFloatingToast } from '@/features/collection/components/CollectionFloatingToast';
 import { useCloseOnHide } from '@/lib/useCloseOnHide';
 
 interface BookmarkFailure {
@@ -70,8 +70,8 @@ export function CollectionBookmarkToast({
 
   if (failure === null) return null;
   return (
-    <CollectionFloatingToast key={failure.turn} onDone={() => setFailure(null)}>
+    <FloatingToast key={failure.turn} onDone={() => setFailure(null)}>
       <Toast variant="text">{failure.message}</Toast>
-    </CollectionFloatingToast>
+    </FloatingToast>
   );
 }

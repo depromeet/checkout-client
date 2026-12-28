@@ -2,10 +2,10 @@
 
 /**
  * 상세의 메모 · 카테고리 토스트. 되살릴 수 있으면 시안 메모 삭제 토스트(4005:22089)처럼 아이콘 없는 스낵바 [실행취소] 를 붙인다.
- * 자리 · 시간 · 모션은 `CollectionFloatingToast` (시안 Toast 공통 규칙). [실행취소]를 누르면 되살리고 바로 닫는다
+ * 자리 · 시간 · 모션은 `FloatingToast` (시안 Toast 공통 규칙). [실행취소]를 누르면 되살리고 바로 닫는다
  */
+import { FloatingToast } from '@/components/toast/FloatingToast';
 import { Toast } from '@/components/toast/Toast';
-import { CollectionFloatingToast } from '@/features/collection/components/CollectionFloatingToast';
 import type { DetailToast } from '@/features/collection/utils';
 
 const UNDO_LABEL = '실행취소';
@@ -25,7 +25,7 @@ export function CollectionDetailToast({
   };
 
   return (
-    <CollectionFloatingToast onDone={onDone}>
+    <FloatingToast onDone={onDone}>
       {undo === null ? (
         <Toast status={status}>{message}</Toast>
       ) : (
@@ -41,6 +41,6 @@ export function CollectionDetailToast({
           {message}
         </Toast>
       )}
-    </CollectionFloatingToast>
+    </FloatingToast>
   );
 }
