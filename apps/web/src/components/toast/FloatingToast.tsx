@@ -4,7 +4,7 @@
  * 토스트를 화면 아래에 띄우는 자리 — 컬렉션 알림들과 앱의 바깥 링크 실패 안내(`OpenLinkFailedToast`)가 같이 쓴다.
  * 시안 Toast 공통 규칙(2981:22855): 하단 기준선(화면 아래에 고정된 요소 중 가장 위 요소의 윗변)에서 16 위,
  * 고정 요소가 없으면 안전 영역 위 16. 1.5초 보이고, 등장 220ms ease-out(아래 12 → 0 · 투명 → 불투명) · 퇴장 160ms ease-in(→ 투명).
- * 고정 요소는 `data-bottom-bar` 를 단다 — 하단 탭, 상세 [원문 보기] 칸.
+ * 고정 요소는 `data-bottom-bar` 를 단다 — 하단 탭, 상세 [보러가기] 칸.
  * 새 토스트는 부르는 쪽이 `key` 를 바꿔 처음부터 다시 센다. 다 보이면 `onDone` 으로 알린다
  */
 import { type ReactNode, useEffect, useEffectEvent, useState } from 'react';

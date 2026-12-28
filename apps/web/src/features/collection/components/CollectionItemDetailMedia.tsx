@@ -3,51 +3,68 @@
 import Image from 'next/image';
 import { useState } from 'react';
 
-import itemFallback from '@/assets/collection/item-fallback.svg';
+import { cn } from '@/lib/cn';
 import { isSafeUrl } from '@/lib/safe-url';
 
 interface CollectionItemDetailMediaProps {
   thumbnailUrl: string | null;
+  /** 이미지 저장물은 정사각 자리에 크게 보인다 */
+  isImage: boolean;
 }
 
+const SIZES = '(max-width: 448px) calc(100vw - 40px), 408px';
+
 /**
- * 상세의 미디어 슬롯 기본값. 가져오기에서 임베드를 연결할 때 이 슬롯을 사용한다.
- * 썸네일이 없거나 쓸 수 없는 주소이거나 불러오지 못하면 시안의 폴더 대체 그래픽을 바닥에 붙여 보인다 (IMPORT-05).
+ * 상세의 썸네일 (IMPORT-05, 시안 5804:27617 · 이미지 5804:27707). 자르지 않고 가운데 두고, 남는 자리는 같은 그림을 흐리게 깐다.
+ * 썸네일이 없거나 쓸 수 없는 주소이거나 불러오지 못하면 이미지 자리를 두지 않는다.
  * 썸네일은 원본 사이트 주소라 `ImageBox` 처럼 `unoptimized` · `no-referrer` 로 바로 불러온다.
  */
 export function CollectionItemDetailMedia({
   thumbnailUrl,
+  isImage,
 }: CollectionItemDetailMediaProps) {
   // 불러오지 못한 주소를 기억한다 — 주소가 바뀌면 다시 시도한다
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
-  const showsImage =
-    thumbnailUrl !== null &&
-    thumbnailUrl !== failedSrc &&
-    isSafeUrl(thumbnailUrl);
+  if (
+    thumbnailUrl === null ||
+    thumbnailUrl === failedSrc ||
+    !isSafeUrl(thumbnailUrl)
+  )
+    return null;
 
   return (
-    // ⚠️ C-56 예외: 시안 콘텐츠 상세 미디어 높이(192px) · 대체 그래픽 크기(206×180)
-    <div className="relative flex h-[192px] w-full items-end justify-center overflow-hidden rounded-12 bg-gray-0">
-      {showsImage ? (
+    <div className="px-20 pt-8 pb-8">
+      <div
+        className={cn(
+          'relative overflow-hidden rounded-12 bg-gray-100',
+          // ⚠️ C-56 예외: 시안 썸네일 높이 200px
+          isImage ? 'aspect-square' : 'h-[200px]',
+        )}
+      >
+        {/* 흐린 가장자리가 안으로 들어오지 않게 바깥으로 넓혀 깐다 */}
+        <div aria-hidden="true" className="absolute -inset-24">
+          <Image
+            src={thumbnailUrl}
+            alt=""
+            fill
+            sizes={SIZES}
+            unoptimized
+            referrerPolicy="no-referrer"
+            // ⚠️ C-56 예외: 진열대 썸네일(`ShelfThumbnail`)의 흐린 배경과 같은 값
+            className="object-cover blur-[12.5px]"
+          />
+        </div>
         <Image
           src={thumbnailUrl}
           alt=""
           fill
-          sizes="(max-width: 448px) calc(100vw - 40px), 408px"
+          sizes={SIZES}
           unoptimized
           referrerPolicy="no-referrer"
           onError={() => setFailedSrc(thumbnailUrl)}
-          className="object-cover"
+          className="object-contain"
         />
-      ) : (
-        <Image
-          src={itemFallback}
-          alt=""
-          width={206}
-          height={180}
-          className="max-w-none shrink-0"
-        />
-      )}
+      </div>
     </div>
   );
 }

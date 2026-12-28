@@ -152,7 +152,6 @@ export const ROUTE_PREFETCH: Record<StaticRoute, readonly RoutePrefetch[]> = {
  */
 export const ITEM_DETAIL_PREFETCH: readonly RoutePrefetch[] = [
   routeQuery(collectionQueries.categories()),
-  routeQuery(itemQueries.limits()),
 ];
 
 function isStaticRoute(path: string): path is StaticRoute {

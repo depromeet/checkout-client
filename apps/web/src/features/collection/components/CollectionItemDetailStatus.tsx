@@ -1,65 +1,105 @@
-import type { ReactNode } from 'react';
+'use client';
 
-import { InlineAlert } from '@/components/inline-alert/InlineAlert';
-import { RetryAction } from '@/components/retry-action/RetryAction';
-import { CollectionItemRetry } from '@/features/collection/components/CollectionItemRetry';
-import { detailNotice, detailStatusButton } from '@/features/collection/utils';
+import { Button } from '@/components/button/Button';
+import { detailStatus } from '@/features/collection/utils';
+import { useRefetchMeOnConsentBlock } from '@/features/member/member-queries';
+import { isConsentRequiredError } from '@/features/member/utils';
 import type { ItemDetail } from '@/lib/api/get-item.schema';
+import { useRetryItem } from '@/lib/query/item-queries';
 
 interface CollectionItemDetailStatusProps {
   item: ItemDetail;
-  /** 인스타그램 · X 게시물 임베드를 불러오지 못했다 — 문구는 `detailNotice` 가 정한다 */
-  embedFailed: boolean;
   /** 동의를 철회했으면 [다시 정리하기]를 누르면 안내 창 (COMMON-03) */
   consentWithdrawn: boolean;
   onConsentRequired: () => void;
 }
 
 /**
- * 상세의 정리 상태 칸 — 공용 `InlineAlert`. 문구는 `detailNotice`, 아래 버튼은 `detailStatusButton`.
- * 시안: 정리 실패 일시적 오류 · 재시도 가능(2942:22063) · 5회 소진(2982:43844) · 원문 접근 제한(2947:23205) ·
- * 정리 한도 초과 당일(2947:23273) · 메모를 저장한 뒤 자동 분류(2982:47152),
- * 링크만 저장됨(2942:21871) · 임베드 실패(2982:44870).
- * 메모 자동 분류 중에는 [다시 정리하기] 대신 누를 수 없는 [분류 중] — 재분류 한도에 세지 않아 남은 횟수는 없다(#250 · #266).
- * 다시 정리하면 문구와 버튼이 바뀌어 `aria-live` 로 읽힌다.
+ * 상세 제목 아래의 정리 상태 안내 (PRD 4-1 화면 상태, 시안 5804:27748). 무엇을 보일지는 `detailStatus` 가 정한다.
+ * 바뀌면 `role="status"` 로 읽힌다.
+ * ⚠️ C-25 예외: [다시 정리하기]가 실패하면 따로 알리지 않고 상세를 다시 받아 바뀐 상태를 보여 준다 (PRD 4-3 예외)
  */
 export function CollectionItemDetailStatus({
   item,
-  embedFailed,
   consentWithdrawn,
   onConsentRequired,
 }: CollectionItemDetailStatusProps) {
-  const notice = detailNotice(item, { embedFailed });
-  if (notice === null) return null;
+  const retryItem = useRetryItem();
+  const refetchMeOnConsentBlock = useRefetchMeOnConsentBlock();
+  const status = retryItem.isPending ? 'RETRYING' : detailStatus(item);
+  if (status === null) return null;
 
-  const button = detailStatusButton(item);
-  let action: ReactNode = null;
-  if (button === 'classifying') {
-    action = (
-      <RetryAction disabled aria-busy>
-        분류 중
-      </RetryAction>
-    );
-  } else if (button !== null) {
-    action = (
-      <CollectionItemRetry
-        itemId={item.itemId}
-        state={button}
-        hasCategory={item.category !== null}
-        consentWithdrawn={consentWithdrawn}
-        onConsentRequired={onConsentRequired}
-      />
+  const handleRetry = () => {
+    if (consentWithdrawn) {
+      onConsentRequired();
+      return;
+    }
+    retryItem.mutate(item.itemId, {
+      onError: (error) => {
+        refetchMeOnConsentBlock(error);
+        if (isConsentRequiredError(error)) onConsentRequired();
+      },
+    });
+  };
+
+  if (status === 'RETRYABLE' || status === 'RETRYING') {
+    const isRetrying = status === 'RETRYING';
+    return (
+      <div
+        role="status"
+        className="flex items-center justify-between gap-12 rounded-12 bg-gray-0 px-16 py-14 typo-label-1-normal-medium text-gray-700"
+      >
+        {isRetrying ? '정보를 정리하고 있어요.' : '정보를 정리하지 못했어요.'}
+        <Button
+          variant="outlined"
+          size="small"
+          disabled={isRetrying}
+          aria-label={isRetrying ? '정리 중' : undefined}
+          onClick={handleRetry}
+          // ⚠️ C-56 예외: 로딩으로 바뀌어도 버튼 폭이 그대로이게 시안 폭 104px 로 둔다. 바탕은 꺼져도 흰색이다
+          className="w-[104px] disabled:bg-white"
+        >
+          {isRetrying ? (
+            <span
+              aria-hidden="true"
+              className="size-dimension-16 animate-spin rounded-full border-2 border-gray-700 border-l-transparent motion-reduce:animate-none"
+            />
+          ) : (
+            '다시 정리하기'
+          )}
+        </Button>
+      </div>
     );
   }
 
   return (
-    <InlineAlert
+    <div
       role="status"
-      title={notice.title}
-      action={action}
-      className="mt-16"
+      className="flex items-center gap-8 rounded-12 bg-gray-0 px-16 py-12 typo-label-1-normal-medium text-gray-700"
     >
-      {notice.description ?? undefined}
-    </InlineAlert>
+      {status === 'CLASSIFYING' && (
+        <>
+          <span
+            aria-hidden="true"
+            className="size-dimension-14 shrink-0 animate-spin rounded-full border-2 border-gray-200 border-b-secondary-500 motion-reduce:animate-none"
+          />
+          메모로 카테고리를 분류하고 있어요.
+        </>
+      )}
+      {status === 'RETRY_TOMORROW' &&
+        '정리 한도를 초과해 내일 시도할 수 있어요.'}
+      {status === 'MEMO_NEEDED' && (
+        <span className="flex flex-col gap-4">
+          <span>
+            {item.itemType === 'IMAGE'
+              ? '내용을 읽지 못한 이미지예요.'
+              : '내용을 읽지 못한 링크예요.'}
+          </span>
+          <span className="typo-label-2-regular text-gray-500">
+            메모를 남기면 채팅에서 찾을 수 있어요.
+          </span>
+        </span>
+      )}
+    </div>
   );
 }

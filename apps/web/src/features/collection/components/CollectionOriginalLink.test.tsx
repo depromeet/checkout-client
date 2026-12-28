@@ -9,9 +9,11 @@ describe('CollectionOriginalLink', () => {
   it('서버가 준 시작 시점을 유지해 새 탭을 열고 그 뒤에 기록한다', async () => {
     const onOpen = vi.fn();
     const url = 'https://example.com/watch?v=video&t=90';
-    render(<CollectionOriginalLink url={url} onOpen={onOpen} />);
+    render(
+      <CollectionOriginalLink isImage={false} url={url} onOpen={onOpen} />,
+    );
 
-    const link = screen.getByRole('link', { name: '원문 보기' });
+    const link = screen.getByRole('link', { name: '보러가기' });
     expect(link).toHaveAttribute('href', url);
     expect(link).toHaveAttribute('target', '_blank');
     expect(link).toHaveAttribute('rel', 'noopener noreferrer');
@@ -22,10 +24,14 @@ describe('CollectionOriginalLink', () => {
   it('허용하지 않는 주소에는 href를 만들지 않고 기록도 남기지 않는다', async () => {
     const onOpen = vi.fn();
     render(
-      <CollectionOriginalLink url="data:text/plain,example" onOpen={onOpen} />,
+      <CollectionOriginalLink
+        isImage={false}
+        url="data:text/plain,example"
+        onOpen={onOpen}
+      />,
     );
 
-    const link = screen.getByRole('link', { name: '원문 보기' });
+    const link = screen.getByRole('link', { name: '보러가기' });
     expect(link).toHaveAttribute('aria-disabled', 'true');
     expect(link).not.toHaveAttribute('href');
     await userEvent.click(link);

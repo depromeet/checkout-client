@@ -1,5 +1,6 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
 import { useMutationState, useSuspenseQuery } from '@tanstack/react-query';
@@ -17,18 +18,18 @@ import { CollectionBookmarkToast } from '@/features/collection/components/Collec
 import { CollectionDetailToast } from '@/features/collection/components/CollectionDetailToast';
 import { CollectionItemDeleteMenu } from '@/features/collection/components/CollectionItemDeleteMenu';
 import { CollectionItemDetailContent } from '@/features/collection/components/CollectionItemDetailContent';
-import { CollectionItemDetailMedia } from '@/features/collection/components/CollectionItemDetailMedia';
-import { CollectionItemEmbed } from '@/features/collection/components/CollectionItemEmbed';
+import { CollectionItemOrganizing } from '@/features/collection/components/CollectionItemOrganizing';
 import { CollectionMissingItem } from '@/features/collection/components/CollectionMissingItem';
 import {
   type CollectionItemNavigation,
-  embedTarget,
   detailLeaveReason,
   type DetailToast,
+  isOrganizing,
 } from '@/features/collection/utils';
 import { ConsentRequiredDialog } from '@/features/consent/components/ConsentRequiredDialog';
 import { memberQueries } from '@/features/member/member-queries';
 import { isAiConsentWithdrawn } from '@/features/member/utils';
+import { goBackOrReplace } from '@/lib/history';
 import { useCloseOnHide } from '@/lib/useCloseOnHide';
 
 interface CollectionItemDetailProps {
@@ -53,13 +54,10 @@ export function CollectionItemDetail({
   itemId,
   navigation: { backHref, entryPath, messageId },
 }: CollectionItemDetailProps) {
+  const router = useRouter();
   const detail = useSuspenseQuery(collectionQueries.detail(itemId));
   const { mutate: recordView } = useRecordItemView(itemId);
   const original = useOpenCollectionOriginal(itemId);
-  // 인스타그램 · X 게시물은 이미지 자리에 임베드한다. 불러오지 못하면 기본 이미지 자리와 안내 상자의 실패 줄 (IMPORT-05)
-  const embed = embedTarget(detail.data.originalUrl);
-  const [embedFailed, setEmbedFailed] = useState(false);
-  const showsEmbed = embed !== null && !embedFailed;
   // 내 정보는 화면 입구(MemberGate)가 받아 두어 기다리지 않는다
   const { data: me } = useSuspenseQuery(memberQueries.me());
   const consentWithdrawn = isAiConsentWithdrawn(me);
@@ -89,6 +87,19 @@ export function CollectionItemDetail({
     }));
   };
 
+  // 메모로 분류하는 것이 오류로 끝난 순간에만 알린다 — 상세를 다시 열었을 때는 알리지 않는다 (PRD 4-1 '자동 분류 오류')
+  const isClassifying = detail.data.reclassify === 'IN_PROGRESS';
+  const [wasClassifying, setWasClassifying] = useState(isClassifying);
+  if (isClassifying !== wasClassifying) {
+    setWasClassifying(isClassifying);
+    if (!isClassifying && detail.data.reclassifyResult === 'ERROR')
+      handleNotify({
+        message: '분류 중 문제가 발생했어요.',
+        status: 'negative',
+        undo: null,
+      });
+  }
+
   useEffect(() => {
     if (isMissing) return;
 
@@ -101,15 +112,18 @@ export function CollectionItemDetail({
     return () => window.clearTimeout(task);
   }, [entryPath, isMissing, messageId, recordView]);
 
-  return leaveReason !== null ? (
-    <CollectionMissingItem
-      itemId={itemId}
-      backHref={backHref}
-      reason={leaveReason}
-    />
-  ) : (
+  if (leaveReason !== null)
+    return (
+      <CollectionMissingItem
+        itemId={itemId}
+        backHref={backHref}
+        reason={leaveReason}
+      />
+    );
+  if (isOrganizing(detail.data)) return <CollectionItemOrganizing />;
+  return (
     <>
-      <div className="absolute top-8 right-8 flex">
+      <div className="absolute top-4 right-8 flex">
         <CollectionBookmarkButton
           itemId={itemId}
           bookmarked={detail.data.bookmarked}
@@ -119,25 +133,11 @@ export function CollectionItemDetail({
       </div>
       <CollectionItemDetailContent
         item={detail.data}
-        media={
-          showsEmbed ? (
-            <CollectionItemEmbed
-              kind={embed.kind}
-              source={embed.source}
-              onFail={() => setEmbedFailed(true)}
-            />
-          ) : (
-            <CollectionItemDetailMedia
-              thumbnailUrl={detail.data.thumbnailUrl}
-            />
-          )
-        }
-        embedFailed={embedFailed}
-        openingOriginal={original.isPending}
         onOpenOriginal={() => original.mutate()}
         consentWithdrawn={consentWithdrawn}
         onConsentRequired={() => setIsConsentDialogOpen(true)}
         onNotify={handleNotify}
+        onLeave={() => goBackOrReplace(router, backHref)}
       />
       <CollectionBookmarkToast itemId={itemId} />
       {toast !== null && (

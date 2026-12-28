@@ -58,6 +58,12 @@ export const getItemSchema = z.object({
   retry: retryStateSchema,
   /** 참이면 "링크만 담아둔 정보예요." 안내. 정리 실패 저장물은 거짓이다 */
   linkOnly: z.boolean(),
+  /** LINK · IMAGE. 늘어날 수 있어 정해진 목록으로 검사하지 않는다. 서버에 올라오기 전에는 오지 않아 링크로 본다 */
+  itemType: z.string().default('LINK'),
+  /** AI 가 만든 요약. 없으면 null. 서버에 올라오기 전에는 오지 않는다 (depromeet/checkout-server#386) */
+  summary: z.string().nullable().default(null),
+  /** 내용을 읽지 못한 링크 · 이미지. 링크는 `linkOnly` 와 같다. 서버에 올라오기 전에는 오지 않는다 */
+  contentUnreadable: z.boolean().default(false),
   reclassify: reclassifyStateSchema,
   /** 카테고리가 있거나(찾았거나 직접 고름) · 재분류 중이거나 · 재분류한 적이 없으면 null */
   reclassifyResult: reclassifyResultSchema.nullable(),

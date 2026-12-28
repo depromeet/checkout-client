@@ -16,15 +16,12 @@
 // 접히는 카드가 다른 자리로 튀거나 다시 들어온 카드까지 접는 것, 접던 카드가 묶음이 비면서 도로 펴지는 것(#453),
 // 다시 정리한 결과의 개수를 잘못 세거나 상세에서 지운 것까지 정리했다고 세는 것, 현황이 지켜보지 않아 "정리 중"에 멈추는 것(#453),
 // 자정이 지나 횟수가 새로 채워졌는데 [다시 정리하기]가 숨은 채 남는 것(#453),
-// 상세 재분류 칸이 서버 상태와 다른 안내 · 버튼을 보이는 것,
-// 정리 실패 저장물의 메모 자동 분류 중에 실패 안내 · [다시 정리하기]가 남거나 재분류 칸과 분류 중 안내가 두 번 보이는 것(#266),
-// 카테고리가 있는 정리 실패 저장물에 실패 원인이 보이지 않는 것(#424),
+// 상세의 정리 상태 안내가 서버 상태와 다르거나, 메모로 분류하는 동안 다른 안내가 남거나, 메모가 있는데 메모를 남기라고 하는 것(#454),
 // 저장물 상세에서 진입한 화면으로 돌아가지 못하거나 외부 주소로 이동하는 것,
 // 상세 주소의 잘못된 저장물 번호로 서버를 부르는 것,
 // 인스타그램 · X 프로필 · 스토리 같은 게시물이 아닌 주소를 임베드하거나 게시물 주소를 놓치는 것,
 // 정리 전 · 정리 중 저장물의 메모 · 카테고리를 고치게 하는 것, 바뀌지 않은 메모를 보내거나 비운 메모를 저장으로 보내는 것,
 // 동의를 철회해 정리가 멈춘 저장물(정리 전 · 서버가 정리 중으로 주는 것 포함)의 상세를 보여 주는 것,
-// 정리 전 · 정리 중 상세가 시안(4056:22757 · 4056:22833)과 다른 배지 · 안내를 보이거나 메모 아래 재분류 칸을 남기는 것(#269),
 // 정리 전 · 정리 중 상세에 머무는 동안 다시 받지 않아 정리가 끝나도 화면이 그대로인 것(#269)
 import { describe, expect, it, vi } from 'vitest';
 import type { z } from 'zod';
@@ -34,14 +31,13 @@ import {
   type BookmarkRequest,
   type ShelfSlot,
   advanceRetryJobs,
+  shouldNotifyRetryFailure,
   bookmarkCountDelta,
   canEditItem,
   collectionItemNavigation,
-  detailBadge,
   detailTitle,
   detailLeaveReason,
-  detailNotice,
-  detailStatusButton,
+  detailStatus,
   embedTarget,
   fillShelfSlots,
   findBookmarked,
@@ -62,8 +58,6 @@ import {
   nextLeavingCards,
   parseItemId,
   pickableCategories,
-  isMemoAutoClassifying,
-  reclassifyNotice,
   retryOutcome,
   retryOutcomeToast,
   retryPollInterval,
@@ -71,7 +65,6 @@ import {
   savedAgoLabel,
   shelfCategories,
   shelfItemTitle,
-  shouldNotifyRetryFailure,
   summaryPollInterval,
   thumbnailFit,
   toListView,
@@ -633,320 +626,68 @@ describe('detailTitle', () => {
   });
 });
 
-describe('reclassifyNotice', () => {
-  const detail = (patch: Partial<z.input<typeof getItemSchema>>) =>
-    getItemSchema.parse({
-      itemId: 1,
-      title: null,
-      thumbnailUrl: null,
-      platform: 'OTHER',
-      platformName: 'Instagram',
-      savedAt: '2026-12-12T03:00:00Z',
-      originalUrl: 'https://www.instagram.com/p/abc',
-      confirmed: false,
-      bookmarked: false,
-      memo: '주말에 갈 곳',
-      category: null,
-      processStatus: 'DONE',
-      failReason: null,
-      retry: 'HIDDEN',
-      linkOnly: true,
-      reclassify: 'HIDDEN',
-      reclassifyResult: null,
-      ...patch,
-    } satisfies z.input<typeof getItemSchema>);
-
-  it('직접 재분류 중이면 분류 중 버튼을 보인다', () => {
-    expect(reclassifyNotice(detail({ reclassify: 'IN_PROGRESS' }))).toEqual({
-      lines: ['메모를 바탕으로 카테고리를 분류할 수 있어요.'],
-      button: 'loading',
-    });
-  });
-
-  it('정리 실패 저장물의 메모 자동 분류 중에는 정리 상태 칸이 안내해 재분류 칸을 그리지 않는다(#266)', () => {
-    expect(
-      reclassifyNotice(
-        detail({
-          reclassify: 'IN_PROGRESS',
-          processStatus: 'FAILED',
-          failReason: 'TEMPORARY',
-          linkOnly: false,
-        }),
-      ),
-    ).toBeNull();
-  });
-
-  it('못 찾음이면 직접 고르라고, 오류면 문제가 생겼다고 안내하고 버튼은 서버 상태를 따른다', () => {
-    const lines = [
-      '자동으로 분류하지 못했어요.',
-      '카테고리를 직접 선택해 주세요.',
-    ];
-    expect(
-      reclassifyNotice(
-        detail({
-          reclassify: 'MEMO_NOT_CHANGED',
-          reclassifyResult: 'NOT_FOUND',
-        }),
-      ),
-    ).toEqual({ lines, button: 'disabled' });
-    expect(
-      reclassifyNotice(
-        detail({ reclassify: 'HIDDEN', reclassifyResult: 'ERROR' }),
-      ),
-    ).toEqual({ lines: ['분류 중 문제가 발생했어요.'], button: null });
-  });
-
-  it('오늘 다섯 번을 다 쓰면 결과보다 한도 안내를 먼저 보이고 버튼은 비활성이다', () => {
-    expect(
-      reclassifyNotice(
-        detail({ reclassify: 'LIMIT_REACHED', reclassifyResult: 'NOT_FOUND' }),
-      ),
-    ).toEqual({
-      lines: [
-        '오늘 다시 분류할 수 있는 횟수를 모두 사용했어요.',
-        '내일 다시 시도할 수 있어요.',
-      ],
-      button: 'disabled',
-    });
-  });
-
-  it('메모가 없으면 재분류 칸을 숨긴다(시안 링크만 상세, #226)', () => {
-    expect(
-      reclassifyNotice(detail({ reclassify: 'MEMO_NOT_CHANGED', memo: null })),
-    ).toBeNull();
-  });
-
-  it('메모를 고치지 않았으면 이유와 비활성 버튼, 누를 수 있으면 켜진 버튼을 보인다', () => {
-    expect(
-      reclassifyNotice(detail({ reclassify: 'MEMO_NOT_CHANGED' })),
-    ).toEqual({
-      lines: ['메모를 수정하면 다시 분류할 수 있어요.'],
-      button: 'disabled',
-    });
-    expect(reclassifyNotice(detail({ reclassify: 'AVAILABLE' }))).toEqual({
-      lines: ['메모를 바탕으로 카테고리를 분류할 수 있어요.'],
-      button: 'enabled',
-    });
-  });
-
-  it.each(['PENDING', 'PROCESSING'] as const)(
-    '%s 면 재분류 칸이 없다 — 안내는 상태 칸에 보인다(시안 4056:22757 · 4056:22833)',
-    (processStatus) => {
-      expect(
-        reclassifyNotice(detail({ processStatus, reclassify: 'NOT_READY' })),
-      ).toBeNull();
-    },
-  );
-
-  it('재분류 버튼이 없고 분류 결과도 없으면 칸을 그리지 않는다', () => {
-    expect(reclassifyNotice(detail({}))).toBeNull();
-  });
-});
-
-describe('isMemoAutoClassifying', () => {
-  it('정리 실패 저장물이 분류 중일 때만 메모 자동 분류로 본다', () => {
-    expect(
-      isMemoAutoClassifying({
-        processStatus: 'FAILED',
-        reclassify: 'IN_PROGRESS',
-      }),
-    ).toBe(true);
-    expect(
-      isMemoAutoClassifying({
-        processStatus: 'DONE',
-        reclassify: 'IN_PROGRESS',
-      }),
-    ).toBe(false);
-    expect(
-      isMemoAutoClassifying({ processStatus: 'FAILED', reclassify: 'HIDDEN' }),
-    ).toBe(false);
-  });
-});
-
-describe('detailNotice', () => {
-  const detail = (patch: Partial<z.input<typeof getItemSchema>>) =>
-    getItemSchema.parse({
-      itemId: 1,
-      title: '주말 브런치 맛집 정리',
-      thumbnailUrl: null,
-      platform: 'BLOG',
-      platformName: '블로그',
-      savedAt: '2026-12-12T03:00:00Z',
-      originalUrl: 'https://example.com/post',
-      confirmed: false,
-      bookmarked: false,
-      memo: '주말에 갈 곳',
-      category: null,
-      processStatus: 'FAILED',
-      failReason: 'ACCESS_DENIED',
-      retry: 'HIDDEN',
-      linkOnly: false,
-      reclassify: 'HIDDEN',
-      reclassifyResult: null,
-      ...patch,
-    } satisfies z.input<typeof getItemSchema>);
+describe('detailStatus', () => {
+  const done = {
+    processStatus: 'DONE',
+    reclassify: 'HIDDEN',
+    retry: 'HIDDEN',
+    linkOnly: false,
+    contentUnreadable: false,
+    memo: null,
+  } as const;
+  const failed = { ...done, processStatus: 'FAILED' } as const;
+  const unreadable = { ...done, contentUnreadable: true } as const;
 
   it.each([
+    { name: '정리가 잘 끝남', item: done, status: null },
     {
-      failReason: 'TEMPORARY',
-      retry: 'AVAILABLE',
-      title: '일시적인 오류로 정보를 가져오지 못했어요.',
-      description: '저장한 링크와 메모는 그대로 남아 있어요.',
-    },
-    {
-      failReason: 'ACCESS_DENIED',
-      retry: 'HIDDEN',
-      title: '원문 정보를 가져올 수 없어요.',
-      description: '저장한 링크와 메모는 그대로 남아 있어요.',
+      name: '정리 실패 · 누를 수 있음',
+      item: { ...failed, retry: 'AVAILABLE' },
+      status: 'RETRYABLE',
     },
     {
-      failReason: 'DAILY_LIMIT',
-      retry: 'WAIT_NEXT_DAY',
-      title: '오늘의 정리 한도를 초과했어요.',
-      description: '내일 다시 시도할 수 있어요.',
+      name: '정리 실패 · 다시 정리 중',
+      item: { ...failed, retry: 'IN_PROGRESS' },
+      status: 'RETRYING',
     },
-  ] as const)(
-    '정리 실패는 카테고리가 있어도 없어도 원인 안내를 보인다 ($failReason)',
-    ({ failReason, retry, title, description }) => {
-      const notice = { title, description };
-      expect(detailNotice(detail({ failReason, retry }))).toEqual(notice);
-      expect(
-        detailNotice(
-          detail({
-            failReason,
-            retry,
-            category: { code: 'ETC', name: '기타' },
-          }),
-        ),
-      ).toEqual(notice);
+    {
+      name: '정리 실패 · 하루 한도로 실패한 날',
+      item: { ...failed, retry: 'WAIT_NEXT_DAY' },
+      status: 'RETRY_TOMORROW',
     },
-  );
-
-  it('하루 한도로 실패한 날이 지나면 "내일 다시" 안내를 뺀다', () => {
-    expect(
-      detailNotice(detail({ failReason: 'DAILY_LIMIT', retry: 'AVAILABLE' })),
-    ).toEqual({ title: '오늘의 정리 한도를 초과했어요.', description: null });
-  });
-
-  it('링크만 저장된 자료는 메모가 없을 때만 채팅 안내를 더한다', () => {
-    const linkOnly = {
-      processStatus: 'DONE',
-      failReason: null,
-      linkOnly: true,
-    } as const;
-    expect(detailNotice(detail({ ...linkOnly, memo: null }))).toEqual({
-      title: '링크만 담아둔 정보예요.',
-      description: '메모를 남기면 채팅에서 찾을 수 있어요.',
-    });
-    expect(detailNotice(detail(linkOnly))).toEqual({
-      title: '링크만 담아둔 정보예요.',
-      description: null,
-    });
-  });
-
-  it('정리 실패 저장물의 메모 자동 분류 중에는 실패 안내 대신 분류 중 안내를 보인다(시안 2982:47152, #266)', () => {
-    expect(
-      detailNotice(
-        detail({
-          failReason: 'TEMPORARY',
-          retry: 'AVAILABLE',
-          reclassify: 'IN_PROGRESS',
-        }),
-      ),
-    ).toEqual({
-      title: '메모를 바탕으로 카테고리를 분류하고 있어요.',
-      description: null,
-    });
-  });
-
-  it.each(['PENDING', 'PROCESSING'] as const)(
-    '%s 면 재분류는 정리가 끝난 뒤라는 안내 한 줄을 보인다(시안 4056:22757 · 4056:22833)',
-    (processStatus) => {
-      expect(detailNotice(detail({ processStatus, failReason: null }))).toEqual(
-        {
-          title: '정리가 완료된 후 다시 분류할 수 있어요.',
-          description: null,
-        },
-      );
+    {
+      name: '정리 실패 · 다시 정리 5회를 다 씀',
+      item: { ...failed, retry: 'LIMIT_REACHED' },
+      status: 'RETRY_TOMORROW',
     },
-  );
-
-  it('정리가 끝났으면 안내가 없다', () => {
-    expect(
-      detailNotice(detail({ processStatus: 'DONE', failReason: null })),
-    ).toBeNull();
-  });
-
-  it('게시물 임베드를 불러오지 못하면 링크만 저장됨 설명 자리에 메모 안내 대신 실패 줄을 보인다', () => {
-    const instagram = detail({
-      platform: 'OTHER',
-      platformName: '인스타그램',
-      originalUrl: 'https://www.instagram.com/p/C1a2B3c4D5e/',
-      processStatus: 'DONE',
-      failReason: null,
-      linkOnly: true,
-      memo: null,
-    });
-
-    expect(detailNotice(instagram, { embedFailed: true })).toEqual({
-      title: '링크만 담아둔 정보예요.',
-      description: '게시물 미리보기를 불러오지 못했어요.',
-    });
-    expect(detailNotice(instagram, { embedFailed: false })).toEqual({
-      title: '링크만 담아둔 정보예요.',
-      description: '메모를 남기면 채팅에서 찾을 수 있어요.',
-    });
-  });
-});
-
-describe('detailStatusButton', () => {
-  const detail = (patch: Partial<z.input<typeof getItemSchema>>) =>
-    getItemSchema.parse({
-      itemId: 1,
-      title: null,
-      thumbnailUrl: null,
-      platform: 'BLOG',
-      platformName: '블로그',
-      savedAt: '2026-12-12T03:00:00Z',
-      originalUrl: 'https://example.com/post',
-      confirmed: true,
-      bookmarked: false,
-      memo: null,
-      category: null,
-      processStatus: 'FAILED',
-      failReason: 'TEMPORARY',
-      retry: 'AVAILABLE',
-      linkOnly: false,
-      reclassify: 'HIDDEN',
-      reclassifyResult: null,
-      ...patch,
-    } satisfies z.input<typeof getItemSchema>);
-
-  it.each([
-    { retry: 'IN_PROGRESS', button: 'loading' },
-    { retry: 'HIDDEN', button: null },
-    { retry: 'WAIT_NEXT_DAY', button: 'disabled' },
-    { retry: 'LIMIT_REACHED', button: 'disabled' },
-    { retry: 'AVAILABLE', button: 'enabled' },
-  ] as const)('$retry 이면 $button', ({ retry, button }) => {
-    expect(detailStatusButton(detail({ retry }))).toBe(button);
-  });
-
-  it('정리 실패 저장물의 메모 자동 분류 중에는 [다시 정리하기] 대신 [분류 중]이다(#266)', () => {
-    expect(
-      detailStatusButton(detail({ reclassify: 'IN_PROGRESS', memo: '메모' })),
-    ).toBe('classifying');
-  });
-
-  it('카테고리 있는 정리 실패를 다시 정리하는 중은 그대로 [다시 정리하기] 진행 중이다', () => {
-    expect(
-      detailStatusButton(
-        detail({
-          retry: 'IN_PROGRESS',
-          category: { code: 'DESIGN', name: '디자인·아이디어' },
-        }),
-      ),
-    ).toBe('loading');
+    {
+      name: '정리 실패는 메모가 있어도 안내가 같음',
+      item: { ...failed, retry: 'AVAILABLE', memo: '카페' },
+      status: 'RETRYABLE',
+    },
+    {
+      name: '원문 접근 제한(다시 정리할 수 없는 실패)',
+      item: failed,
+      status: 'MEMO_NEEDED',
+    },
+    { name: '읽지 못함', item: unreadable, status: 'MEMO_NEEDED' },
+    {
+      name: '읽지 못함 · 새 값을 주지 않는 서버',
+      item: { ...done, linkOnly: true },
+      status: 'MEMO_NEEDED',
+    },
+    {
+      name: '읽지 못했어도 메모가 있음',
+      item: { ...unreadable, memo: '카페' },
+      status: null,
+    },
+    {
+      name: '메모로 분류 중이면 다른 안내보다 먼저',
+      item: { ...failed, retry: 'AVAILABLE', reclassify: 'IN_PROGRESS' },
+      status: 'CLASSIFYING',
+    },
+  ] as const)('$name → $status', ({ item, status }) => {
+    expect(detailStatus(item)).toBe(status);
   });
 });
 
@@ -1383,24 +1124,6 @@ describe('detailLeaveReason', () => {
     expect(
       detailLeaveReason([serverError], { processStatus: 'DONE' }, true),
     ).toBeNull();
-  });
-});
-
-describe('detailBadge', () => {
-  it('정리 전 · 정리 중이면 확인 여부와 상관없이 그 상태 칩을 보인다(시안 4056:22757 · 4056:22833)', () => {
-    expect(detailBadge({ processStatus: 'PENDING' }, false)).toBe('PENDING');
-    expect(detailBadge({ processStatus: 'PROCESSING' }, false)).toBe(
-      'PROCESSING',
-    );
-    expect(detailBadge({ processStatus: 'PROCESSING' }, true)).toBe(
-      'PROCESSING',
-    );
-  });
-
-  it('정리 완료 · 실패는 확인하지 않았을 때만 미확인을 보인다', () => {
-    expect(detailBadge({ processStatus: 'DONE' }, false)).toBe('UNCONFIRMED');
-    expect(detailBadge({ processStatus: 'FAILED' }, false)).toBe('UNCONFIRMED');
-    expect(detailBadge({ processStatus: 'DONE' }, true)).toBeNull();
   });
 });
 
