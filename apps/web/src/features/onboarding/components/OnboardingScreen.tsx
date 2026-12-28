@@ -5,7 +5,6 @@
  * 세 장을 가로로 이어 두고 밀어서 넘긴다(스크롤 스냅). [건너뛰기] · 장 표시 · 아래 버튼은 제자리에 있고 글 · 그림만 움직인다.
  * 지금 장은 부모가 쥔다 — 밀거나 [다음]을 누르면 스크롤 자리로 알리고, 뒤로 가기로 부모가 바꾸면 스크롤을 맞춘다.
  * 위 안전 영역은 셸이 비운다(결정 기록 0019). 시안(852)보다 낮은 화면에서는 글과 그림 사이가 줄고, 그다음 그림 아래가 잘린다.
- * ⚠️ 그림은 시안 사진(2배)에서 잘랐다 — 원본을 받으면 바꾼다.
  */
 import Image, { type StaticImageData } from 'next/image';
 import { type ReactNode, type UIEvent, useEffect, useRef } from 'react';
@@ -169,6 +168,8 @@ export function OnboardingScreen({
                 alt=""
                 width={353}
                 height={300}
+                // 없으면 2배 크기까지만 받아 3배 화면에서 흐리다
+                sizes="(max-width: 448px) calc(100vw - 40px), 408px"
                 priority={index === 0}
                 className="size-full object-cover object-top"
               />
