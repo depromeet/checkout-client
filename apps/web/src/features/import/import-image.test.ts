@@ -1,13 +1,14 @@
 // @vitest-environment node
 // 잡으려는 실패: 서버가 거절하는 크기로 줄이는 것, 작은 이미지를 키우는 것, 긴 캡처를 일반 이미지처럼 줄여 글자가 뭉개지는 것,
 // 너무 긴 캡처를 올리는 것, 확장자만 바꾼 GIF 나 움직이는 WebP 를 받는 것, 줄여야 하는 사진의 원본을 그대로 올리는 것,
-// 고른 파일을 두 번 읽어 Android 크롬에서 멀쩡한 사진을 담지 못하는 것
+// 고른 파일을 두 번 읽어 Android 크롬에서 멀쩡한 사진을 담지 못하는 것, 촬영 위치가 든 사진을 알아보지 못하는 것
 // 실제 변환(캔버스 · HEIC)은 브라우저에서만 돌아 여기서 보지 않는다. jsdom 의 Blob 에는 arrayBuffer 가 없어 node 로 돌린다
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   canKeepFile,
   fitImageSize,
+  hasExif,
   prepareImage,
 } from '@/features/import/import-image';
 
@@ -74,6 +75,15 @@ describe('canKeepFile', () => {
     const fitted = { width: 1000, height: 2576 };
     expect(fitImageSize(original)).toEqual(fitted);
     expect(canKeepFile('jpeg', original, fitted)).toBe(false);
+  });
+});
+
+describe('hasExif', () => {
+  const JPEG_START = new Uint8Array([0xff, 0xd8, 0xff, 0xe1, 0, 0x10]);
+
+  it('촬영 정보가 든 JPG 만 알아본다', async () => {
+    expect(await hasExif(new Blob([JPEG_START, 'Exif\0\0MM']))).toBe(true);
+    expect(await hasExif(new Blob([JPEG_START, 'JFIF\0']))).toBe(false);
   });
 });
 

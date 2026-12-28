@@ -111,6 +111,14 @@ export function canKeepFile(
   );
 }
 
+const EXIF_SEARCH_BYTES = 64 * 1024;
+
+/** 촬영 위치 · 회전 같은 촬영 정보(EXIF)가 든 파일인지. EXIF 는 파일 앞부분에 있다 */
+export async function hasExif(file: Blob) {
+  const head = await file.slice(0, EXIF_SEARCH_BYTES).arrayBuffer();
+  return new TextDecoder('latin1').decode(head).includes('Exif\0\0');
+}
+
 // ── 변환 ───────────────────────────────────────────────
 
 /** 브라우저가 읽지 못하는 파일이면 null */
@@ -183,7 +191,7 @@ async function hashOf(file: Blob) {
 }
 
 /**
- * 고른 이미지를 서버가 받는 형식과 크기로 바꾼다 (IMPORT-09). 이미 기준에 맞는 JPG · PNG 는 다시 압축하지 않고 그대로 준다.
+ * 고른 이미지를 서버가 받는 형식과 크기로 바꾼다 (IMPORT-09). 이미 기준에 맞고 촬영 정보가 없는 JPG · PNG 는 다시 압축하지 않고 그대로 준다.
  * 담을 수 없는 이미지는 이유를 돌려주고, 파일과 상관없는 실패(HEIC 디코더를 받지 못함 등)는 던진다
  */
 export async function prepareImage(picked: Blob): Promise<PrepareImageResult> {
@@ -200,9 +208,11 @@ export async function prepareImage(picked: Blob): Promise<PrepareImageResult> {
     if (size === null) return { kind: 'rejected', reason: 'tooLong' };
 
     // 형식을 파일 이름으로 정한 `type` 은 틀릴 수 있어 내용으로 본 형식으로 바꿔 단다
-    const image = canKeepFile(format, bitmap, size)
-      ? file.slice(0, file.size, `image/${format}`)
-      : await encodeImage(bitmap, size, format);
+    // 촬영 정보가 있으면 작아도 다시 만들어 지운다 — 촬영 위치가 서버에 남고, 서버는 회전하기 전 크기로 재서 긴 이미지를 거절한다
+    const image =
+      canKeepFile(format, bitmap, size) && !(await hasExif(file))
+        ? file.slice(0, file.size, `image/${format}`)
+        : await encodeImage(bitmap, size, format);
     if (image.size > MAX_BYTES) return { kind: 'rejected', reason: 'tooLarge' };
     return { kind: 'ready', image, originalHash: await hashOf(file) };
   } finally {
