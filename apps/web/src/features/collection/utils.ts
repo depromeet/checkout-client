@@ -9,7 +9,7 @@ import type { ItemDetail } from '@/lib/api/get-item.schema';
 import type { ItemDailyLimit } from '@/lib/api/import-card.schema';
 import type { FailReason } from '@/lib/api/item.schema';
 import {
-  type KoreaDay,
+  formatKoreaDate,
   koreaCalendarDaysBetween,
   toKoreaDay,
 } from '@/lib/korea-date';
@@ -308,31 +308,20 @@ export function thumbnailFit(width: number, height: number): ThumbnailFit {
   return width > height ? 'blur' : 'crop';
 }
 
-const DAYS_PER_WEEK = 7;
-const MONTHS_PER_YEAR = 12;
+const RECENT_DAYS = 7;
 
-/** 한국 날짜로 센 지난 달 수. 저장일의 일자가 더 짧은 달에 없으면 그 달의 마지막 날에 한 달이 찬다. */
-function completedCalendarMonths(from: KoreaDay, to: KoreaDay) {
-  const months =
-    (to.year - from.year) * MONTHS_PER_YEAR + to.month - from.month;
-  // `to.month` 는 1~12 라 0부터 세는 Date.UTC 에는 다음 달이다 — 그 달의 0일 = 이번 달 마지막 날
-  const lastDayOfMonth = new Date(Date.UTC(to.year, to.month, 0)).getUTCDate();
-  const anniversaryDay = Math.min(from.day, lastDayOfMonth);
-  return months - (to.day < anniversaryDay ? 1 : 0);
-}
-
-/** 한국 자정 기준(결정 기록 0017)으로 7일까지는 일, 그 뒤는 주·월·년 단위로 표시한다. */
+/**
+ * 저장 시점 (PRD 4-3 저장물 카드 유형). 한국 자정 기준(결정 기록 0017)으로 7일까지는 며칠 전인지, 그 뒤는 날짜다.
+ * 해가 다르면 두 자리 해를 앞에 붙인다
+ */
 export function savedAgoLabel(savedAt: string, now: Date) {
   const days = koreaCalendarDaysBetween(savedAt, now);
   if (days <= 0) return '오늘 저장';
-  if (days <= DAYS_PER_WEEK) return `${days}일 전 저장`;
+  if (days <= RECENT_DAYS) return `${days}일 전 저장`;
 
-  const months = completedCalendarMonths(toKoreaDay(savedAt), toKoreaDay(now));
-  if (months >= MONTHS_PER_YEAR) {
-    return `${Math.floor(months / MONTHS_PER_YEAR)}년 전 저장`;
-  }
-  if (months >= 1) return `${months}개월 전 저장`;
-  return `${Math.floor(days / DAYS_PER_WEEK)}주 전 저장`;
+  // `2026.11.30` 에서 앞의 `20` 또는 `2026.` 을 뗀다
+  const isSameYear = toKoreaDay(savedAt).year === toKoreaDay(now).year;
+  return `${formatKoreaDate(savedAt).slice(isSameYear ? 5 : 2)} 저장`;
 }
 
 // ── 상세 정리 상태 안내 ───────────────────────────────────────

@@ -1,5 +1,5 @@
 // 잡으려는 실패: 북마크를 연달아 누르다 실패하면 화면이 서버와 다른 상태로 남거나, 북마크 개수가 틀어짐
-// 최근 담아둔 정보의 칸 수·순서와 한국 자정 기준 저장 시점을 확인한다.
+// 최근 담아둔 정보의 칸 수·순서와 한국 자정 기준 저장 시점(7일 뒤 날짜 · 다른 해)을 확인한다.
 // 썸네일 비율에 따라 흐린 배경(blur)과 자르기(crop)를 잘못 고르는 것, 메모 없는 C 카드의 제목 줄이 비는 것,
 // 지운 저장물이 최근 저장한 정보에 남거나 다른 저장물이 빠지는 것,
 // 미확인 카드 폴더에 썸네일 없는 자리나 쓸 수 없는 주소를 넣는 것,
@@ -502,40 +502,30 @@ describe('savedAgoLabel', () => {
     expect(savedAgoLabel('2026-12-06T23:00:00Z', now)).toBe('오늘 저장');
   });
 
-  it('7일까지는 일, 8일부터는 완료한 주를 센다', () => {
+  it('7일까지는 며칠 전, 8일부터는 날짜로 보인다', () => {
     expect(savedAgoLabel('2026-11-30T12:00:00+09:00', now)).toBe('7일 전 저장');
-    expect(savedAgoLabel('2026-11-29T12:00:00+09:00', now)).toBe('1주 전 저장');
-    expect(savedAgoLabel('2026-11-23T12:00:00+09:00', now)).toBe('2주 전 저장');
+    expect(savedAgoLabel('2026-11-29T12:00:00+09:00', now)).toBe('11.29 저장');
+    expect(savedAgoLabel('2026-02-03T12:00:00+09:00', now)).toBe('02.03 저장');
   });
 
-  it('저장일에 해당하는 날짜의 한국 자정부터 달 수를 센다', () => {
-    const saved = '2026-01-31T15:00:00+09:00';
-    expect(savedAgoLabel(saved, new Date('2026-02-27T23:59:00+09:00'))).toBe(
-      '3주 전 저장',
-    );
-    expect(savedAgoLabel(saved, new Date('2026-02-28T00:00:00+09:00'))).toBe(
-      '1개월 전 저장',
-    );
-    expect(savedAgoLabel(saved, new Date('2026-03-31T00:00:00+09:00'))).toBe(
-      '2개월 전 저장',
+  it('해가 다르면 두 자리 해를 붙인다', () => {
+    expect(savedAgoLabel('2025-11-30T12:00:00+09:00', now)).toBe(
+      '25.11.30 저장',
     );
   });
 
-  it('12개월부터 년을 세며 윤일은 2월 말에 1년이 된다', () => {
-    const saved = '2024-02-29T15:00:00+09:00';
-    expect(savedAgoLabel(saved, new Date('2025-02-27T23:59:00+09:00'))).toBe(
-      '11개월 전 저장',
+  it('해가 바뀌어도 7일까지는 며칠 전이고, 해는 한국 날짜로 가른다', () => {
+    const newYear = new Date('2027-01-05T09:00:00+09:00');
+    expect(savedAgoLabel('2026-12-30T12:00:00+09:00', newYear)).toBe(
+      '6일 전 저장',
     );
-    expect(savedAgoLabel(saved, new Date('2025-02-28T00:00:00+09:00'))).toBe(
-      '1년 전 저장',
-    );
-    expect(savedAgoLabel(saved, new Date('2026-02-28T00:00:00+09:00'))).toBe(
-      '2년 전 저장',
-    );
-  });
-
-  it('지금보다 뒤인 시각은 오늘로 본다', () => {
-    expect(savedAgoLabel('2026-12-08T01:00:00+09:00', now)).toBe('오늘 저장');
+    // UTC 로는 2026-12-31 이지만 한국은 2027-01-01 이다
+    expect(
+      savedAgoLabel(
+        '2026-12-31T15:30:00Z',
+        new Date('2027-02-01T09:00:00+09:00'),
+      ),
+    ).toBe('01.01 저장');
   });
 });
 
