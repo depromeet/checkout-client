@@ -162,16 +162,32 @@ export function shelfCategories(
 ): ShelfCategory[] {
   const visible = categories
     .filter((category) => category.count > 0)
-    .sort((a, b) => {
-      const lastDiff =
-        Number(a.code === LAST_CATEGORY_CODE) -
-        Number(b.code === LAST_CATEGORY_CODE);
-      return lastDiff === 0 ? b.count - a.count : lastDiff;
-    });
+    .sort(compareShelfOrder);
   return visible.map((category, index) => ({
     ...category,
     isPick: index === 0 && visible.length > 1,
   }));
+}
+
+/** 많이 담은 순서, 기타는 맨 뒤. 개수가 같으면 0 이라 받은 순서가 남는다 */
+function compareShelfOrder(a: SummaryCategory, b: SummaryCategory) {
+  const lastDiff =
+    Number(a.code === LAST_CATEGORY_CODE) -
+    Number(b.code === LAST_CATEGORY_CODE);
+  return lastDiff === 0 ? b.count - a.count : lastDiff;
+}
+
+/**
+ * "카테고리 선택" 시트에 보일 카테고리 — 저장물이 있는 것만 진열대와 같은 순서로 (INSIGHT-04).
+ * 지금 보는 카테고리는 0개가 돼도 남긴다. 다른 카테고리를 고른 뒤에 숨는다 (PRD 4-3 화면 상태)
+ */
+export function pickableCategories(
+  categories: SummaryCategory[],
+  selectedCode: string | null,
+) {
+  return categories
+    .filter(({ code, count }) => count > 0 || code === selectedCode)
+    .sort(compareShelfOrder);
 }
 
 /** 인사이트 문장 옆 그림 자리 수 (INSIGHT-07) */

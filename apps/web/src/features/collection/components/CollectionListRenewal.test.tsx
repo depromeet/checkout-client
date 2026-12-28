@@ -1,11 +1,13 @@
 // 잡으려는 실패: 정리 중 · 정리 멈춤 카드가 상세로 가는 것, 정리 중 카드를 눌러도 아무 반응이 없는 것,
 // 정리 중 카드에 미확인 · 카테고리가 보이는 것, 카테고리가 없는 카드에서 멈추는 것,
-// 미확인이 0개인데 "미확인만 보기"를 누를 수 있는 것, 고를 카테고리가 없는데 선택 버튼이 보이는 것(#449)
+// 미확인이 0개인데 "미확인만 보기"를 누를 수 있는 것, 고를 카테고리가 없는데 선택 버튼이 보이는 것,
+// 카테고리를 골라도 시트가 닫히지 않거나 목록이 바뀌지 않는 것(#449)
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { z } from 'zod';
 
+import { CategoryPickerSheet } from '@/features/collection/components/CategoryPickerSheet';
 import { CollectionListCard } from '@/features/collection/components/CollectionListCard';
 import { CollectionListTitleBar } from '@/features/collection/components/CollectionListTitleBar';
 import { ListFilterBar } from '@/features/collection/components/ListFilterBar';
@@ -132,5 +134,63 @@ describe('CollectionListTitleBar', () => {
     expect(
       screen.queryByRole('button', { name: /카테고리 선택/ }),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe('CategoryPickerSheet', () => {
+  // jsdom 은 dialog 의 showModal · close 가 없다 — open 속성만 바꾸는 흉내로 채운다
+  beforeEach(() => {
+    HTMLDialogElement.prototype.showModal = vi.fn(function (
+      this: HTMLDialogElement,
+    ) {
+      this.open = true;
+    });
+    HTMLDialogElement.prototype.close = vi.fn(function (
+      this: HTMLDialogElement,
+    ) {
+      this.open = false;
+    });
+  });
+
+  it.each([
+    {
+      name: '다른 카테고리면 바꾸고 닫는다',
+      pick: '맛집·장소',
+      changes: [['PLACE']],
+    },
+    { name: '전체로 돌아간다', pick: '전체', changes: [[null]] },
+    {
+      name: '이미 고른 것이면 닫기만 한다',
+      pick: '디자인·아이디어',
+      changes: [],
+    },
+  ])('$name', async ({ pick, changes }) => {
+    const onOpenChange = vi.fn();
+    const onValueChange = vi.fn();
+    render(
+      <CategoryPickerSheet
+        open
+        onOpenChange={onOpenChange}
+        categories={[
+          { code: 'PLACE', name: '맛집·장소', count: 3, thumbnailUrl: null },
+          {
+            code: 'DESIGN',
+            name: '디자인·아이디어',
+            count: 2,
+            thumbnailUrl: null,
+          },
+        ]}
+        value="DESIGN"
+        onValueChange={onValueChange}
+      />,
+    );
+    expect(
+      screen.getByRole('button', { name: '디자인·아이디어', current: true }),
+    ).toBeVisible();
+
+    await userEvent.click(screen.getByRole('button', { name: pick }));
+
+    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false);
+    expect(onValueChange.mock.calls).toEqual(changes);
   });
 });

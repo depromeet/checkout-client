@@ -4,6 +4,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { z } from 'zod';
 
+import { CategoryPickerSheet } from '@/features/collection/components/CategoryPickerSheet';
 import { CollectionListBlank } from '@/features/collection/components/CollectionListBlank';
 import { CollectionListCard } from '@/features/collection/components/CollectionListCard';
 import { CollectionListTitleBar } from '@/features/collection/components/CollectionListTitleBar';
@@ -13,6 +14,7 @@ import {
   ItemTypeTab,
 } from '@/features/collection/components/ItemTypeTab';
 import { ListFilterBar } from '@/features/collection/components/ListFilterBar';
+import type { SummaryCategory } from '@/lib/api/get-item-summary.schema';
 import {
   type ListCard,
   type ListCounts,
@@ -48,9 +50,24 @@ function cards(inputs: Partial<z.input<typeof listCardSchema>>[]): ListCard[] {
   );
 }
 
+// 시안 시트의 순서대로 나오게 개수를 준다
+const CATEGORIES: SummaryCategory[] = [
+  { code: 'PLACE', name: '맛집·장소', count: 8, thumbnailUrl: null },
+  { code: 'SHOPPING', name: '제품·쇼핑', count: 7, thumbnailUrl: null },
+  { code: 'LIFESTYLE', name: '레시피·생활', count: 6, thumbnailUrl: null },
+  { code: 'WORK_STUDY', name: '업무·학습', count: 5, thumbnailUrl: null },
+  { code: 'CONTENT', name: '콘텐츠·아티클', count: 4, thumbnailUrl: null },
+  { code: 'DESIGN', name: '디자인·아이디어', count: 3, thumbnailUrl: null },
+  { code: 'BENEFIT', name: '쿠폰·티켓·기프티콘', count: 2, thumbnailUrl: null },
+  { code: 'ETC', name: '기타', count: 1, thumbnailUrl: null },
+];
+
 interface ListStoryArgs {
-  title: string;
+  /** 처음 보는 카테고리. 전체면 null */
+  categoryCode: string | null;
+  /** 북마크 목록은 카테고리를 고르지 않는다 */
   canPickCategory: boolean;
+  isPickerOpen: boolean;
   /** 북마크 목록에는 탭이 없다 */
   hasTab: boolean;
   counts: ListCounts;
@@ -64,14 +81,20 @@ const ORGANIZING = { processStatus: 'PENDING', category: null } as const;
 
 function ListStory(args: ListStoryArgs) {
   const [tab, setTab] = useState<ItemTypeFilter>('LINK');
+  const [categoryCode, setCategoryCode] = useState(args.categoryCode);
+  const [isPickerOpen, setIsPickerOpen] = useState(args.isPickerOpen);
+  const category = CATEGORIES.find(({ code }) => code === categoryCode);
+  const pickedTitle = category === undefined ? '전체' : category.name;
   const [isUnconfirmedOnly, setIsUnconfirmedOnly] = useState(
     args.isUnconfirmedOnly,
   );
   return (
     <QueryClientProvider client={makeQueryClient()}>
       <CollectionListTitleBar
-        title={args.title}
-        onPickCategory={args.canPickCategory ? () => undefined : null}
+        title={args.canPickCategory ? pickedTitle : '북마크'}
+        onPickCategory={
+          args.canPickCategory ? () => setIsPickerOpen(true) : null
+        }
       />
       {args.hasTab && (
         <ItemTypeTab value={tab} onValueChange={setTab} counts={args.counts} />
@@ -95,6 +118,13 @@ function ListStory(args: ListStoryArgs) {
           </li>
         ))}
       </ul>
+      <CategoryPickerSheet
+        open={isPickerOpen}
+        onOpenChange={setIsPickerOpen}
+        categories={CATEGORIES}
+        value={categoryCode}
+        onValueChange={setCategoryCode}
+      />
     </QueryClientProvider>
   );
 }
@@ -104,8 +134,9 @@ const meta = {
   render: (args: ListStoryArgs) => <ListStory {...args} />,
   parameters: { layout: 'fullscreen', nextjs: { appDirectory: true } },
   args: {
-    title: '전체',
+    categoryCode: null,
     canPickCategory: true,
+    isPickerOpen: false,
     hasTab: true,
     counts: { link: 36, image: 12, unconfirmed: 2 },
     count: 36,
@@ -129,10 +160,13 @@ type Story = StoryObj<typeof meta>;
 /** 시안 "전체 목록 · 기본" 5804:27937 */
 export const Default: Story = {};
 
+/** 시안 "카테고리 목록 · 전체" 5804:29195 — 제목을 누르면 열리는 카테고리 선택 시트 */
+export const CategoryPicker: Story = { args: { isPickerOpen: true } };
+
 /** 시안 "카테고리 목록 · 미확인만 보기" 5804:29259 */
 export const UnconfirmedOnly: Story = {
   args: {
-    title: '디자인·아이디어',
+    categoryCode: 'DESIGN',
     counts: { link: 48, image: 16, unconfirmed: 7 },
     count: 7,
     isUnconfirmedOnly: true,
@@ -151,7 +185,6 @@ export const UnconfirmedOnly: Story = {
 /** 시안 "북마크 목록 · 기본" 5804:28017 — 탭과 카테고리 선택이 없다. 미확인이 0개라 "미확인만 보기"를 누를 수 없다 */
 export const Bookmarked: Story = {
   args: {
-    title: '북마크',
     canPickCategory: false,
     hasTab: false,
     counts: { link: 36, image: 12, unconfirmed: 0 },

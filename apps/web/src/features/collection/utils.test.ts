@@ -1,5 +1,6 @@
 // 잡으려는 실패: 북마크를 연달아 누르다 실패하면 화면이 서버와 다른 상태로 남거나, 북마크 개수가 틀어짐
 // 최근 담아둔 정보의 칸 수·순서와 한국 자정 기준 저장 시점(7일 뒤 날짜 · 다른 해)을 확인한다.
+// 카테고리 선택 시트가 0개인 카테고리를 보이거나 지금 보는 카테고리를 빼는 것(#449),
 // 목록 카드가 정리 중 · 정리 멈춤을 잘못 가르거나 제목 줄이 비는 것(#449),
 // 썸네일 비율에 따라 흐린 배경(blur)과 자르기(crop)를 잘못 고르는 것, 메모 없는 C 카드의 제목 줄이 비는 것,
 // 지운 저장물이 최근 저장한 정보에 남거나 다른 저장물이 빠지는 것,
@@ -46,6 +47,7 @@ import {
   memoChange,
   nextBookmarkAction,
   parseItemId,
+  pickableCategories,
   isMemoAutoClassifying,
   reclassifyNotice,
   retryRemainingLabel,
@@ -348,6 +350,25 @@ describe('shelfCategories', () => {
 
   it.each(['PLACE', 'ETC'])('%s 하나만 보이면 PICK 이 없다', (code) => {
     expect(shelf([[code, 3]])).toEqual([code]);
+  });
+});
+
+describe('pickableCategories', () => {
+  const categories = [
+    { code: 'PLACE', name: '맛집·장소', count: 0, thumbnailUrl: null },
+    { code: 'DESIGN', name: '디자인·아이디어', count: 2, thumbnailUrl: null },
+    { code: 'BENEFIT', name: '쿠폰·티켓', count: 5, thumbnailUrl: null },
+    { code: 'ETC', name: '기타', count: 9, thumbnailUrl: null },
+  ];
+  const codes = (selected: string | null) =>
+    pickableCategories(categories, selected).map(({ code }) => code);
+
+  it('저장물이 있는 카테고리만 진열대와 같은 순서로 고른다', () => {
+    expect(codes(null)).toEqual(['BENEFIT', 'DESIGN', 'ETC']);
+  });
+
+  it('지금 보는 카테고리는 0개가 돼도 남긴다', () => {
+    expect(codes('PLACE')).toEqual(['BENEFIT', 'DESIGN', 'PLACE', 'ETC']);
   });
 });
 
