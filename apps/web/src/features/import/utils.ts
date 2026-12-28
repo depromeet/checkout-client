@@ -334,13 +334,13 @@ export function isSaveDisabled(
 export const IMAGE_SAVE_FAILED_MESSAGE =
   '이미지를 저장하지 못했어요. 다시 시도해주세요.';
 
-/** 담을 수 없는 이미지를 골랐을 때의 토스트 (PRD IMPORT-09) */
+/** 담을 수 없는 이미지를 골랐을 때의 토스트 (PRD IMPORT-09). 지원하지 않는 형식 · 깨진 파일의 문구는 디자인 답변(#441)이다 */
 export const IMAGE_REJECT_MESSAGE: Record<ImageRejectReason, string> = {
   gif: 'GIF는 담을 수 없어요.',
   tooLong: '너무 긴 이미지는 담을 수 없어요.',
   tooLarge: '10MB가 넘는 이미지는 담을 수 없어요.',
-  // 읽을 수 없는 파일의 문구는 PRD · 시안에 없어 담기 실패 문구를 빌린다 — 디자인 확인 필요
-  unreadable: IMAGE_SAVE_FAILED_MESSAGE,
+  unsupported: '지원하지 않는 파일 형식이에요.',
+  broken: '파일이 손상되어 열 수 없어요.',
 };
 
 /** 올린 이미지를 더 쓸 수 없는지 — 올린 지 24시간이 지났거나 담은 뒤 지웠다 (스펙 I-11). 다시 올리면 담을 수 있다 */

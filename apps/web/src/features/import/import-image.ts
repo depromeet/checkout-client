@@ -1,5 +1,6 @@
-/** 담을 수 없는 이유 (IMPORT-09). `gif` 에는 움직이는 WebP 도 든다. `unreadable` 은 받지 않는 형식이거나 깨진 파일이다 */
-export type ImageRejectReason = 'gif' | 'tooLong' | 'tooLarge' | 'unreadable';
+/** 담을 수 없는 이유 (IMPORT-09). `gif` 에는 움직이는 WebP 도 든다. `unsupported` 는 받지 않는 형식, `broken` 은 받는 형식인데 열리지 않는 파일이다 */
+export type ImageRejectReason =
+  'gif' | 'tooLong' | 'tooLarge' | 'unsupported' | 'broken';
 
 export interface PreparedImage {
   /** 서버에 올릴 파일 — JPG 나 PNG 다 */
@@ -199,11 +200,11 @@ export async function prepareImage(picked: Blob): Promise<PrepareImageResult> {
   // Android 크롬은 고른 직후 같은 파일을 여러 번 읽으면 실패한다(#440 실기기 확인). 한 번만 메모리로 읽어 두고 쓴다
   const file = new Blob([await picked.arrayBuffer()], { type: picked.type });
   const format = await readImageFormat(file);
-  if (format === null) return { kind: 'rejected', reason: 'unreadable' };
+  if (format === null) return { kind: 'rejected', reason: 'unsupported' };
   if (format === 'gif') return { kind: 'rejected', reason: 'gif' };
 
   const bitmap = await decodeImage(file, format);
-  if (bitmap === null) return { kind: 'rejected', reason: 'unreadable' };
+  if (bitmap === null) return { kind: 'rejected', reason: 'broken' };
   try {
     const size = fitImageSize(bitmap);
     if (size === null) return { kind: 'rejected', reason: 'tooLong' };
