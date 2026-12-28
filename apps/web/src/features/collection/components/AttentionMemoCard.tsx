@@ -22,13 +22,12 @@ import {
 } from '@/features/collection/api/update-item-memo.schema';
 import { useUpdateItemMemo } from '@/features/collection/collection-queries';
 import { AttentionCard } from '@/features/collection/components/AttentionCard';
-import { ButtonSpinner } from '@/features/collection/components/ButtonSpinner';
+import { MemoActions } from '@/features/collection/components/MemoActions';
 import { attentionTitle, MEMO_LIMIT_ERROR } from '@/features/collection/utils';
 import { isMemoAtLimit } from '@/features/import/utils';
 import { useRefetchMeOnConsentBlock } from '@/features/member/member-queries';
 import { isConsentRequiredError } from '@/features/member/utils';
 import type { AttentionItem } from '@/lib/api/get-attention-items.schema';
-import { cn } from '@/lib/cn';
 import { useCloseOnHide } from '@/lib/useCloseOnHide';
 
 interface AttentionMemoCardProps {
@@ -43,9 +42,6 @@ interface AttentionMemoCardProps {
   /** 저장하지 못했다 — 화면이 알린다 */
   onSaveFailed: () => void;
 }
-
-const ACTION_CLASS =
-  '-my-8 px-6 py-8 typo-body-2-normal-bold focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gray-900';
 
 export function AttentionMemoCard({
   item,
@@ -142,48 +138,12 @@ export function AttentionMemoCard({
           maxLength={MEMO_MAX_LENGTH}
           send={
             draft === null ? undefined : (
-              // 글자 자리는 시안대로 두고 누를 자리만 넓힌다 — 오른쪽 끝 안쪽 여백만큼 바깥으로 뺀다
-              <span className="-mr-6 flex">
-                <button
-                  type="button"
-                  disabled={isSaving}
-                  onClick={handleCancel}
-                  className={cn(
-                    ACTION_CLASS,
-                    'text-gray-300',
-                    isSaving && 'invisible',
-                  )}
-                >
-                  취소
-                </button>
-                <button
-                  type="button"
-                  disabled={memo.trim() === '' || isSaving}
-                  aria-busy={isSaving}
-                  aria-label={isSaving ? '저장 중' : undefined}
-                  onClick={handleSave}
-                  className={cn(
-                    ACTION_CLASS,
-                    'grid place-items-center text-primary-500',
-                    !isSaving && 'disabled:text-gray-200',
-                  )}
-                >
-                  {/* 로딩으로 바뀌어도 버튼 크기가 그대로이게 글자 자리를 남긴다 */}
-                  <span
-                    className={cn(
-                      'col-start-1 row-start-1',
-                      isSaving && 'invisible',
-                    )}
-                  >
-                    저장
-                  </span>
-                  {isSaving && (
-                    <span className="col-start-1 row-start-1">
-                      <ButtonSpinner size={16} />
-                    </span>
-                  )}
-                </button>
-              </span>
+              <MemoActions
+                onCancel={handleCancel}
+                onSave={handleSave}
+                isSaving={isSaving}
+                canSave={memo.trim() !== ''}
+              />
             )
           }
         />
