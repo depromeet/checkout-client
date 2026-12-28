@@ -80,6 +80,7 @@ export const MEMBER_ROUTES = [
   ROUTES.chat,
   ROUTES.collection,
   ROUTES.import,
+  ROUTES.bulkImport,
   ROUTES.mypage,
   ROUTES.signupConsent,
 ] as const;

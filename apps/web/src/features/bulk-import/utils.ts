@@ -1,3 +1,6 @@
+import { readAppVersion } from '@checkout/shared';
+
+import type { KakaoTalkGuideKind } from '@/features/bulk-import/guides';
 import type { KakaoLink } from '@/features/bulk-import/kakao-export';
 import { startOfKoreaDayMonthsAgo } from '@/lib/korea-date';
 import { isSafeUrl, toSafeExternalUrl, URL_MAX_LENGTH } from '@/lib/safe-url';
@@ -196,4 +199,45 @@ export function filterKakaoLinks(
     .reverse()
     .sort((a, b) => Date.parse(b.sentAt) - Date.parse(a.sentAt));
   return uniqueByUrl(recentFirst);
+}
+
+// ── 내보내기 가이드 ────────────────────────────────────
+
+/**
+ * 카카오톡 가이드의 종류. 휴대폰 · 태블릿은 우리 앱인지 웹인지로도 가른다.
+ * 리눅스 · 크롬북은 `otherPc`. 데스크톱 사이트로 연 안드로이드는 자기를 리눅스라고 알려, 손가락 입력이 있으면 `unknown` — 안드로이드 · iOS 를 직접 고르게 한다.
+ * iPad 사파리는 자기를 맥이라고 알려(데스크톱 사이트 기본) 손가락 입력이 있는 맥이면 iOS 로 본다 — 맥에는 터치 화면이 없다.
+ */
+export function toKakaoTalkGuideKind({
+  userAgent,
+  maxTouchPoints,
+}: Pick<Navigator, 'userAgent' | 'maxTouchPoints'>):
+  KakaoTalkGuideKind | 'unknown' {
+  const isApp = readAppVersion(userAgent) !== null;
+  const ios = isApp ? 'iosApp' : 'iosWeb';
+  if (/Android/i.test(userAgent)) return isApp ? 'androidApp' : 'androidWeb';
+  if (/iPhone|iPad|iPod/i.test(userAgent)) return ios;
+  if (/Macintosh/i.test(userAgent)) return maxTouchPoints > 1 ? ios : 'mac';
+  if (/Windows NT/i.test(userAgent)) return 'windows';
+  if (/CrOS/.test(userAgent) || maxTouchPoints === 0) return 'otherPc';
+  return 'unknown';
+}
+
+/** 이만큼(px) 옆으로 밀어야 단계를 넘긴다 — 누르다 살짝 움직인 것과 가른다 */
+export const SWIPE_MIN_DISTANCE = 40;
+
+/** 이만큼(px) 움직이면 누른 것이 아니라 끄는 것으로 본다 */
+export const DRAG_START_DISTANCE = 5;
+
+interface SwipeInput {
+  index: number;
+  count: number;
+  /** 손을 뗀 자리 - 누른 자리. 왼쪽으로 밀면 음수 */
+  distance: number;
+}
+
+/** 민 뒤 보일 단계 — 왼쪽으로 밀면 다음, 오른쪽으로 밀면 이전. 처음과 끝에서는 그대로 둔다 */
+export function stepAfterSwipe({ index, count, distance }: SwipeInput): number {
+  if (Math.abs(distance) < SWIPE_MIN_DISTANCE) return index;
+  return Math.min(Math.max(index + (distance < 0 ? 1 : -1), 0), count - 1);
 }
