@@ -1,4 +1,8 @@
 import {
+  createImportBatchSchema,
+  type CreateImportBatchResult,
+} from '@/features/import/api/create-import-batch.schema';
+import {
   saveImageSchema,
   type SaveImageResult,
 } from '@/features/import/api/save-image.schema';
@@ -16,9 +20,10 @@ import { api } from '@/lib/api/client';
 // 가져오기가 부르는 서버 API — 주소를 정하고 부른 뒤 응답 스키마로 검사한 값을 돌려준다.
 // 캐시 · 다시 부르기는 조회 팩토리 · 뮤테이션 훅(import-queries.ts)이, 판단 · 캐시 바꾸기 계산은 utils.ts 가 한다.
 
-// 서버 `be/api-import.md` I-1 · I-10 · I-11
+// 서버 `be/api-import.md` I-1 · I-7 · I-10 · I-11
 export const IMPORT_API = {
   save: '/items',
+  batches: '/import/batches',
   uploadImage: '/import/images',
   saveImage: '/items/images',
 } as const;
@@ -61,4 +66,20 @@ interface SaveImageInput {
 /** I-11 이미지 한 장 담기. 새로 담으면 201, 이미 담은 이미지면 200 + `alreadySaved` */
 export function saveImage(input: SaveImageInput): Promise<SaveImageResult> {
   return api.post(IMPORT_API.saveImage, saveImageSchema, { body: input });
+}
+
+interface CreateImageBatchInput {
+  /** 응답을 받지 못해 다시 보낼 때 같은 값을 쓴다 — 두 번 담기지 않는다 */
+  requestId: string;
+  /** 화면에 보일 순서대로 */
+  imageIds: string[];
+}
+
+/** I-7 올린 이미지를 한 번에 담기 */
+export function createImageBatch(
+  input: CreateImageBatchInput,
+): Promise<CreateImportBatchResult> {
+  return api.post(IMPORT_API.batches, createImportBatchSchema, {
+    body: { ...input, type: 'IMAGE' },
+  });
 }

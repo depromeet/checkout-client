@@ -136,6 +136,16 @@ export const IMAGE_REJECT_MESSAGE: Record<ImageRejectReason, string> = {
 export const imagesExcludedMessage = (count: number) =>
   `담을 수 없는 이미지 ${count}개는 제외했어요.`;
 
+/**
+ * 잠시 뒤 다시 보내면 될 수 있는 실패인지 — 연결이 끊겼거나 서버가 잠깐 받지 못했다(스펙 I-10 의 503).
+ * 한도 초과(429)는 다시 보내도 같아 `isPermanent` 대신 따로 본다
+ */
+export function isTemporaryFailure(error: unknown) {
+  if (!(error instanceof ApiError)) return false;
+  if (error.kind === 'network' || error.kind === 'timeout') return true;
+  return error.kind === 'http' && error.status !== null && error.status >= 500;
+}
+
 /** 올린 이미지를 더 쓸 수 없는지 — 올린 지 24시간이 지났거나 담은 뒤 지웠다 (스펙 I-11). 다시 올리면 담을 수 있다 */
 export function isUploadedImageGone(error: unknown) {
   return error instanceof ApiError && error.code === 'ITEM_IMAGE_NOT_FOUND';
