@@ -38,6 +38,7 @@ import {
   type ItemListData,
   patchCollectionItem,
   removeListItem,
+  shiftCategoryCount,
   shiftListCount,
   syncOpenedCollectionItem,
 } from '@/lib/query/collection-cache';
@@ -64,7 +65,9 @@ export const collectionQueries = {
   /** 목록 셋 모두 — 무효화 · 취소용 */
   lists: collectionKeys.lists,
 
-  /** S-1 현황 카드 — 미확인 · 전체 · 북마크 개수와 최근 저장한 정보 */
+  /**
+   * S-1 현황 — 전체 · 북마크 · 카테고리별 · 확인이 필요한 정보 · 정리 중인 개수와 최근 저장한 정보.
+   */
   summary: () =>
     queryOptions({
       queryKey: collectionKeys.summary,
@@ -191,6 +194,28 @@ function setBookmarked(
   );
 }
 
+/** 진열대에서 이 저장물을 앞 카테고리에서 빼고 새 카테고리에 더한다. 상세가 없으면 앞 카테고리를 몰라 그대로 둔다 */
+function moveCategoryCount(
+  queryClient: QueryClient,
+  itemId: number,
+  nextCode: string,
+) {
+  const detail = queryClient.getQueryData(
+    collectionQueries.detail(itemId).queryKey,
+  );
+  if (detail === undefined) return;
+  const previousCode = detail.category === null ? null : detail.category.code;
+  queryClient.setQueryData(collectionQueries.summary().queryKey, (summary) =>
+    summary === undefined
+      ? summary
+      : shiftCategoryCount(
+          shiftCategoryCount(summary, previousCode, -1),
+          nextCode,
+          1,
+        ),
+  );
+}
+
 function isBookmarkPress(context: unknown): context is BookmarkPress {
   return (
     typeof context === 'object' &&
@@ -314,6 +339,10 @@ export function useUpdateItemMemo(itemId: number) {
     mutationFn: (memo: string | null) => updateItemMemo(itemId, memo),
     onSuccess: ({ memo }) => {
       patchCollectionItem(queryClient, itemId, { memo });
+      // 메모가 생기면 확인이 필요한 정보에서 빠지고, 분류를 시작하면 정리 중인 개수가 는다(S-1)
+      void queryClient.invalidateQueries({
+        queryKey: collectionQueries.summary().queryKey,
+      });
       // 메모를 바꾸면 서버가 재분류 버튼을 바꾸고, 정리 실패 저장물은 메모로 자동 분류를 시작한다(S-6) — 상세를 다시 받아
       // 분류 중이면 5초 확인이 붙는다. 가져오기 정리 상태 카드도 메모 · 분류 상태를 보여 줘 다시 받는다
       invalidateImportLists(queryClient);
@@ -325,7 +354,7 @@ export function useUpdateItemMemo(itemId: number) {
 }
 
 /**
- * S-7 카테고리 직접 고르기. 카드에는 카테고리가 없어 상세만 바로 고친다.
+ * S-7 카테고리 직접 고르기. 카드에는 카테고리가 없어 상세와 진열대의 카테고리 개수만 바로 고친다.
  * 고르면 서버가 재분류 버튼 · 결과도 바꾸므로(S-7) 상세를 다시 받는다.
  * 카테고리 없는 정리 실패 저장물은 고르면 컬렉션에 들어가고(S-7) 가져오기 정리 상태에서 빠져, 컬렉션 · 가져오기 목록도 다시 받는다.
  * 실패(`ITEM_CATEGORY_NOT_EDITABLE` 등)는 화면이 `onError` 로 알린다
@@ -337,6 +366,7 @@ export function useChooseItemCategory(itemId: number) {
     mutationFn: (category: CategoryCode) =>
       chooseItemCategory(itemId, category),
     onSuccess: ({ category }) => {
+      moveCategoryCount(queryClient, itemId, category.code);
       queryClient.setQueryData(
         collectionQueries.detail(itemId).queryKey,
         (item) => (item === undefined ? item : { ...item, category }),

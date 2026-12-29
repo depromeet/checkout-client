@@ -258,6 +258,10 @@ export function useSaveItem() {
         for (const filter of IMPORT_FILTERS)
           updateImportPages(queryClient, filter, withSavedCardCount);
         void syncSavedItemToChat(queryClient);
+        // 정리 중인 개수가 늘어야 대시보드가 정리 결과를 확인하기 시작한다 (S-1 `inProgressCount`)
+        void queryClient.invalidateQueries({
+          queryKey: collectionKeys.summary,
+        });
       }
       setItemLimit(queryClient, 'save', result.saveLimit);
     },

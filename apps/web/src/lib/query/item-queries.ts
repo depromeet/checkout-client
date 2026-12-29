@@ -84,6 +84,8 @@ export function useRetryItem() {
     onSuccess: (result, itemId) => {
       replaceImportCards(queryClient, [result.item]);
       setItemLimit(queryClient, 'retry', result.retryLimit);
+      // 정리 중인 개수가 늘고 확인이 필요한 정보에서 빠진다 (S-1)
+      void queryClient.invalidateQueries({ queryKey: collectionKeys.summary });
       if (isLimitUsedUp(result.retryLimit))
         syncRetryLimitUsedUp(queryClient, itemId);
       const detail = queryClient.getQueryData<ItemDetail>(

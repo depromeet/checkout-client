@@ -1,5 +1,6 @@
 // 잡으려는 실패: 같은 저장물에 같은 변경(메모 저장 · 카테고리 고르기 · 조회 기록)을 연타하면 서버로 두 번 간다 — 조회 기록이면 두 번 센다.
 // 연타 시험은 fetch 에서 받은 요청을 세고 409 로 끝낸다. 변경 성공 뒤 가져오기 목록이 기존 캐시를 계속 쓰는 것도 확인한다.
+// 잡으려는 실패: 카테고리를 바꾸고 대시보드로 돌아가면 진열대가 옛 개수로 보였다가 바뀐다(#446).
 // 잡으려는 실패: 다른 탭에서 저장물을 지우고 돌아와도 현황 · 목록을 다시 받지 않아 지운 카드와 개수가 남는다(#299).
 import type { ReactNode } from 'react';
 
@@ -24,6 +25,7 @@ import { setAccessToken } from '@/lib/api/access-token';
 import { getImportItemsSchema } from '@/lib/api/get-import-items.schema';
 import { getImportLimitsSchema } from '@/lib/api/get-import-limits.schema';
 import { getItemSummarySchema } from '@/lib/api/get-item-summary.schema';
+import { getItemSchema } from '@/lib/api/get-item.schema';
 import { getItemsSchema } from '@/lib/api/get-items.schema';
 import { makeQueryClient } from '@/lib/query/get-query-client';
 import { importKeys } from '@/lib/query/item-cache-keys';
@@ -188,6 +190,65 @@ describe('컬렉션 변경을 가져오기에 반영', () => {
       });
     },
   );
+});
+
+describe('카테고리 고르기를 진열대에 반영', () => {
+  it('앞 카테고리에서 하나 빼고 새 카테고리에 하나 더한다', async () => {
+    const client = makeQueryClient();
+    const { queryKey } = collectionQueries.summary();
+    client.setQueryData(
+      queryKey,
+      getItemSummarySchema.parse({
+        unconfirmed: { count: 0, lastSavedAt: null, thumbnailUrl: null },
+        total: { count: 4 },
+        bookmarked: { count: 0 },
+        recent: [],
+        categories: [
+          { code: 'PLACE', name: '맛집·장소', count: 1, thumbnailUrl: null },
+          { code: 'ETC', name: '기타', count: 3, thumbnailUrl: null },
+        ],
+      }),
+    );
+    client.setQueryData(
+      collectionQueries.detail(1).queryKey,
+      getItemSchema.parse({
+        itemId: 1,
+        title: '저장한 글',
+        thumbnailUrl: null,
+        platform: 'BLOG',
+        platformName: '블로그',
+        savedAt: '2026-12-12T03:00:00Z',
+        originalUrl: 'https://example.com/post',
+        confirmed: true,
+        bookmarked: false,
+        memo: null,
+        category: { code: 'ETC', name: '기타' },
+        processStatus: 'DONE',
+        failReason: null,
+        retry: 'HIDDEN',
+        linkOnly: false,
+        reclassify: 'HIDDEN',
+        reclassifyResult: null,
+      }),
+    );
+    fetchMock.mockResolvedValueOnce(
+      Response.json({
+        data: { category: { code: 'PLACE', name: '맛집·장소' } },
+      }),
+    );
+    const { result } = renderWithClient(() => useChooseItemCategory(1), client);
+
+    act(() => result.current.mutate('PLACE'));
+
+    await waitFor(() =>
+      expect(client.getQueryData(queryKey)).toMatchObject({
+        categories: [
+          { code: 'PLACE', count: 2 },
+          { code: 'ETC', count: 2 },
+        ],
+      }),
+    );
+  });
 });
 
 describe('탭으로 돌아오기', () => {

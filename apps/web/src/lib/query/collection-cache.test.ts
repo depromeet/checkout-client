@@ -1,9 +1,11 @@
 // 잡으려는 실패: 원문을 열거나 지운 뒤 컬렉션 메인에 돌아오면 현황 개수가 옛 값으로 보였다가 다시 받을 때 줄어든다(#305).
 // 두 번 불러 두 번 줄거나, 개수에 들지 않은 저장물(카드에 없음)로 개수가 줄어도 안 된다.
+// 지운 저장물의 카테고리 개수가 진열대에 옛 값으로 남거나 다른 카테고리가 줄어도 안 된다(#446).
 import { QueryClient } from '@tanstack/react-query';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { getItemSummarySchema } from '@/lib/api/get-item-summary.schema';
+import { getItemSchema } from '@/lib/api/get-item.schema';
 import { getItemsSchema } from '@/lib/api/get-items.schema';
 import {
   removeCollectionItem,
@@ -45,6 +47,10 @@ function seed(cards: ReturnType<typeof card>[]) {
       total: { count: 5 },
       bookmarked: { count: 2 },
       recent: cards,
+      categories: [
+        { code: 'PLACE', name: '맛집·장소', count: 3, thumbnailUrl: null },
+        { code: 'ETC', name: '기타', count: 1, thumbnailUrl: null },
+      ],
     }),
   );
   client.setQueryData(collectionKeys.list('ALL'), {
@@ -62,6 +68,13 @@ function summaryCounts() {
     total: summary.total.count,
     bookmarked: summary.bookmarked.count,
   };
+}
+
+function categoryCounts() {
+  const { categories } = getItemSummarySchema.parse(
+    client.getQueryData(collectionKeys.summary),
+  );
+  return Object.fromEntries(categories.map(({ code, count }) => [code, count]));
 }
 
 describe('syncOpenedCollectionItem', () => {
@@ -113,6 +126,29 @@ describe('removeCollectionItem', () => {
       total: 3,
       bookmarked: 1,
     });
+  });
+
+  it('상세에서 지우면 그 저장물의 카테고리 개수도 바로 줄인다 — 두 번 불러도 한 번만', () => {
+    seed([card(1, { confirmed: true, bookmarked: false })]);
+    client.setQueryData(
+      collectionKeys.detail(1),
+      getItemSchema.parse({
+        ...card(1, { confirmed: true, bookmarked: false }),
+        originalUrl: 'https://example.com/post',
+        category: { code: 'PLACE', name: '맛집·장소' },
+        processStatus: 'DONE',
+        failReason: null,
+        retry: 'HIDDEN',
+        linkOnly: false,
+        reclassify: 'HIDDEN',
+        reclassifyResult: null,
+      }),
+    );
+
+    removeCollectionItem(client, 1);
+    removeCollectionItem(client, 1);
+
+    expect(categoryCounts()).toEqual({ PLACE: 2, ETC: 1 });
   });
 
   it('현황을 다시 받아 서버 값으로 맞춘다', () => {

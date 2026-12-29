@@ -100,13 +100,32 @@ export function shiftListCount(
 }
 
 /** 현황 개수를 정하는 저장물 상태 */
-type CountedState = Pick<ItemCard, 'confirmed' | 'bookmarked'>;
+interface CountedState extends Pick<ItemCard, 'confirmed' | 'bookmarked'> {
+  /** 상세를 받은 저장물만 안다. 모르거나 카테고리가 없으면 null */
+  categoryCode: string | null;
+}
 
 /** 현황 개수에 더할 값 */
 interface SummaryShift {
   unconfirmed: number;
   total: number;
   bookmarked: number;
+}
+
+/** 카테고리 진열대의 개수를 움직인다 (S-1 `categories`). 카테고리를 모르면(null) 그대로 둔다 */
+export function shiftCategoryCount(
+  summary: ItemSummary,
+  categoryCode: string | null,
+  delta: number,
+): ItemSummary {
+  return {
+    ...summary,
+    categories: summary.categories.map((category) =>
+      category.code === categoryCode
+        ? { ...category, count: Math.max(0, category.count + delta) }
+        : category,
+    ),
+  };
 }
 
 /** 현황 개수를 움직인다. 미확인이 0개가 되면 서버처럼 최근 저장 시각 · 썸네일도 비운다 (S-1) */
@@ -154,7 +173,13 @@ function findCountedItem(
   const detail = queryClient.getQueryData<ItemDetail>(
     collectionKeys.detail(itemId),
   );
-  return detail === undefined ? card : detail;
+  return detail === undefined
+    ? { ...card, categoryCode: null }
+    : { ...detail, categoryCode: categoryCodeOf(detail) };
+}
+
+function categoryCodeOf({ category }: Pick<ItemDetail, 'category'>) {
+  return category === null ? null : category.code;
 }
 
 function shiftSummary(queryClient: QueryClient, shift: SummaryShift) {
@@ -214,7 +239,7 @@ export async function syncOpenedCollectionItem(
 }
 
 /**
- * 없어진 저장물을 컬렉션 캐시에서 뺀다 — 세 목록과 개수, 최근 저장한 정보, 현황 개수(#305). 현황은 다시 받아 서버 값으로 맞춘다.
+ * 없어진 저장물을 컬렉션 캐시에서 뺀다 — 세 목록과 개수, 최근 저장한 정보, 현황 · 카테고리 개수(#305). 현황은 다시 받아 서버 값으로 맞춘다.
  * 상세 조회 404(S-3)와 삭제(S-10)가 같이 쓴다. 두 번 불러도 결과가 같다 — 두 번째는 카드가 없어 개수를 건드리지 않는다
  */
 export function removeCollectionItem(queryClient: QueryClient, itemId: number) {
@@ -225,6 +250,11 @@ export function removeCollectionItem(queryClient: QueryClient, itemId: number) {
       total: -1,
       bookmarked: counted.bookmarked ? -1 : 0,
     });
+    queryClient.setQueryData<ItemSummary>(collectionKeys.summary, (summary) =>
+      summary === undefined
+        ? summary
+        : shiftCategoryCount(summary, counted.categoryCode, -1),
+    );
   }
   queryClient.setQueriesData<ItemListData>(
     { queryKey: collectionKeys.lists },
