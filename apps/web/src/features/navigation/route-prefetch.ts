@@ -126,8 +126,11 @@ export const ROUTE_PREFETCH: Record<StaticRoute, readonly RoutePrefetch[]> = {
   [ROUTES.bulkImportBrowserGuide]: NONE,
   [ROUTES.bulkImportNotionGuide]: NONE,
   [ROUTES.login]: NONE,
-  [ROUTES.signupConsent]: NONE,
-  [ROUTES.mypage]: NONE,
+  // 가입 동의와 다시 동의를 가르는 동의 상태
+  [ROUTES.signupConsent]: [routeQuery(memberQueries.termsAgreements())],
+  [ROUTES.signupWithdraw]: NONE,
+  // 이번 주 저장 한도 카드 — 기다리는 조회는 아니지만 받아 두면 카드가 늦게 끼어들지 않는다
+  [ROUTES.mypage]: [routeQuery(itemQueries.limits())],
   [ROUTES.mypageAccount]: NONE,
   [ROUTES.mypagePrivacy]: [routeQuery(memberQueries.termsAgreements())],
   [ROUTES.mypageWithdraw]: NONE,
