@@ -6,7 +6,13 @@ import type {
   SummaryCategory,
 } from '@/lib/api/get-item-summary.schema';
 import type { ItemDetail } from '@/lib/api/get-item.schema';
-import type { ListCard } from '@/lib/api/get-items.schema';
+import type {
+  ItemPage,
+  ItemTypeFilter,
+  ListCard,
+  ListConditions,
+  ListCounts,
+} from '@/lib/api/get-items.schema';
 import type { ItemDailyLimit } from '@/lib/api/import-card.schema';
 import type { FailReason } from '@/lib/api/item.schema';
 import {
@@ -339,6 +345,97 @@ export function savedAgoLabel(savedAt: string, now: Date) {
   // `2026.11.30` 에서 앞의 `20` 또는 `2026.` 을 뗀다
   const isSameYear = toKoreaDay(savedAt).year === toKoreaDay(now).year;
   return `${formatKoreaDate(savedAt).slice(isSameYear ? 5 : 2)} 저장`;
+}
+
+// ── 목록에서 보는 것 ─────────────────────────────────────────
+
+/** 새 목록 두 가지 — 전체(카테고리를 고른 것 포함)와 북마크 (INSIGHT-04) */
+export type ListKind = 'ALL' | 'BOOKMARKED';
+
+/**
+ * 목록에서 고른 것. 주소에 담는다 — 상세에 다녀와도 남고, 대시보드에서 새로 들어오면 처음부터다
+ * ("미확인만 보기"는 목록에 들어오면 꺼져 있다, INSIGHT-02)
+ */
+export interface ListView {
+  /** 전체면 null */
+  categoryCode: string | null;
+  /** 탭을 고르지 않았으면 null — `firstItemType` 이 먼저 열 탭을 정한다 */
+  itemType: ItemTypeFilter | null;
+  isUnconfirmedOnly: boolean;
+}
+
+const LIST_PATH: Record<ListKind, string> = {
+  ALL: ROUTES.collectionAll,
+  BOOKMARKED: ROUTES.collectionBookmarked,
+};
+
+/** 주소의 쿼리에서 고른 것을 읽는다. 모르는 값은 고르지 않은 것으로 본다 */
+export function toListView(params: Pick<URLSearchParams, 'get'>): ListView {
+  const itemType = params.get('type');
+  return {
+    categoryCode: params.get('category'),
+    itemType: itemType === 'LINK' || itemType === 'IMAGE' ? itemType : null,
+    isUnconfirmedOnly: params.get('unconfirmed') === 'true',
+  };
+}
+
+/** 고른 것을 담은 목록 주소 — `toListView` 가 다시 읽는다 */
+export function listViewHref(
+  kind: ListKind,
+  { categoryCode, itemType, isUnconfirmedOnly }: ListView,
+) {
+  const params = new URLSearchParams();
+  if (categoryCode !== null) params.set('category', categoryCode);
+  if (itemType !== null) params.set('type', itemType);
+  if (isUnconfirmedOnly) params.set('unconfirmed', 'true');
+  return params.size === 0 ? LIST_PATH[kind] : `${LIST_PATH[kind]}?${params}`;
+}
+
+/** 탭을 고르지 않았을 때 먼저 열 탭 — 링크다. 지금 보는 목록에 이미지만 있으면 이미지다 (INSIGHT-04) */
+export function firstItemType(counts: ListCounts | null): ItemTypeFilter {
+  return counts !== null && counts.link === 0 && counts.image > 0
+    ? 'IMAGE'
+    : 'LINK';
+}
+
+/** 고른 카테고리와 탭으로 거르는 조건. 북마크 목록은 둘 다 없다 */
+export function toListConditions(
+  categoryCode: string | null,
+  itemType: ItemTypeFilter | null,
+): ListConditions {
+  return {
+    ...(categoryCode === null ? {} : { category: categoryCode }),
+    ...(itemType === null ? {} : { itemType }),
+  };
+}
+
+/** 목록 카드가 상세에 넘기는 들어온 곳 */
+export function listItemSource(
+  kind: ListKind,
+  conditions: ListConditions,
+): CollectionItemSource {
+  if (kind === 'BOOKMARKED') return 'bookmarked';
+  return conditions.category === undefined ? 'all' : 'category';
+}
+
+/** 목록 제목 — 전체 · 카테고리 이름 · 북마크. 이름은 현황(S-1)에서 찾고, 아직 모르면 비운다 */
+export function listTitle(
+  kind: ListKind,
+  categoryCode: string | null,
+  categories: SummaryCategory[],
+) {
+  if (kind === 'BOOKMARKED') return '북마크';
+  if (categoryCode === null) return '전체';
+  const category = categories.find(({ code }) => code === categoryCode);
+  return category === undefined ? '' : category.name;
+}
+
+/** 목록 위에 보일 개수 — 첫 쪽에만 온다. 아직 받지 않았으면 null */
+export function listTotals(pages: ItemPage[]) {
+  const [first] = pages;
+  return first === undefined || first.count === null || first.counts === null
+    ? null
+    : { count: first.count, counts: first.counts };
 }
 
 // ── 목록 카드 ────────────────────────────────────────────────
@@ -713,6 +810,8 @@ export function parseItemId(segment: string) {
 const COLLECTION_ITEM_NAVIGATION = {
   dashboard: { backHref: ROUTES.collection, entryPath: 'DASHBOARD' },
   all: { backHref: ROUTES.collectionAll, entryPath: 'COLLECTION' },
+  // 앞 기록이 있으면 보던 카테고리로 돌아간다. 주소로 바로 들어왔을 때만 전체 목록이다
+  category: { backHref: ROUTES.collectionAll, entryPath: 'CATEGORY' },
   unconfirmed: {
     backHref: ROUTES.collectionUnconfirmed,
     entryPath: 'COLLECTION',

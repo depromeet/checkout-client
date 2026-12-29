@@ -4,27 +4,32 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { z } from 'zod';
 
+import { collectionQueries } from '@/features/collection/collection-queries';
 import { CategoryPickerSheet } from '@/features/collection/components/CategoryPickerSheet';
-import { CollectionListBlank } from '@/features/collection/components/CollectionListBlank';
-import { CollectionListCard } from '@/features/collection/components/CollectionListCard';
-import { CollectionListTitleBar } from '@/features/collection/components/CollectionListTitleBar';
-import { CollectionLoadError } from '@/features/collection/components/CollectionLoadError';
+import { CollectionItemsView } from '@/features/collection/components/CollectionItemsView';
 import {
-  type ItemTypeFilter,
-  ItemTypeTab,
-} from '@/features/collection/components/ItemTypeTab';
-import { ListFilterBar } from '@/features/collection/components/ListFilterBar';
-import type { SummaryCategory } from '@/lib/api/get-item-summary.schema';
+  type ListKind,
+  type ListView,
+  toListConditions,
+} from '@/features/collection/utils';
+import { myInfoSchema } from '@/features/member/api/get-my-info.schema';
+import { memberQueries } from '@/features/member/member-queries';
+import { ApiError } from '@/lib/api/api-error';
 import {
+  getItemSummarySchema,
+  type SummaryCategory,
+} from '@/lib/api/get-item-summary.schema';
+import {
+  getItemsSchema,
   type ListCard,
+  type ListConditions,
   type ListCounts,
   listCardSchema,
 } from '@/lib/api/get-items.schema';
 import { makeQueryClient } from '@/lib/query/get-query-client';
 
 // 시안 "② 목록 · 카테고리별 보기 (INSIGHT-02 · 04 · 06)" 프레임과 나란히 보려고 둔다 — 제목 문구 · 개수는 시안 값.
-// 서버 값이 올라오면 목록 화면이 이 순서로 그린다(#449)
-const NOW = new Date('2026-12-28T12:00:00+09:00');
+// 서버 값이 올라오면 이 화면을 목록에 붙인다(#449)
 const SHORT_TITLE = '콘텐츠 제목 두 줄까지 표시';
 const LONG_TITLE = '콘텐츠 제목 두 줄까지 표시 콘텐츠 제목 두 줄까지 표시';
 
@@ -63,68 +68,108 @@ const CATEGORIES: SummaryCategory[] = [
 ];
 
 interface ListStoryArgs {
-  /** 처음 보는 카테고리. 전체면 null */
-  categoryCode: string | null;
-  /** 북마크 목록은 카테고리를 고르지 않는다 */
-  canPickCategory: boolean;
-  isPickerOpen: boolean;
-  /** 북마크 목록에는 탭이 없다 */
-  hasTab: boolean;
+  kind: ListKind;
+  /** 처음 보는 것. 누르면 스토리 안에서 바뀐다 */
+  view: ListView;
   counts: ListCounts;
-  count: number;
-  isUnconfirmedOnly: boolean;
-  isConsentWithdrawn: boolean;
   items: ListCard[];
+  isConsentWithdrawn: boolean;
+  isFailed: boolean;
 }
 
+const NOTHING_PICKED: ListView = {
+  categoryCode: null,
+  itemType: null,
+  isUnconfirmedOnly: false,
+};
 const ORGANIZING = { processStatus: 'PENDING', category: null } as const;
 
-function ListStory(args: ListStoryArgs) {
-  const [tab, setTab] = useState<ItemTypeFilter>('LINK');
-  const [categoryCode, setCategoryCode] = useState(args.categoryCode);
-  const [isPickerOpen, setIsPickerOpen] = useState(args.isPickerOpen);
-  const category = CATEGORIES.find(({ code }) => code === categoryCode);
-  const pickedTitle = category === undefined ? '전체' : category.name;
-  const [isUnconfirmedOnly, setIsUnconfirmedOnly] = useState(
-    args.isUnconfirmedOnly,
+/** 시트에서 고르거나 탭을 눌러도 서버를 부르지 않게, 볼 수 있는 목록을 모두 방금 받은 것처럼 심는다 */
+function seededClient(args: ListStoryArgs) {
+  const client = makeQueryClient();
+  client.setQueryData(
+    memberQueries.me().queryKey,
+    myInfoSchema.parse({
+      memberId: 1,
+      nickname: '회원',
+      loginProvider: 'KAKAO',
+      email: null,
+      joinedAt: '2026-12-01T00:00:00Z',
+      termsAgreementRequired: false,
+      aiTransferAgreed: !args.isConsentWithdrawn,
+    }),
   );
+  client.setQueryData(
+    collectionQueries.summary().queryKey,
+    getItemSummarySchema.parse({
+      unconfirmed: { count: 0, lastSavedAt: null, thumbnailUrl: null },
+      total: { count: args.counts.link + args.counts.image },
+      bookmarked: { count: 0 },
+      recent: [],
+      categories: CATEGORIES,
+    }),
+  );
+
+  const seed = (conditions: ListConditions, items: ListCard[], count: number) =>
+    client.setQueryData(
+      collectionQueries.list(args.kind, conditions).queryKey,
+      {
+        pages: [
+          getItemsSchema.parse({
+            count,
+            counts: args.counts,
+            items,
+            nextCursor: null,
+          }),
+        ],
+        pageParams: [null],
+      },
+    );
+  const { link, image, unconfirmed } = args.counts;
+  const tabs =
+    args.kind === 'BOOKMARKED'
+      ? [{ itemType: null, count: link + image }]
+      : [
+          { itemType: 'LINK' as const, count: link },
+          { itemType: 'IMAGE' as const, count: image },
+        ];
+  for (const code of [null, ...CATEGORIES.map((category) => category.code)])
+    for (const { itemType, count } of tabs) {
+      const conditions = toListConditions(code, itemType);
+      if (args.isFailed) {
+        client
+          .getQueryCache()
+          .build(client, {
+            queryKey: collectionQueries.list(args.kind, conditions).queryKey,
+          })
+          .setState({
+            status: 'error',
+            error: ApiError.fromNetwork(new TypeError('연결 끊김'), '/items'),
+          });
+        continue;
+      }
+      seed(conditions, count === 0 ? [] : args.items, count);
+      seed(
+        { ...conditions, confirmed: false },
+        args.items.filter((item) => !item.confirmed),
+        unconfirmed,
+      );
+    }
+  return client;
+}
+
+function ListStory(args: ListStoryArgs) {
+  const [client] = useState(() => seededClient(args));
+  const [view, setView] = useState(args.view);
   return (
-    <QueryClientProvider client={makeQueryClient()}>
-      <CollectionListTitleBar
-        title={args.canPickCategory ? pickedTitle : '북마크'}
-        onPickCategory={
-          args.canPickCategory ? () => setIsPickerOpen(true) : null
-        }
-      />
-      {args.hasTab && (
-        <ItemTypeTab value={tab} onValueChange={setTab} counts={args.counts} />
-      )}
-      <ListFilterBar
-        count={args.count}
-        isUnconfirmedOnly={isUnconfirmedOnly}
-        onUnconfirmedOnlyChange={setIsUnconfirmedOnly}
-        unconfirmedCount={args.counts.unconfirmed}
-      />
-      <ul className="px-20">
-        {args.items.map((item) => (
-          <li key={item.itemId}>
-            <CollectionListCard
-              item={item}
-              source="all"
-              now={NOW}
-              isConsentWithdrawn={args.isConsentWithdrawn}
-              onOrganizingPress={() => undefined}
-            />
-          </li>
-        ))}
-      </ul>
-      <CategoryPickerSheet
-        open={isPickerOpen}
-        onOpenChange={setIsPickerOpen}
-        categories={CATEGORIES}
-        value={categoryCode}
-        onValueChange={setCategoryCode}
-      />
+    <QueryClientProvider client={client}>
+      <div className="flex min-h-dvh flex-col">
+        <CollectionItemsView
+          kind={args.kind}
+          view={view}
+          onViewChange={setView}
+        />
+      </div>
     </QueryClientProvider>
   );
 }
@@ -134,14 +179,11 @@ const meta = {
   render: (args: ListStoryArgs) => <ListStory {...args} />,
   parameters: { layout: 'fullscreen', nextjs: { appDirectory: true } },
   args: {
-    categoryCode: null,
-    canPickCategory: true,
-    isPickerOpen: false,
-    hasTab: true,
+    kind: 'ALL',
+    view: NOTHING_PICKED,
     counts: { link: 36, image: 12, unconfirmed: 2 },
-    count: 36,
-    isUnconfirmedOnly: false,
     isConsentWithdrawn: false,
+    isFailed: false,
     items: cards([
       ORGANIZING,
       { ...ORGANIZING, title: LONG_TITLE },
@@ -161,15 +203,27 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {};
 
 /** 시안 "카테고리 목록 · 전체" 5804:29195 — 제목을 누르면 열리는 카테고리 선택 시트 */
-export const CategoryPicker: Story = { args: { isPickerOpen: true } };
+export const CategoryPicker: Story = {
+  render: () => (
+    <CategoryPickerSheet
+      open
+      onOpenChange={() => undefined}
+      categories={CATEGORIES}
+      value={null}
+      onValueChange={() => undefined}
+    />
+  ),
+};
 
 /** 시안 "카테고리 목록 · 미확인만 보기" 5804:29259 */
 export const UnconfirmedOnly: Story = {
   args: {
-    categoryCode: 'DESIGN',
+    view: {
+      ...NOTHING_PICKED,
+      categoryCode: 'DESIGN',
+      isUnconfirmedOnly: true,
+    },
     counts: { link: 48, image: 16, unconfirmed: 7 },
-    count: 7,
-    isUnconfirmedOnly: true,
     items: cards([
       {},
       { title: LONG_TITLE },
@@ -185,10 +239,8 @@ export const UnconfirmedOnly: Story = {
 /** 시안 "북마크 목록 · 기본" 5804:28017 — 탭과 카테고리 선택이 없다. 미확인이 0개라 "미확인만 보기"를 누를 수 없다 */
 export const Bookmarked: Story = {
   args: {
-    canPickCategory: false,
-    hasTab: false,
+    kind: 'BOOKMARKED',
     counts: { link: 36, image: 12, unconfirmed: 0 },
-    count: 48,
     items: cards(Array.from({ length: 8 }, () => ({ bookmarked: true }))),
   },
 };
@@ -197,7 +249,6 @@ export const Bookmarked: Story = {
 export const CardCases: Story = {
   args: {
     counts: { link: 11, image: 0, unconfirmed: 0 },
-    count: 11,
     items: cards([
       { category: { code: 'PLACE', name: '맛집·장소' } },
       { category: { code: 'SHOPPING', name: '제품·쇼핑' } },
@@ -235,38 +286,25 @@ export const Stopped: Story = {
 
 /** 시안 "목록 · 빈 탭" 5804:29297 */
 export const EmptyTab: Story = {
-  render: () => (
-    <div className="flex h-dvh flex-col">
-      <CollectionListTitleBar title="전체" onPickCategory={() => undefined} />
-      <ItemTypeTab
-        value="LINK"
-        onValueChange={() => undefined}
-        counts={{ link: 0, image: 12 }}
-      />
-      <CollectionListBlank kind="LINK" />
-    </div>
-  ),
+  args: {
+    view: { ...NOTHING_PICKED, itemType: 'LINK' },
+    counts: { link: 0, image: 12, unconfirmed: 0 },
+  },
+};
+
+/** 이미지만 있으면 이미지 탭을 먼저 연다 (INSIGHT-04) */
+export const ImagesOnly: Story = {
+  args: { counts: { link: 0, image: 12, unconfirmed: 2 } },
 };
 
 /** 시안 "북마크 목록 · 0개" 5804:28035 */
 export const EmptyBookmark: Story = {
-  render: () => (
-    <div className="flex h-dvh flex-col">
-      <CollectionListTitleBar title="북마크" onPickCategory={null} />
-      <CollectionListBlank kind="BOOKMARKED" />
-    </div>
-  ),
+  args: {
+    kind: 'BOOKMARKED',
+    counts: { link: 0, image: 0, unconfirmed: 0 },
+    items: [],
+  },
 };
 
 /** 시안 "목록 · 불러오기 실패" 5804:29285 — 제목과 탭은 남고 탭의 개수는 숨긴다 */
-export const LoadError: Story = {
-  render: () => (
-    <div className="flex h-dvh flex-col">
-      <CollectionListTitleBar title="전체" onPickCategory={() => undefined} />
-      <ItemTypeTab value="LINK" onValueChange={() => undefined} counts={null} />
-      <div className="flex flex-1 flex-col justify-center">
-        <CollectionLoadError onRetry={() => undefined} />
-      </div>
-    </div>
-  ),
-};
+export const LoadError: Story = { args: { isFailed: true } };

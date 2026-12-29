@@ -1,0 +1,157 @@
+'use client';
+
+/**
+ * 새 목록의 틀 — 제목 · 탭 · "N개"와 "미확인만 보기" · 카테고리 선택 시트 (INSIGHT-02 · INSIGHT-04, 시안 5804:27937 · 5804:28017).
+ * 카드는 경계 안의 `CollectionItems` 가 받는다. 틀은 경계 밖이라 그 캐시를 읽기만 한다(C-17 예외) —
+ * 받기 전이나 실패하면 탭은 이름만 보이고 "N개"와 "미확인만 보기"는 숨긴다 (PRD 4-3 화면 상태).
+ * 개수는 늘 "미확인만 보기"를 끈 목록의 것이다. 켜도 탭 개수가 바뀌지 않고, 미확인이 0개가 됐는지도 여기서 안다.
+ */
+import { useEffect, useEffectEvent, useState } from 'react';
+
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+
+import { LoadingStatus } from '@/components/loading-indicator/LoadingStatus';
+import {
+  collectionQueries,
+  useSyncOrganizedItems,
+} from '@/features/collection/collection-queries';
+import { CategoryPickerSheet } from '@/features/collection/components/CategoryPickerSheet';
+import { CollectionItems } from '@/features/collection/components/CollectionItems';
+import { CollectionListTitleBar } from '@/features/collection/components/CollectionListTitleBar';
+import { CollectionQueryBoundary } from '@/features/collection/components/CollectionQueryBoundary';
+import { ItemTypeTab } from '@/features/collection/components/ItemTypeTab';
+import { ListFilterBar } from '@/features/collection/components/ListFilterBar';
+import {
+  firstItemType,
+  type ListKind,
+  type ListView,
+  listTitle,
+  listTotals,
+  summaryPollInterval,
+  toListConditions,
+} from '@/features/collection/utils';
+import { memberQueries } from '@/features/member/member-queries';
+import { isAiConsentWithdrawn } from '@/features/member/utils';
+
+interface CollectionItemsViewProps {
+  kind: ListKind;
+  view: ListView;
+  onViewChange: (view: ListView) => void;
+}
+
+export function CollectionItemsView({
+  kind,
+  view,
+  onViewChange,
+}: CollectionItemsViewProps) {
+  const [isPickerOpen, setIsPickerOpen] = useState(false);
+  const { categoryCode } = view;
+
+  // 내 정보는 화면 입구(MemberGate)가 받아 둔다. 받기 전이면 철회가 아닌 것으로 그린다
+  const { data: me } = useQuery({ ...memberQueries.me(), enabled: false });
+  const isConsentWithdrawn = me !== undefined && isAiConsentWithdrawn(me);
+
+  // 카테고리 이름과 고를 카테고리. 정리 중인 것이 있으면 5초마다 다시 받고, 결과가 바뀌면 목록을 다시 받는다 (INSIGHT-01).
+  // 카드의 정리 상태 확인(S-12)은 부르지 않는다 — 정리 중인 카드가 없는 카테고리 목록까지 현황 하나로 같게 안다.
+  // 받지 못해도 목록은 쓸 수 있어 기다리지 않는다 — 그동안 카테고리 이름은 비고 선택 화살표는 없다
+  const { data: summary } = useQuery({
+    ...collectionQueries.summary(),
+    refetchInterval: ({ state }) =>
+      summaryPollInterval(state.data, isConsentWithdrawn),
+  });
+  useSyncOrganizedItems();
+
+  const { data: linkTotals = null } = useInfiniteQuery({
+    ...collectionQueries.list(kind, toListConditions(categoryCode, 'LINK')),
+    enabled: false,
+    select: ({ pages }) => listTotals(pages),
+  });
+  const itemType =
+    kind === 'BOOKMARKED'
+      ? null
+      : (view.itemType ??
+        firstItemType(linkTotals === null ? null : linkTotals.counts));
+  const conditions = toListConditions(categoryCode, itemType);
+  const { data: totals = null, isPlaceholderData } = useInfiniteQuery({
+    ...collectionQueries.list(kind, conditions),
+    enabled: false,
+    select: ({ pages }) => listTotals(pages),
+    // 같은 카테고리에서 탭만 바꾸면 새 탭을 받는 동안에도 두 탭의 개수를 그대로 보인다
+    placeholderData: (previous, query) =>
+      query !== undefined && query.queryKey[3].category === conditions.category
+        ? previous
+        : undefined,
+  });
+
+  const isAllConfirmed =
+    totals !== null && !isPlaceholderData && totals.counts.unconfirmed === 0;
+  const isUnconfirmedOnly = view.isUnconfirmedOnly && !isAllConfirmed;
+
+  // 켠 채로 미확인이 0개가 되면 꺼진다 (INSIGHT-02). 주소에 남겨 두면 새로 담았을 때 저절로 다시 켜진다
+  const isEmptied = view.isUnconfirmedOnly && isAllConfirmed;
+  const turnOffUnconfirmedOnly = useEffectEvent(() =>
+    onViewChange({ ...view, isUnconfirmedOnly: false }),
+  );
+  useEffect(() => {
+    if (isEmptied) turnOffUnconfirmedOnly();
+  }, [isEmptied]);
+
+  return (
+    <>
+      <CollectionListTitleBar
+        title={listTitle(
+          kind,
+          categoryCode,
+          summary === undefined ? [] : summary.categories,
+        )}
+        onPickCategory={
+          kind === 'ALL' && summary !== undefined && summary.total.count > 0
+            ? () => setIsPickerOpen(true)
+            : null
+        }
+      />
+      {itemType !== null && (
+        <ItemTypeTab
+          value={itemType}
+          onValueChange={(next) => onViewChange({ ...view, itemType: next })}
+          counts={totals === null ? null : totals.counts}
+        />
+      )}
+      {totals !== null && !isPlaceholderData && totals.count > 0 && (
+        <ListFilterBar
+          count={isUnconfirmedOnly ? totals.counts.unconfirmed : totals.count}
+          isUnconfirmedOnly={isUnconfirmedOnly}
+          onUnconfirmedOnlyChange={(next) =>
+            onViewChange({ ...view, isUnconfirmedOnly: next })
+          }
+          unconfirmedCount={totals.counts.unconfirmed}
+        />
+      )}
+      {/* 보기마다 경계를 새로 둔다 — 한 탭을 받지 못한 실패 화면이 다른 탭에 남지 않게 */}
+      <CollectionQueryBoundary
+        key={`${categoryCode} ${itemType} ${isUnconfirmedOnly}`}
+        errorLayout="centered"
+        fallback={<LoadingStatus />}
+      >
+        <CollectionItems
+          kind={kind}
+          conditions={conditions}
+          isUnconfirmedOnly={isUnconfirmedOnly}
+          isConsentWithdrawn={isConsentWithdrawn}
+        />
+      </CollectionQueryBoundary>
+      {summary !== undefined && (
+        <CategoryPickerSheet
+          open={isPickerOpen}
+          onOpenChange={setIsPickerOpen}
+          categories={summary.categories}
+          value={categoryCode}
+          // 다른 카테고리는 새 목록이라 탭은 처음부터 정한다. "미확인만 보기"는 카테고리와 함께 거르는 것이라 남긴다
+          onValueChange={(next) =>
+            onViewChange({ ...view, categoryCode: next, itemType: null })
+          }
+        />
+      )}
+    </>
+  );
+}

@@ -7,6 +7,7 @@
 // 미확인 카드 폴더에 썸네일 없는 자리나 쓸 수 없는 주소를 넣는 것,
 // 카테고리 진열대가 0개인 카테고리를 보이거나, 순서가 틀리거나, 기타나 하나뿐인 카테고리에 PICK 을 붙이는 것(#446),
 // 인사이트 그림의 빈자리를 채우지 않거나 그림이 하나도 없는데 빨간 폴더로 넘기지 않는 것(#446),
+// 목록에서 고른 카테고리 · 탭 · "미확인만 보기"가 주소를 거치며 바뀌는 것, 이미지만 있는데 빈 링크 탭을 먼저 여는 것(#449),
 // 정리 중인데 현황을 다시 받지 않거나 동의를 철회한 동안에도 계속 받는 것, 정리 결과가 바뀐 것을 놓치거나 상관없는 변화로 다시 받는 것(#446),
 // 진열대 + 가 다음에 채워질 칸이 아닌 곳에 붙는 것,
 // 상세 재분류 칸이 서버 상태와 다른 안내 · 버튼을 보이는 것,
@@ -37,6 +38,7 @@ import {
   embedTarget,
   fillShelfSlots,
   findBookmarked,
+  firstItemType,
   hasOrganizingChange,
   insightArt,
   isDetailInProgress,
@@ -44,6 +46,7 @@ import {
   isStoppedByConsent,
   listCardStatus,
   listCardTitle,
+  listViewHref,
   memoChange,
   nextBookmarkAction,
   parseItemId,
@@ -56,6 +59,7 @@ import {
   shelfItemTitle,
   summaryPollInterval,
   thumbnailFit,
+  toListView,
   unconfirmedThumbnail,
 } from '@/features/collection/utils';
 import { ApiError } from '@/lib/api/api-error';
@@ -1249,5 +1253,59 @@ describe('대시보드 다시 받기', () => {
 
   it('처음 받은 현황은 견줄 것이 없어 달라진 것으로 보지 않는다', () => {
     expect(hasOrganizingChange(undefined, summary({}))).toBe(false);
+  });
+});
+
+describe('목록에서 고른 것을 주소에 담기', () => {
+  it.each([
+    {
+      name: '아무것도 고르지 않음',
+      view: { categoryCode: null, itemType: null, isUnconfirmedOnly: false },
+      href: '/collection/all',
+    },
+    {
+      name: '모두 고름',
+      view: {
+        categoryCode: 'WORK_STUDY',
+        itemType: 'IMAGE',
+        isUnconfirmedOnly: true,
+      },
+      href: '/collection/all?category=WORK_STUDY&type=IMAGE&unconfirmed=true',
+    },
+  ] as const)('$name — 담은 주소를 다시 읽으면 그대로다', ({ view, href }) => {
+    expect(listViewHref('ALL', view)).toBe(href);
+    expect(
+      toListView(new URL(href, 'https://example.com').searchParams),
+    ).toEqual(view);
+  });
+
+  it('북마크 목록은 북마크 주소에 담는다', () => {
+    expect(
+      listViewHref('BOOKMARKED', {
+        categoryCode: null,
+        itemType: null,
+        isUnconfirmedOnly: true,
+      }),
+    ).toBe('/collection/bookmarked?unconfirmed=true');
+  });
+
+  it('모르는 탭 값은 고르지 않은 것으로 본다', () => {
+    expect(toListView(new URLSearchParams('type=VIDEO'))).toMatchObject({
+      itemType: null,
+    });
+  });
+});
+
+describe('firstItemType', () => {
+  it.each([
+    { name: '둘 다 있음', link: 3, image: 2, first: 'LINK' },
+    { name: '이미지만 있음', link: 0, image: 2, first: 'IMAGE' },
+    { name: '둘 다 없음', link: 0, image: 0, first: 'LINK' },
+  ])('$name — $first 를 먼저 연다', ({ link, image, first }) => {
+    expect(firstItemType({ link, image, unconfirmed: 0 })).toBe(first);
+  });
+
+  it('아직 개수를 모르면 링크다', () => {
+    expect(firstItemType(null)).toBe('LINK');
   });
 });

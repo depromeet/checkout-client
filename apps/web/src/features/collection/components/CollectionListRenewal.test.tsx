@@ -2,7 +2,7 @@
 // 정리 중 카드에 미확인 · 카테고리가 보이는 것, 카테고리가 없는 카드에서 멈추는 것,
 // 미확인이 0개인데 "미확인만 보기"를 누를 수 있는 것, 고를 카테고리가 없는데 선택 버튼이 보이는 것,
 // 카테고리를 골라도 시트가 닫히지 않거나 목록이 바뀌지 않는 것(#449)
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { z } from 'zod';
@@ -190,7 +190,8 @@ describe('CategoryPickerSheet', () => {
 
     await userEvent.click(screen.getByRole('button', { name: pick }));
 
+    // 시트가 쥔 기록 칸을 걷은 뒤에 바꾼다 — 걷는 것은 비동기다
+    await waitFor(() => expect(onValueChange.mock.calls).toEqual(changes));
     expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false);
-    expect(onValueChange.mock.calls).toEqual(changes);
   });
 });

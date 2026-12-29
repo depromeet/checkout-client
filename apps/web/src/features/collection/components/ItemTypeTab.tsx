@@ -1,10 +1,7 @@
 import { Tab } from '@/components/tab/Tab';
 import { TabItem } from '@/components/tab/TabItem';
 import { formatCount } from '@/features/collection/utils';
-import type { ListCounts } from '@/lib/api/get-items.schema';
-
-/** 목록을 나누는 저장물 종류 — S-2 `itemType` 으로 보내는 값 */
-export type ItemTypeFilter = 'LINK' | 'IMAGE';
+import type { ItemTypeFilter, ListCounts } from '@/lib/api/get-items.schema';
 
 interface ItemTypeTabProps {
   value: ItemTypeFilter;

@@ -5,6 +5,7 @@
  * 시안에 닫기 버튼이 없다 — 바깥 누르기 · 손잡이 끌기 · Esc · 뒤로 가기로 닫는다.
  */
 import { BottomSheet } from '@/components/bottom-sheet/BottomSheet';
+import { leaveModalHistory } from '@/components/dialog/useModalHistory';
 import { CheckIcon } from '@/components/icons/CheckIcon';
 import { pickableCategories } from '@/features/collection/utils';
 import type { SummaryCategory } from '@/lib/api/get-item-summary.schema';
@@ -33,9 +34,10 @@ export function CategoryPickerSheet({
     ...pickableCategories(categories, value),
   ];
 
+  // 고른 카테고리는 주소에 담긴다 — 시트가 쥔 기록 칸을 걷은 뒤에 바꿔야 걷히면서 옛 주소로 돌아가지 않는다. 걷히면 시트도 닫힌다
   const handlePick = (code: string | null) => {
-    onOpenChange(false);
-    if (code !== value) onValueChange(code);
+    if (code === value) onOpenChange(false);
+    else leaveModalHistory(() => onValueChange(code));
   };
 
   return (
