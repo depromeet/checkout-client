@@ -33,7 +33,7 @@ export const CHAT_COPY = {
   deletedItem: '삭제된 정보예요.',
   processingNotice: '방금 담은 정보는 정리가 끝나면 꺼내볼 수 있어요.',
   dailyLimitTitle: '하루 질문 한도',
-  dailyLimitDescription: '질문 한도는 매일 초기화돼요.',
+  dailyLimitDescription: '질문 한도는 매일 다시 채워져요.',
   startNewChat: '새 대화 시작하기',
   newChatConfirmTitle: '새 대화를 시작할까요?',
   newChatConfirmDescription: '지금까지 나눈 대화는 다시 볼 수 없어요.',
