@@ -13,8 +13,7 @@ import { Toast } from '@/components/toast/Toast';
 import { CollectionBookmarkToast } from '@/features/collection/components/CollectionBookmarkToast';
 import { CollectionListBlank } from '@/features/collection/components/CollectionListBlank';
 import { CollectionListCard } from '@/features/collection/components/CollectionListCard';
-import { CollectionListPagination } from '@/features/collection/components/CollectionListPagination';
-import { CollectionLoadError } from '@/features/collection/components/CollectionLoadError';
+import { NextPageLoader } from '@/features/collection/components/NextPageLoader';
 import { useKoreaCalendarDay } from '@/features/collection/useKoreaCalendarDay';
 import { type ListKind, listItemSource } from '@/features/collection/utils';
 import type { ItemPage, ListConditions } from '@/lib/api/get-items.schema';
@@ -54,10 +53,6 @@ export function CollectionItems({
   const [organizingNoticeTurn, setOrganizingNoticeTurn] = useState(0);
   useCloseOnHide(() => setOrganizingNoticeTurn(0));
 
-  const handleLoadMore = () => {
-    void query.fetchNextPage({ cancelRefetch: false });
-  };
-
   return (
     <>
       {isEmpty && !isUnconfirmedOnly && (
@@ -82,15 +77,7 @@ export function CollectionItems({
           ))}
         </ul>
       )}
-      {query.isFetchNextPageError ? (
-        <CollectionLoadError onRetry={handleLoadMore} />
-      ) : null}
-      {query.hasNextPage && !query.isFetching && !query.isFetchNextPageError ? (
-        <CollectionListPagination onLoad={handleLoadMore} />
-      ) : null}
-      {query.isFetchingNextPage ? (
-        <div aria-busy="true" className="h-16" />
-      ) : null}
+      <NextPageLoader query={query} />
       <CollectionBookmarkToast itemId={null} />
       {organizingNoticeTurn > 0 && (
         <FloatingToast
