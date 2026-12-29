@@ -1012,58 +1012,6 @@ export type CollectionItemNavigation = ReturnType<
   typeof collectionItemNavigation
 >;
 
-// ── 상세 게시물 임베드 ───────────────────────────────────────
-
-export type EmbedKind = 'X' | 'INSTAGRAM';
-
-/** 임베드할 게시물 — 공식 스크립트에 넘길 값(`source`)은 X 는 게시물 번호, 인스타그램은 게시물 주소다 */
-export interface EmbedTarget {
-  kind: EmbedKind;
-  source: string;
-}
-
-const X_HOSTS = new Set([
-  'x.com',
-  'www.x.com',
-  'mobile.x.com',
-  'twitter.com',
-  'www.twitter.com',
-  'mobile.twitter.com',
-]);
-const INSTAGRAM_HOSTS = new Set(['instagram.com', 'www.instagram.com']);
-
-/** `/<아이디>/status/<번호>` · `/i/web/status/<번호>` */
-const X_POST_PATH = /^\/(?:[A-Za-z0-9_]+|i\/web)\/status\/(\d+)(?:\/|$)/;
-/** `/p/<코드>` · `/reel/<코드>`, 앞에 계정 이름이 붙은 주소도 */
-const INSTAGRAM_POST_PATH =
-  /^\/(?:[A-Za-z0-9_.]+\/)?(p|reel)\/([A-Za-z0-9_-]+)(?:\/|$)/;
-
-/**
- * 상세 이미지 자리에 임베드할 게시물 (PRD IMPORT-05 12/5 확정). 서버가 따로 알려 주지 않아 원본 주소로 가린다.
- * 인스타그램 공개 게시물 · 릴스와 X 공개 게시물만 — 프로필 · 타임라인 · 스토리 등 다른 주소는 null 이라 대체 이미지 그대로다
- */
-export function embedTarget(url: string): EmbedTarget | null {
-  if (!URL.canParse(url)) return null;
-  const { protocol, hostname, pathname } = new URL(url);
-  if (protocol !== 'https:' && protocol !== 'http:') return null;
-  const host = hostname.toLowerCase();
-
-  if (X_HOSTS.has(host)) {
-    const match = X_POST_PATH.exec(pathname);
-    return match === null ? null : { kind: 'X', source: match[1] };
-  }
-  if (INSTAGRAM_HOSTS.has(host)) {
-    const match = INSTAGRAM_POST_PATH.exec(pathname);
-    return match === null
-      ? null
-      : {
-          kind: 'INSTAGRAM',
-          source: `https://www.instagram.com/${match[1]}/${match[2]}/`,
-        };
-  }
-  return null;
-}
-
 // ── 이미지 크게 보기 ─────────────────────────────────────────
 
 export interface Point {

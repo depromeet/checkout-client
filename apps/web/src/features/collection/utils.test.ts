@@ -20,7 +20,6 @@
 // 상세의 정리 상태 안내가 서버 상태와 다르거나, 메모로 분류하는 동안 다른 안내가 남거나, 메모가 있는데 메모를 남기라고 하는 것(#454),
 // 저장물 상세에서 진입한 화면으로 돌아가지 못하거나 외부 주소로 이동하는 것,
 // 상세 주소의 잘못된 저장물 번호로 서버를 부르는 것,
-// 인스타그램 · X 프로필 · 스토리 같은 게시물이 아닌 주소를 임베드하거나 게시물 주소를 놓치는 것,
 // 정리 전 · 정리 중 저장물의 메모 · 카테고리를 고치게 하는 것, 바뀌지 않은 메모를 보내거나 비운 메모를 저장으로 보내는 것,
 // 동의를 철회해 정리가 멈춘 저장물(정리 전 · 서버가 정리 중으로 주는 것 포함)의 상세를 보여 주는 것,
 // 정리 전 · 정리 중 상세에 머무는 동안 다시 받지 않아 정리가 끝나도 화면이 그대로인 것(#269)
@@ -38,7 +37,6 @@ import {
   detailLeaveReason,
   detailStatus,
   detailTitle,
-  embedTarget,
   fillShelfSlots,
   findBookmarked,
   firstItemType,
@@ -1011,46 +1009,6 @@ describe('parseItemId', () => {
       expect(parseItemId(segment)).toBeNull();
     },
   );
-});
-
-describe('embedTarget', () => {
-  it.each([
-    [
-      'https://x.com/checkout/status/1865432109876543210',
-      '1865432109876543210',
-    ],
-    ['https://twitter.com/checkout/status/123?s=20', '123'],
-    ['https://mobile.twitter.com/checkout/status/123/photo/1', '123'],
-    ['https://x.com/i/web/status/456', '456'],
-  ])('X 게시물 %s 는 게시물 번호로 임베드한다', (url, postId) => {
-    expect(embedTarget(url)).toEqual({ kind: 'X', source: postId });
-  });
-
-  it.each([
-    ['https://www.instagram.com/p/C1a2B3c4D5e/', 'p/C1a2B3c4D5e'],
-    ['https://instagram.com/reel/C9z8Y7x6W5v?igsh=abc', 'reel/C9z8Y7x6W5v'],
-    ['https://www.instagram.com/checkout.app/p/C1a2B3c4D5e/', 'p/C1a2B3c4D5e'],
-  ])('인스타그램 게시물 · 릴스 %s 는 게시물 주소로 임베드한다', (url, path) => {
-    expect(embedTarget(url)).toEqual({
-      kind: 'INSTAGRAM',
-      source: `https://www.instagram.com/${path}/`,
-    });
-  });
-
-  it.each([
-    'https://x.com/checkout',
-    'https://x.com/home',
-    'https://x.com/checkout/status/abc',
-    'https://www.instagram.com/checkout.app/',
-    'https://www.instagram.com/stories/checkout.app/3456789/',
-    'https://www.instagram.com/explore/tags/design/',
-    'https://example.com/p/C1a2B3c4D5e/',
-    'https://x.com.example.com/checkout/status/123',
-    'javascript:alert(1)//x.com/a/status/1',
-    '잘못된 주소',
-  ])('게시물이 아닌 주소 %s 는 임베드하지 않는다', (url) => {
-    expect(embedTarget(url)).toBeNull();
-  });
 });
 
 describe('canEditItem', () => {
