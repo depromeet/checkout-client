@@ -384,6 +384,27 @@ describe('useSaveImages — 여러 장 한 번에 담기', () => {
     ]);
   });
 
+  it('담기 전에 받던 진행 상황이 늦게 와도 방금 담은 것을 덮지 않는다', async () => {
+    let respondOld: (response: Response) => void = () => {};
+    fetchMock.mockImplementation((url) => {
+      if (String(url).includes('/batches/current'))
+        return new Promise((resolve) => (respondOld = resolve));
+      if (String(url).includes('/import/images'))
+        return Promise.resolve(uploaded('1'));
+      return Promise.resolve(respond({ batch, duplicateCount: 0, limit }));
+    });
+    const queryClient = new QueryClient();
+    const { result } = renderWithClient(() => useSaveImages(), queryClient);
+    const options = importQueries.currentBatch({ canPoll: false });
+    const oldRequest = queryClient.fetchQuery(options).catch(() => undefined);
+    await act(async () => {
+      await result.current.mutateAsync([picked[0]]);
+      respondOld(respond({ batch: null }));
+      await oldRequest;
+    });
+    expect(queryClient.getQueryData(options.queryKey)).toEqual({ batch });
+  });
+
   it('모두 이미 담은 이미지면 담기를 부르지 않는다', async () => {
     fetchMock.mockImplementation(() => Promise.resolve(alreadySaved()));
     expect(await save()).toEqual({ kind: 'allDuplicate' });

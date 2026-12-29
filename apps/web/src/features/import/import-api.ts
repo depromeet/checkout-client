@@ -3,6 +3,10 @@ import {
   type CreateImportBatchResult,
 } from '@/features/import/api/create-import-batch.schema';
 import {
+  type CurrentImportBatch,
+  getCurrentBatchSchema,
+} from '@/features/import/api/get-current-batch.schema';
+import {
   saveImageSchema,
   type SaveImageResult,
 } from '@/features/import/api/save-image.schema';
@@ -20,10 +24,11 @@ import { api } from '@/lib/api/client';
 // 가져오기가 부르는 서버 API — 주소를 정하고 부른 뒤 응답 스키마로 검사한 값을 돌려준다.
 // 캐시 · 다시 부르기는 조회 팩토리 · 뮤테이션 훅(import-queries.ts)이, 판단 · 캐시 바꾸기 계산은 utils.ts 가 한다.
 
-// 서버 `be/api-import.md` I-1 · I-7 · I-10 · I-11
+// 서버 `be/api-import.md` I-1 · I-7 · I-8 · I-10 · I-11
 export const IMPORT_API = {
   save: '/items',
   batches: '/import/batches',
+  currentBatch: '/import/batches/current',
   uploadImage: '/import/images',
   saveImage: '/items/images',
 } as const;
@@ -82,4 +87,11 @@ export function createImageBatch(
   return api.post(IMPORT_API.batches, createImportBatchSchema, {
     body: { ...input, type: 'IMAGE' },
   });
+}
+
+/** I-8 가장 최근에 한 번에 담은 것의 진행 상황 — 다른 기기에서 담은 것도 준다 */
+export function getCurrentBatch(
+  signal: AbortSignal,
+): Promise<CurrentImportBatch> {
+  return api.get(IMPORT_API.currentBatch, getCurrentBatchSchema, { signal });
 }

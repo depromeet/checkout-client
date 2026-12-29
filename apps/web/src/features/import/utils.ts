@@ -1,7 +1,12 @@
-import type { ImageRejectReason } from '@/features/import/import-image';
+import type { ImportBatch } from '@/features/import/api/import-batch.schema';
+import type {
+  ImageRejectReason,
+  PreparedImage,
+} from '@/features/import/import-image';
 import { ApiError } from '@/lib/api/api-error';
 import type { ImportCard, ItemDailyLimit } from '@/lib/api/import-card.schema';
 import { remainingCount } from '@/lib/query/utils';
+import { ROUTES } from '@/lib/routes';
 import { URL_MAX_LENGTH } from '@/lib/safe-url';
 
 /** 링크 저장(I-1) 실패를 화면 상태로 나눈 값. 안내 문구는 화면이 붙인다 */
@@ -149,4 +154,40 @@ export function isTemporaryFailure(error: unknown) {
 /** 올린 이미지를 더 쓸 수 없는지 — 올린 지 24시간이 지났거나 담은 뒤 지웠다 (스펙 I-11). 다시 올리면 담을 수 있다 */
 export function isUploadedImageGone(error: unknown) {
   return error instanceof ApiError && error.code === 'ITEM_IMAGE_NOT_FOUND';
+}
+
+/** 원본이 같은 이미지는 한 장만 남긴다. 고른 순서를 지킨다 */
+export function uniqueImages(
+  images: readonly PreparedImage[],
+): PreparedImage[] {
+  // Map 은 처음 넣은 순서를 지킨다
+  return [
+    ...new Map(images.map((image) => [image.originalHash, image])).values(),
+  ];
+}
+
+/** 한 번에 담은 것의 진행 상황(I-8)을 다시 받는 간격 — 서버 명세 */
+export const BATCH_POLL_INTERVAL_MS = 5_000;
+
+/** 정리가 끝난 비율(%). 하나라도 남았으면 100 이 되지 않게 내린다 */
+export function batchPercent({
+  finishedCount,
+  totalCount,
+}: Pick<ImportBatch, 'finishedCount' | 'totalCount'>): number {
+  return totalCount === 0 ? 0 : Math.floor((finishedCount / totalCount) * 100);
+}
+
+const EXCLUDED_PARAM = 'excluded';
+
+/** 담는 중 화면의 주소 — 담을 수 없어 뺀 장수를 함께 넘겨 옮긴 화면이 알리게 한다 */
+export function savingHref(rejectedCount: number): string {
+  return rejectedCount === 0
+    ? ROUTES.collectionSaving
+    : `${ROUTES.collectionSaving}?${EXCLUDED_PARAM}=${rejectedCount}`;
+}
+
+/** 담는 중 화면이 알릴, 담을 수 없어 뺀 장수. 주소에 없거나 숫자가 아니면 0 */
+export function rejectedCountOf(searchParams: URLSearchParams): number {
+  const value = searchParams.get(EXCLUDED_PARAM);
+  return value !== null && /^[1-9]\d{0,3}$/.test(value) ? Number(value) : 0;
 }

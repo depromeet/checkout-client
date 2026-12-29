@@ -10,6 +10,11 @@ import { CollectionAddMenuRequest } from '@/features/collection/components/Colle
 import { makeQueryClient } from '@/lib/query/get-query-client';
 import { ROUTES } from '@/lib/routes';
 
+// 담기 메뉴가 여러 장을 고르면 화면을 옮긴다 — jsdom 에는 Next 라우터가 없다
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn() }),
+}));
+
 afterEach(() => {
   vi.unstubAllEnvs();
 });

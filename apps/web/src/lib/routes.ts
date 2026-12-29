@@ -8,6 +8,8 @@ export const ROUTES = {
   collectionBookmarked: '/collection/bookmarked',
   // "확인이 필요한 정보" 목록 — 대시보드 배너에서 들어온다
   collectionAttention: '/collection/attention',
+  // 여러 장 담는 중 · 결과 (IMPORT-09)
+  collectionSaving: '/collection/saving',
   // 다른 앱에서 한 번에 가져오기 — 이 주소 자체의 화면은 아직 없고, 아래 화면을 회원만 보게 막는 데 쓴다
   bulkImport: '/bulk-import',
   bulkImportKakaoTalkGuide: '/bulk-import/kakaotalk/guide',

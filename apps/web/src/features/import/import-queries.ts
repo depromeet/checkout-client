@@ -1,22 +1,32 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import {
+  type MutationState,
+  type QueryClient,
+  queryOptions,
+  useMutation,
+  useMutationState,
+  useQueryClient,
+} from '@tanstack/react-query';
 
 import type { ImportBatch } from '@/features/import/api/import-batch.schema';
 import type { UploadImageResult } from '@/features/import/api/upload-image.schema';
 import {
   createImageBatch,
+  getCurrentBatch,
   saveImage,
   saveItem,
   uploadImage,
 } from '@/features/import/import-api';
 import type { PreparedImage } from '@/features/import/import-image';
 import {
+  BATCH_POLL_INTERVAL_MS,
   isTemporaryFailure,
   isUploadedImageGone,
   toSaveErrorKind,
+  uniqueImages,
 } from '@/features/import/utils';
 import type { ItemDailyLimit } from '@/lib/api/import-card.schema';
 import { syncSavedItemToChat } from '@/lib/query/item-cache';
-import { collectionKeys } from '@/lib/query/item-cache-keys';
+import { collectionKeys, importKeys } from '@/lib/query/item-cache-keys';
 import {
   invalidateItemLimits,
   setImageLimit,
@@ -24,8 +34,29 @@ import {
 } from '@/lib/query/item-queries';
 import { useSingleFlightMutation } from '@/lib/query/useSingleFlightMutation';
 
-// 담기 뮤테이션 훅 — 서버 호출은 import-api.ts, 판단은 utils.ts 에 있다.
+// 가져오기 조회 팩토리 · 뮤테이션 훅 — 서버 호출은 import-api.ts, 판단은 utils.ts 에 있다.
 // I-3 다시 정리 · I-4 한도는 컬렉션 상세에서도 쓰는 공용 item-queries.ts 가 맡는다. 정리 상태는 컬렉션이 확인한다(`useSyncOrganizedItems`)
+
+export const importQueries = {
+  /**
+   * I-8 한 번에 담기 진행 상황. 정리 중이면 5초마다 다시 받는다.
+   * 동의를 철회한 동안은 정리가 멈춰 있어 다시 받지 않는다(`canPoll` 거짓).
+   * 화면에 들어올 때마다 새로 받되, 담은 직후 넣어 둔 값(`useSaveImages`)은 바로 다시 받지 않는다
+   */
+  currentBatch: ({ canPoll }: { canPoll: boolean }) =>
+    queryOptions({
+      queryKey: importKeys.currentBatch,
+      queryFn: ({ signal }) => getCurrentBatch(signal),
+      staleTime: BATCH_POLL_INTERVAL_MS,
+      refetchInterval: ({ state }) =>
+        canPoll &&
+        state.data !== undefined &&
+        state.data.batch !== null &&
+        state.data.batch.status === 'PROCESSING'
+          ? BATCH_POLL_INTERVAL_MS
+          : false,
+    }),
+};
 
 /**
  * 뮤테이션 키 — 진행 중인 같은 요청을 찾아 연타를 거른다 (useSingleFlightMutation).
@@ -174,11 +205,9 @@ async function retryOnce<T>(send: () => Promise<T>): Promise<T> {
 async function uploadAndSaveImages(
   images: readonly PreparedImage[],
 ): Promise<SaveImagesResult> {
-  // 원본이 같으면 한 장만 올린다. Map 은 처음 넣은 순서를 지킨다
-  const unique = new Map(images.map((image) => [image.originalHash, image]));
   const imageIds: string[] = [];
   // 스펙 I-10 "여러 장은 한 장씩 올린다" — 동시에 많이 올리면 서버가 503 으로 거절한다
-  for (const image of unique.values()) {
+  for (const image of uniqueImages(images)) {
     const uploaded = await retryOnce(() => uploadImage(image));
     if (!uploaded.alreadySaved) imageIds.push(uploaded.imageId);
   }
@@ -198,19 +227,105 @@ async function uploadAndSaveImages(
   };
 }
 
-/** 고른 이미지 여러 장을 한 번에 담는다 — 올리기(I-10)를 모두 마친 뒤 담기(I-7) */
+/**
+ * 고른 이미지 여러 장을 한 번에 담는다 — 올리기(I-10)를 모두 마친 뒤 담기(I-7).
+ * 다른 화면에 있는 동안 끝나도 결과를 알 수 있게 뮤테이션 캐시에서 지우지 않는다(`gcTime`). 다시 담으면 앞 결과를 지운다
+ */
 export function useSaveImages() {
   const queryClient = useQueryClient();
   return useSingleFlightMutation({
     mutationKey: importMutationKeys.saveImages,
     mutationFn: uploadAndSaveImages,
-    onSuccess: (result) => {
-      if (result.kind === 'started')
-        syncSavedImages(queryClient, result.imageLimit);
+    gcTime: Infinity,
+    onMutate: () => {
+      const cache = queryClient.getMutationCache();
+      for (const mutation of cache.findAll({
+        mutationKey: importMutationKeys.saveImages,
+        predicate: ({ state }) => state.status !== 'pending',
+      }))
+        cache.remove(mutation);
+    },
+    onSuccess: async (result) => {
+      if (result.kind !== 'started') return;
+      // 받는 중이던 진행 상황은 담기 전 값일 수 있다 — 취소가 끝난 뒤에 넣어야 되돌려지지 않는다
+      await queryClient.cancelQueries({ queryKey: importKeys.currentBatch });
+      queryClient.setQueryData(
+        importQueries.currentBatch({ canPoll: true }).queryKey,
+        { batch: result.batch },
+      );
+      syncSavedImages(queryClient, result.imageLimit);
     },
     onError: (error) => {
       if (toSaveErrorKind(error) === 'limitExceeded')
         invalidateItemLimits(queryClient);
     },
   });
+}
+
+/** 이 기기에서 여러 장 담기가 어디까지 왔는지. `started` 뒤의 진행은 서버(I-8)가 안다 */
+export type ImagesSaving =
+  | {
+      kind: 'uploading';
+      /** 담을 장수 — 이미 담은 이미지는 다 올려야 알 수 있어, 고른 것 중 겹친 것만 뺀 수다 */
+      count: number;
+      duplicateCount: number;
+    }
+  | { kind: 'failed' }
+  | { kind: 'allDuplicate' }
+  | { kind: 'started'; batchId: number; duplicateCount: number };
+
+function toImagesSaving({
+  status,
+  variables,
+  data,
+}: MutationState<
+  SaveImagesResult,
+  Error,
+  readonly PreparedImage[]
+>): ImagesSaving {
+  if (status === 'error') return { kind: 'failed' };
+  if (data !== undefined)
+    return data.kind === 'allDuplicate'
+      ? data
+      : {
+          kind: 'started',
+          batchId: data.batch.batchId,
+          duplicateCount: data.duplicateCount,
+        };
+  const images = variables === undefined ? [] : variables;
+  const count = uniqueImages(images).length;
+  return { kind: 'uploading', count, duplicateCount: images.length - count };
+}
+
+/** 마지막 여러 장 담기의 상태. 이 문서에서 담은 적이 없으면 null — 담는 중 화면과 배너가 같이 읽는다(C-27) */
+export function useImagesSaving(): ImagesSaving | null {
+  const latest = useMutationState({
+    filters: { mutationKey: importMutationKeys.saveImages },
+    select: ({ state }) =>
+      toImagesSaving(
+        // 단언: 이 키는 useSaveImages 만 쓴다 — 뮤테이션 캐시는 변수 · 결과의 타입을 모른다
+        state as MutationState<
+          SaveImagesResult,
+          Error,
+          readonly PreparedImage[]
+        >,
+      ),
+  }).at(-1);
+  return latest === undefined ? null : latest;
+}
+
+/** 여러 장을 담는 중인지 — 올리는 중이거나 서버가 정리 중이다. 이때는 한 장만 고를 수 있다(PRD 담기 메뉴) */
+export function isSavingMany(queryClient: QueryClient): boolean {
+  if (
+    queryClient.isMutating({ mutationKey: importMutationKeys.saveImages }) > 0
+  )
+    return true;
+  const current = queryClient.getQueryData(
+    importQueries.currentBatch({ canPoll: false }).queryKey,
+  );
+  return (
+    current !== undefined &&
+    current.batch !== null &&
+    current.batch.status === 'PROCESSING'
+  );
 }

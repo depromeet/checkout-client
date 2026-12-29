@@ -20,6 +20,7 @@ import { useQueryClient } from '@tanstack/react-query';
 
 import { BottomSheet } from '@/components/bottom-sheet/BottomSheet';
 import { Button } from '@/components/button/Button';
+import { leaveModalHistory } from '@/components/dialog/useModalHistory';
 import { LoadingIndicator } from '@/components/loading-indicator/LoadingIndicator';
 import { TextArea } from '@/components/text-area/TextArea';
 import { Toast } from '@/components/toast/Toast';
@@ -38,6 +39,7 @@ import {
   prepareImages,
 } from '@/features/import/import-image';
 import {
+  isSavingMany,
   useSavePickedImage,
   useUploadImage,
 } from '@/features/import/import-queries';
@@ -97,8 +99,12 @@ interface SaveImageProps {
   onSaved: () => void;
   /** 시트를 열기 전에 고른 이미지를 담을 수 없을 때 — 시트가 없어 부모가 알린다 */
   onPickFailed: (message: string) => void;
-  /** 두 장 이상 골랐을 때 — 담을 수 없는 이미지와 한도에 맞춰 제외한 이미지를 뺀 나머지를 고른 순서대로 준다. 남은 것이 없으면 부르지 않는다 */
-  onPickMany: (images: PreparedImage[]) => void;
+  /**
+   * 두 장 이상 골랐을 때 — 담을 수 없는 이미지와 한도에 맞춰 제외한 이미지를 뺀 나머지를 고른 순서대로 준다.
+   * 처음 고른 수로 갈라 한 장만 남아도 부르고, 남은 것이 없으면 부르지 않는다.
+   * `rejectedCount` 는 담을 수 없어 뺐지만 아직 알리지 않은 장수 — 옮긴 화면이 알린다
+   */
+  onPickMany: (images: PreparedImage[], rejectedCount: number) => void;
   /** 이미 담은 이미지일 때 — 시트는 이 컴포넌트가 닫는다 */
   onDuplicate: (image: DuplicateImage) => void;
   /** 동의를 철회해 담을 수 없을 때 (COMMON-03) */
@@ -167,7 +173,8 @@ export function SaveImage({
       setIsLimitDialogOpen(true);
       return;
     }
-    openPicker({ multiple: true });
+    // 한 번에 담는 중에는 한 장만 고른다(PRD 담기 메뉴)
+    openPicker({ multiple: !isSavingMany(queryClient) });
   };
   const cancelPick = () => {
     pickTurnRef.current += 1;
@@ -288,8 +295,8 @@ export function SaveImage({
       });
       return;
     }
-    if (rejectedCount > 0) onPickFailed(imagesExcludedMessage(rejectedCount));
-    if (images.length > 0) onPickMany(images);
+    if (images.length > 0) onPickMany(images, rejectedCount);
+    else onPickFailed(imagesExcludedMessage(rejectedCount));
   };
 
   const closeOverLimit = () => {
@@ -423,10 +430,13 @@ export function SaveImage({
         limit={overLimit === null ? 0 : overLimit.limit}
         rejectedCount={overLimit === null ? 0 : overLimit.rejectedCount}
         onRejectedNoticeDone={clearRejectedNotice}
-        onSave={(images) => {
-          closeOverLimit();
-          onPickMany(images);
-        }}
+        // 부모가 화면을 옮길 수 있어 이 화면이 쌓은 방문 기록을 먼저 걷는다
+        onSave={(images) =>
+          leaveModalHistory(() => {
+            closeOverLimit();
+            onPickMany(images, 0);
+          })
+        }
         onClose={closeOverLimit}
       />
       <ImageLimitDialog

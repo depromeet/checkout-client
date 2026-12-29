@@ -8,6 +8,7 @@
  * 순서가 바뀌면 메뉴가 닫히며 포커스를 연 버튼으로 돌려보내 시트 밖에 포커스가 놓인다.
  * 새로 담으면 토스트로 알린다(시안 4689:24482). 외부 AI 전송 동의를 철회한 동안은 안내 창을 띄운다(COMMON-03).
  */
+import { useRouter } from 'next/navigation';
 import { createContext, type ReactNode, use, useRef, useState } from 'react';
 
 import { useQuery } from '@tanstack/react-query';
@@ -25,6 +26,9 @@ import {
   type SaveImageHandle,
 } from '@/features/import/components/SaveImage';
 import { SaveLinkSheet } from '@/features/import/components/SaveLinkSheet';
+import type { PreparedImage } from '@/features/import/import-image';
+import { useSaveImages } from '@/features/import/import-queries';
+import { savingHref } from '@/features/import/utils';
 import { isMobileDevice } from '@/lib/device';
 import { itemQueries } from '@/lib/query/item-queries';
 import { useCloseOnHide } from '@/lib/useCloseOnHide';
@@ -88,6 +92,8 @@ export function CollectionAddMenu({
   // 이미지 한도를 다 썼는지는 사진첩을 열기 전에 알아야 해 메뉴가 열리면 받아 둔다. 그리지 않는 보조 조회라
   // 받기 전 · 실패 때는 고르게 두고 서버가 막는다(C-17)
   useQuery({ ...itemQueries.limits(), enabled: opened === 'menu' });
+  const router = useRouter();
+  const saveImages = useSaveImages();
   // 다른 화면에 갔다 돌아오면 떠 있던 토스트는 닫혀 있다(#170)
   useCloseOnHide(() => setToast(null));
 
@@ -102,6 +108,11 @@ export function CollectionAddMenu({
     setOpened(null);
     // 브라우저는 누른 그 자리에서 열 때만 사진첩을 띄운다 — 다음 그림까지 미루지 않는다
     if (saveImageRef.current !== null) saveImageRef.current.start();
+  };
+  // 진행 · 결과는 담는 중 화면이 뮤테이션 캐시에서 읽는다
+  const handlePickMany = (images: PreparedImage[], rejectedCount: number) => {
+    saveImages.mutate(images);
+    router.push(savingHref(rejectedCount));
   };
   const handleSelectApp = () => {
     setIsMobile(isMobileDevice(window.navigator));
@@ -137,8 +148,7 @@ export function CollectionAddMenu({
           setToast({ status: 'positive', message: '이미지를 담았어요.' })
         }
         onPickFailed={(message) => setToast({ status: 'negative', message })}
-        // 담는 중 화면이 생기면 여기서 잇는다(#439)
-        onPickMany={() => {}}
+        onPickMany={handlePickMany}
         onDuplicate={setDuplicateImage}
         onConsentRequired={() => setIsConsentDialogOpen(true)}
       />

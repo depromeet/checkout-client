@@ -8,9 +8,16 @@
 import { createRef } from 'react';
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { getCurrentBatchSchema } from '@/features/import/api/get-current-batch.schema';
 import type { UploadImageResult } from '@/features/import/api/upload-image.schema';
 import {
   SaveImage,
@@ -22,6 +29,7 @@ import { myInfoSchema } from '@/features/member/api/get-my-info.schema';
 import { memberQueries } from '@/features/member/member-queries';
 import { ApiError } from '@/lib/api/api-error';
 import { getImportLimitsSchema } from '@/lib/api/get-import-limits.schema';
+import { importKeys } from '@/lib/query/item-cache-keys';
 import { itemQueries } from '@/lib/query/item-queries';
 
 interface SaveCallbacks {
@@ -53,7 +61,8 @@ const GIF = new File(['GIF89a'], 'a.gif');
 
 const onSaved = vi.fn();
 const onPickFailed = vi.fn();
-const onPickMany = vi.fn<(images: PreparedImage[]) => void>();
+const onPickMany =
+  vi.fn<(images: PreparedImage[], rejectedCount: number) => void>();
 const onDuplicate = vi.fn();
 const onConsentRequired = vi.fn();
 let openPicker = vi.fn();
@@ -101,10 +110,30 @@ afterEach(() => {
     mock.mockReset();
 });
 
-function renderSaveImage({ used = 0, aiTransferAgreed = true } = {}) {
+function renderSaveImage({
+  used = 0,
+  aiTransferAgreed = true,
+  savingMany = false,
+} = {}) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { staleTime: Infinity, retry: false } },
   });
+  if (savingMany)
+    queryClient.setQueryData(
+      importKeys.currentBatch,
+      getCurrentBatchSchema.parse({
+        batch: {
+          batchId: 1,
+          type: 'LINK',
+          status: 'PROCESSING',
+          totalCount: 2,
+          finishedCount: 0,
+          failedCount: 0,
+          attentionCount: 0,
+          createdAt: '2026-12-28T03:00:00Z',
+        },
+      }),
+    );
   queryClient.setQueryData(
     itemQueries.limits().queryKey,
     getImportLimitsSchema.parse({
@@ -171,10 +200,10 @@ describe('SaveImage — 여러 장', () => {
     renderSaveImage();
     const second = new File([new Uint8Array([...PNG_SIGNATURE, 1])], 'b.png');
     await pick(PNG, second);
+    await waitFor(() => expect(onPickMany).toHaveBeenCalledOnce());
     expect(sheet()).not.toBeInTheDocument();
     expect(upload).not.toHaveBeenCalled();
     expect(onPickFailed).not.toHaveBeenCalled();
-    expect(onPickMany).toHaveBeenCalledOnce();
     const [images] = onPickMany.mock.calls[0];
     expect(images.map(({ image }) => image.size)).toEqual([
       PNG.size,
@@ -185,10 +214,13 @@ describe('SaveImage — 여러 장', () => {
   it('담을 수 없는 이미지만 빼고 몇 개를 뺐는지 알린다', async () => {
     renderSaveImage();
     await pick(GIF, PNG, GIF);
-    expect(onPickFailed).toHaveBeenCalledExactlyOnceWith(
-      '담을 수 없는 이미지 2개는 제외했어요.',
+    await waitFor(() => expect(onPickMany).toHaveBeenCalled());
+    // 화면을 옮기므로 옮긴 화면이 알린다. 한 장만 남아도 처음 고른 수대로 여러 장으로 담는다
+    expect(onPickFailed).not.toHaveBeenCalled();
+    expect(onPickMany).toHaveBeenCalledExactlyOnceWith(
+      [expect.objectContaining({ image: expect.any(Blob) })],
+      2,
     );
-    expect(onPickMany.mock.calls[0][0]).toHaveLength(1);
   });
 
   it('모두 담을 수 없으면 알리기만 하고 넘기지 않는다', async () => {
@@ -220,9 +252,20 @@ describe('SaveImage — 여러 장', () => {
     ).toBeInTheDocument();
     press('1번째 이미지 제외');
     press('1개 담기');
-    expect(onPickMany.mock.calls[0][0]).toHaveLength(1);
-    expect(URL.revokeObjectURL).toHaveBeenCalledTimes(2);
+    // 쌓은 방문 기록을 걷은 뒤에 넘긴다
+    await waitFor(() => expect(onPickMany).toHaveBeenCalledOnce());
+    const [images, rejectedCount] = onPickMany.mock.calls[0];
+    expect(images).toHaveLength(1);
+    // 이미 이 화면에서 알렸다
+    expect(rejectedCount).toBe(0);
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:http://localhost/2');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('한 번에 담는 중에는 한 장만 고른다', () => {
+    const start = renderSaveImage({ savingMany: true });
+    start();
+    expect(fileInput().multiple).toBe(false);
   });
 
   it('처음에는 여러 장, 시트에서 다시 고를 때는 한 장만 고른다', async () => {

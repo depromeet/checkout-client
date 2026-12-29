@@ -2,7 +2,8 @@
 // 휴대폰에서 브라우저 북마크를 누를 수 있거나 PC 에서 막히는 것, 링크로 담기 시트의 문구가 시안과 다른 것,
 // 담았는데 시트가 남거나 알림이 없는 것, 담는 중에 시트가 닫혀 결과 안내를 볼 수 없는 것, 취소했는데 쓰던 글이 남는 것,
 // 컬렉션에 들어오기만 해도 저장 한도를 묻는 것, [이미지로 담기]가 사진첩을 열지 않거나 담을 수 없는 이미지를 골라도 알림이 없는 것,
-// 이미지를 준비하는 사이 연 다른 시트 위로 이미지 시트가 겹쳐 뜨는 것
+// 이미지를 준비하는 사이 연 다른 시트 위로 이미지 시트가 겹쳐 뜨는 것,
+// 여러 장을 골랐는데 담지 않거나 담는 중 화면으로 가지 않는 것
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
@@ -17,16 +18,20 @@ import { CollectionAddFab } from '@/features/collection/components/CollectionAdd
 import { CollectionAddMenu } from '@/features/collection/components/CollectionAddMenu';
 import { CollectionAddMenuRequest } from '@/features/collection/components/CollectionAddMenuRequest';
 import { saveItemSchema } from '@/features/import/api/save-item.schema';
+import type { PreparedImage } from '@/features/import/import-image';
 import { importMutationKeys } from '@/features/import/import-queries';
 import { myInfoSchema } from '@/features/member/api/get-my-info.schema';
 import { memberQueries } from '@/features/member/member-queries';
 import { getImportLimitsSchema } from '@/lib/api/get-import-limits.schema';
 import { itemQueries } from '@/lib/query/item-queries';
 
-vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn() }),
+const { push, saveImages } = vi.hoisted(() => ({
+  push: vi.fn(),
+  saveImages: vi.fn<(images: PreparedImage[]) => void>(),
 }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
 
+const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 const RESET_AT = '2026-12-25T00:00:00+09:00';
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)';
 const WINDOWS = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0';
@@ -73,6 +78,7 @@ vi.mock('@/features/import/import-queries', async (importOriginal) => {
     await importOriginal<typeof import('@/features/import/import-queries')>();
   return {
     ...actual,
+    useSaveImages: () => ({ mutate: saveImages }),
     useSaveItem: () => ({
       isPending: false,
       mutate: (
@@ -262,34 +268,57 @@ describe('CollectionAddMenu', () => {
     expect(openDialogs()).toEqual([]);
   });
 
-  it('고른 이미지를 준비하는 사이 링크로 담기를 열면 이미지 시트가 겹쳐 뜨지 않는다', async () => {
-    let finishDecoding: () => void = () => {};
-    const decode = vi.fn(
-      () =>
-        new Promise((resolve) => {
-          finishDecoding = () =>
-            resolve({ width: 800, height: 600, close: () => {} });
-        }),
-    );
-    vi.stubGlobal('createImageBitmap', decode);
-    URL.createObjectURL = vi.fn(() => 'blob:http://localhost/preview');
-    renderMenu();
-    const png = new File(
-      [new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])],
-      'a.png',
-    );
-    fireEvent.change(screen.getByLabelText('담을 이미지'), {
-      target: { files: { item: () => png, length: 1 } },
-    });
-    await waitFor(() => expect(decode).toHaveBeenCalled());
+  it.each([1, 2])(
+    '고른 이미지 %i장을 준비하는 사이 링크로 담기를 열면 그 이미지는 버린다',
+    async (imageCount) => {
+      let finishDecoding: () => void = () => {};
+      const decoded = new Promise<void>((resolve) => {
+        finishDecoding = resolve;
+      });
+      const decode = vi.fn(async () => {
+        await decoded;
+        return { width: 800, height: 600, close: () => {} };
+      });
+      vi.stubGlobal('createImageBitmap', decode);
+      URL.createObjectURL = vi.fn(() => 'blob:http://localhost/preview');
+      renderMenu();
+      const png = new File([new Uint8Array(PNG_SIGNATURE)], 'a.png');
+      fireEvent.change(screen.getByLabelText('담을 이미지'), {
+        target: { files: Array.from({ length: imageCount }, () => png) },
+      });
+      await waitFor(() => expect(decode).toHaveBeenCalled());
 
-    openFromMenu('링크로 담기');
-    await act(async () => {
-      finishDecoding();
-      // 남은 준비(해시)는 마이크로태스크로 끝나지 않는다
-      await new Promise((resolve) => setTimeout(resolve, 50));
+      openFromMenu('링크로 담기');
+      await act(async () => {
+        finishDecoding();
+        // 남은 준비(해시)는 마이크로태스크로 끝나지 않는다
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      });
+      expect(openDialogs()).toEqual(['링크로 담기']);
+      expect(saveImages).not.toHaveBeenCalled();
+      expect(push).not.toHaveBeenCalled();
+    },
+  );
+
+  it('여러 장을 고르면 담기 시작하고 담는 중 화면으로 간다', async () => {
+    vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => {});
+    vi.stubGlobal('createImageBitmap', () =>
+      Promise.resolve({ width: 100, height: 100, close: () => {} }),
+    );
+    renderMenu();
+    openFromMenu('이미지로 담기');
+    const png = new File([new Uint8Array(PNG_SIGNATURE)], 'a.png');
+    const gif = new File(['GIF89a'], 'a.gif');
+    fireEvent.change(screen.getByLabelText('담을 이미지'), {
+      target: { files: [png, gif, png] },
     });
-    expect(openDialogs()).toEqual(['링크로 담기']);
+    await waitFor(() =>
+      expect(push).toHaveBeenCalledExactlyOnceWith(
+        '/collection/saving?excluded=1',
+      ),
+    );
+    expect(saveImages).toHaveBeenCalledOnce();
+    expect(saveImages.mock.calls[0][0]).toHaveLength(2);
   });
 
   it('링크로 담기를 열기 전에는 저장 한도를 보지 않는다', () => {
