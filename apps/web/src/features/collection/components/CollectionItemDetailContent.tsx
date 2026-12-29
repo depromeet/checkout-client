@@ -24,7 +24,7 @@ interface CollectionItemDetailContentProps {
   consentWithdrawn: boolean;
   /** 막은 버튼을 눌렀거나 서버가 동의 없음(403)으로 막았을 때 — 안내 창 */
   onConsentRequired: () => void;
-  /** 메모 · 카테고리 결과와 이미지를 열지 못한 것을 알리는 토스트 */
+  /** 메모 · 카테고리 결과와 다시 정리 요청 · 이미지 열기 실패를 알리는 토스트 */
   onNotify: (toast: DetailToast) => void;
   /** 쓰던 메모를 버리고 들어오기 전 화면으로 돌아간다 */
   onLeave: () => void;
@@ -76,6 +76,7 @@ export function CollectionItemDetailContent({
             item={item}
             consentWithdrawn={consentWithdrawn}
             onConsentRequired={onConsentRequired}
+            onNotify={onNotify}
           />
           {item.summary === null ? null : (
             <div className="flex flex-col gap-6 rounded-12 bg-gray-0 px-16 py-14">

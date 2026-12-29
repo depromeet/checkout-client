@@ -1,6 +1,7 @@
 // 잡으려는 실패: [다시 정리하기]를 눌러야 할 때 막히거나 막혀야 할 때(오늘은 불가 · 다시 정리 중) 눌리는 것,
 // 누르면 그 저장물로 다시 정리를 보내지 않는 것, 보내는 동안 다시 눌리는 것,
 // 동의를 철회한 동안 다시 정리를 보내거나 안내 창을 띄우지 않는 것, 모르고 보낸 요청이 동의 403 으로 막혀도 안내 창을 띄우지 않는 것.
+// 연결이 끊기거나 서버 오류로 실패했는데 알리지 않는 것, 한도 소진처럼 화면이 바뀌는 실패까지 알리는 것(#368).
 // 어느 상태에 무엇을 보일지는 `utils.test.ts` 의 detailStatus 가 본다. 다시 정리 뮤테이션 훅만 흉내 낸다 (C-35)
 import { QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
@@ -29,6 +30,7 @@ vi.mock('@/lib/query/item-queries', async (importOriginal) => ({
 }));
 
 const onConsentRequired = vi.fn();
+const onNotify = vi.fn();
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -65,6 +67,7 @@ function renderStatus(
         item={item}
         consentWithdrawn={consentWithdrawn}
         onConsentRequired={onConsentRequired}
+        onNotify={onNotify}
       />
     </QueryClientProvider>,
   );
@@ -145,5 +148,21 @@ describe('CollectionItemDetailStatus', () => {
     await userEvent.click(retryButton());
 
     expect(onConsentRequired).toHaveBeenCalledOnce();
+    expect(onNotify).not.toHaveBeenCalled();
+  });
+
+  it('요청이 실패하면 토스트로 알리고 안내와 버튼은 그대로 둔다', async () => {
+    retry.mutate.mockImplementation((_itemId, { onError }) =>
+      onError(ApiError.fromNetwork(new TypeError('끊김'), '/retry')),
+    );
+    renderStatus();
+
+    await userEvent.click(retryButton());
+
+    expect(onNotify).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ message: '잠시 후 다시 시도해 주세요.' }),
+    );
+    expect(screen.getByText('정보를 정리하지 못했어요.')).toBeVisible();
+    expect(retryButton()).toBeEnabled();
   });
 });
