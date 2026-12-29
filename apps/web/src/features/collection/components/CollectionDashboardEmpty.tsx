@@ -1,6 +1,6 @@
 /**
  * 저장물 0개 안내 (시안 INSIGHT-01 · 대시보드 — 저장물 0개). 문구는 시안이 정본이다.
- * [첫 링크 담기]는 아래 [정보 가져오기]와 기능이 겹쳐 두지 않는다 (OQ-41, 디자인 답변).
+ * 버튼은 두지 않는다 — 담기는 + 버튼(`CollectionAddFab`)으로 한다 (PRD 4-3 화면 상태, #419).
  */
 export function CollectionDashboardEmpty() {
   return (
