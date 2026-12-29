@@ -524,6 +524,15 @@
 - 왜: 앞 화면을 새로 열면 방문 기록에 한 칸이 더 쌓여, 거기서 기기 뒤로 가기 · 밀기를 했을 때 방금 나온 화면으로 다시 들어간다. 화면만 봐서는 안 보이고 한 번 더 뒤로 가 봐야 드러난다.
 - 예시: `apps/web/src/features/navigation/components/BackPageHeader.tsx` · `apps/web/src/features/collection/components/CollectionListHeader.tsx`.
 
+### C-68 화면의 첫 조회는 경로 표에 적는다 — 링크가 보일 때 미리 받아 로딩 표시를 띄우지 않는다 · `기계`(일부)
+
+- 기준: 화면을 새로 만들거나 화면이 처음 그릴 때 기다리는 조회(`useSuspenseQuery` · `useSuspenseInfiniteQuery`)를 바꾸면 경로 표(`apps/web/src/features/navigation/route-prefetch.ts`)의 그 경로 줄을 같이 고친다. 미리 받을 조회가 없는 화면도 `NONE` 으로 적는다.
+  화면에서 미리 받는 코드를 따로 쓰지 않는다 — 루트 레이아웃의 `RoutePrefetcher` 가 화면에 있는 `<Link>` 의 주소를 표에서 찾아 받는다. 그래서 다른 화면으로 가는 길은 `<Link>` 로 둔다(C-42).
+  표에는 주소만으로 정해지는 조회만 적는다. 저장물 번호처럼 주소의 값에 따라 달라지는 조회는 보이는 항목마다 요청이 나가므로 서버 파트와 정한 뒤에 넣는다.
+- 왜: 처음 가는 화면은 그려진 뒤에야 조회를 시작해 로딩 표시가 뜬다. React 는 한 번 띄운 로딩 표시를 최소 300ms 두어서, 서버가 빨라도 화면마다 0.3초가 걸린다. 누르기 전에 캐시에 값이 있어야 로딩 표시가 안 뜬다. 화면마다 따로 넣으면 새 화면에서 빠진다.
+- 기계: 경로 상수(`ROUTES`)에 더한 경로가 표에 없으면 타입 검사가 막는다(`Record<StaticRoute, …>`). 표에 적은 조회가 그 화면의 조회와 맞는지는 판단이라 글로 남는다.
+- 예시: `apps/web/src/features/navigation/route-prefetch.ts` · `apps/web/src/features/navigation/components/RoutePrefetcher.tsx`.
+
 ## 테스트
 
 각 층은 다른 질문에 답한다. **같은 동작을 여러 층에서 겹쳐 보지 않고, 믿을 수 있는 가장 싼 층에서 한 번 본다.**

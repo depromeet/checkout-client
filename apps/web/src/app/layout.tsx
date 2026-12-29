@@ -12,6 +12,7 @@ import { TermsChangeNotice } from '@/features/consent/components/TermsChangeNoti
 import { TERMS_CHANGE_EFFECTIVE_AT } from '@/features/consent/terms-change';
 import { CurrentTabBottomNav } from '@/features/navigation/components/CurrentTabBottomNav';
 import { KeyboardViewport } from '@/features/navigation/components/KeyboardViewport';
+import { RoutePrefetcher } from '@/features/navigation/components/RoutePrefetcher';
 import { getGtmId } from '@/lib/env';
 import '@/app/globals.css';
 
@@ -66,6 +67,8 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
             </div>
           </div>
           <KeyboardViewport />
+          {/* 화면에 있는 링크가 여는 화면의 첫 조회를 미리 받는다 — 처음 가는 화면에 로딩 표시가 뜨지 않게(C-68) */}
+          <RoutePrefetcher />
         </Providers>
       </body>
       {gtmId !== null && <GoogleTagManager gtmId={gtmId} />}

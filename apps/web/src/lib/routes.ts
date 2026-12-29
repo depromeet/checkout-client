@@ -33,10 +33,13 @@ export const ROUTES = {
 export type CollectionItemSource =
   'dashboard' | 'all' | 'unconfirmed' | 'bookmarked' | 'import';
 
+/** 저장물 상세 주소의 앞부분 — 뒤에 저장물 번호가 붙는다. 주소가 상세인지 볼 때도 이것으로 본다(`route-prefetch.ts`) */
+export const COLLECTION_ITEM_PATH_PREFIX = `${ROUTES.collection}/items/`;
+
 export function collectionItemRoute(
   itemId: number,
   source?: CollectionItemSource,
 ) {
-  const path = `${ROUTES.collection}/items/${itemId}`;
+  const path = `${COLLECTION_ITEM_PATH_PREFIX}${itemId}`;
   return source === undefined ? path : `${path}?from=${source}`;
 }
