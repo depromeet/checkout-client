@@ -20,6 +20,7 @@ import {
   QuestionNotSentError,
 } from '@/features/chat/chat-queries';
 import { ChatScreen } from '@/features/chat/components/ChatScreen';
+import { CollectionAddMenuRequest } from '@/features/collection/components/CollectionAddMenuRequest';
 import {
   AI_REAGREE_COPY,
   CONSENT_REQUIRED_COPY,
@@ -37,6 +38,13 @@ import {
   getCurrentChatSchema,
 } from '@/lib/api/get-current-chat.schema';
 import { makeQueryClient } from '@/lib/query/get-query-client';
+import { ROUTES } from '@/lib/routes';
+
+// 저장물 0개의 [정보 담기]가 탭 이동 훅을 쓴다 — 옮긴 뒤는 ChatAddItemLink.test 가 본다
+vi.mock('next/navigation', () => ({
+  usePathname: () => '/chat',
+  useRouter: () => ({}),
+}));
 
 // 뮤테이션은 "불렀나"와 상태에 따른 그리기만 본다 — 훅마다 이 테스트가 정한 상태를 돌려준다
 const { mutations, mutationDouble } = vi.hoisted(() => {
@@ -161,7 +169,9 @@ function renderScreen({
   const screenIn = (mode: 'visible' | 'hidden') => (
     <QueryClientProvider client={queryClient}>
       <Activity mode={mode}>
-        <ChatScreen />
+        <CollectionAddMenuRequest>
+          <ChatScreen />
+        </CollectionAddMenuRequest>
       </Activity>
     </QueryClientProvider>
   );
@@ -175,6 +185,7 @@ const input = () =>
   screen.getByRole('textbox', {
     name: (name) => CHAT_COPY.placeholders.some((option) => option === name),
   });
+const addItemLink = () => screen.getByRole('link', { name: CHAT_COPY.addItem });
 const sendButton = () =>
   screen.getByRole('button', { name: CHAT_COPY.sendLabel });
 
@@ -269,34 +280,18 @@ describe('첫 진입 (CHAT-05)', () => {
     expect(input().getAttribute('placeholder')).not.toBe(before);
   });
 
-  it('저장물이 0개면 담기 안내와 [첫 링크 담기]를 보이고, 입력창은 두고 보내기만 막는다', async () => {
+  it('저장물이 0개면 담기 안내와 컬렉션으로 가는 [정보 담기]를 보이고, 입력창은 두고 보내기만 막는다', async () => {
     const { user } = renderScreen({ latest: { hasSavedItems: false } });
     expect(
       screen.getByText(CHAT_COPY.noSavedItemsTitle[0]),
     ).toBeInTheDocument();
+    expect(addItemLink()).toHaveAttribute('href', ROUTES.collection);
 
     await user.type(input(), '회의록 템플릿');
     expect(input()).toHaveValue('회의록 템플릿');
     expect(sendButton()).toBeDisabled();
     await user.keyboard('{Enter}');
     expect(mutations.send.mutate).not.toHaveBeenCalled();
-  });
-
-  it('[첫 링크 담기]를 누르면 탭을 옮기지 않고 채팅 위에 담기 시트가 뜬다 (CHAT-05)', async () => {
-    const { user } = renderScreen({ latest: { hasSavedItems: false } });
-
-    await user.click(
-      screen.getByRole('button', { name: CHAT_COPY.addFirstLink }),
-    );
-
-    expect(
-      screen.getByRole('dialog', {
-        name: new RegExp(CHAT_COPY.firstLinkSheetTitle),
-      }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: '링크 담기' }),
-    ).toBeInTheDocument();
   });
 
   it('대화가 비었으면 입력창 위 저장물 0개 안내는 없다 — 첫 진입 화면이 알린다', () => {
@@ -310,33 +305,17 @@ describe('첫 진입 (CHAT-05)', () => {
 describe('대화가 있는데 저장물이 0개 (디자인 답변 12/10)', () => {
   const conversation = [question, buildMessage()];
 
-  it('이전 대화는 보이고, 입력창 위에 질문할 수 없는 이유와 [첫 링크 담기]가 있으며 보내기만 막는다', async () => {
+  it('이전 대화는 보이고, 입력창 위에 질문할 수 없는 이유와 컬렉션으로 가는 [정보 담기]가 있으며 보내기만 막는다', async () => {
     const { user } = renderScreen({
       messages: conversation,
       latest: { hasSavedItems: false },
     });
     expect(screen.getByText('찾았어요.')).toBeInTheDocument();
     expect(screen.getByText(CHAT_COPY.noSavedItemsNotice)).toBeInTheDocument();
+    expect(addItemLink()).toHaveAttribute('href', ROUTES.collection);
 
     await user.type(input(), '회의록 템플릿');
     expect(sendButton()).toBeDisabled();
-  });
-
-  it('[첫 링크 담기]를 누르면 채팅 위에 담기 시트가 뜬다', async () => {
-    const { user } = renderScreen({
-      messages: conversation,
-      latest: { hasSavedItems: false },
-    });
-
-    await user.click(
-      screen.getByRole('button', { name: CHAT_COPY.addFirstLink }),
-    );
-
-    expect(
-      screen.getByRole('dialog', {
-        name: new RegExp(CHAT_COPY.firstLinkSheetTitle),
-      }),
-    ).toBeInTheDocument();
   });
 
   it('동의를 철회했으면 철회 안내만 보인다', () => {

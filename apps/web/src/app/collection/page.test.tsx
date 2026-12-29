@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import CollectionPage from '@/app/collection/page';
 import { collectionQueries } from '@/features/collection/collection-queries';
+import { CollectionAddMenuRequest } from '@/features/collection/components/CollectionAddMenuRequest';
 import { makeQueryClient } from '@/lib/query/get-query-client';
 
 afterEach(() => {
@@ -21,7 +22,9 @@ function renderPage() {
   });
   render(
     <QueryClientProvider client={client}>
-      <CollectionPage />
+      <CollectionAddMenuRequest>
+        <CollectionPage />
+      </CollectionAddMenuRequest>
     </QueryClientProvider>,
   );
 }

@@ -7,6 +7,7 @@ import { GoogleTagManager } from '@next/third-parties/google';
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 
 import { Providers } from '@/app/providers';
+import { CollectionAddMenuRequest } from '@/features/collection/components/CollectionAddMenuRequest';
 import { CollectionReturnToast } from '@/features/collection/components/CollectionReturnToast';
 import { TermsChangeNotice } from '@/features/consent/components/TermsChangeNotice';
 import { TERMS_CHANGE_EFFECTIVE_AT } from '@/features/consent/terms-change';
@@ -51,7 +52,8 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
             >
               {/* 저장물을 지우거나 없는 저장물에서 돌아가면 상세를 떠난 뒤 앞 화면에서 알린다 — 화면이 바뀌어도 남게 여기서 감싼다 */}
               <CollectionReturnToast>
-                {children}
+                {/* 챗봇에서 컬렉션으로 옮기며 담기 메뉴를 펼치는 요청이 화면이 바뀌어도 남게 여기서 감싼다 */}
+                <CollectionAddMenuRequest>{children}</CollectionAddMenuRequest>
                 <Suspense>
                   <CurrentTabBottomNav />
                 </Suspense>

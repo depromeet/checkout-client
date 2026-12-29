@@ -9,6 +9,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CollectionAddMenu } from '@/features/collection/components/CollectionAddMenu';
+import { CollectionAddMenuRequest } from '@/features/collection/components/CollectionAddMenuRequest';
 import { RecentShelf } from '@/features/collection/components/RecentShelf';
 import { AppBottomNav } from '@/features/navigation/components/AppBottomNav';
 import { getItemSummarySchema } from '@/lib/api/get-item-summary.schema';
@@ -69,7 +70,9 @@ const queryClient = new QueryClient();
 function AddMenuScreen({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={queryClient}>
-      <CollectionAddMenu hideUnfinished={false}>{children}</CollectionAddMenu>
+      <CollectionAddMenuRequest>
+        <CollectionAddMenu hideUnfinished={false}>{children}</CollectionAddMenu>
+      </CollectionAddMenuRequest>
     </QueryClientProvider>
   );
 }
