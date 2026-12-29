@@ -233,15 +233,15 @@ describe('shiftListCount', () => {
       { count: 3, items: [cardInput], nextCursor: 'c1' },
       { count: null, items: [], nextCursor: null },
     ]);
-    const shifted = shiftListCount(data, -1);
+    const shifted = shiftListCount(data, -1, null);
     expect(shifted.pages.map((page) => page.count)).toEqual([2, null]);
   });
 
   it('비어 있거나 첫 쪽에 개수가 없으면 그대로 둔다', () => {
     const empty = listData([]);
-    expect(shiftListCount(empty, 1)).toBe(empty);
+    expect(shiftListCount(empty, 1, null)).toBe(empty);
     const noCount = listData([{ count: null, items: [], nextCursor: null }]);
-    expect(shiftListCount(noCount, 1)).toBe(noCount);
+    expect(shiftListCount(noCount, 1, null)).toBe(noCount);
   });
 });
 

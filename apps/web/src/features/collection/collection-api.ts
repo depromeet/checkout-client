@@ -39,6 +39,7 @@ import {
   getItemsSchema,
   type ItemFilter,
   type ItemPage,
+  type ListConditions,
 } from '@/lib/api/get-items.schema';
 
 // 컬렉션이 부르는 서버 API — 주소를 정하고 부른 뒤 응답 스키마로 검사한 값을 돌려준다.
@@ -81,6 +82,7 @@ export async function getItemInsight(
 
 interface GetItemsParams {
   filter: ItemFilter;
+  conditions: ListConditions;
   /** S-2 의 `cursor`. 첫 쪽은 null — 받은 `nextCursor` 를 해석하지 않고 그대로 돌려보낸다 */
   cursor: string | null;
   signal: AbortSignal;
@@ -89,11 +91,12 @@ interface GetItemsParams {
 /** S-2 목록 한 쪽 */
 export function getItems({
   filter,
+  conditions,
   cursor,
   signal,
 }: GetItemsParams): Promise<ItemPage> {
   return api.get(COLLECTION_API.items, getItemsSchema, {
-    query: { filter, cursor, size: COLLECTION_PAGE_SIZE },
+    query: { filter, ...conditions, cursor, size: COLLECTION_PAGE_SIZE },
     signal,
   });
 }

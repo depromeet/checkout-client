@@ -3,7 +3,11 @@ import type { InfiniteData, QueryClient } from '@tanstack/react-query';
 import type { ItemCard } from '@/lib/api/collection-item.schema';
 import type { ItemSummary } from '@/lib/api/get-item-summary.schema';
 import type { ItemDetail } from '@/lib/api/get-item.schema';
-import type { ItemPage } from '@/lib/api/get-items.schema';
+import type {
+  ItemPage,
+  ListCard,
+  ListCounts,
+} from '@/lib/api/get-items.schema';
 import { collectionKeys } from '@/lib/query/item-cache-keys';
 
 /**
@@ -78,26 +82,86 @@ export function removeListItem(
   };
 }
 
-/** 항목을 본 목록의 개수만 바로 맞춘다. 아직 받지 않은 쪽은 서버 조회로 맞춘다. */
-function removeListItemAndCount(data: ItemListData, itemId: number) {
-  const hasItem = data.pages.some((page) =>
-    page.items.some((item) => item.itemId === itemId),
-  );
-  return hasItem ? shiftListCount(removeListItem(data, itemId), -1) : data;
+/** 받아 둔 목록들에서 이 저장물의 카드를 찾는다. 없으면 null */
+export function findListCard(lists: ItemListData[], itemId: number) {
+  const card = lists
+    .flatMap((data) => data.pages.flatMap((page) => page.items))
+    .find((item) => item.itemId === itemId);
+  return card === undefined ? null : card;
 }
 
-/** 목록의 전체 개수를 움직인다. 개수는 첫 쪽에만 있다 (S-2) */
+/** 항목을 본 목록의 개수만 바로 맞춘다. 아직 받지 않은 쪽은 서버 조회로 맞춘다. */
+function removeListItemAndCount(data: ItemListData, itemId: number) {
+  const card = findListCard([data], itemId);
+  return card === null
+    ? data
+    : shiftListCount(removeListItem(data, itemId), -1, card);
+}
+
+/** 탭과 "미확인만 보기"의 개수를 정하는 저장물 값 */
+type CountedCard = Pick<ListCard, 'itemType' | 'confirmed'>;
+
+function shiftCounts(
+  counts: ListCounts,
+  { itemType, confirmed }: CountedCard,
+  delta: number,
+): ListCounts {
+  return {
+    link: counts.link + (itemType === 'LINK' ? delta : 0),
+    image: counts.image + (itemType === 'IMAGE' ? delta : 0),
+    unconfirmed: counts.unconfirmed + (confirmed ? 0 : delta),
+  };
+}
+
+/**
+ * 저장물 하나가 목록에 들어오거나(1) 빠질 때(-1) 개수를 움직인다. 개수는 첫 쪽에만 있다 (S-2).
+ * `card` 는 탭 · 미확인 개수(`counts`)도 같이 움직이려고 받는다. 카드를 모르거나 그 개수에는 그대로 남으면 null
+ */
 export function shiftListCount(
   data: ItemListData,
   delta: number,
+  card: CountedCard | null,
 ): ItemListData {
   const [first, ...rest] = data.pages;
   if (first === undefined || first.count === null) return data;
+  const { counts } = first;
   return {
     ...data,
-    pages: [{ ...first, count: first.count + delta }, ...rest],
+    pages: [
+      {
+        ...first,
+        count: first.count + delta,
+        counts:
+          counts === null || card === null
+            ? counts
+            : shiftCounts(counts, card, delta),
+      },
+      ...rest,
+    ],
   };
 }
+
+/** 확인으로 바뀔 저장물을 이 목록의 미확인 개수에서 뺀다. 목록에 없거나 이미 확인했으면 그대로 둔다 */
+function subtractUnconfirmed(data: ItemListData, itemId: number): ItemListData {
+  const card = findListCard([data], itemId);
+  const [first, ...rest] = data.pages;
+  if (card === null || card.confirmed || first.counts === null) return data;
+  const { counts } = first;
+  return {
+    ...data,
+    pages: [
+      { ...first, counts: { ...counts, unconfirmed: counts.unconfirmed - 1 } },
+      ...rest,
+    ],
+  };
+}
+
+/** 미확인만 보는 목록 — 확인하면 여기서만 빠진다 (INSIGHT-02) */
+const UNCONFIRMED_LIST_KEYS = [
+  collectionKeys.list('UNCONFIRMED'),
+  collectionKeys.list('ALL', { confirmed: false }),
+  collectionKeys.list('BOOKMARKED', { confirmed: false }),
+];
 
 /** 현황 개수를 정하는 저장물 상태 */
 interface CountedState extends Pick<ItemCard, 'confirmed' | 'bookmarked'> {
@@ -226,12 +290,18 @@ export async function syncOpenedCollectionItem(
   if (counted !== null && !counted.confirmed) {
     shiftSummary(queryClient, { unconfirmed: -1, total: 0, bookmarked: 0 });
   }
-  patchCollectionItem(queryClient, itemId, { confirmed: true });
-  queryClient.setQueryData<ItemListData>(
-    collectionKeys.list('UNCONFIRMED'),
-    (data) =>
-      data === undefined ? data : removeListItemAndCount(data, itemId),
+  queryClient.setQueriesData<ItemListData>(
+    { queryKey: collectionKeys.lists },
+    (data) => (data === undefined ? data : subtractUnconfirmed(data, itemId)),
   );
+  for (const queryKey of UNCONFIRMED_LIST_KEYS)
+    queryClient.setQueriesData<ItemListData>({ queryKey }, (data) =>
+      // 저장물은 그대로 있어 탭 개수는 두고 이 목록의 개수만 줄인다
+      data === undefined || findListCard([data], itemId) === null
+        ? data
+        : shiftListCount(removeListItem(data, itemId), -1, null),
+    );
+  patchCollectionItem(queryClient, itemId, { confirmed: true });
   void queryClient.invalidateQueries({
     queryKey: collectionKeys.summary,
   });

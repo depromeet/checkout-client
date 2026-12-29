@@ -37,9 +37,10 @@ import {
   shiftSummaryBookmarkCount,
 } from '@/features/collection/utils';
 import type { CategoryCode } from '@/lib/api/collection-item.schema';
-import type { ItemFilter } from '@/lib/api/get-items.schema';
+import type { ItemFilter, ListConditions } from '@/lib/api/get-items.schema';
 import { openItem } from '@/lib/api/open-item';
 import {
+  findListCard,
   type ItemListData,
   patchCollectionItem,
   removeListItem,
@@ -96,11 +97,11 @@ export const collectionQueries = {
 
   /**
    * S-2 목록. 최근 저장순, `fetchNextPage` 가 다음 쪽을 받는다.
-   * 이 필터의 전체 개수(`count`)는 첫 쪽에만 온다 — 화면은 `data.pages[0].count` 를 쓴다
+   * 개수(`count` · `counts`)는 첫 쪽에만 온다 — 화면은 `data.pages[0]` 의 값을 쓴다
    */
-  list: (filter: ItemFilter) =>
+  list: (filter: ItemFilter, conditions: ListConditions = {}) =>
     infiniteQueryOptions({
-      queryKey: collectionKeys.list(filter),
+      queryKey: collectionKeys.list(filter, conditions),
       // `FIRST_PAGE` 만 보면 쪽 번호가 null 로 좁혀져, 받는 쪽 타입을 적어 둔다
       queryFn: ({
         pageParam,
@@ -108,7 +109,7 @@ export const collectionQueries = {
       }: {
         pageParam: ItemPageParam;
         signal: AbortSignal;
-      }) => getItems({ filter, cursor: pageParam, signal }),
+      }) => getItems({ filter, conditions, cursor: pageParam, signal }),
       initialPageParam: FIRST_PAGE,
       getNextPageParam: (page) => page.nextCursor,
       refetchOnWindowFocus: REFETCH_ON_RETURN,
@@ -180,14 +181,18 @@ export const deleteMutationKey = (itemId: number) =>
 // ── 캐시 고치기 ───────────────────────────────────────
 // 무엇으로 바꿀지는 `utils.ts` 의 순수 함수가 정하고, 여기서는 캐시에 잇기만 한다 (C-44)
 
+function cachedLists(queryClient: QueryClient) {
+  return queryClient
+    .getQueriesData<ItemListData>({ queryKey: collectionQueries.lists })
+    .flatMap(([, data]) => (data === undefined ? [] : [data]));
+}
+
 function cachedBookmarked(queryClient: QueryClient, itemId: number) {
   return findBookmarked(
     itemId,
     queryClient.getQueryData(collectionQueries.detail(itemId).queryKey),
     queryClient.getQueryData(collectionQueries.summary().queryKey),
-    queryClient
-      .getQueriesData<ItemListData>({ queryKey: collectionQueries.lists })
-      .flatMap(([, data]) => (data === undefined ? [] : [data])),
+    cachedLists(queryClient),
   );
 }
 
@@ -207,9 +212,10 @@ function setBookmarked(
   queryClient.setQueryData(collectionQueries.summary().queryKey, (summary) =>
     summary === undefined ? summary : shiftSummaryBookmarkCount(summary, delta),
   );
-  queryClient.setQueryData(
-    collectionQueries.list('BOOKMARKED').queryKey,
-    (data) => (data === undefined ? data : shiftListCount(data, delta)),
+  const card = findListCard(cachedLists(queryClient), itemId);
+  queryClient.setQueriesData<ItemListData>(
+    { queryKey: collectionQueries.list('BOOKMARKED').queryKey },
+    (data) => (data === undefined ? data : shiftListCount(data, delta, card)),
   );
 }
 
@@ -384,8 +390,8 @@ function applyBookmarkAction(
     });
     return;
   }
-  queryClient.setQueryData(
-    collectionQueries.list('BOOKMARKED').queryKey,
+  queryClient.setQueriesData<ItemListData>(
+    { queryKey: collectionQueries.list('BOOKMARKED').queryKey },
     (data) => (data === undefined ? data : removeListItem(data, itemId)),
   );
 }

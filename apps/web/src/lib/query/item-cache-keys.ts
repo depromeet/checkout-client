@@ -1,5 +1,5 @@
 import type { ImportFilter } from '@/lib/api/get-import-items.schema';
-import type { ItemFilter } from '@/lib/api/get-items.schema';
+import type { ItemFilter, ListConditions } from '@/lib/api/get-items.schema';
 
 const COLLECTION_KEY = ['collection'] as const;
 const COLLECTION_LISTS_KEY = [...COLLECTION_KEY, 'items'] as const;
@@ -11,7 +11,9 @@ const CHAT_KEY = ['chat'] as const;
 export const collectionKeys = {
   all: COLLECTION_KEY,
   lists: COLLECTION_LISTS_KEY,
-  list: (filter: ItemFilter) => [...COLLECTION_LISTS_KEY, filter] as const,
+  /** 조건 일부만 적은 키는 그 조건을 가진 목록 모두와 맞는다 — 조건 없이 부르면 그 `filter` 의 목록 전부다 */
+  list: (filter: ItemFilter, conditions: ListConditions = {}) =>
+    [...COLLECTION_LISTS_KEY, filter, conditions] as const,
   summary: [...COLLECTION_KEY, 'summary'] as const,
   /** 저장물 상세 전부 — 하나만은 `detail` */
   details: COLLECTION_DETAILS_KEY,
