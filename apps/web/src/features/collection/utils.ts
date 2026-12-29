@@ -235,15 +235,19 @@ export function summaryPollInterval(
 }
 
 /**
- * 새로 받은 현황에서 정리 결과가 달라졌나 — 정리 중인 개수나 카테고리별 개수가 바뀌었으면 참.
- * 인사이트와 목록은 이때만 다시 받는다 (spec S-15). 앞서 받은 현황이 없으면 견줄 것이 없어 거짓이다
+ * 새로 받은 현황에서 정리 결과가 달라졌나 — 정리 중인 개수 · 확인이 필요한 개수 · 카테고리별 개수가 바뀌었으면 참.
+ * 인사이트 · 목록 · 확인이 필요한 정보는 이때만 다시 받는다 (spec S-15). 앞서 받은 현황이 없으면 견줄 것이 없어 거짓이다
  */
 export function hasOrganizingChange(
   before: ItemSummary | undefined,
   after: ItemSummary,
 ) {
   if (before === undefined) return false;
-  if (before.inProgressCount !== after.inProgressCount) return true;
+  if (
+    before.inProgressCount !== after.inProgressCount ||
+    before.attentionCount !== after.attentionCount
+  )
+    return true;
   const countsBefore = new Map(
     before.categories.map(({ code, count }) => [code, count]),
   );

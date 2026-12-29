@@ -2,14 +2,14 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { z } from 'zod';
 
-import {
-  type AttentionItem,
-  attentionItemSchema,
-} from '@/features/collection/api/get-attention-items.schema';
 import { AttentionHeading } from '@/features/collection/components/AttentionHeading';
 import { AttentionMemoGroup } from '@/features/collection/components/AttentionMemoGroup';
 import { AttentionRetryGroup } from '@/features/collection/components/AttentionRetryGroup';
 import { CollectionItemDetailHeader } from '@/features/collection/components/CollectionItemDetailHeader';
+import {
+  type AttentionItem,
+  attentionItemSchema,
+} from '@/lib/api/get-attention-items.schema';
 import { getImportLimitsSchema } from '@/lib/api/get-import-limits.schema';
 import { makeQueryClient } from '@/lib/query/get-query-client';
 import { itemQueries } from '@/lib/query/item-queries';

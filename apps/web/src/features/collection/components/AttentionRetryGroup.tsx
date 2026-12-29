@@ -3,10 +3,10 @@
 import { useQuery } from '@tanstack/react-query';
 
 import { Button } from '@/components/button/Button';
-import type { AttentionItem } from '@/features/collection/api/get-attention-items.schema';
 import { AttentionGroupHeader } from '@/features/collection/components/AttentionGroupHeader';
 import { AttentionRetryCard } from '@/features/collection/components/AttentionRetryCard';
 import { retryRemainingLabel } from '@/features/collection/utils';
+import type { AttentionItem } from '@/lib/api/get-attention-items.schema';
 import { itemQueries } from '@/lib/query/item-queries';
 import { isLimitUsedUp } from '@/lib/query/utils';
 

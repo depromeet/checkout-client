@@ -9,7 +9,6 @@ import { type KeyboardEvent, type MouseEvent, useState } from 'react';
 
 import { TextArea } from '@/components/text-area/TextArea';
 import { isTypingKey } from '@/components/text-field/utils';
-import type { AttentionItem } from '@/features/collection/api/get-attention-items.schema';
 import { MEMO_MAX_LENGTH } from '@/features/collection/api/update-item-memo.schema';
 import { useUpdateItemMemo } from '@/features/collection/collection-queries';
 import { AttentionCard } from '@/features/collection/components/AttentionCard';
@@ -17,6 +16,7 @@ import { attentionTitle, MEMO_LIMIT_ERROR } from '@/features/collection/utils';
 import { isMemoAtLimit } from '@/features/import/utils';
 import { useRefetchMeOnConsentBlock } from '@/features/member/member-queries';
 import { isConsentRequiredError } from '@/features/member/utils';
+import type { AttentionItem } from '@/lib/api/get-attention-items.schema';
 
 interface AttentionMemoCardProps {
   item: AttentionItem;

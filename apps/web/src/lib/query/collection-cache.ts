@@ -4,6 +4,10 @@ import type {
   DisplayCategory,
   ItemCard,
 } from '@/lib/api/collection-item.schema';
+import type {
+  AttentionGroup,
+  AttentionPage,
+} from '@/lib/api/get-attention-items.schema';
 import type { ItemSummary } from '@/lib/api/get-item-summary.schema';
 import type { ItemDetail } from '@/lib/api/get-item.schema';
 import type {
@@ -303,6 +307,73 @@ export function moveListItemCategory(
   );
 }
 
+/** S-13 묶음 하나의 캐시 — 이어 불러오기 쪽들 */
+type AttentionListData = InfiniteData<AttentionPage>;
+
+/** 묶음마다 `counts` 에서 읽을 칸 */
+const ATTENTION_COUNT_KEY = {
+  RETRY: 'retry',
+  MEMO: 'memo',
+} as const satisfies Record<AttentionGroup, string>;
+
+/** 묶음 전체 개수 — 아직 이어 받지 않은 것도 센다. 첫 쪽에만 온다 */
+export function attentionGroupCount(
+  { pages }: Pick<AttentionListData, 'pages'>,
+  group: AttentionGroup,
+) {
+  const [first] = pages;
+  return first === undefined || first.counts === null
+    ? pages.flatMap(({ items }) => items).length
+    : first.counts[ATTENTION_COUNT_KEY[group]];
+}
+
+/** 묶음에서 이 저장물을 빼고 그 묶음의 개수를 줄인다 */
+function withoutAttentionItem(
+  data: AttentionListData,
+  group: AttentionGroup,
+  itemId: number,
+): AttentionListData {
+  const key = ATTENTION_COUNT_KEY[group];
+  return {
+    ...data,
+    pages: data.pages.map(({ counts, items, ...page }) => ({
+      ...page,
+      counts: counts === null ? null : { ...counts, [key]: counts[key] - 1 },
+      items: items.filter(({ card }) => card.itemId !== itemId),
+    })),
+  };
+}
+
+/**
+ * 메모를 저장했거나 카테고리를 골랐거나 지운 저장물을 확인이 필요한 정보에서 뺀다 (S-13).
+ * 대시보드로 돌아갔을 때 배너가 옛 개수로 보였다 줄지 않게 현황의 개수도 바로 줄인다. 목록은 다시 받아 서버와 맞춘다
+ */
+export function removeAttentionItem(queryClient: QueryClient, itemId: number) {
+  for (const group of ['RETRY', 'MEMO'] as const) {
+    const queryKey = collectionKeys.attention(group);
+    const data = queryClient.getQueryData<AttentionListData>(queryKey);
+    const isListed =
+      data !== undefined &&
+      data.pages.some(({ items }) =>
+        items.some(({ card }) => card.itemId === itemId),
+      );
+    if (!isListed) continue;
+    queryClient.setQueryData<AttentionListData>(
+      queryKey,
+      withoutAttentionItem(data, group, itemId),
+    );
+    queryClient.setQueryData<ItemSummary>(collectionKeys.summary, (summary) =>
+      summary === undefined
+        ? summary
+        : {
+            ...summary,
+            attentionCount: Math.max(0, summary.attentionCount - 1),
+          },
+    );
+  }
+  void queryClient.invalidateQueries({ queryKey: collectionKeys.attentions });
+}
+
 /** S-4 성공 시 채팅과 상세에서 같은 컬렉션 캐시를 갱신한다. */
 export async function syncOpenedCollectionItem(
   queryClient: QueryClient,
@@ -367,6 +438,7 @@ export function removeCollectionItem(queryClient: QueryClient, itemId: number) {
   queryClient.setQueryData<ItemSummary>(collectionKeys.summary, (data) =>
     data === undefined ? data : removeSummaryItem(data, itemId),
   );
+  removeAttentionItem(queryClient, itemId);
   void queryClient.invalidateQueries({
     queryKey: collectionKeys.summary,
   });

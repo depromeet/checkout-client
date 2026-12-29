@@ -7,10 +7,10 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { z } from 'zod';
 
-import { attentionItemSchema } from '@/features/collection/api/get-attention-items.schema';
 import { AttentionMemoGroup } from '@/features/collection/components/AttentionMemoGroup';
 import { AttentionRetryGroup } from '@/features/collection/components/AttentionRetryGroup';
 import { ApiError } from '@/lib/api/api-error';
+import { attentionItemSchema } from '@/lib/api/get-attention-items.schema';
 import { getImportLimitsSchema } from '@/lib/api/get-import-limits.schema';
 import { makeQueryClient } from '@/lib/query/get-query-client';
 import { itemQueries } from '@/lib/query/item-queries';

@@ -1235,6 +1235,7 @@ describe('대시보드 다시 받기', () => {
 
   it.each([
     { name: '정리 중인 개수', patch: { inProgressCount: 0 } },
+    { name: '확인이 필요한 개수', patch: { attentionCount: 2 } },
     {
       name: '카테고리별 개수',
       patch: {

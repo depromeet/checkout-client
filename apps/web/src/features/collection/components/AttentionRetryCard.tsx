@@ -3,11 +3,11 @@
 import { Button } from '@/components/button/Button';
 import { ArrowsClockwiseIcon } from '@/components/icons/ArrowsClockwiseIcon';
 import { LoadingIndicator } from '@/components/loading-indicator/LoadingIndicator';
-import type { AttentionItem } from '@/features/collection/api/get-attention-items.schema';
 import { AttentionCard } from '@/features/collection/components/AttentionCard';
 import { attentionRetryButton } from '@/features/collection/utils';
 import { useRefetchMeOnConsentBlock } from '@/features/member/member-queries';
 import { isConsentRequiredError } from '@/features/member/utils';
+import type { AttentionItem } from '@/lib/api/get-attention-items.schema';
 import { useRetryItem } from '@/lib/query/item-queries';
 
 interface AttentionRetryCardProps {

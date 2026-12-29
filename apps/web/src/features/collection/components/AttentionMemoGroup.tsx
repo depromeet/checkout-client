@@ -1,6 +1,6 @@
-import type { AttentionItem } from '@/features/collection/api/get-attention-items.schema';
 import { AttentionGroupHeader } from '@/features/collection/components/AttentionGroupHeader';
 import { AttentionMemoCard } from '@/features/collection/components/AttentionMemoCard';
+import type { AttentionItem } from '@/lib/api/get-attention-items.schema';
 
 interface AttentionMemoGroupProps {
   /** 묶음 전체 개수 — 아직 이어 받지 않은 것도 센다 */

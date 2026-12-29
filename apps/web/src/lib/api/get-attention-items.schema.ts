@@ -4,6 +4,9 @@ import { retryStateSchema } from '@/lib/api/get-item.schema';
 import { listCardSchema } from '@/lib/api/get-items.schema';
 import { failReasonSchema } from '@/lib/api/item.schema';
 
+/** S-13 `group` — RETRY 정리하지 못한 것, MEMO 메모가 필요한 것. 한 저장물은 한 묶음에만 있다 */
+export type AttentionGroup = 'RETRY' | 'MEMO';
+
 /** S-13 의 묶음마다 센 개수. 둘을 더하면 S-1 의 `attentionCount` 다 */
 export const attentionCountsSchema = z.object({
   /** 정리하지 못한 것 */
@@ -27,4 +30,5 @@ export const getAttentionItemsSchema = z.object({
   nextCursor: z.string().nullable(),
 });
 
+export type AttentionPage = z.infer<typeof getAttentionItemsSchema>;
 export type AttentionItem = z.infer<typeof attentionItemSchema>;
