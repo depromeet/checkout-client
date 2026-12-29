@@ -3,6 +3,7 @@
 import { useId, useState } from 'react';
 
 import { Cta } from '@/components/cta/Cta';
+import { CollectionImageOpenButton } from '@/features/collection/components/CollectionImageOpenButton';
 import { CollectionItemCategory } from '@/features/collection/components/CollectionItemCategory';
 import { CollectionItemDetailMedia } from '@/features/collection/components/CollectionItemDetailMedia';
 import { CollectionItemDetailStatus } from '@/features/collection/components/CollectionItemDetailStatus';
@@ -23,7 +24,7 @@ interface CollectionItemDetailContentProps {
   consentWithdrawn: boolean;
   /** 막은 버튼을 눌렀거나 서버가 동의 없음(403)으로 막았을 때 — 안내 창 */
   onConsentRequired: () => void;
-  /** 메모 · 카테고리 결과 토스트 */
+  /** 메모 · 카테고리 결과와 이미지를 열지 못한 것을 알리는 토스트 */
   onNotify: (toast: DetailToast) => void;
   /** 쓰던 메모를 버리고 들어오기 전 화면으로 돌아간다 */
   onLeave: () => void;
@@ -31,7 +32,7 @@ interface CollectionItemDetailContentProps {
 
 /**
  * 저장물 상세 본문 (INSIGHT-05, 시안 5804:27612). 위에서부터 저장한 콘텐츠(썸네일 · 플랫폼 · 시점 · 제목 · 상태 안내 · 요약),
- * 굵은 띠 아래 내가 정리하는 것(카테고리 · 메모), 맨 아래 다음 행동([보러가기]) 하나다.
+ * 굵은 띠 아래 내가 정리하는 것(카테고리 · 메모), 맨 아래 다음 행동([보러가기] · 이미지는 [크게 보기]) 하나다.
  */
 export function CollectionItemDetailContent({
   item,
@@ -110,11 +111,20 @@ export function CollectionItemDetailContent({
           data-bottom-bar
           className="sticky bottom-0 mt-auto in-data-keyboard-open:hidden"
         >
-          <CollectionOriginalLink
-            url={item.originalUrl}
-            isImage={isImage}
-            onOpen={onOpenOriginal}
-          />
+          {isImage ? (
+            <CollectionImageOpenButton
+              itemId={item.itemId}
+              url={item.originalUrl}
+              title={detailTitle(item)}
+              onOpen={onOpenOriginal}
+              onNotify={onNotify}
+            />
+          ) : (
+            <CollectionOriginalLink
+              url={item.originalUrl}
+              onOpen={onOpenOriginal}
+            />
+          )}
         </Cta>
       )}
     </>

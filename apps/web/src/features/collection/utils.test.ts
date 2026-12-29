@@ -12,6 +12,7 @@
 // 받아 둔 목록이 있는데 실패 화면으로 바꾸거나, 로그인 화면으로 옮기는 중에 실패 화면이 스치는 것(#449),
 // 정리 중인데 현황을 다시 받지 않거나 동의를 철회한 동안에도 계속 받는 것, 정리 결과가 바뀐 것을 놓치거나 상관없는 변화로 다시 받는 것(#446),
 // 진열대 + 가 다음에 채워질 칸이 아닌 곳에 붙는 것,
+// 긴 캡처가 화면에 맞춰 줄어 글자를 읽을 수 없거나 보통 사진이 잘리는 것, 떨어진 두 곳을 누르거나 천천히 눌렀는데 확대되는 것(#454),
 // 다시 정리 요청이 실패했는데 알리지 않거나, 화면이 바뀌어 아는 실패까지 알리는 것(#368),
 // 접히는 카드가 다른 자리로 튀거나 다시 들어온 카드까지 접는 것, 접던 카드가 묶음이 비면서 도로 펴지는 것(#453),
 // 다시 정리한 결과의 개수를 잘못 세거나 상세에서 지운 것까지 정리했다고 세는 것, 현황이 지켜보지 않아 "정리 중"에 멈추는 것(#453),
@@ -28,16 +29,15 @@ import type { z } from 'zod';
 
 import {
   type BookmarkAction,
-  type BookmarkRequest,
-  type ShelfSlot,
   advanceRetryJobs,
-  shouldNotifyRetryFailure,
   bookmarkCountDelta,
+  type BookmarkRequest,
   canEditItem,
+  clampImageZoom,
   collectionItemNavigation,
-  detailTitle,
   detailLeaveReason,
   detailStatus,
+  detailTitle,
   embedTarget,
   fillShelfSlots,
   findBookmarked,
@@ -47,6 +47,7 @@ import {
   isLoadFailure,
   insightArt,
   isDetailInProgress,
+  isDoubleTap,
   isFirstBookmarkPress,
   isRetryJobSettled,
   isStoppedByConsent,
@@ -65,10 +66,14 @@ import {
   savedAgoLabel,
   shelfCategories,
   shelfItemTitle,
+  type ShelfSlot,
+  shouldNotifyRetryFailure,
   summaryPollInterval,
   thumbnailFit,
+  toggleImageZoom,
   toListView,
   unconfirmedThumbnail,
+  viewerImageWidth,
   withLeavingCards,
 } from '@/features/collection/utils';
 import { ApiError, SessionExpiredError } from '@/lib/api/api-error';
@@ -1414,5 +1419,39 @@ describe('isLoadFailure', () => {
     },
   ])('$name → $expected', ({ data, error: failure, expected }) => {
     expect(isLoadFailure({ data, error: failure })).toBe(expected);
+  });
+});
+
+describe('이미지 크게 보기', () => {
+  it('세로가 가로의 3배까지는 전체가 들어가게 맞추고, 넘으면 가로를 채운다', () => {
+    expect(viewerImageWidth({ width: 1200, height: 800 })).toBe(
+      'calc(min(100cqw, 150cqh) * var(--image-zoom, 1))',
+    );
+    expect(viewerImageWidth({ width: 500, height: 1500 })).toContain('min(');
+    expect(viewerImageWidth({ width: 500, height: 1501 })).toBe(
+      'calc(100cqw * var(--image-zoom, 1))',
+    );
+  });
+
+  it('화면에 맞춘 크기보다 작아지거나 4배보다 커지지 않는다', () => {
+    expect([0.3, 1, 2.5, 9].map(clampImageZoom)).toEqual([1, 1, 2.5, 4]);
+  });
+
+  it('조금이라도 키운 이미지를 두 번 누르면 처음 크기로 돌아온다', () => {
+    expect(toggleImageZoom(1)).toBe(2);
+    expect(toggleImageZoom(1.2)).toBe(1);
+  });
+
+  it('같은 자리를 이어서 눌렀을 때만 두 번 누른 것이다', () => {
+    const first = { time: 1_000, at: { x: 100, y: 100 } };
+    expect(isDoubleTap(first, { time: 1_200, at: { x: 108, y: 96 } })).toBe(
+      true,
+    );
+    expect(isDoubleTap(first, { time: 1_400, at: { x: 100, y: 100 } })).toBe(
+      false,
+    );
+    expect(isDoubleTap(first, { time: 1_200, at: { x: 200, y: 100 } })).toBe(
+      false,
+    );
   });
 });

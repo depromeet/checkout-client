@@ -1063,3 +1063,63 @@ export function embedTarget(url: string): EmbedTarget | null {
   }
   return null;
 }
+
+// ── 이미지 크게 보기 ─────────────────────────────────────────
+
+export interface Point {
+  x: number;
+  y: number;
+}
+
+interface Tap {
+  /** 누른 때 (ms) */
+  time: number;
+  at: Point;
+}
+
+/** 이미지를 몇 배로 키웠는지 담는 CSS 변수. 1 이 화면에 맞춘 크기다 */
+export const IMAGE_ZOOM_PROPERTY = '--image-zoom';
+
+/** 세로가 가로의 몇 배를 넘으면 긴 캡처인가 (PRD IMPORT-09) */
+const LONG_IMAGE_RATIO = 3;
+// 4배 · 2배는 웹이 정해 디자인 확인을 받았다(12/29) — 줄여서 보관한 이미지(긴 변 2,576px)라 4배를 넘기면 흐려지기만 한다
+const MAX_IMAGE_ZOOM = 4;
+const DOUBLE_TAP_ZOOM = 2;
+const DOUBLE_TAP_MS = 300;
+const DOUBLE_TAP_DISTANCE_PX = 24;
+
+/**
+ * 크게 볼 때의 이미지 폭 (시안 "이미지 크게보기"). 틀(`container-type: size`)을 기준으로 잰다.
+ * 전체가 한 화면에 들어가게 맞추고, 긴 캡처만 가로를 꽉 채워 세로로 스크롤한다
+ */
+export function viewerImageWidth({
+  width,
+  height,
+}: {
+  width: number;
+  height: number;
+}) {
+  const fitted =
+    height > width * LONG_IMAGE_RATIO
+      ? '100cqw'
+      : `min(100cqw, ${(100 * width) / height}cqh)`;
+  return `calc(${fitted} * var(${IMAGE_ZOOM_PROPERTY}, 1))`;
+}
+
+export function clampImageZoom(zoom: number) {
+  return Math.min(Math.max(zoom, 1), MAX_IMAGE_ZOOM);
+}
+
+/** 두 번 누르면 키우고, 이미 키웠으면 화면에 맞춘 크기로 되돌린다 */
+export function toggleImageZoom(zoom: number) {
+  return zoom > 1 ? 1 : DOUBLE_TAP_ZOOM;
+}
+
+/** 같은 자리를 이어서 두 번 눌렀나 */
+export function isDoubleTap(first: Tap, second: Tap) {
+  return (
+    second.time - first.time <= DOUBLE_TAP_MS &&
+    Math.hypot(second.at.x - first.at.x, second.at.y - first.at.y) <=
+      DOUBLE_TAP_DISTANCE_PX
+  );
+}

@@ -25,6 +25,7 @@ import {
   setItemBookmark,
   updateItemMemo,
 } from '@/features/collection/collection-api';
+import { loadImage } from '@/features/collection/load-image';
 import {
   type BookmarkAction,
   type BookmarkPress,
@@ -529,6 +530,27 @@ export function useOpenCollectionOriginal(itemId: number) {
     scope: { id: openOriginalMutationKey(itemId).join('-') },
     mutationFn: () => openItem(itemId, { entryPath: 'DETAIL' }),
     onSuccess: () => syncOpenedCollectionItem(queryClient, itemId),
+  });
+}
+
+const loadImageMutationKey = (itemId: number) =>
+  [...collectionQueries.all, 'image', itemId] as const;
+
+/**
+ * [크게 보기]로 열 이미지를 불러온다. 서버를 바꾸지는 않지만 누를 때 한 번 하고 끝나는 일이라 뮤테이션으로 둔다 —
+ * 연타를 거르고, 오프라인이면 기다리지 않고 바로 실패한다. 받은 이미지는 `data` 에 남아 크게 보는 동안 주소가 바뀌어도 그대로다.
+ * 이미지 주소는 기한이 있어(1 ~ 2시간, 스펙 7절) 불러오지 못하면 상세를 다시 받는다 — 다시 누르면 새 주소로 연다
+ */
+export function useLoadItemImage(itemId: number) {
+  const queryClient = useQueryClient();
+  return useSingleFlightMutation({
+    mutationKey: loadImageMutationKey(itemId),
+    mutationFn: (url: string) => loadImage(url),
+    onError: () => {
+      void queryClient.invalidateQueries({
+        queryKey: collectionQueries.detail(itemId).queryKey,
+      });
+    },
   });
 }
 

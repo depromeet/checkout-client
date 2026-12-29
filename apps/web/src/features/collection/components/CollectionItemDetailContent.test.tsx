@@ -85,6 +85,7 @@ describe('CollectionItemDetailContent', () => {
   it('이미지 저장물은 [크게 보기]다', () => {
     renderContent({ itemType: 'IMAGE' });
 
-    expect(screen.getByRole('link', { name: '크게 보기' })).toBeVisible();
+    expect(screen.getByRole('button', { name: '크게 보기' })).toBeVisible();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 });
