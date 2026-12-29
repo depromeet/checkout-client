@@ -1,6 +1,7 @@
 // 잡으려는 실패: 오늘 다시 정리 횟수를 다 썼거나 하루 한도로 실패한 날인데 [다시 정리하기]가 보이는 것,
 // 남은 횟수를 받지 못했다고 다시 정리까지 막히는 것, 쓴 메모가 저장 실패나 [취소] 없이 사라지는 것,
-// 빈칸뿐인 메모를 보내는 것, 동의를 철회했는데 안내 창 없이 요청을 보내거나 아무 반응이 없는 것(#453)
+// 빈칸뿐인 메모를 보내는 것, 동의를 철회했는데 안내 창 없이 요청을 보내거나 아무 반응이 없는 것(#453),
+// 다시 정리 요청이 실패했는데 알리지 않는 것(#368)
 import { QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -42,6 +43,7 @@ vi.mock('@/lib/api/item-api', async (importOriginal) => ({
 }));
 
 const onConsentRequired = vi.fn();
+const onRetryFailed = vi.fn();
 const onRetryAll = vi.fn();
 const onSaved = vi.fn();
 const onSaveFailed = vi.fn();
@@ -116,6 +118,7 @@ function renderRetry({
         {...shared}
         items={[item(retry)]}
         isConsentWithdrawn={isConsentWithdrawn}
+        onRetryFailed={onRetryFailed}
         onRetryAll={onRetryAll}
         isRetryAllDisabled={false}
       />
@@ -193,6 +196,22 @@ describe('AttentionRetryGroup', () => {
     );
 
     expect(onConsentRequired).toHaveBeenCalledOnce();
+    expect(onRetryFailed).not.toHaveBeenCalled();
+  });
+
+  it('요청이 실패하면 알린다', async () => {
+    retryItem.mockImplementation((_itemId, { onError }) => {
+      if (onError !== undefined)
+        onError(ApiError.fromNetwork(new TypeError('끊김'), '/retry'));
+    });
+    renderRetry({});
+
+    await userEvent.click(
+      screen.getByRole('button', { name: '다시 정리하기' }),
+    );
+
+    expect(onRetryFailed).toHaveBeenCalledOnce();
+    expect(onConsentRequired).not.toHaveBeenCalled();
   });
 });
 

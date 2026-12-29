@@ -554,6 +554,28 @@ export function attentionRetryButton(
   return retry === 'AVAILABLE' && !isRetryLimitUsedUp ? 'enabled' : 'hidden';
 }
 
+/** [다시 정리하기] · [전체 다시 정리] 요청이 실패했을 때 — 상세와 "확인이 필요한 정보"가 같다 (디자인 답변 12/29, #368) */
+export const RETRY_FAILED_TOAST = {
+  message: '잠시 후 다시 시도해 주세요.',
+  status: 'negative',
+  undo: null,
+} as const satisfies DetailToast;
+
+/** 없는 저장물(404) · 이미 정리 중(409) · 한도 소진(429) — 다시 받은 화면이 바뀌어 결과를 알 수 있다 */
+const RETRY_REFUSED_STATUSES = new Set([404, 409, 429]);
+
+/**
+ * 다시 정리 요청의 실패를 토스트로 알릴까 — 연결이 끊겼거나 서버 오류면 화면이 누르기 전과 같아 알려야 안다 (PRD 4-3 예외).
+ * 동의로 막힌 실패(403)는 부르는 쪽이 먼저 갈라 안내 창을 띄운다
+ */
+export function shouldNotifyRetryFailure(error: unknown) {
+  return !(
+    error instanceof ApiError &&
+    error.status !== null &&
+    RETRY_REFUSED_STATUSES.has(error.status)
+  );
+}
+
 /** 제목이 없으면 원문 주소다 — 플랫폼 이름은 위 줄에 따로 있다 (시안 5804:26980) */
 export function attentionTitle(card: Pick<ListCard, 'title' | 'originalUrl'>) {
   return card.title ?? card.originalUrl;

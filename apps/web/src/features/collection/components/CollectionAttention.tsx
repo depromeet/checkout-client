@@ -30,6 +30,8 @@ import { NextPageLoader } from '@/features/collection/components/NextPageLoader'
 import { useKoreaCalendarDay } from '@/features/collection/useKoreaCalendarDay';
 import {
   type DetailToast,
+  RETRY_FAILED_TOAST,
+  shouldNotifyRetryFailure,
   summaryPollInterval,
 } from '@/features/collection/utils';
 import { AiReagreeDialog } from '@/features/consent/components/AiReagreeDialog';
@@ -45,19 +47,20 @@ import {
 import { attentionGroupCount } from '@/lib/query/collection-cache';
 import { useCloseOnHide } from '@/lib/useCloseOnHide';
 
-/** 메모를 저장한 결과 — 하루 분류 한도를 다 썼거나 분류할 대상이 아니면 메모만 저장된다 (PROCESS-02) */
 const TOAST = {
+  /** 하루 분류 한도를 다 썼거나 분류할 대상이 아니면 메모만 저장된다(`saved`) (PROCESS-02) */
   classifying: {
     message: '메모를 저장하고 카테고리 분류를 시작했어요.',
     status: 'positive',
     undo: null,
   },
   saved: { message: '메모를 저장했어요.', status: 'positive', undo: null },
-  failed: {
+  saveFailed: {
     message: '메모를 저장하지 못했어요. 다시 시도해 주세요.',
     status: 'negative',
     undo: null,
   },
+  retryFailed: RETRY_FAILED_TOAST,
 } as const satisfies Record<string, DetailToast>;
 
 interface ShownToast {
@@ -126,12 +129,13 @@ export function CollectionAttention() {
   const handleConsentDialogChange = (open: boolean) => {
     if (!open) setConsentDialog(null);
   };
-  // 실패하면 따로 알리지 않는다 — 한도와 목록을 다시 받아 바뀐 모양이 결과다 (PRD 4-3 예외 "[다시 정리하기] 요청 실패")
+  const handleRetryFailed = () => showToast('retryFailed');
   const handleRetryAll = () =>
     retryAll.mutate(undefined, {
       onError: (error) => {
         refetchMeOnConsentBlock(error);
         if (isConsentRequiredError(error)) handleConsentRequired();
+        else if (shouldNotifyRetryFailure(error)) handleRetryFailed();
       },
     });
 
@@ -147,6 +151,7 @@ export function CollectionAttention() {
               now={now}
               isConsentWithdrawn={isConsentWithdrawn}
               onConsentRequired={handleConsentRequired}
+              onRetryFailed={handleRetryFailed}
               onRetryAll={handleRetryAll}
               isRetryAllDisabled={
                 retryAll.isPending ||
@@ -166,7 +171,7 @@ export function CollectionAttention() {
               isConsentWithdrawn={isConsentWithdrawn}
               onConsentRequired={handleConsentRequired}
               onSaved={handleSaved}
-              onSaveFailed={() => showToast('failed')}
+              onSaveFailed={() => showToast('saveFailed')}
             />
             <NextPageLoader query={memoList} />
           </div>

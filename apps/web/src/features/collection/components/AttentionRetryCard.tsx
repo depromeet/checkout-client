@@ -4,7 +4,10 @@ import { Button } from '@/components/button/Button';
 import { ArrowsClockwiseIcon } from '@/components/icons/ArrowsClockwiseIcon';
 import { LoadingIndicator } from '@/components/loading-indicator/LoadingIndicator';
 import { AttentionCard } from '@/features/collection/components/AttentionCard';
-import { attentionRetryButton } from '@/features/collection/utils';
+import {
+  attentionRetryButton,
+  shouldNotifyRetryFailure,
+} from '@/features/collection/utils';
 import { useRefetchMeOnConsentBlock } from '@/features/member/member-queries';
 import { isConsentRequiredError } from '@/features/member/utils';
 import type { AttentionItem } from '@/lib/api/get-attention-items.schema';
@@ -18,11 +21,13 @@ interface AttentionRetryCardProps {
   isConsentWithdrawn: boolean;
   /** 동의가 없어 막혔을 때 — 화면이 안내 창을 띄운다 */
   onConsentRequired: () => void;
+  /** 요청이 실패했을 때 — 화면이 토스트로 알린다 */
+  onRetryFailed: () => void;
 }
 
 /**
  * "정리하지 못했어요" 카드 (IMPORT-03, 시안 5804:26971).
- * ⚠️ C-25 예외: 실패하면 따로 알리지 않는다 — 한도와 카드를 다시 받아 바뀐 모양이 결과다 (PRD 4-3 예외 "[다시 정리하기] 요청 실패").
+ * 한도 소진처럼 서버가 막은 실패는 따로 알리지 않는다 — 한도와 카드를 다시 받아 바뀐 모양이 결과다(`shouldNotifyRetryFailure`).
  * 동의를 철회한 동안은 버튼을 숨기지 않고 누르면 안내 창을 띄운다 (COMMON-03)
  */
 export function AttentionRetryCard({
@@ -31,6 +36,7 @@ export function AttentionRetryCard({
   isRetryLimitUsedUp,
   isConsentWithdrawn,
   onConsentRequired,
+  onRetryFailed,
 }: AttentionRetryCardProps) {
   const retryItem = useRetryItem();
   const refetchMeOnConsentBlock = useRefetchMeOnConsentBlock();
@@ -48,6 +54,7 @@ export function AttentionRetryCard({
       onError: (error) => {
         refetchMeOnConsentBlock(error);
         if (isConsentRequiredError(error)) onConsentRequired();
+        else if (shouldNotifyRetryFailure(error)) onRetryFailed();
       },
     });
   };

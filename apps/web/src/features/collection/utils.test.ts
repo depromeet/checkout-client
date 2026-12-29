@@ -12,6 +12,7 @@
 // 받아 둔 목록이 있는데 실패 화면으로 바꾸거나, 로그인 화면으로 옮기는 중에 실패 화면이 스치는 것(#449),
 // 정리 중인데 현황을 다시 받지 않거나 동의를 철회한 동안에도 계속 받는 것, 정리 결과가 바뀐 것을 놓치거나 상관없는 변화로 다시 받는 것(#446),
 // 진열대 + 가 다음에 채워질 칸이 아닌 곳에 붙는 것,
+// 다시 정리 요청이 실패했는데 알리지 않거나, 화면이 바뀌어 아는 실패까지 알리는 것(#368),
 // 상세 재분류 칸이 서버 상태와 다른 안내 · 버튼을 보이는 것,
 // 정리 실패 저장물의 메모 자동 분류 중에 실패 안내 · [다시 정리하기]가 남거나 재분류 칸과 분류 중 안내가 두 번 보이는 것(#266),
 // 카테고리가 있는 정리 실패 저장물에 실패 원인이 보이지 않는 것(#424),
@@ -61,6 +62,7 @@ import {
   savedAgoLabel,
   shelfCategories,
   shelfItemTitle,
+  shouldNotifyRetryFailure,
   summaryPollInterval,
   thumbnailFit,
   toListView,
@@ -932,6 +934,28 @@ describe('detailStatusButton', () => {
       ),
     ).toBe('loading');
   });
+});
+
+describe('shouldNotifyRetryFailure', () => {
+  const failed = (status: number) =>
+    ApiError.fromResponse(status, null, '/retry');
+
+  it.each([
+    {
+      name: '연결 끊김',
+      error: ApiError.fromNetwork(new TypeError('끊김'), '/retry'),
+    },
+    { name: '서버 오류', error: failed(500) },
+  ])('$name 이면 화면이 그대로라 알린다', ({ error }) => {
+    expect(shouldNotifyRetryFailure(error)).toBe(true);
+  });
+
+  it.each([404, 409, 429])(
+    '%d 면 바뀐 화면이 결과라 알리지 않는다',
+    (status) => {
+      expect(shouldNotifyRetryFailure(failed(status))).toBe(false);
+    },
+  );
 });
 
 describe('retryRemainingLabel', () => {

@@ -17,6 +17,7 @@ interface AttentionRetryGroupProps {
   now: Date;
   isConsentWithdrawn: boolean;
   onConsentRequired: () => void;
+  onRetryFailed: () => void;
   onRetryAll: () => void;
   /** 모두 다시 정리하기를 보내는 중이거나, 지금 다시 정리할 수 있는 것이 없다 */
   isRetryAllDisabled: boolean;
@@ -29,6 +30,7 @@ export function AttentionRetryGroup({
   now,
   isConsentWithdrawn,
   onConsentRequired,
+  onRetryFailed,
   onRetryAll,
   isRetryAllDisabled,
 }: AttentionRetryGroupProps) {
@@ -75,6 +77,7 @@ export function AttentionRetryGroup({
                 isRetryLimitUsedUp={isUsedUp}
                 isConsentWithdrawn={isConsentWithdrawn}
                 onConsentRequired={onConsentRequired}
+                onRetryFailed={onRetryFailed}
               />
             </li>
           ))}
