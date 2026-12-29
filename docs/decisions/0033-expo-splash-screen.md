@@ -1,4 +1,4 @@
-# 0032 스플래시는 `expo-splash-screen` 으로 첫 화면이 뜰 때까지 둔다
+# 0033 스플래시는 `expo-splash-screen` 으로 첫 화면이 뜰 때까지 둔다
 
 - 상태: 제안
 - 날짜: 2026-12-28
@@ -7,7 +7,7 @@
 ## 정한 것
 
 - `expo-splash-screen` 을 들이고 config plugin 으로 바탕 `#FF4524` 와 로고를 넣는다.
-- 저절로 내려가지 않게 하고(`preventAutoHideAsync`), 웹의 첫 화면이 뜨거나 불러오기 실패 화면(0031)이 뜰 때 셸이 내린다(`hide`).
+- 저절로 내려가지 않게 하고(`preventAutoHideAsync`), 웹의 첫 화면이 뜨거나 불러오기 실패 화면(0032)이 뜰 때 셸이 내린다(`hide`).
 - 버전은 `~58.0.15` — `npx expo install` 이 고른 58.0.16 은 공개된 지 7일이 안 돼 막혔다. 58.0.15 는 설치된 `expo` 58.1.2 의 `bundledNativeModules.json` 이 기대하는 버전이다.
 - 로고 폭은 iOS 와 Android 를 따로 둔다. Android 는 시스템 스플래시가 가운데 원(지름 192dp) 안만 보여 줘 시안 폭(259)이면 양 끝이 잘린다.
 

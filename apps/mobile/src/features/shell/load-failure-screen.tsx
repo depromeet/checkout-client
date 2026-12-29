@@ -20,7 +20,7 @@ interface LoadFailureScreenProps {
 
 /**
  * 앱이 웹을 아예 불러오지 못했을 때의 전체 화면 — 시안 `앱 · 화면을 불러오지 못함`(6129:12862). PRD COMMON-10.
- * 웹이 뜨지 않은 상태라 웹으로는 그릴 수 없어 RN 으로 그린다(결정 기록 0031). 인터넷이 끊긴 때와 서비스 문제를 같은 화면으로 알린다.
+ * 웹이 뜨지 않은 상태라 웹으로는 그릴 수 없어 RN 으로 그린다(결정 기록 0032). 인터넷이 끊긴 때와 서비스 문제를 같은 화면으로 알린다.
  */
 export function LoadFailureScreen({
   isRetrying,

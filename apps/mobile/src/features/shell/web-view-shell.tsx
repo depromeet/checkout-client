@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import {
   AppState,
   BackHandler,
@@ -54,9 +54,12 @@ void SplashScreen.preventAutoHideAsync();
 // react-native-webview 14.0.1 의 타입은 추가 속성 제네릭 기본값이 `undefined` 라 속성 타입이 never 가 된다 — 빈 객체로 정한다
 type ShellWebView = WebView<object>;
 
+/** 웹뷰를 띄우고 화면이 다 뜨기를 기다리는 시간 — 서버가 응답 없이 멈추면 웹뷰가 실패를 알리지 않아 셸이 끊는다(결정 기록 0032) */
+const LOAD_TIMEOUT_MS = 15_000;
+
 /**
  * 앱 화면 전체 — 웹(`apps/web`)을 웹뷰 하나로 띄운다. 화면 · 탭 · 세션은 웹이 맡는다(결정 기록 0011).
- * 스플래시를 첫 화면이 뜰 때까지 두고, 웹을 아예 불러오지 못하면 실패 화면으로 덮는다(0031).
+ * 스플래시를 첫 화면이 뜰 때까지 두고, 웹을 아예 불러오지 못하면 실패 화면으로 덮는다(0032).
  * 공유 시트가 지정한 화면 열기, 외부 주소 넘기기, Android 뒤로 가기 · iOS 밀어서 뒤로 가기, 위 안전 영역, 죽은 웹뷰 복구를 맡는다.
  * 웹이 보낸 메시지를 받고(결정 기록 0020) 사용자 에이전트에 앱 표시를 덧붙여 웹이 앱 안인지 알게 한다(0021).
  * 웹 로그인이 바뀌면 공유 시트가 쓰는 앱 전용 세션을 맞춘다(0025, `useSessionSync`).
@@ -85,6 +88,8 @@ export function WebViewShell() {
   // 웹뷰를 새로 띄운 뒤 실패했나 — 서버 오류는 오류 문서가 다 뜨면 `onLoad` 도 와서, 그것을 성공으로 보지 않으려고 쥔다
   const hasFailedRef = useRef(false);
   const isLoadFailedRef = useRef(false);
+  // 지금 웹뷰가 다 뜨기를 기다리는 타이머 — 뜨거나 실패하면 멈춘다
+  const loadTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   /** 웹뷰를 버리고 새로 띄운다 — 앞 웹뷰의 기록 · 열린 창 · 실패는 이어지지 않는다 */
   function resetWebView() {
@@ -94,15 +99,21 @@ export function WebViewShell() {
     setWebViewKey((key) => key + 1);
   }
 
-  function handleLoadFail(url: string) {
-    hasFailedRef.current = true;
+  function showLoadFailure(url: string) {
     isLoadFailedRef.current = true;
     setFailedUrl(url);
     setIsRetrying(false);
     SplashScreen.hide();
   }
 
+  function handleLoadFail(url: string) {
+    clearTimeout(loadTimerRef.current);
+    hasFailedRef.current = true;
+    showLoadFailure(url);
+  }
+
   function handleLoadSuccess() {
+    clearTimeout(loadTimerRef.current);
     SplashScreen.hide();
     if (hasFailedRef.current) return;
     isLoadFailedRef.current = false;
@@ -128,6 +139,17 @@ export function WebViewShell() {
       handleLoadFail(nativeEvent.url);
   }
 
+  // 웹뷰를 띄울 때마다(처음 · 다시 불러오기 · 공유 시트) 시간을 잰다. `hasFailedRef` 는 세우지 않는다 — 늦게라도 다 뜨면 실패 화면을 걷는다
+  const handleLoadTimeout = useEffectEvent(showLoadFailure);
+  useEffect(() => {
+    if (startUrl === null) return;
+    loadTimerRef.current = setTimeout(
+      () => handleLoadTimeout(startUrl),
+      LOAD_TIMEOUT_MS,
+    );
+    return () => clearTimeout(loadTimerRef.current);
+  }, [startUrl, webViewKey]);
+
   // 앱이 꺼져 있으면 첫 주소부터 공유 시트가 요청한 화면으로 연다.
   // 이미 떠 있는 앱에 새 요청이 먼저 도착하면 늦게 온 첫 주소로 덮어쓰지 않는다.
   useEffect(() => {
@@ -140,6 +162,8 @@ export function WebViewShell() {
       canGoBackRef.current = false;
       isModalOpenRef.current = false;
       hasFailedRef.current = false;
+      // 실패 화면이 떠 있으면 새 화면이 뜰 때까지 로딩으로 둔다 — [다시 불러오기]가 앞서 못 연 주소로 새 목적지를 덮지 않게
+      if (isLoadFailedRef.current) setIsRetrying(true);
       setStartUrl(WEB_URL.origin + path);
       setWebViewKey((key) => key + 1);
     });
@@ -306,36 +330,39 @@ export function WebViewShell() {
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
-      <WebView<object>
-        key={webViewKey}
-        ref={webViewRef}
-        source={{ uri: startUrl }}
-        applicationNameForUserAgent={APP_USER_AGENT}
-        // 모든 스킴을 셸의 판정(handleShouldStartLoad)으로 받는다 — 기본값(http · https)이면 다른 앱 주소를 OS 가 먼저 가져간다
-        originWhitelist={['*']}
-        onShouldStartLoadWithRequest={handleShouldStartLoad}
-        onOpenWindow={handleOpenWindow}
-        onMessage={handleMessage}
-        onLoad={({ nativeEvent }) => {
-          handleLoadSuccess();
-          sessionSync.noteSignal('load', nativeEvent);
-        }}
-        onError={handleError}
-        onHttpError={handleHttpError}
-        onNavigationStateChange={(navigation) => {
-          canGoBackRef.current = navigation.canGoBack;
-          forgetLoginHistory(navigation.url);
-          setIsSwipeBackOn(canSwipeBack(navigation.url, WEB_URL.origin));
-          sessionSync.noteSignal('move', navigation);
-        }}
-        onContentProcessDidTerminate={handleContentProcessDidTerminate}
-        onRenderProcessGone={resetWebView}
-        // iOS 키보드 위 이전 · 다음 · 완료 막대를 숨긴다 — 웹에서는 못 끄고, 그만큼 입력 화면이 가려졌다(#367)
-        hideKeyboardAccessoryView
-        // iOS 화면 왼쪽 끝을 밀어 뒤로 가기 — 라이브러리 기본값은 꺼짐이다. 로그인 · 가입 동의에서는 끈다(canSwipeBack)
-        allowsBackForwardNavigationGestures={isSwipeBackOn}
-        webviewDebuggingEnabled={__DEV__}
-      />
+      {/* 실패 화면이 덮은 동안 화면 읽기 도구가 뒤의 웹 문서를 읽지 않게 숨긴다 */}
+      <View style={styles.web} aria-hidden={failedUrl !== null}>
+        <WebView<object>
+          key={webViewKey}
+          ref={webViewRef}
+          source={{ uri: startUrl }}
+          applicationNameForUserAgent={APP_USER_AGENT}
+          // 모든 스킴을 셸의 판정(handleShouldStartLoad)으로 받는다 — 기본값(http · https)이면 다른 앱 주소를 OS 가 먼저 가져간다
+          originWhitelist={['*']}
+          onShouldStartLoadWithRequest={handleShouldStartLoad}
+          onOpenWindow={handleOpenWindow}
+          onMessage={handleMessage}
+          onLoad={({ nativeEvent }) => {
+            handleLoadSuccess();
+            sessionSync.noteSignal('load', nativeEvent);
+          }}
+          onError={handleError}
+          onHttpError={handleHttpError}
+          onNavigationStateChange={(navigation) => {
+            canGoBackRef.current = navigation.canGoBack;
+            forgetLoginHistory(navigation.url);
+            setIsSwipeBackOn(canSwipeBack(navigation.url, WEB_URL.origin));
+            sessionSync.noteSignal('move', navigation);
+          }}
+          onContentProcessDidTerminate={handleContentProcessDidTerminate}
+          onRenderProcessGone={resetWebView}
+          // iOS 키보드 위 이전 · 다음 · 완료 막대를 숨긴다 — 웹에서는 못 끄고, 그만큼 입력 화면이 가려졌다(#367)
+          hideKeyboardAccessoryView
+          // iOS 화면 왼쪽 끝을 밀어 뒤로 가기 — 라이브러리 기본값은 꺼짐이다. 로그인 · 가입 동의에서는 끈다(canSwipeBack)
+          allowsBackForwardNavigationGestures={isSwipeBackOn}
+          webviewDebuggingEnabled={__DEV__}
+        />
+      </View>
       {failedUrl !== null && (
         <LoadFailureScreen isRetrying={isRetrying} onRetry={handleRetry} />
       )}
@@ -433,5 +460,8 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: WEB_BACKGROUND_COLOR,
+  },
+  web: {
+    flex: 1,
   },
 });
