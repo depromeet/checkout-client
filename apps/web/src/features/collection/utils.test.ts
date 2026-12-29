@@ -8,6 +8,7 @@
 // 카테고리 진열대가 0개인 카테고리를 보이거나, 순서가 틀리거나, 기타나 하나뿐인 카테고리에 PICK 을 붙이는 것(#446),
 // 인사이트 그림의 빈자리를 채우지 않거나 그림이 하나도 없는데 빨간 폴더로 넘기지 않는 것(#446),
 // 목록에서 고른 카테고리 · 탭 · "미확인만 보기"가 주소를 거치며 바뀌는 것, 이미지만 있는데 빈 링크 탭을 먼저 여는 것(#449),
+// 멈춘 것이 없는데 정리가 멈췄다고 안내하거나, 다른 탭 · 북마크에 멈춘 것이 있는데 안내하지 않는 것(#449),
 // 정리 중인데 현황을 다시 받지 않거나 동의를 철회한 동안에도 계속 받는 것, 정리 결과가 바뀐 것을 놓치거나 상관없는 변화로 다시 받는 것(#446),
 // 진열대 + 가 다음에 채워질 칸이 아닌 곳에 붙는 것,
 // 상세 재분류 칸이 서버 상태와 다른 안내 · 버튼을 보이는 것,
@@ -40,6 +41,7 @@ import {
   findBookmarked,
   firstItemType,
   hasOrganizingChange,
+  hasStoppedNotice,
   insightArt,
   isDetailInProgress,
   isFirstBookmarkPress,
@@ -1308,4 +1310,61 @@ describe('firstItemType', () => {
   it('아직 개수를 모르면 링크다', () => {
     expect(firstItemType(null)).toBe('LINK');
   });
+});
+
+describe('hasStoppedNotice', () => {
+  it.each([
+    {
+      name: '전체 목록은 멈춘 것이 다른 탭에만 있어도 안내한다',
+      kind: 'ALL',
+      categoryCode: null,
+      inProgressCount: 1,
+      hasOrganizingCard: false,
+      expected: true,
+    },
+    {
+      name: '전체 목록에 멈춘 것이 하나도 없으면 안내하지 않는다',
+      kind: 'ALL',
+      categoryCode: null,
+      inProgressCount: 0,
+      hasOrganizingCard: false,
+      expected: false,
+    },
+    {
+      name: '북마크 목록은 그 안에 멈춘 것이 있으면 안내한다',
+      kind: 'BOOKMARKED',
+      categoryCode: null,
+      inProgressCount: 1,
+      hasOrganizingCard: true,
+      expected: true,
+    },
+    {
+      name: '북마크하지 않은 것만 멈췄으면 북마크 목록에는 안내하지 않는다',
+      kind: 'BOOKMARKED',
+      categoryCode: null,
+      inProgressCount: 1,
+      hasOrganizingCard: false,
+      expected: false,
+    },
+    {
+      name: '카테고리 목록에는 안내하지 않는다',
+      kind: 'ALL',
+      categoryCode: 'PLACE',
+      inProgressCount: 1,
+      hasOrganizingCard: false,
+      expected: false,
+    },
+  ] as const)(
+    '$name',
+    ({ kind, categoryCode, inProgressCount, hasOrganizingCard, expected }) => {
+      expect(
+        hasStoppedNotice(
+          kind,
+          categoryCode,
+          inProgressCount,
+          hasOrganizingCard,
+        ),
+      ).toBe(expected);
+    },
+  );
 });

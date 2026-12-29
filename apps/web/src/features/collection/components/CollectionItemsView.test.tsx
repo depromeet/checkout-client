@@ -1,7 +1,8 @@
 // 잡으려는 실패: 이미지만 있는데 빈 링크 탭을 먼저 여는 것, 직접 고른 탭을 바꿔 버리는 것,
 // "미확인만 보기"를 켜면 탭 개수까지 바뀌거나, 미확인이 0개가 됐는데 켜진 채 빈 목록에 남는 것,
 // 카테고리를 바꿨는데 앞에서 고른 탭이 남는 것, 한 탭을 받지 못한 실패가 다른 탭에 남거나 0개로 보이는 것,
-// 정리 중인 카드를 눌러도 알리지 않는 것, 담은 것이 없거나 북마크 목록인데 카테고리 선택이 보이는 것(#449)
+// 정리 중인 카드를 눌러도 알리지 않는 것, 담은 것이 없거나 북마크 목록인데 카테고리 선택이 보이는 것,
+// 동의를 철회해 정리가 멈췄는데 안내하지 않거나 그 카드가 눌리는 것, 다시 동의했는데 안내가 남는 것(#449)
 import { useState } from 'react';
 
 import { QueryClientProvider } from '@tanstack/react-query';
@@ -13,6 +14,8 @@ import type { z } from 'zod';
 import { collectionQueries } from '@/features/collection/collection-queries';
 import { CollectionItemsView } from '@/features/collection/components/CollectionItemsView';
 import type { ListKind, ListView } from '@/features/collection/utils';
+import { myInfoSchema } from '@/features/member/api/get-my-info.schema';
+import { memberQueries } from '@/features/member/member-queries';
 import { ApiError } from '@/lib/api/api-error';
 import { getItemSummarySchema } from '@/lib/api/get-item-summary.schema';
 import {
@@ -103,7 +106,7 @@ function renderView(
   return onViewChange;
 }
 
-function clientWithSummary(total = 3) {
+function clientWithSummary(total = 3, inProgressCount = 0) {
   const client = makeQueryClient();
   client.setQueryData(
     collectionQueries.summary().queryKey,
@@ -116,6 +119,7 @@ function clientWithSummary(total = 3) {
         { code: 'PLACE', name: '맛집·장소', count: 2, thumbnailUrl: null },
         { code: 'ETC', name: '기타', count: 1, thumbnailUrl: null },
       ],
+      inProgressCount,
     }),
   );
   return client;
@@ -333,5 +337,81 @@ describe('카테고리 선택', () => {
     expect(picker()).not.toBeInTheDocument();
     expect(screen.queryByRole('tab')).not.toBeInTheDocument();
     expect(screen.getByText('아직 북마크한 정보가 없어요.')).toBeVisible();
+  });
+});
+
+describe('동의를 철회해 정리가 멈춤', () => {
+  const NOTICE = /외부 AI 전송 동의를 철회해서 정리가 멈췄어요/;
+  const counts = { link: 1, image: 1, unconfirmed: 0 };
+
+  const setAgreed = (client: Client, aiTransferAgreed: boolean) =>
+    client.setQueryData(
+      memberQueries.me().queryKey,
+      myInfoSchema.parse({
+        memberId: 1,
+        nickname: '회원',
+        loginProvider: 'KAKAO',
+        email: null,
+        joinedAt: '2026-12-01T00:00:00Z',
+        termsAgreementRequired: false,
+        aiTransferAgreed,
+      }),
+    );
+
+  function stoppedClient() {
+    const client = clientWithSummary(2, 1);
+    setAgreed(client, false);
+    seed(
+      client,
+      'ALL',
+      { itemType: 'LINK' },
+      { count: 1, counts, items: [card(1, { processStatus: 'PENDING' })] },
+    );
+    seed(
+      client,
+      'ALL',
+      { itemType: 'IMAGE' },
+      { count: 1, counts, items: [card(2)] },
+    );
+    return client;
+  }
+
+  it('멈춘 카드는 누를 수 없고, 멈춘 것이 없는 탭에서도 안내한다', async () => {
+    renderView(stoppedClient());
+
+    expect(screen.getByText('정리 멈춤')).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: /정보 1/ }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: /정보 1/ }),
+    ).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('tab', { name: '이미지 1' }));
+
+    expect(titles()).toEqual(['정보 2']);
+    expect(screen.getByText(NOTICE)).toBeVisible();
+  });
+
+  it('[다시 동의하기]를 누르면 이 화면에서 확인 창을 띄운다', async () => {
+    renderView(stoppedClient());
+
+    await userEvent.click(
+      screen.getByRole('button', { name: '다시 동의하기' }),
+    );
+
+    expect(
+      screen.getByRole('dialog', { name: '외부 AI 전송에 다시 동의할까요?' }),
+    ).toBeVisible();
+  });
+
+  it('다시 동의하면 안내가 사라지고 "정리 중"으로 바뀐다', async () => {
+    const client = stoppedClient();
+    renderView(client);
+
+    act(() => void setAgreed(client, true));
+
+    expect(await screen.findByText('정리 중')).toBeVisible();
+    expect(screen.queryByText(NOTICE)).not.toBeInTheDocument();
   });
 });

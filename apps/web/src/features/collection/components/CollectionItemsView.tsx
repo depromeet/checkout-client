@@ -23,6 +23,8 @@ import { ItemTypeTab } from '@/features/collection/components/ItemTypeTab';
 import { ListFilterBar } from '@/features/collection/components/ListFilterBar';
 import {
   firstItemType,
+  hasStoppedNotice,
+  isOrganizing,
   type ListKind,
   type ListView,
   listTitle,
@@ -30,8 +32,16 @@ import {
   summaryPollInterval,
   toListConditions,
 } from '@/features/collection/utils';
+import { AiReagreeDialog } from '@/features/consent/components/AiReagreeDialog';
+import { ConsentWithdrawnNotice } from '@/features/consent/components/ConsentWithdrawnNotice';
 import { memberQueries } from '@/features/member/member-queries';
 import { isAiConsentWithdrawn } from '@/features/member/utils';
+import { cn } from '@/lib/cn';
+import { useCloseOnHide } from '@/lib/useCloseOnHide';
+
+/** 동의를 철회해 정리가 멈춘 것이 있을 때 (COMMON-03, 시안 6641:26872) */
+const STOPPED_NOTICE =
+  '외부 AI 전송 동의를 철회해서 정리가 멈췄어요. 다시 동의하면 정리를 시작해요.';
 
 interface CollectionItemsViewProps {
   kind: ListKind;
@@ -45,6 +55,9 @@ export function CollectionItemsView({
   onViewChange,
 }: CollectionItemsViewProps) {
   const [isPickerOpen, setIsPickerOpen] = useState(false);
+  const [isReagreeOpen, setIsReagreeOpen] = useState(false);
+  // 다른 화면에 갔다 돌아오면 떠 있던 확인 창은 닫혀 있다(#170)
+  useCloseOnHide(() => setIsReagreeOpen(false));
   const { categoryCode } = view;
 
   // 내 정보는 화면 입구(MemberGate)가 받아 둔다. 받기 전이면 철회가 아닌 것으로 그린다
@@ -72,16 +85,31 @@ export function CollectionItemsView({
       : (view.itemType ??
         firstItemType(linkTotals === null ? null : linkTotals.counts));
   const conditions = toListConditions(categoryCode, itemType);
-  const { data: totals = null, isPlaceholderData } = useInfiniteQuery({
+  const { data: listed, isPlaceholderData } = useInfiniteQuery({
     ...collectionQueries.list(kind, conditions),
     enabled: false,
-    select: ({ pages }) => listTotals(pages),
+    select: ({ pages }) => ({
+      totals: listTotals(pages),
+      hasOrganizingCard: pages.some(({ items }) => items.some(isOrganizing)),
+    }),
     // 같은 카테고리에서 탭만 바꾸면 새 탭을 받는 동안에도 두 탭의 개수를 그대로 보인다
     placeholderData: (previous, query) =>
       query !== undefined && query.queryKey[3].category === conditions.category
         ? previous
         : undefined,
   });
+
+  const totals = listed === undefined ? null : listed.totals;
+  const hasFilterBar =
+    totals !== null && !isPlaceholderData && totals.count > 0;
+  const isStopped =
+    isConsentWithdrawn &&
+    hasStoppedNotice(
+      kind,
+      categoryCode,
+      summary === undefined ? 0 : summary.inProgressCount,
+      listed !== undefined && listed.hasOrganizingCard,
+    );
 
   const isAllConfirmed =
     totals !== null && !isPlaceholderData && totals.counts.unconfirmed === 0;
@@ -117,7 +145,7 @@ export function CollectionItemsView({
           counts={totals === null ? null : totals.counts}
         />
       )}
-      {totals !== null && !isPlaceholderData && totals.count > 0 && (
+      {hasFilterBar && (
         <ListFilterBar
           count={isUnconfirmedOnly ? totals.counts.unconfirmed : totals.count}
           isUnconfirmedOnly={isUnconfirmedOnly}
@@ -126,6 +154,14 @@ export function CollectionItemsView({
           }
           unconfirmedCount={totals.counts.unconfirmed}
         />
+      )}
+      {/* 경계 밖이라 탭을 바꾸거나 목록을 받지 못해도 남는다. 목록과 함께 스크롤된다 */}
+      {isStopped && (
+        <div className={cn('px-20 pb-8', hasFilterBar ? 'pt-8' : 'pt-16')}>
+          <ConsentWithdrawnNotice onReagree={() => setIsReagreeOpen(true)}>
+            {STOPPED_NOTICE}
+          </ConsentWithdrawnNotice>
+        </div>
       )}
       {/* 보기마다 경계를 새로 둔다 — 한 탭을 받지 못한 실패 화면이 다른 탭에 남지 않게 */}
       <CollectionQueryBoundary
@@ -152,6 +188,7 @@ export function CollectionItemsView({
           }
         />
       )}
+      <AiReagreeDialog open={isReagreeOpen} onOpenChange={setIsReagreeOpen} />
     </>
   );
 }

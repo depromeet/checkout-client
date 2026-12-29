@@ -27,7 +27,7 @@ export interface ListConditions {
 /**
  * 목록 카드 (spec be/api-collection.md 7절 "저장물 카드에 더하는 필드").
  * ⚠️ 임시: 새 목록이 쓰는 값이라, 서버에 모두 올라올 때까지 없으면 기본값을 쓴다 — 지금 목록은 쓰지 않는다.
- * 새 목록으로 바꿀 때 기본값을 뺀다(#449, depromeet/checkout-server#363)
+ * 새 목록으로 바꿀 때 기본값을 뺀다(#455, depromeet/checkout-server#363)
  */
 export const listCardSchema = itemCardSchema.extend({
   /** LINK · IMAGE. 늘어날 수 있어 정해진 목록으로 검사하지 않는다 — 모르는 값은 링크처럼 그린다 */
@@ -52,7 +52,7 @@ export const listCountsSchema = z.object({
 export const getItemsSchema = z.object({
   /** 고른 조건을 모두 만족하는 개수. 첫 페이지(cursor 없이 부름)에만 오고, 이어 받는 페이지는 null */
   count: z.number().int().nonnegative().nullable(),
-  /** `count` 처럼 첫 페이지에만 온다. ⚠️ 임시: 서버에 올라오기 전에는 오지 않아 null 로 둔다(#449, depromeet/checkout-server#384) */
+  /** `count` 처럼 첫 페이지에만 온다. ⚠️ 임시: 서버에 올라오기 전에는 오지 않아 null 로 둔다(#455, depromeet/checkout-server#384) */
   counts: listCountsSchema.nullable().default(null),
   items: z.array(listCardSchema),
   /** 다음 페이지 커서. null 이면 끝. 해석하지 않고 그대로 돌려보낸다 */

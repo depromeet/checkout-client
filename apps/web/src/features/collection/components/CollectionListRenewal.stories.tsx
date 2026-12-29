@@ -8,6 +8,7 @@ import { collectionQueries } from '@/features/collection/collection-queries';
 import { CategoryPickerSheet } from '@/features/collection/components/CategoryPickerSheet';
 import { CollectionItemsView } from '@/features/collection/components/CollectionItemsView';
 import {
+  isOrganizing,
   type ListKind,
   type ListView,
   toListConditions,
@@ -29,7 +30,7 @@ import {
 import { makeQueryClient } from '@/lib/query/get-query-client';
 
 // 시안 "② 목록 · 카테고리별 보기 (INSIGHT-02 · 04 · 06)" 프레임과 나란히 보려고 둔다 — 제목 문구 · 개수는 시안 값.
-// 서버 값이 올라오면 이 화면을 목록에 붙인다(#449)
+// 서버 값이 올라오면 이 화면을 목록에 붙인다(#455)
 const SHORT_TITLE = '콘텐츠 제목 두 줄까지 표시';
 const LONG_TITLE = '콘텐츠 제목 두 줄까지 표시 콘텐츠 제목 두 줄까지 표시';
 
@@ -107,6 +108,7 @@ function seededClient(args: ListStoryArgs) {
       bookmarked: { count: 0 },
       recent: [],
       categories: CATEGORIES,
+      inProgressCount: args.items.filter(isOrganizing).length,
     }),
   );
 
@@ -279,9 +281,20 @@ export const CardCases: Story = {
   },
 };
 
-/** 외부 AI 전송 동의를 철회한 동안 — 정리가 멈춘 카드는 누를 수 없다 (COMMON-03) */
+/** 시안 "전체 목록 · 정리 멈춤" 6641:26872 — 외부 AI 전송 동의를 철회한 동안. 멈춘 카드는 누를 수 없다 (COMMON-03) */
 export const Stopped: Story = {
-  args: { isConsentWithdrawn: true, items: cards([ORGANIZING, {}]) },
+  args: {
+    isConsentWithdrawn: true,
+    counts: { link: 48, image: 16, unconfirmed: 2 },
+    items: cards([
+      ORGANIZING,
+      ORGANIZING,
+      ORGANIZING,
+      ORGANIZING,
+      { title: LONG_TITLE, memo: '나중에 다시 보기' },
+      {},
+    ]),
+  },
 };
 
 /** 시안 "목록 · 빈 탭" 5804:29297 */

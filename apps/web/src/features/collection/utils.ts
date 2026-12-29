@@ -430,6 +430,21 @@ export function listTitle(
   return category === undefined ? '' : category.name;
 }
 
+/**
+ * 동의를 철회한 동안 "정리가 멈췄어요" 안내를 둘 목록인가 (COMMON-03, 시안 6641:26872). 멈춘 것이 하나라도 있을 때만 둔다.
+ * 전체 목록은 다른 탭에만 있어도 두므로 현황의 정리 중인 개수(`inProgressCount`)로 보고, 북마크 목록은 그 안에 있을 때만 둔다.
+ * 카테고리 목록에는 정리 중인 카드가 없다
+ */
+export function hasStoppedNotice(
+  kind: ListKind,
+  categoryCode: string | null,
+  inProgressCount: number,
+  hasOrganizingCard: boolean,
+) {
+  if (categoryCode !== null) return false;
+  return hasOrganizingCard || (kind === 'ALL' && inProgressCount > 0);
+}
+
 /** 목록 위에 보일 개수 — 첫 쪽에만 온다. 아직 받지 않았으면 null */
 export function listTotals(pages: ItemPage[]) {
   const [first] = pages;
