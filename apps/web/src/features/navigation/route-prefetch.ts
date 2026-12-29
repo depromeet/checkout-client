@@ -118,6 +118,11 @@ export const ROUTE_PREFETCH: Record<StaticRoute, readonly RoutePrefetch[]> = {
     routeInfiniteQuery(importQueries.items('ALL')),
     routeQuery(itemQueries.limits()),
   ],
+  // 화면이 아직 없는 주소와 조회가 없는 가이드 화면
+  [ROUTES.bulkImport]: NONE,
+  [ROUTES.bulkImportKakaoTalkGuide]: NONE,
+  [ROUTES.bulkImportBrowserGuide]: NONE,
+  [ROUTES.bulkImportNotionGuide]: NONE,
   [ROUTES.login]: NONE,
   [ROUTES.signupConsent]: NONE,
   [ROUTES.mypage]: NONE,
