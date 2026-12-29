@@ -1,10 +1,12 @@
 // 잡으려는 실패: 브라우저에서 온보딩이 뜸 · 끝까지 봤거나 건너뛰었는데 또 뜸 · 보다가 끈 것을 본 것으로 침 ·
+// 로그인이 만료된 채 업데이트한 사람에게 뜸 ·
 // 공유 시트로 들어왔는데 가로막음, 그 뒤 로그인 화면으로 돌아오면 뜸 · 뒤로 가기가 앞 장으로 가지 않음
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { OnboardingGate } from '@/features/onboarding/components/OnboardingGate';
+import { clearAccessToken, setAccessToken } from '@/lib/api/access-token';
 
 let search = '';
 
@@ -109,6 +111,18 @@ describe('OnboardingGate', () => {
         screen.getByRole('img', { name: '3장 중 1장' }),
       ).toBeInTheDocument(),
     );
+  });
+
+  it('로그인이 만료된 채 왔으면 띄우지 않고, 로그인 버튼을 눌러 토큰이 지워진 뒤에도 띄우지 않는다', () => {
+    setAccessToken('expired');
+    const { unmount } = renderGate();
+    expect(queryLogin()).toBeInTheDocument();
+    unmount();
+
+    // 카카오 · 애플 버튼은 누르면 남은 토큰을 지운다 — 로그인하지 않고 돌아온 경우
+    clearAccessToken();
+    renderGate();
+    expect(queryLogin()).toBeInTheDocument();
   });
 
   it('공유 시트에서 왔으면 앱을 켜 둔 동안 건너뛰고, 다음에 켜면 보인다', () => {
