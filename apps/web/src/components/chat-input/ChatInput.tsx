@@ -8,13 +8,13 @@
  *   4줄까지 보이고 그 이상은 입력창 안에서 스크롤한다
  * - Limit — 500자에 닿으면 입력창 위 가운데에 `MiniToast` Light + 경고 아이콘(`Icon/warning-circle`) "500자까지 입력할 수 있어요" 가 뜬다
  * - Disabled — `disabled`. 바탕 `gray/50`, 테두리 · 그림자 · 배경 흐림 없음(Glass 도 같다)
- * 쓸 수는 있되 보내지는 못하게 할 때(예: 채팅 저장물 0개, PRD CHAT-05)는 `sendDisabled` — 입력창은 기본 모양이고 전송 버튼만 꺼진다.
+ * 쓸 수는 있되 보내지는 못하게 할 때(예: 채팅 답변 대기 · 저장물 0개, PRD CHAT-05 · CHAT-06)는 `sendDisabled` — 입력창은 기본 모양이고 전송 버튼만 꺼진다.
  * Glass=False 는 흰 바탕 · 흰 60% 테두리 · `Shadow/Normal/Medium`(꺼지면 테두리 · 그림자 없음),
  * Glass=True 는 흰 80% 바탕 · 흰 테두리 · `Glass/Clear`(그림자 + 배경 흐림) — 콘텐츠 위에 떠 있을 때.
  * 값은 쓰는 쪽이 들고(`value` · `onChange`) 보내기는 `onSend` 로 받는다. 시안에 글자 레이블이 없어 `aria-label` · `sendLabel` 이 필수다(C-42 · C-43).
  * 쓰는 토큰: 반경 `radius/full · 24` · `radius/full` · `spacing/16 · 14 · 10 · 8` · `Shadow/Normal/Medium` · `Glass/Clear`,
  * 색 `white` · `gray/900` · `gray/300` · 꺼짐 `gray/50` · `gray/200`, 전송은 `IconButton` Small Solid 에 켜진 바탕 `primary/500`.
- * 꺼진 전송 버튼(시안 `Send Button` Disabled)은 바탕 `gray/100`, 아이콘은 입력창이 켜져 비어 있으면 `gray/500` · 입력창째 막혔으면(답변 대기 · 동의 철회) `gray/800`.
+ * 꺼진 전송 버튼(시안 `Send Button` Disabled)은 바탕 `gray/100`, 아이콘은 입력창이 켜져 비어 있으면 `gray/500` · 입력창째 막혔으면(동의 철회) `gray/800`.
  */
 import { useLayoutEffect, useRef } from 'react';
 import type { ComponentProps } from 'react';
@@ -102,7 +102,7 @@ export function ChatInput({
         className={cn(
           'group flex items-center gap-8 rounded-full py-10 pr-10 pl-16',
           'data-[multiline=true]:flex-col data-[multiline=true]:items-stretch data-[multiline=true]:rounded-24 data-[multiline=true]:pt-14',
-          // 글래스는 꺼져도 테두리 두께를 남겨(투명) 답변을 기다리는 동안 칸 높이가 흔들리지 않게 한다
+          // 글래스는 꺼져도 테두리 두께를 남겨(투명) 켜지고 꺼질 때 칸 높이가 흔들리지 않게 한다
           glass &&
             (disabled
               ? 'border border-transparent'

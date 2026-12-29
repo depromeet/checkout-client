@@ -101,7 +101,8 @@ export function ChatScreen() {
   }, [isFirstLinkSaved]);
 
   // [다시 시도하기]로 다시 보낸 질문 — 보내는 동안은 실패가 지워져 이것으로 같은 자리에 질문을 남기고,
-  // 서버가 막아 결과를 아는 실패(403 · 409 등)로 끝나면 보내지 못한 질문으로 계속 보인다(failed). 다음 동작을 시작하면 비운다
+  // 서버가 막아 결과를 아는 실패(403 · 409 등)로 끝나면 보내지 못한 질문으로 계속 보인다(failed). 다음 동작을 시작하면 비운다.
+  // 처음 보낸 질문도 막혔을 때 입력창에 되돌릴 수 없으면(그사이 다음 질문을 씀) 같은 방식으로 남긴다
   const [resend, setResend] = useState<{
     question: string;
     failed: boolean;
@@ -189,10 +190,11 @@ export function ChatScreen() {
     return isConsentWithdrawn;
   };
 
-  // 서버가 막아 결과를 아는 실패면 쓴 글을 입력창에 되돌린다. 결과를 모르는 실패는 다시 보내면 질문이 두 번 생길 수 있어 되돌리지 않고,
+  // 서버가 막아 결과를 아는 실패면 쓴 글을 입력창에 되돌린다. 그사이 다음 질문을 써 두었으면 그 글을 덮지 않고,
+  // 막힌 질문을 보내지 못한 질문으로 대화에 남긴다. 결과를 모르는 실패는 다시 보내면 질문이 두 번 생길 수 있어 되돌리지 않고,
   // 저장 안 된 게 확인된 질문은 "보내지 못한 질문"으로 대화에 남는다
   // 지금 보내지 못한 질문은 대화의 마지막 메시지 뒤에 있다 — 그 자리에 안내로 남기고 새 질문을 보낸다
-  const handleSend = (question: string, restoreQuestion: () => void) => {
+  const handleSend = (question: string, restoreQuestion: () => boolean) => {
     const previousUnsent =
       currentUnsent !== null && !currentUnsent.resending
         ? currentUnsent.content
@@ -212,9 +214,12 @@ export function ChatScreen() {
       refetchMeOnConsentBlock(error);
       if (error instanceof QuestionNotSentError || isUnknownOutcome(error))
         return;
-      restoreQuestion();
+      if (!restoreQuestion()) {
+        setResend({ question, failed: true });
+        return;
+      }
       // 서버가 막아 새 질문이 대화에 들어가지 않았다 — 앞 보내지 못한 질문이 다시 대화의 마지막이라 [다시 시도하기]를 되돌린다 (CHAT-06).
-      // 보내는 동안 입력창이 막혀 다른 보내기가 끼어들지 않으므로, 지난 목록 끝이 방금 옮긴 그 질문이다
+      // 보내는 동안 전송이 막혀 다른 보내기가 끼어들지 않으므로, 지난 목록 끝이 방금 옮긴 그 질문이다
       if (previousUnsent !== null) {
         setPastUnsentQuestions((past) => past.slice(0, -1));
         setRestoredUnsent(previousUnsent);
@@ -330,10 +335,10 @@ export function ChatScreen() {
                 {CHAT_COPY.firstLinkSaved}
               </Toast>
             )}
-            {/* 답변을 기다리거나 동의를 철회했으면 입력까지 막고, 저장물이 0개면 보내기만 막는다 (CHAT-05) */}
+            {/* 동의를 철회했을 때만 입력까지 막고, 답변을 기다리거나 저장물이 0개면 보내기만 막는다 (CHAT-05 · CHAT-06) */}
             <ChatComposer
-              disabled={isBusy || isConsentWithdrawn || generating !== null}
-              sendDisabled={!canSendQuestion(latest, messages)}
+              disabled={isConsentWithdrawn}
+              sendDisabled={isBusy || !canSendQuestion(latest, messages)}
               placeholder={
                 isConsentWithdrawn
                   ? CHAT_COPY.consentWithdrawnPlaceholder
