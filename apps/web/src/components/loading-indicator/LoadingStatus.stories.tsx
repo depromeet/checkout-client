@@ -5,10 +5,11 @@ import { LoadingStatus } from '@/components/loading-indicator/LoadingStatus';
 const meta = {
   title: '컴포넌트/LoadingStatus',
   component: LoadingStatus,
-  // 남은 자리 가운데에 놓이는 모양을 보려고 화면 높이를 준다
+  // 화면 가운데에 놓이는 모양을 보려고 화면 높이를 준다
+  parameters: { layout: 'fullscreen' },
   decorators: [
     (Story) => (
-      <div className="flex h-[480px] flex-col">
+      <div className="flex min-h-dvh flex-col">
         <Story />
       </div>
     ),
@@ -18,5 +19,5 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** 회원 화면 첫 접근 · 저장물 상세를 받는 중 (#180) */
+/** 회원 화면 첫 접근 · 화면마다의 첫 조회를 받는 중 (#180 · #356) */
 export const Default: Story = {};

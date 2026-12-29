@@ -5,7 +5,7 @@ import {
   buildKakaoAuthorizeUrl,
   toKakaoRedirectUri,
 } from '@/features/auth/utils';
-import { toSafeNextPath } from '@/lib/api/session-routes';
+import { AUTH_ROUTES, toSafeNextPath } from '@/lib/api/session-routes';
 import { getKakaoRestApiKey } from '@/lib/env';
 
 /**
@@ -22,6 +22,11 @@ export function GET(request: NextRequest) {
   });
 
   const response = NextResponse.redirect(authorizeUrl);
-  setOAuthStateCookie(request, response, { state, next });
+  setOAuthStateCookie(
+    request,
+    response,
+    { state, next },
+    AUTH_ROUTES.kakaoCallback,
+  );
   return response;
 }

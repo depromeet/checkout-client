@@ -15,7 +15,7 @@
  * 글 칸과 버튼 칸 사이에 놓는다(C-59 — 본문은 `children`, 자리가 정해진 것만 슬롯).
  * 폭은 화면과 상관없이 311 고정에 가운데(디자인 시스템 Dialog 전 변형 · 393 화면 시안도 311). 311 + 좌우 32 보다 좁은 화면만 좌우 32 를 남기고 줄어든다. 뒤 딤은 `gray-900` 52% 에 투명도 43.
  * 열림은 부모가 `open` · `onOpenChange` 로 쥔다(C-22). 모달 · Esc · 포커스 가두기는 `useModalDialog`(네이티브 `<dialog>`).
- * 쓰는 토큰: 반경 `radius/12` · 바탕 `white` · 그림자 `Shadow/Spread/Medium` · 안쪽 `spacing/24 · 20`(Negative 아래 `spacing/12`) · 칸 사이 `spacing/24`(Negative `spacing/20`),
+ * 쓰는 토큰: 반경 `radius/20` · 바탕 `white` · 그림자 `Shadow/Spread/Medium` · 안쪽 `spacing/24 · 20`(Negative 아래 `spacing/12`) · 칸 사이 `spacing/24`(Negative `spacing/20`),
  * 글 사이 `spacing/8` · 제목 `Headline 1/Bold` `gray/900` · 설명 `Body 2 Normal/Regular` `gray/500` · 버튼 사이 `spacing/8`.
  */
 import { type ReactNode, useId } from 'react';
@@ -128,7 +128,7 @@ export function Dialog({
       onClose={handleClose}
       className={cn(
         // ⚠️ C-56 예외: 폭 311(시안 대화창 폭)과 좁은 화면 좌우 32 를 남기는 최대 폭은 크기 토큰에 없어 시안 값 그대로 쓴다
-        'inset-x-0 mx-auto my-auto w-[311px] max-w-[calc(100%-64px)] rounded-12 bg-white shadow-spread-medium backdrop:bg-gray-900/52 backdrop:opacity-43',
+        'inset-x-0 mx-auto my-auto w-[311px] max-w-[calc(100%-64px)] rounded-20 bg-white shadow-spread-medium backdrop:bg-gray-900/52 backdrop:opacity-43',
         className,
       )}
     >

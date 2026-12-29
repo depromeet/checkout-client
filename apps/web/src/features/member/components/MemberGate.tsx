@@ -4,6 +4,7 @@
  * 가입 동의를 마친 회원만 안쪽 화면을 본다 — 내 정보(A-5)로 가른다.
  * 로그인 여부는 proxy 가 그리기 전에 가르고(로그인됨 표시 쿠키), 여기는 서버의 회원 상태만 본다.
  * - 가입 동의가 남았으면(`termsAgreementRequired`) 가입 동의 화면으로 보낸다 — 동의 전에 화면을 떠났거나 약관 버전이 바뀐 회원(PRD COMMON-03).
+ *   그 가입 동의에서 뒤로 가 돌아온 것이면 다시 보내지 않고 로그인 화면으로 보낸다(`useCancelSignupOnReturn`).
  * - 받기 전(서버 포함)에는 안쪽을 그려 두되 가리고 로딩을 보인다 — 서버에서 페이지가 아예 안 그려지면 Next 가 그 페이지의 즉시 이동을 검증하지 못해 개발 오류를 띄운다.
  *   그래서 기다리는 `useSuspenseQuery` 대신 `useQuery` 를 쓴다(C-17 예외). `useQuery` 는 서버에서 조회하지 않아 토큰 없는 401 도 없다.
  * - 실패는 `throwOnError` 로 부르는 쪽(레이아웃)의 `QueryErrorBoundary` 에 넘긴다(C-17). 로그인이 끝나면(재발급 실패) API 클라이언트가 로그인 화면으로 보내고 경계는 비워 둔다. 재발급 뒤에도 401 이면 쿠키까지 지우고 로그인 화면으로 보낸다(#67).
@@ -17,6 +18,7 @@ import { useQuery } from '@tanstack/react-query';
 
 import { LoadingStatus } from '@/components/loading-indicator/LoadingStatus';
 import { memberQueries } from '@/features/member/member-queries';
+import { useCancelSignupOnReturn } from '@/features/member/useCancelSignupOnReturn';
 import { toGateAction } from '@/features/member/utils';
 import { withNextPath } from '@/lib/api/session-routes';
 import { ROUTES } from '@/lib/routes';
@@ -48,8 +50,11 @@ export function MemberGate({ children }: MemberGateProps) {
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
+  const isCanceling = useCancelSignupOnReturn(
+    data === undefined || isFetching ? null : data.termsAgreementRequired,
+  );
   const action =
-    data === undefined
+    data === undefined || isCanceling
       ? 'wait'
       : toGateAction(data.termsAgreementRequired, isFetching);
 

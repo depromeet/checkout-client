@@ -12,15 +12,15 @@ paths:
 
 고치기 전에 그 파일 줄의 번호를 장부에서 연다. 여러 줄에 걸리면 모두 본다.
 
-| 만질 파일                                  | 장부 번호                                                    |
-| ------------------------------------------ | ------------------------------------------------------------ |
-| 모든 `.tsx`                                | C-13 · C-18 · C-19 · C-20 · C-21 · C-42 · C-43               |
-| `<기능>-api.ts` · `api/*.schema.ts`        | C-26 · C-51 · C-52 · C-53                                    |
-| `<기능>-queries.ts`                        | C-23 · C-24 · C-26 · C-27                                    |
-| 화면 컴포넌트 (`features/**` · `page.tsx`) | C-14 · C-16 · C-17 · C-22 · C-25 · C-55 · C-65 · C-66        |
-| 공용 `src/components/`                     | C-47 · C-57 · C-58 · C-59 · C-60 · C-61 · C-62               |
-| 테스트 (`*.test.ts(x)` · `e2e/`)           | C-33 · C-34 · C-35 · C-36 · C-37 · C-44 · C-45 · C-46 · C-49 |
-| 스타일 (클래스 · `globals.css`)            | C-30 · C-56                                                  |
+| 만질 파일                                  | 장부 번호                                                           |
+| ------------------------------------------ | ------------------------------------------------------------------- |
+| 모든 `.tsx`                                | C-13 · C-18 · C-19 · C-20 · C-21 · C-42 · C-43                      |
+| `<기능>-api.ts` · `api/*.schema.ts`        | C-26 · C-51 · C-52 · C-53                                           |
+| `<기능>-queries.ts`                        | C-23 · C-24 · C-26 · C-27                                           |
+| 화면 컴포넌트 (`features/**` · `page.tsx`) | C-14 · C-16 · C-17 · C-22 · C-25 · C-55 · C-65 · C-66 · C-67 · C-68 |
+| 공용 `src/components/`                     | C-47 · C-57 · C-58 · C-59 · C-60 · C-61 · C-62                      |
+| 테스트 (`*.test.ts(x)` · `e2e/`)           | C-33 · C-34 · C-35 · C-36 · C-37 · C-44 · C-45 · C-46 · C-49        |
+| 스타일 (클래스 · `globals.css`)            | C-30 · C-56                                                         |
 
 ## Next 16 · cacheComponents
 
@@ -54,6 +54,7 @@ paths:
 - 창은 부모가 연다 — 대상이 있으면 `useState<T | null>` 로 대상이 있을 때만 그리고, 대상이 없는 확인 창은 `useState(false)` 를 `open` 으로. 닫기는 `onOpenChange` (C-22).
 - 폼은 칸마다 에러 문구 · 칸 사이 조건이 있으면 React Hook Form + Zod, 칸 하나 · 독립이면 `useState` + `utils.ts` 순수 검사. 검사 결과는 칸 아래 안내 줄로, 빈 칸 필수 값은 `z.input` 으로 (C-65).
 - 삭제 · 탈퇴 · 동의 철회처럼 되돌릴 수 없는 작업은 공용 `Dialog` 로 확인받는다. 문구 · 버튼 모양은 시안 (C-66).
+- 왼쪽 위 `<` · [취소]처럼 들어온 화면으로 돌아가는 버튼은 `<Link>` · `router.push` 대신 `goBackOrReplace`(`@/lib/history`) — 새로 열면 뒤로 갔을 때 방금 나온 화면으로 다시 들어간다 (C-67).
 
 ## 공용 컴포넌트 (`src/components/`)
 
@@ -71,6 +72,7 @@ paths:
 - 전역 스토어를 들이지 않는다. 서버 값은 React Query, 화면 값은 `useState` · URL · Context. 모듈 전역 변수에 상태를 두지 않는다 — 진행 중 뮤테이션은 `useMutationState`(콜백 안에서는 `getMutationCache().findAll`), 보내는 순서는 `scope`, 남은 요청을 보고 정할 일은 뮤테이션 캐시에서 센다 (C-27).
 - 응답 타입은 Zod 스키마에서 `z.infer` 로, 스키마는 `features/<도메인>/api/` 에 엔드포인트당 파일 하나 (C-51).
 - 서버 API 는 `@/lib/api` 의 `api.get(path, schema, { signal })` 로만 — `fetch` 직접 금지 (C-52).
+- 화면을 새로 만들거나 화면의 첫 조회(`useSuspenseQuery`)를 바꾸면 경로 표 `features/navigation/route-prefetch.ts` 의 그 경로 줄을 같이 고친다. 화면에서 미리 받는 코드를 따로 쓰지 않는다 (C-68).
 - 서버 호출은 `<기능>-api.ts`, 조회 팩토리 · 뮤테이션 훅은 `<기능>-queries.ts`, 스키마는 `api/*.schema.ts`. 조회만 감싸는 훅은 만들지 않는다 (C-26). 서버에서 미리 받지 않고 경계 안은 브라우저에서만 그린다 (C-17).
 - 권한 분기는 서버 값을 믿고 `canXxx()` 순수 함수 + 테스트로 (C-28).
 - 외부 링크는 `rel="noopener noreferrer"`, 저장한 URL 은 `http(s):` 만, 사용자 글을 HTML 로 실행하지 않는다 (C-53).
@@ -79,7 +81,7 @@ TanStack Query v5 에서 헷갈리는 것 — 장부 기준이 아니라 라이�
 
 - `isLoading` 은 `isPending` 이 아니다. `isLoading` = 첫 조회가 도는 중(`isFetching && isPending`)이고, `skipToken` 으로 꺼 둔 조회는 `isPending` 이 `true` 인 채 `isLoading` 은 `false` 다.
 - 쿼리 옵션에는 `onSuccess` · `onError` · `onSettled` 콜백이 없다 — 뮤테이션에만 있다. 조회 결과마다 할 일은 C-18 의 캐시 구독.
-- `mutationFn` 은 `(variables, context)` 로 불린다. 인자가 하나 이하인 함수는 그대로 넘겨도 된다(`mutationFn: retryItem`). 둘째 인자를 받는 함수는 context 와 타입이 안 맞아 타입 검사가 막으니 `mutationFn: () => openItem(itemId, 'DETAIL')` 처럼 감싼다 — 둘째 인자가 `unknown` 같은 넓은 타입이면 막히지 않으니 그때도 감싼다.
+- `mutationFn` 은 `(variables, context)` 로 불린다. 인자가 하나 이하인 함수는 그대로 넘겨도 된다(`mutationFn: retryItem`). 둘째 인자를 받는 함수는 context 와 타입이 안 맞아 타입 검사가 막으니 `mutationFn: () => openItem(itemId, { entryPath: 'DETAIL' })` 처럼 감싼다 — 둘째 인자가 `unknown` 같은 넓은 타입이면 막히지 않으니 그때도 감싼다.
 
 ## 스타일
 

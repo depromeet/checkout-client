@@ -2,10 +2,12 @@
 // API 클라이언트(401 → 재발급 → 로그인 화면)가 써야 해서 기반 코드인 lib/api 에 둔다.
 // 화면 경로(첫 화면 · 로그인 화면)는 화면 경로 상수 `ROUTES` 에서 꺼낸다(C-11).
 
+import { WEB_REFRESH_COOKIE } from '@checkout/shared';
+
 import { ROUTES } from '@/lib/routes';
 
-/** 인증 라우트 핸들러가 모인 곳. 리프레시 쿠키의 Path 이기도 하다 */
-export const AUTH_BASE_PATH = '/auth';
+/** 인증 라우트 핸들러가 모인 곳. 리프레시 쿠키의 Path 와 늘 같아야 해서 그 값을 그대로 쓴다 — 앱도 이 경로로 쿠키를 읽는다(결정 기록 0025) */
+export const AUTH_BASE_PATH = WEB_REFRESH_COOKIE.path;
 
 /**
  * 인증을 맡는 Next 라우트 핸들러(BFF). 리프레시 토큰 쿠키는 `Path=/auth` 라 이 아래로만 실린다.
@@ -18,6 +20,10 @@ export const AUTH_ROUTES = {
   kakaoSdkLogin: '/auth/kakao/sdk-login',
   /** GET — 카카오가 돌려보내는 곳. 카카오 콘솔 · 서버에 등록하는 리다이렉트 URI */
   kakaoCallback: '/auth/kakao/callback',
+  /** GET — 애플 인가 화면으로 보낸다. `?next=` 는 로그인 뒤 갈 곳 */
+  appleLogin: '/auth/apple/login',
+  /** POST — 애플이 인가 결과를 폼으로 보내는 곳(`form_post`). 애플 콘솔(Services ID) · 서버에 등록하는 Return URL */
+  appleCallback: '/auth/apple/callback',
   /** POST — 리프레시 쿠키로 새 액세스 토큰을 받는다 */
   refresh: '/auth/refresh',
   /** POST — 리프레시 쿠키를 지우고 서버에도 로그아웃을 알린다 */
@@ -74,6 +80,7 @@ export const MEMBER_ROUTES = [
   ROUTES.chat,
   ROUTES.collection,
   ROUTES.import,
+  ROUTES.bulkImport,
   ROUTES.mypage,
   ROUTES.signupConsent,
 ] as const;

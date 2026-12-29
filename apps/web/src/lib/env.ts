@@ -13,11 +13,17 @@ const kakaoRestApiKeySchema = z.string().min(1);
  * 브라우저에 그대로 실리는 공개용 키지만, dev · 운영 앱이 달라 빌드에 박지 않고 서버가 로그인을 시작할 때 내려 준다.
  */
 const kakaoJavascriptKeySchema = z.string().min(1);
+/**
+ * 애플 로그인의 웹 client_id — 그 환경의 Services ID(앱의 Bundle ID 가 아니다). 인가 화면 주소의 `client_id`.
+ * dev · 운영이 달라 배포 환경마다 넣는다. 서버의 `APPLE_WEB_CLIENT_ID` 와 같은 값이어야 서버가 코드를 바꿀 수 있다.
+ */
+const appleClientIdSchema = z.string().min(1);
 /** GTM 컨테이너 ID(`GTM-` 로 시작) — 운영 배포에만 넣는다 */
 const gtmIdSchema = z.string().startsWith('GTM-');
 
 let cachedApiUrl: string | undefined;
 let cachedKakaoRestApiKey: string | undefined;
+let cachedAppleClientId: string | undefined;
 
 export function getApiUrl(): string {
   cachedApiUrl ??= apiUrlSchema.parse(process.env.API_URL);
@@ -42,6 +48,21 @@ export function getKakaoJavascriptKey(): string | null {
   );
 }
 
+export function getAppleClientId(): string {
+  cachedAppleClientId ??= appleClientIdSchema.parse(
+    process.env.APPLE_CLIENT_ID,
+  );
+  return cachedAppleClientId;
+}
+
+/**
+ * 브라우저(웹)에서도 애플 로그인을 여나 — 운영 배포는 약관 시행일까지 닫아 둔다(#405).
+ * 심사받는 새 앱에서는 이 값과 상관없이 보인다(`canUseAppleLogin`). 시행일에 이 함수와 쓰는 곳을 지운다.
+ */
+export function isAppleLoginOpenOnWeb(): boolean {
+  return process.env.VERCEL_ENV !== 'production';
+}
+
 /**
  * `next.config.ts` 의 rewrites 가 빌드 때 쓰는 서버 API 주소.
  * CI 빌드처럼 값이 없으면 null — rewrites 를 걸지 않아 API 호출이 404 로 드러난다.
@@ -51,12 +72,17 @@ export function getApiUrlForRewrites(): string | null {
   return parsed.success ? parsed.data : null;
 }
 
+/** 운영 배포(Vercel `VERCEL_ENV=production`)인지. 로컬 · dev · PR 미리보기는 거짓이다 */
+export function isProductionDeploy(): boolean {
+  return process.env.VERCEL_ENV === 'production';
+}
+
 /**
- * GTM 컨테이너 ID. 운영 배포(Vercel `VERCEL_ENV=production`)일 때만 돌려준다.
+ * GTM 컨테이너 ID. 운영 배포(`isProductionDeploy`)일 때만 돌려준다.
  * 로컬 · dev · PR 미리보기는 null — 운영 통계에 개발 트래픽이 섞이지 않게 GTM 을 싣지 않는다.
  * 운영인데 값이 없거나 모양이 틀리면 빌드에서 멈춘다(통계가 조용히 빠지지 않게).
  */
 export function getGtmId(): string | null {
-  if (process.env.VERCEL_ENV !== 'production') return null;
+  if (!isProductionDeploy()) return null;
   return gtmIdSchema.parse(process.env.GTM_ID);
 }

@@ -1,8 +1,16 @@
-import Link from 'next/link';
+'use client';
+
+/**
+ * 저장물 목록(전체 · 미확인 · 북마크)의 상단. 뒤로 가기는 저장물 상세(`CollectionItemDetailHeader`)처럼 브라우저 뒤로 가기다 —
+ * 컬렉션을 새로 열면 거기서 뒤로 갔을 때 방금 나온 목록으로 다시 들어간다. 앞 기록이 없으면(주소로 바로 들어옴) 컬렉션으로 바꿔 끼운다.
+ */
+import { useRouter } from 'next/navigation';
 
 import { AppBar } from '@/components/app-bar/AppBar';
+import { IconButton } from '@/components/icon-button/IconButton';
 import { CaretLeftIcon } from '@/components/icons/CaretLeftIcon';
 import type { ItemFilter } from '@/lib/api/get-items.schema';
+import { goBackOrReplace } from '@/lib/history';
 import { ROUTES } from '@/lib/routes';
 
 export const COLLECTION_LIST_COPY = {
@@ -31,19 +39,20 @@ interface CollectionListHeaderProps {
 }
 
 export function CollectionListHeader({ filter }: CollectionListHeaderProps) {
+  const router = useRouter();
   const { title, description } = COLLECTION_LIST_COPY[filter];
 
   return (
     <>
       <AppBar
         leading={
-          <Link
-            href={ROUTES.collection}
+          <IconButton
+            variant="ghost"
+            size="medium"
+            icon={CaretLeftIcon}
             aria-label="컬렉션으로 돌아가기"
-            className="flex size-dimension-40 shrink-0 items-center justify-center rounded-12 text-gray-700 focus-visible:outline-2 focus-visible:outline-gray-900"
-          >
-            <CaretLeftIcon className="size-dimension-20" />
-          </Link>
+            onClick={() => goBackOrReplace(router, ROUTES.collection)}
+          />
         }
       >
         {title}

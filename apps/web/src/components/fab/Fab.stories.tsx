@@ -27,3 +27,13 @@ export const Icon: Story = {
 export const Extended: Story = {
   render: () => <Fab variant="extended">최신 메시지</Fab>,
 };
+
+/** 시안 Property 1=Primary — 담기 메뉴 열기 */
+export const Primary: Story = {
+  render: () => <Fab variant="primary" aria-label="담기 메뉴 열기" />,
+};
+
+/** 시안 Property 1=Close — 담기 메뉴 닫기 */
+export const Close: Story = {
+  render: () => <Fab variant="close" aria-label="담기 메뉴 닫기" />,
+};

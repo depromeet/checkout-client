@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { clearAccessToken, setAccessToken } from '@/lib/api/access-token';
 import { ApiError } from '@/lib/api/api-error';
 import { AUTH_ROUTES, toLoginPath } from '@/lib/api/session-routes';
+import { ROUTES } from '@/lib/routes';
 
 /** `/auth/refresh` 성공 응답. 리프레시 토큰은 httpOnly 쿠키라 본문에 없다 */
 export const refreshResultSchema = z.object({
@@ -83,6 +84,28 @@ export function expireSession() {
   clearAccessToken();
   const { pathname, search } = window.location;
   window.location.assign(toLoginPath(`${pathname}${search}`));
+}
+
+/** 로그인 여부를 다시 묻는 시간 — 그동안 로그인 화면 대신 로딩을 보이므로 짧게 끊는다 */
+const SIGNED_IN_CHECK_TIMEOUT_MS = 3_000;
+
+/**
+ * 지금 로그인돼 있나. 로그인됨 표시 쿠키는 httpOnly 라 화면이 못 읽어서, 로그인 화면 주소를 다시 요청해 proxy 가 다른 곳으로 보내는지로 안다.
+ * 모르면(응답 없음 · 시간 초과) false — 부르는 쪽은 로그인 화면을 그대로 보인다.
+ */
+export async function isSignedIn(): Promise<boolean> {
+  try {
+    // 서버 API 가 아니라 우리 Next 화면이라 api 클라이언트(C-52)를 쓰지 않는다
+    const response = await fetch(ROUTES.login, {
+      method: 'HEAD',
+      redirect: 'manual',
+      cache: 'no-store',
+      signal: AbortSignal.timeout(SIGNED_IN_CHECK_TIMEOUT_MS),
+    });
+    return response.type === 'opaqueredirect';
+  } catch {
+    return false;
+  }
 }
 
 /**

@@ -1,19 +1,36 @@
 // 잡으려는 실패: 사유 → 확인 → 완료 · 실패 단계가 엉뚱하게 넘어가는 것, [다시 시도하기]가 같은 사유로 다시 보내지 않는 것,
-// 다시 보내는 동안 실패 화면이 사라지는 것, 실패 [취소] · 왼쪽 위 뒤로 가기가 마이페이지로 가지 않는 것
+// 다시 보내는 동안 실패 화면이 사라지는 것, 실패 [취소] · 왼쪽 위 뒤로 가기가 마이페이지로 가지 않는 것,
+// 마이페이지를 새로 열어 거기서 뒤로 가면 탈퇴 화면으로 다시 들어가는 것,
+// 실패한 뒤 확인 창이 쌓은 기록 칸이 남아 [취소] · 기기 뒤로 가기를 두 번 눌러야 하는 것(#387)
 import { useState } from 'react';
 
 import type { MutationStatus } from '@tanstack/react-query';
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { WithdrawForm } from '@/features/mypage/components/WithdrawForm';
 
-const push = vi.fn();
-
+const replace = vi.fn();
 const back = vi.fn();
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push, back }) }));
+/** 이 앱의 방문 기록을 심는다 — 맨 끝이 지금 화면 */
+function stubHistory(paths: readonly string[]) {
+  Object.defineProperty(window, 'navigation', {
+    value: {
+      canGoBack: paths.length > 1,
+      entries: () =>
+        paths.map((path) => ({ url: `${window.location.origin}${path}` })),
+      currentEntry: { index: paths.length - 1 },
+    },
+    configurable: true,
+  });
+}
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ replace, back }),
+  usePathname: () => '/mypage/withdraw',
+}));
 
 // 탈퇴 폼은 늘 두 콜백을 넘긴다
 interface MutateOptions {
@@ -74,8 +91,13 @@ beforeEach(() => {
     this.open = false;
   });
   mutate.mockClear();
-  push.mockClear();
+  replace.mockClear();
+  stubHistory(['/chat', '/mypage', '/mypage/withdraw']);
   back.mockClear();
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
 describe('WithdrawForm', () => {
@@ -107,24 +129,56 @@ describe('WithdrawForm', () => {
     expect(screen.getByText('회원 탈퇴가 완료됐어요!')).toBeInTheDocument();
   });
 
-  it('실패 화면 [취소]는 마이페이지로 간다', async () => {
+  it.each(['취소', '뒤로 가기'])(
+    '실패 화면 [%s]는 들어온 마이페이지로 돌아간다 — 마이페이지를 기록에 또 쌓지 않는다',
+    async (name) => {
+      render(<WithdrawForm />);
+      const user = await submitWithOther();
+      act(() => finish('error'));
+      const go = vi.spyOn(window.history, 'go').mockReturnValue();
+
+      await user.click(screen.getByRole('button', { name }));
+
+      expect(go).toHaveBeenCalledExactlyOnceWith(-1);
+      expect(replace).not.toHaveBeenCalled();
+    },
+  );
+
+  it('바로 앞이 마이페이지가 아니어도 실패 화면 [취소]는 마이페이지로 간다', async () => {
+    stubHistory(['/mypage', '/chat', '/mypage/withdraw']);
+    render(<WithdrawForm />);
+    const user = await submitWithOther();
+    act(() => finish('error'));
+    const go = vi.spyOn(window.history, 'go').mockReturnValue();
+
+    await user.click(screen.getByRole('button', { name: '취소' }));
+
+    expect(go).toHaveBeenCalledExactlyOnceWith(-2);
+  });
+
+  it('실패하면 확인 창이 쌓은 기록 칸을 걷는다', async () => {
+    render(<WithdrawForm />);
+    await submitWithOther();
+    const isDialogEntry = expect.objectContaining({ modalDialog: true });
+    expect(window.history.state).toEqual(isDialogEntry);
+
+    act(() => finish('error'));
+
+    await vi.waitFor(() =>
+      expect(window.history.state).not.toEqual(isDialogEntry),
+    );
+    expect(screen.getByText('탈퇴하지 못했어요')).toBeInTheDocument();
+  });
+
+  it('주소로 바로 들어왔으면 실패 화면 [취소]가 마이페이지로 바꿔 끼운다', async () => {
+    stubHistory(['/mypage/withdraw']);
     render(<WithdrawForm />);
     const user = await submitWithOther();
     act(() => finish('error'));
 
     await user.click(screen.getByRole('button', { name: '취소' }));
 
-    expect(push).toHaveBeenCalledWith('/mypage');
-  });
-
-  it('실패 화면 왼쪽 위 뒤로 가기는 [취소]와 같이 마이페이지로 간다 — 브라우저 뒤로 가기가 아니다', async () => {
-    render(<WithdrawForm />);
-    const user = await submitWithOther();
-    act(() => finish('error'));
-
-    await user.click(screen.getByRole('button', { name: '뒤로 가기' }));
-
-    expect(push).toHaveBeenCalledWith('/mypage');
+    expect(replace).toHaveBeenCalledWith('/mypage');
     expect(back).not.toHaveBeenCalled();
   });
 
@@ -135,6 +189,6 @@ describe('WithdrawForm', () => {
     await user.click(screen.getByRole('button', { name: '뒤로 가기' }));
 
     expect(back).toHaveBeenCalled();
-    expect(push).not.toHaveBeenCalled();
+    expect(replace).not.toHaveBeenCalled();
   });
 });

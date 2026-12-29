@@ -324,7 +324,7 @@ export const FailedDailyLimit: Story = {
   },
 };
 
-/** 시안 "정리 실패 · 카테고리 있음" (4056:22948) */
+/** 정리 실패 · 카테고리 있음 — 안내는 카테고리가 없을 때와 같다(#424) */
 export const FailedWithCategory: Story = {
   args: {
     item: getItemSchema.parse({

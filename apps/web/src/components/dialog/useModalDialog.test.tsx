@@ -2,11 +2,16 @@
 // 버튼으로 닫은 뒤 쌓은 칸이 남아 뒤로 가기를 한 번 더 눌러야 페이지가 넘어가는 것,
 // 창 → 창으로 넘어갈 때 앞 창이 걷는 뒤로 가기를 다음 창이 받아 바로 닫히는 것,
 // 창이 열린 채 화면을 옮길 때 쌓은 칸이 남거나, 열린 채 화면째 바뀌었는데 칸을 걷어 그 이동이 취소되는 것,
-// 엄격 모드에서 처음부터 열린 창이 칸을 두 번 쌓는 것
-import { StrictMode } from 'react';
+// 엄격 모드에서 처음부터 열린 창이 칸을 두 번 쌓는 것,
+// 부모가 닫기를 막는 동안(담는 중) 뒤로 가기를 누르면 칸만 걷히거나, 브라우저가 창을 닫아 화면에서만 사라지는 것(#387),
+// iOS 앱에서 창 · 시트가 열렸는데 왼쪽 끝을 밀 수 있거나, 닫은 뒤에도 막혀 있는 것,
+// 앱에 열림 · 닫힘을 알리지 않거나, 아직 창이 남았는데 닫혔다고 알려 Android 뒤로 가기가 앱을 닫는 것(#431)
+import { StrictMode, useState } from 'react';
 
-import { act, render } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { toAppUserAgent } from '@checkout/shared';
 
 import { BottomSheet } from '@/components/bottom-sheet/BottomSheet';
 import { leaveModalHistory } from '@/components/dialog/useModalHistory';
@@ -232,5 +237,189 @@ describe('useModalDialog — 뒤로 가기', () => {
     await act(() => popped);
 
     expect(isModalEntry()).toBe(false);
+  });
+});
+
+interface LockableSheetProps {
+  isLocked: boolean;
+}
+
+/** 쓰는 쪽 모양 — 처리 중(`isLocked`)에는 닫기를 무시한다(`SaveLinkSheet` · `WithdrawForm`) */
+function LockableSheet({ isLocked }: LockableSheetProps) {
+  const [open, setOpen] = useState(true);
+  return (
+    <BottomSheet
+      open={open}
+      onOpenChange={(next) => {
+        if (!next && isLocked) return;
+        setOpen(next);
+      }}
+      handle
+      aria-label="잠기는 창"
+    >
+      내용
+    </BottomSheet>
+  );
+}
+
+async function goBack() {
+  const popped = waitForPopState();
+  window.history.back();
+  await act(() => popped);
+  await flush();
+}
+
+describe('useModalDialog — 부모가 닫기를 막는 동안', () => {
+  it('뒤로 가기를 거듭 눌러도 창과 칸이 남고, 풀린 뒤 뒤로 가기 한 번에 창만 닫힌다', async () => {
+    const baseLength = window.history.length;
+    const { rerender } = render(<LockableSheet isLocked />);
+    const pushState = vi.spyOn(window.history, 'pushState');
+
+    await goBack();
+    await goBack();
+    expect(screen.getByRole('dialog', { name: '잠기는 창' })).toBeVisible();
+    expect(isModalEntry()).toBe(true);
+    expect(window.history.length).toBe(baseLength + 1);
+    // 누르지 않고 새로 쌓은 칸은 Chromium 이 건너뛰어 앱이 닫힌다 — 걷힌 칸으로 되돌아가야 한다
+    expect(pushState).not.toHaveBeenCalled();
+
+    rerender(<LockableSheet isLocked={false} />);
+    await goBack();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(isModalEntry()).toBe(false);
+    expect(window.location.pathname).toBe('/import');
+  });
+
+  it('걷힌 칸으로 되돌아가는 사이 창이 닫히면 돌아온 칸을 걷는다', async () => {
+    const { rerender } = render(<Sheets first />);
+    const forward = window.history.forward.bind(window.history);
+    vi.spyOn(window.history, 'forward').mockImplementation(() => {
+      forward();
+      rerender(<Sheets first={false} />);
+    });
+
+    await goBack();
+    await flush();
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(isModalEntry()).toBe(false);
+  });
+
+  it('브라우저가 창을 닫아 버리면 다시 연다', async () => {
+    render(<LockableSheet isLocked />);
+    const dialog = screen.getByRole<HTMLDialogElement>('dialog');
+
+    dialog.open = false;
+    fireEvent(dialog, new Event('close'));
+    await flush();
+
+    expect(dialog.open).toBe(true);
+    expect(isModalEntry()).toBe(true);
+  });
+
+  it('막지 않는 창은 브라우저가 닫으면 닫힌 채 칸을 걷는다', async () => {
+    render(<LockableSheet isLocked={false} />);
+    const dialog = screen.getByRole<HTMLDialogElement>('dialog');
+
+    dialog.open = false;
+    fireEvent(dialog, new Event('close'));
+    await flush();
+
+    expect(dialog.open).toBe(false);
+    expect(isModalEntry()).toBe(false);
+  });
+
+  it('막힌 채 뒤로 가기로 주소가 바뀌면 옮긴 화면에 칸을 쌓지 않는다', async () => {
+    render(<LockableSheet isLocked />);
+    const popped = waitForPopState();
+    window.addEventListener(
+      'popstate',
+      () => window.history.replaceState(null, '', '/chat'),
+      { once: true },
+    );
+    window.history.back();
+    await act(() => popped);
+    await flush();
+
+    expect(window.location.pathname).toBe('/chat');
+    expect(isModalEntry()).toBe(false);
+  });
+});
+
+describe('useModalDialog — iOS 앱의 밀어서 뒤로 가기', () => {
+  /** 왼쪽 끝에 손가락을 댄다. 화면이 그 터치를 막았는지 돌려준다 */
+  function touchLeftEdge() {
+    const event = new Event('touchstart', { bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'touches', { value: [{ clientX: 0 }] });
+    document.body.dispatchEvent(event);
+    return event.defaultPrevented;
+  }
+
+  it('창이 열려 있는 동안만 막는다', async () => {
+    vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(
+      `Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) ${toAppUserAgent('1.1.0')}`,
+    );
+    const { rerender } = render(<Sheets first={false} />);
+    expect(touchLeftEdge()).toBe(false);
+
+    rerender(<Sheets first />);
+    expect(touchLeftEdge()).toBe(true);
+
+    rerender(<Sheets first={false} />);
+    await flush();
+    expect(touchLeftEdge()).toBe(false);
+  });
+});
+
+describe('useModalDialog — 앱에 열림 · 닫힘 알리기', () => {
+  const postMessage = vi.fn();
+
+  beforeEach(() => {
+    postMessage.mockReset();
+    Reflect.set(window, 'ReactNativeWebView', { postMessage });
+  });
+
+  afterEach(() => {
+    Reflect.deleteProperty(window, 'ReactNativeWebView');
+  });
+
+  function lastMessage(): unknown {
+    const messages = postMessage.mock.calls.map(([message]) => message);
+    return messages[messages.length - 1];
+  }
+
+  it('열면 열렸다고, 닫으면 닫혔다고 알린다', async () => {
+    const { rerender } = render(<Sheets first />);
+    expect(lastMessage()).toBe('{"type":"MODAL_OPENED"}');
+
+    rerender(<Sheets first={false} />);
+    await flush();
+    expect(lastMessage()).toBe('{"type":"MODAL_CLOSED"}');
+  });
+
+  it('창 둘 중 하나만 닫으면 닫혔다고 알리지 않는다', async () => {
+    const { rerender } = render(<Sheets first second />);
+    rerender(<Sheets first second={false} />);
+    await flush();
+    expect(postMessage).not.toHaveBeenCalledWith('{"type":"MODAL_CLOSED"}');
+  });
+
+  it('창에서 창으로 넘어가면 마지막에 열린 것으로 남는다', async () => {
+    const { rerender } = render(<Sheets first />);
+    rerender(<Sheets first={false} second />);
+    await flush();
+    expect(lastMessage()).toBe('{"type":"MODAL_OPENED"}');
+  });
+
+  it('뒤로 가기를 눌러도 처리 중이라 그대로면 닫혔다고 알리지 않는다', async () => {
+    render(<LockableSheet isLocked />);
+    await goBack();
+    expect(postMessage).not.toHaveBeenCalledWith('{"type":"MODAL_CLOSED"}');
+  });
+
+  it('열린 채 문서를 떠나면 닫혔다고 알린다', () => {
+    render(<Sheets first />);
+    window.dispatchEvent(new Event('pagehide'));
+    expect(lastMessage()).toBe('{"type":"MODAL_CLOSED"}');
   });
 });

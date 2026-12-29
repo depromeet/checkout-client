@@ -205,7 +205,7 @@ describe('LogoutMenuItem', () => {
       const dialog = await openAndLogout(user);
 
       await within(dialog).findByRole('alert');
-      expect(postMessage).not.toHaveBeenCalled();
+      expect(postMessage).not.toHaveBeenCalledWith('{"type":"LOGOUT"}');
     });
 
     it('라우트에 못 닿은 실패(네트워크)는 알리지 않는다 — 웹 로그인이 남아 있을 수 있다', async () => {
@@ -216,7 +216,7 @@ describe('LogoutMenuItem', () => {
       const dialog = await openAndLogout(user);
 
       await within(dialog).findByRole('alert');
-      expect(postMessage).not.toHaveBeenCalled();
+      expect(postMessage).not.toHaveBeenCalledWith('{"type":"LOGOUT"}');
     });
   });
 });

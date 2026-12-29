@@ -23,12 +23,12 @@ describe('BottomNavigation · BottomNavItem', () => {
   it('부모 value 와 href 가 같은 탭만 지금 페이지로 읽힌다', () => {
     render(
       <BottomNavigation aria-label="하단 탭" value="/chat">
-        <BottomNavItem href="/collection" icon={SquaresFourIcon}>
-          컬렉션
-        </BottomNavItem>
-        <BottomNavItem href="/chat" icon={SparkleIcon}>
-          챗봇
-        </BottomNavItem>
+        <BottomNavItem
+          href="/collection"
+          aria-label="컬렉션"
+          icon={SquaresFourIcon}
+        />
+        <BottomNavItem href="/chat" aria-label="챗봇" icon={SparkleIcon} />
       </BottomNavigation>,
     );
 
@@ -46,9 +46,7 @@ describe('BottomNavigation · BottomNavItem', () => {
     stubPointer({ coarse: true });
     render(
       <BottomNavigation aria-label="하단 탭" value="/chat">
-        <BottomNavItem href="/chat" icon={SparkleIcon}>
-          챗봇
-        </BottomNavItem>
+        <BottomNavItem href="/chat" aria-label="챗봇" icon={SparkleIcon} />
       </BottomNavigation>,
     );
 
@@ -62,9 +60,7 @@ describe('BottomNavigation · BottomNavItem', () => {
     stubPointer({ coarse: false });
     render(
       <BottomNavigation aria-label="하단 탭" value="/chat">
-        <BottomNavItem href="/chat" icon={SparkleIcon}>
-          챗봇
-        </BottomNavItem>
+        <BottomNavItem href="/chat" aria-label="챗봇" icon={SparkleIcon} />
       </BottomNavigation>,
     );
 

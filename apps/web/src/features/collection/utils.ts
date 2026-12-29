@@ -313,14 +313,8 @@ const FAILED_NOTICE: Record<FailReason, DetailNotice> = {
   DAILY_LIMIT: { title: '오늘의 정리 한도를 초과했어요.', description: null },
 };
 
-/** 정리 실패지만 카테고리가 있어 컬렉션에 들어간 저장물 (시안 "정리 실패 · 카테고리 있음" 4056:22948) */
-const FAILED_WITH_CATEGORY_NOTICE: DetailNotice = {
-  title: '원문 정보를 가져올 수 없어요.',
-  description: '링크와 추가된 정보는 그대로 볼 수 있어요.',
-};
-
+/** 카테고리가 있어도 원인을 보인다 — 서버가 정리 실패를 모두 기타로 저장하면 카테고리로는 가를 수 없다(#424) */
 function failedNotice(item: ItemDetail): DetailNotice {
-  if (item.category !== null) return FAILED_WITH_CATEGORY_NOTICE;
   // 서버는 정리 실패면 원인을 준다 — 없으면 다시 시도할 수 있는 일시적 오류로 본다
   const notice = FAILED_NOTICE[item.failReason ?? 'TEMPORARY'];
   if (item.failReason === 'DAILY_LIMIT' && item.retry === 'WAIT_NEXT_DAY')
@@ -349,7 +343,7 @@ const MEMO_AUTO_CLASSIFYING_NOTICE: DetailNotice = {
 /**
  * 상세의 정리 상태 칸 (PRD 4-1 화면 상태, spec S-3). 보여 줄 것이 없으면(정리 완료) null.
  * - 정리 실패 저장물의 메모 자동 분류 중: 실패 안내 대신 분류 중 안내 (시안 2982:47152, #266)
- * - 정리 실패: 원인 문구, 카테고리가 있으면 원인 대신 원문 정보 안내 (`failedNotice`)
+ * - 정리 실패: 카테고리가 있든 없든 원인 문구 (`failedNotice`)
  * - 정리 전 · 정리 중: 시안(4056:22757 · 4056:22833)대로 재분류는 정리가 끝난 뒤라는 안내 한 줄 — 재분류 칸 대신 여기 보인다.
  *   ⚠️ 시안 우선: PRD 4-1(12/9)은 상세에 정리 전 · 정리 중 화면 상태가 없다 — 시안(12/10)을 따른다(#269)
  * - 링크만 저장된 자료: 시안(2982:44035 · 3177:30689) 문구, 메모가 없으면 챗봇 안내를 더한다.

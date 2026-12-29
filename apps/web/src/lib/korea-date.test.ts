@@ -1,11 +1,13 @@
 // 잡으려는 실패: 날짜를 기기 시간대로 잘라 같은 저장물이 화면마다 하루 앞뒤로 갈리는 것,
-// 한국 자정(UTC 15:00) 경계에서 날짜 · 날 수 · 다음 자정을 하루 어긋나게 잡는 것, 시안 날짜 모양(2026.01.05)이 아닌 것
+// 한국 자정(UTC 15:00) 경계에서 날짜 · 날 수 · 다음 자정을 하루 어긋나게 잡는 것, 시안 날짜 모양(2026.01.05)이 아닌 것,
+// 몇 달 전 날짜가 없는 달(2월 30일)에서 다음 달로 넘어가는 것
 import { describe, expect, it } from 'vitest';
 
 import {
   formatKoreaDate,
   koreaCalendarDaysBetween,
   startOfKoreaDay,
+  startOfKoreaDayMonthsAgo,
   startOfNextKoreaDay,
   toKoreaDay,
 } from '@/lib/korea-date';
@@ -85,5 +87,25 @@ describe('koreaCalendarDaysBetween', () => {
         '2026-12-07T09:00:00+09:00',
       ),
     ).toBe(-1);
+  });
+});
+
+describe('startOfKoreaDayMonthsAgo', () => {
+  it('한국 날짜로 몇 달 전 같은 날의 0시다 (UTC 로는 아직 전날)', () => {
+    expect(startOfKoreaDayMonthsAgo('2026-12-23T01:00:00+09:00', 3)).toBe(
+      Date.parse('2026-09-23T00:00:00+09:00'),
+    );
+  });
+
+  it('해를 넘긴다', () => {
+    expect(startOfKoreaDayMonthsAgo('2027-01-15T12:00:00+09:00', 1)).toBe(
+      Date.parse('2026-12-15T00:00:00+09:00'),
+    );
+  });
+
+  it('그 달에 같은 날이 없으면 말일이다', () => {
+    expect(startOfKoreaDayMonthsAgo('2026-03-31T12:00:00+09:00', 1)).toBe(
+      Date.parse('2026-02-28T00:00:00+09:00'),
+    );
   });
 });

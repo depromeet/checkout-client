@@ -20,7 +20,10 @@ export function AnswerDone({ message, showProcessingNotice }: AnswerDoneProps) {
         <div className="flex w-full flex-col gap-14">
           <AnswerContent content={message.content} />
           {message.references.length > 0 && (
-            <RelatedItemList references={message.references} />
+            <RelatedItemList
+              messageId={message.id}
+              references={message.references}
+            />
           )}
         </div>
         {showProcessingNotice && <ProcessingNotice />}

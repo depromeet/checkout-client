@@ -426,11 +426,12 @@ describe('답변 (CHAT-02 · CHAT-06)', () => {
     expect(screen.getByText(CHAT_COPY.deletedItem).closest('a')).toBeNull();
   });
 
-  it('관련 저장물을 누르면 그 저장물의 원문 열기(S-4)를 부른다', async () => {
+  it('관련 저장물을 누르면 그 저장물과 누른 답변의 id 로 원문 열기(S-4)를 부른다', async () => {
     const { user } = renderScreen({
       messages: [
         question,
         buildMessage({
+          id: 7,
           references: [buildReference({ savedItemId: 9, title: '쓴 것' })],
         }),
       ],
@@ -440,7 +441,10 @@ describe('답변 (CHAT-02 · CHAT-06)', () => {
     link.addEventListener('click', (event) => event.preventDefault());
     await user.click(link);
 
-    expect(mutations.openOriginal.mutate).toHaveBeenCalledWith(9);
+    expect(mutations.openOriginal.mutate).toHaveBeenCalledWith({
+      savedItemId: 9,
+      messageId: 7,
+    });
   });
 
   it('제목 없이 온 관련 저장물도 응답을 받고 원문 주소를 제목 자리에 보인다', () => {

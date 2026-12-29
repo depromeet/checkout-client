@@ -14,6 +14,7 @@ import type { ReactNode } from 'react';
 import { useSuspenseQuery } from '@tanstack/react-query';
 
 import { memberQueries } from '@/features/member/member-queries';
+import { useMarkConsentSeen } from '@/features/member/useCancelSignupOnReturn';
 import { toGateAction } from '@/features/member/utils';
 import { toSafeNextPath } from '@/lib/api/session-routes';
 
@@ -25,6 +26,9 @@ export function SignupConsentGate({ children }: SignupConsentGateProps) {
   const searchParams = useSearchParams();
   const { data, isFetching } = useSuspenseQuery(memberQueries.me());
   const action = toGateAction(!data.termsAgreementRequired, isFetching);
+
+  // 여기서 뒤로 가 회원 화면에 닿으면 로그인 화면으로 보내려고 남긴다(#416)
+  useMarkConsentSeen(action === 'stay');
 
   if (action === 'leave') redirect(toSafeNextPath(searchParams.get('next')));
 

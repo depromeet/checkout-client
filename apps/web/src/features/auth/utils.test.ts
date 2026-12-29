@@ -3,7 +3,9 @@
 // 진입 모션 부품이 Figma 정지 화면 자리에서 벗어남(장면 위쪽을 빼지 않음 · 폭과 높이 기준을 바꿔 씀 ·
 // 집과 로고를 한 배율로 줄여 집이 시안보다 큼),
 // 옛 앱(셸이 카카오톡 주소를 못 넘김) · 브라우저에서 카카오톡 로그인(JS SDK)을 켜 로그인이 앱에 남지 않음,
-// 카카오톡에서 돌아와도 로그인 화면이 남음 · 승인 없이 돌아왔는데 로딩이 계속 남음 · 시작 전 화면 전환에 로딩이 뜸
+// 카카오톡에서 돌아와도 로그인 화면이 남음 · 승인 없이 돌아왔는데 로딩이 계속 남음 · 시작 전 화면 전환에 로딩이 뜸,
+// 애플이 준 이름을 성 · 이름 순서를 틀리게 합침 · 모양이 다른 user 칸에 콜백이 죽음,
+// 애플 화면을 앱 밖에서 여는 옛 앱에 애플 버튼을 보임 · 브라우저에서 애플 버튼을 숨김
 import { describe, expect, it } from 'vitest';
 
 import { toAppUserAgent } from '@checkout/shared';
@@ -17,11 +19,14 @@ import {
   LOGIN_INTRO_SCENE,
 } from '@/features/auth/login-intro';
 import {
+  canUseAppleLogin,
   canUseKakaoTalkLogin,
   isKakaoTalkLoginLoading,
+  isKakaoTalkLoginOpening,
   type KakaoTalkLoginEvent,
   type KakaoTalkLoginPhase,
   nextKakaoTalkLoginPhase,
+  toAppleUserName,
   toKakaoLoginPath,
   toKakaoSdkLoginPath,
   toLoginIntroStyle,
@@ -38,6 +43,51 @@ describe('toKakaoLoginPath', () => {
   });
 });
 
+describe('toAppleUserName', () => {
+  it('한글 이름은 성 + 이름을 붙여 쓴다', () => {
+    expect(
+      toAppleUserName(
+        JSON.stringify({ name: { firstName: '나현', lastName: '김' } }),
+      ),
+    ).toBe('김나현');
+  });
+
+  it('서버가 받는 100자를 넘으면 자른다 — 이모지가 반으로 잘리지 않는다', () => {
+    const nameOf = (firstName: string) =>
+      toAppleUserName(JSON.stringify({ name: { firstName } }));
+
+    expect(nameOf('a'.repeat(101))).toBe('a'.repeat(100));
+    // 반쪽 글자가 남으면 쿠키에 담을 때(encodeURIComponent) 던진다
+    expect(nameOf(`${'a'.repeat(99)}😀`)).toBe('a'.repeat(99));
+  });
+
+  it('한글이 아니면 이름 · 성 순서로 띄어 쓴다', () => {
+    expect(
+      toAppleUserName(
+        JSON.stringify({ name: { firstName: 'Jane', lastName: 'Doe' } }),
+      ),
+    ).toBe('Jane Doe');
+  });
+
+  it('한쪽만 있으면 있는 쪽만 쓴다', () => {
+    expect(
+      toAppleUserName(JSON.stringify({ name: { firstName: 'Jane' } })),
+    ).toBe('Jane');
+  });
+
+  it.each([
+    ['칸이 없음(두 번째 로그인부터)', null],
+    ['JSON 이 아님', 'not-json'],
+    ['이름 칸이 없음', JSON.stringify({ email: 'x@example.com' })],
+    [
+      '이름이 비었음',
+      JSON.stringify({ name: { firstName: ' ', lastName: '' } }),
+    ],
+  ])('%s 이면 null', (_, user) => {
+    expect(toAppleUserName(user)).toBeNull();
+  });
+});
+
 describe('toKakaoSdkLoginPath', () => {
   it('로그인 뒤 갈 곳을 싣고, 다른 사이트 주소는 싣지 않는다', () => {
     expect(toKakaoSdkLoginPath('/items')).toBe(
@@ -45,6 +95,31 @@ describe('toKakaoSdkLoginPath', () => {
     );
     expect(toKakaoSdkLoginPath('https://evil.com')).toBe(
       '/auth/kakao/sdk-login',
+    );
+  });
+});
+
+describe('canUseAppleLogin', () => {
+  const IOS =
+    'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)';
+
+  it('브라우저와 애플 화면을 앱 안에서 여는 셸(1.1.0 부터)에서 쓴다', () => {
+    expect(canUseAppleLogin(IOS, true)).toBe(true);
+    expect(canUseAppleLogin(`${IOS} ${toAppUserAgent('1.1.0')}`, true)).toBe(
+      true,
+    );
+  });
+
+  it('웹에 열기 전에는 새 앱에서만 쓴다', () => {
+    expect(canUseAppleLogin(IOS, false)).toBe(false);
+    expect(canUseAppleLogin(`${IOS} ${toAppUserAgent('1.1.0')}`, false)).toBe(
+      true,
+    );
+  });
+
+  it('옛 앱에서는 쓰지 않는다', () => {
+    expect(canUseAppleLogin(`${IOS} ${toAppUserAgent('1.0.0')}`, true)).toBe(
+      false,
     );
   });
 });
@@ -72,7 +147,29 @@ describe('nextKakaoTalkLoginPhase', () => {
     events.reduce<KakaoTalkLoginPhase>(nextKakaoTalkLoginPhase, 'idle');
 
   it('시작한 뒤 앱이 다시 앞으로 오면 로딩이다', () => {
-    expect(isKakaoTalkLoginLoading(run(['start', 'appActive']))).toBe(true);
+    expect(isKakaoTalkLoginLoading(run(['press', 'start', 'appActive']))).toBe(
+      true,
+    );
+  });
+
+  it('누른 뒤 카카오톡이 나올 때까지 덮고, 안 나오면 걷는다', () => {
+    expect(isKakaoTalkLoginOpening(run(['press']))).toBe(true);
+    expect(isKakaoTalkLoginOpening(run(['press', 'start']))).toBe(true);
+    expect(isKakaoTalkLoginOpening(run(['press', 'start', 'timeout']))).toBe(
+      false,
+    );
+  });
+
+  it('늦게 나온 카카오톡에 다녀와도 로딩이다', () => {
+    expect(
+      isKakaoTalkLoginLoading(run(['press', 'start', 'timeout', 'appActive'])),
+    ).toBe(true);
+  });
+
+  it('승인하지 않고 돌아와 다시 누르면 처음처럼 시작하는 중이다', () => {
+    expect(run(['press', 'start', 'appActive', 'timeout', 'press'])).toBe(
+      'starting',
+    );
   });
 
   it('시작하기 전에 앱이 앞으로 와도 로딩을 보이지 않는다', () => {
@@ -81,23 +178,25 @@ describe('nextKakaoTalkLoginPhase', () => {
 
   it('돌아왔는데 코드가 안 오면 로그인 화면으로 돌아가고, 다시 다녀오면 또 로딩이다', () => {
     expect(
-      isKakaoTalkLoginLoading(run(['start', 'appActive', 'timeout'])),
+      isKakaoTalkLoginLoading(run(['press', 'start', 'appActive', 'timeout'])),
     ).toBe(false);
     expect(
       isKakaoTalkLoginLoading(
-        run(['start', 'appActive', 'timeout', 'appActive']),
+        run(['press', 'start', 'appActive', 'timeout', 'appActive']),
       ),
     ).toBe(true);
   });
 
   it('코드를 받으면 시간이 지나도 로딩이다', () => {
-    expect(run(['start', 'appActive', 'authorized', 'timeout'])).toBe(
+    expect(run(['press', 'start', 'appActive', 'authorized', 'timeout'])).toBe(
       'authorized',
     );
   });
 
   it('뒤로 가기 캐시로 되살아나면 처음으로 돌아간다', () => {
-    expect(run(['start', 'appActive', 'authorized', 'restore'])).toBe('idle');
+    expect(run(['press', 'start', 'appActive', 'authorized', 'restore'])).toBe(
+      'idle',
+    );
   });
 });
 

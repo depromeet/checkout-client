@@ -3,7 +3,7 @@
  * 왼쪽에 버튼 이름(`children`), 오른쪽에 남은 횟수(`remaining`, 시안 Remaining — 없으면 그리지 않는다).
  * 시안 상태 속성 State 는 HTML · ARIA 상태로(C-57): disabled → `disabled`, loading → `aria-busy`(누를 수 없게 `disabled` 도 같이 준다).
  * 불러오는 중에는 이름 앞에 돌아가는 표시를 둔다 — 이름 문구(시안 "분류 중")는 쓰는 쪽이 바꿔 넣는다.
- * 쓰는 토큰: 높이 `dimension/48` · 반경 `radius/12` · 좌우 `spacing/16` · 사이 `spacing/4` · 바탕 `white` · 테두리 `gray/100`,
+ * 쓰는 토큰: 높이 `dimension/48` · 반경 `radius/12` · 좌우 `spacing/16` · 사이 `spacing/4`(돌아가는 표시와 이름 사이는 `spacing/8`) · 바탕 `white` · 테두리 `gray/100`,
  * 이름 `Label 1 Normal/Bold` `gray/900`(비활성 `gray/400`, 불러오는 중 `gray/700`) · 남은 횟수 `Caption 1/Regular` `gray/500`,
  * 돌아가는 표시 14 · 바탕 선 `gray/200` · 움직이는 선 `secondary/500`.
  */
@@ -35,7 +35,7 @@ export function RetryAction({
       )}
       {...props}
     >
-      <span className="flex items-center gap-4 typo-label-1-normal-bold">
+      <span className="flex items-center gap-8 typo-label-1-normal-bold">
         {isLoading ? (
           <span
             aria-hidden="true"

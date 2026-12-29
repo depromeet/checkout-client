@@ -9,24 +9,31 @@ import { splitReferences } from '@/features/chat/utils';
 import type { Reference } from '@/lib/api/chat-message.schema';
 
 interface RelatedItemListProps {
+  /** 이 저장물들을 보여 준 답변의 id — 원문 열기에 함께 보낸다 */
+  messageId: number;
   references: readonly Reference[];
 }
 
-export function RelatedItemList({ references }: RelatedItemListProps) {
+export function RelatedItemList({
+  messageId,
+  references,
+}: RelatedItemListProps) {
   const { mutate: openOriginal } = useOpenOriginal();
   const { cited, related } = splitReferences(references);
+  const handleOpen = (savedItemId: number) =>
+    openOriginal({ savedItemId, messageId });
 
   return (
     <div className="flex w-full flex-col gap-14">
       {cited.length > 0 && (
-        <RelatedItemGroup references={cited} onOpen={openOriginal} />
+        <RelatedItemGroup references={cited} onOpen={handleOpen} />
       )}
       {related.length > 0 && (
         <section className="flex flex-col gap-8">
           <h3 className="typo-label-2-medium text-gray-400">
             {CHAT_COPY.relatedLabel}
           </h3>
-          <RelatedItemGroup references={related} onOpen={openOriginal} />
+          <RelatedItemGroup references={related} onOpen={handleOpen} />
         </section>
       )}
     </div>

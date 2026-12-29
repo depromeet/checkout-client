@@ -1,6 +1,9 @@
 import { ROUTES } from '@/lib/routes';
 
-/** 하단 탭 — PRD COMMON-06 "왼쪽부터 컬렉션 · 챗봇 · 가져오기" */
+/**
+ * 하단 탭.
+ * ⚠️ 임시(#448): 시안 · PRD COMMON-06 의 셋째는 마이페이지지만, 12월 29일 운영 배포 동안은 가져오기를 둔다. 배포 뒤 되돌린다.
+ */
 export const TAB_ROUTES = [
   ROUTES.collection,
   ROUTES.chat,
@@ -15,6 +18,45 @@ export type TabRoute = (typeof TAB_ROUTES)[number];
  */
 export function toActiveTab(pathname: string): TabRoute | null {
   return TAB_ROUTES.find((route) => route === pathname) ?? null;
+}
+
+/** 하단 탭을 두는 화면인가 — 탭 첫 화면 */
+export function hasBottomNav(pathname: string): boolean {
+  return toActiveTab(pathname) !== null;
+}
+
+/** 앱에서 하단 탭을 눌렀을 때 방문 기록을 다루는 방법 — `back` 은 `steps` 칸 앞에 있는 그 탭으로 돌아간다 */
+export type TabMove =
+  { type: 'push' } | { type: 'replace' } | { type: 'back'; steps: number };
+
+interface TabMoveInput {
+  /** 이 앱의 방문 기록 경로 — 오래된 것부터. 모르면 빈 배열 */
+  history: string[];
+  /** `history` 에서 지금 화면의 자리 */
+  currentIndex: number;
+  pathname: string;
+  /** 갈 탭. 마이페이지는 탭이 아니어도 탈퇴 실패 [취소]의 목적지다(`useGoToTab`) */
+  target: TabRoute | typeof ROUTES.mypage;
+}
+
+/**
+ * 앱의 탭 이동 — 지나온 탭을 기록에 쌓지 않는다. 쌓으면 Android 뒤로 가기가 지나온 탭을 하나씩 거슬러 간다.
+ * 첫 화면(챗봇)만 밑에 남겨, 다른 탭에서 뒤로 가면 챗봇이고 챗봇에서 뒤로 가면 앱이 닫힌다.
+ * 가려는 탭이 이미 밑에 있으면(챗봇, 컬렉션에서 연 마이페이지 · 가져오기) 거기로 돌아간다 — 새로 열면 뒤로 갔을 때 같은 탭이 또 나온다.
+ * 마지막 로그인 화면보다 앞의 기록으로는 돌아가지 않는다 — 다른 계정으로 로그인했으면 앞 계정이 보던 화면이 저장된 채 되살아날 수 있다
+ */
+export function toTabMove({
+  history,
+  currentIndex,
+  pathname,
+  target,
+}: TabMoveInput): TabMove {
+  if (pathname === target) return { type: 'replace' };
+  const visited = history.slice(0, currentIndex);
+  const targetIndex = visited.lastIndexOf(target);
+  if (targetIndex > visited.lastIndexOf(ROUTES.login))
+    return { type: 'back', steps: currentIndex - targetIndex };
+  return pathname === ROUTES.chat ? { type: 'push' } : { type: 'replace' };
 }
 
 /**

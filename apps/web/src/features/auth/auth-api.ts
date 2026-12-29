@@ -1,3 +1,4 @@
+import { appleLoginSchema } from '@/features/auth/api/apple-login.schema';
 import {
   type KakaoLoginResponse,
   kakaoLoginSchema,
@@ -14,6 +15,7 @@ import { api } from '@/lib/api/client';
 
 export const AUTH_API = {
   kakaoLogin: '/auth/kakao/login',
+  appleLogin: '/auth/apple/login',
   logout: '/auth/logout',
   reissue: '/auth/reissue',
 } as const;
@@ -31,6 +33,25 @@ export function kakaoLogin({
 }: KakaoLoginParams): Promise<KakaoLoginResponse> {
   return api.post(AUTH_API.kakaoLogin, kakaoLoginSchema, {
     body: { code, redirectUri },
+  });
+}
+
+interface AppleLoginParams {
+  code: string;
+  /** 애플 인가 요청에 보낸 콜백 주소 — 서버는 이 주소로 애플과 코드를 바꾼다 */
+  redirectUri: string;
+  /** 애플이 첫 로그인 때만 주는 이름. 없으면 보내지 않는다 */
+  name: string | null;
+}
+
+/** 애플 인가 코드로 로그인 — 응답은 카카오 로그인과 같다 */
+export function appleLogin({
+  code,
+  redirectUri,
+  name,
+}: AppleLoginParams): Promise<KakaoLoginResponse> {
+  return api.post(AUTH_API.appleLogin, appleLoginSchema, {
+    body: name === null ? { code, redirectUri } : { code, redirectUri, name },
   });
 }
 

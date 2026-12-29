@@ -1,5 +1,5 @@
 // 잡으려는 실패: 원문 · 고객센터 같은 남의 주소가 앱 웹뷰 안에서 열려 앱이 남의 사이트가 됨 ·
-// 카카오 로그인이 웹뷰 밖에서 열려 로그인 쿠키가 남지 않음 · 우리와 비슷한 도메인을 우리 웹으로 오인 ·
+// 카카오 · 애플 로그인이 웹뷰 밖에서 열려 로그인 쿠키가 남지 않음 · 우리와 비슷한 도메인을 우리 웹으로 오인 ·
 // iframe 임베드가 바깥으로 튕김 · 카카오톡 앱 주소(intent)를 풀지 못해 로그인이 멈춤 · 스크립트 주소 실행 ·
 // 주소에 담긴 문서 · 기기 파일을 OS 에 넘김 · 앱이 없을 때 대체 주소 · 스토어로 못 가거나 엉뚱한 차례로 엶 ·
 // 우리 웹이 아닌 페이지(카카오 로그인 화면 · 비슷한 도메인)가 보낸 메시지를 셸이 처리함 · 모양이 틀리거나 모르는 메시지에 셸이 깨짐 ·
@@ -7,15 +7,22 @@
 // 카카오 JS SDK 의 카카오톡 로그인(Android 액션 intent · iOS 유니버설 링크)이 카카오톡을 못 엶 ·
 // 카카오톡이 없을 때 카카오 계정 화면이 웹뷰 밖에서 열려 로그인이 앱에 남지 않음(결정 기록 0024) ·
 // 카카오톡 로그인 화면이 카카오톡의 원래 작업 위에 열려 승인 뒤 채팅방이 남음 · 페이지가 고른 다른 실행 방식(권한 넘기기 등)을 그대로 씀 ·
+// 앱이 잠깐 뒤에 있을 때(Face ID 창 등) 온 애플 로그인 결과(폼 전송)를 붙잡았다 주소만 다시 열어 로그인이 실패함 ·
+// 로그인 · 가입 동의에서 밀어서 뒤로 가기가 켜지거나, 탭 첫 화면(끄면 그 위 화면에서 밀 때 뒤가 하얗다) · 안쪽 화면에서 꺼짐 ·
 // 앱 → 웹 메시지가 웹의 받는 쪽에 JSON 문자열로 닿지 않음 · 받는 쪽이 없는 페이지에서 오류가 남
+// 로그인을 마친 화면을 못 알아봐 Android 뒤로 가기가 로그인 화면으로 감 · 가입 동의 · 약관을 마친 화면으로 봐 뒤로 가면 로그인 화면 대신 앱이 닫힘(#398) ·
+// 웹에 창 · 시트가 열려 있는데 Android 뒤로 가기가 앱을 닫거나 앞 화면으로 감(#431)
 import { describe, expect, it, vi } from 'vitest';
 
 import {
+  canSwipeBack,
   handleWebMessage,
   parseIntentUrl,
   shouldHoldNavigation,
   toAppToWebScript,
+  toBackStep,
   toLoadUrlScript,
+  toLoginStep,
   toNavigationTarget,
   toOtherAppSteps,
 } from '@/features/shell/utils';
@@ -45,6 +52,18 @@ describe('toNavigationTarget', () => {
         WEB_ORIGIN,
       ),
     ).toBe('webview');
+  });
+
+  it('애플 인가 화면은 웹뷰에서 연다 — 다른 애플 주소는 인앱 브라우저로', () => {
+    expect(
+      toNavigationTarget(
+        { url: 'https://appleid.apple.com/auth/authorize?client_id=x' },
+        WEB_ORIGIN,
+      ),
+    ).toBe('webview');
+    expect(
+      toNavigationTarget({ url: 'https://www.apple.com/' }, WEB_ORIGIN),
+    ).toBe('browser');
   });
 
   it('남의 웹 주소(원문 · 고객센터 폼)는 인앱 브라우저로 연다', () => {
@@ -137,6 +156,33 @@ describe('toNavigationTarget', () => {
 
   it('읽을 수 없는 주소는 열지 않는다', () => {
     expect(toNavigationTarget({ url: 'not a url' }, WEB_ORIGIN)).toBe('block');
+  });
+});
+
+describe('canSwipeBack', () => {
+  it.each([
+    ['탭 첫 화면', '/collection', true],
+    ['탭 첫 화면', '/chat', true],
+    ['탭 첫 화면', '/mypage', true],
+    ['쿼리가 붙은 로그인', '/login?next=%2Fchat', false],
+    ['가입 동의', '/signup/consent', false],
+    ['탭 아래 목록', '/collection/all', true],
+    ['저장물 상세', '/collection/items/7?from=all', true],
+    ['가져오기', '/import', true],
+    ['마이페이지 하위', '/mypage/account', true],
+    ['약관', '/terms', true],
+  ])('%s %s → %s', (_, path, expected) => {
+    expect(canSwipeBack(`${WEB_ORIGIN}${path}`, WEB_ORIGIN)).toBe(expected);
+  });
+
+  it('카카오 로그인 화면에서는 켠다 — 경로가 같아도 우리 웹이 아니다', () => {
+    expect(canSwipeBack('https://accounts.kakao.com/login', WEB_ORIGIN)).toBe(
+      true,
+    );
+  });
+
+  it('읽을 수 없는 주소면 끈다', () => {
+    expect(canSwipeBack('', WEB_ORIGIN)).toBe(false);
   });
 });
 
@@ -299,7 +345,12 @@ describe('parseIntentUrl', () => {
 
 describe('handleWebMessage', () => {
   function createHandlers() {
-    return { LOGOUT: vi.fn(), WITHDRAW: vi.fn() };
+    return {
+      LOGOUT: vi.fn(),
+      WITHDRAW: vi.fn(),
+      MODAL_OPENED: vi.fn(),
+      MODAL_CLOSED: vi.fn(),
+    };
   }
 
   it('우리 웹이 보낸 메시지를 맞는 할 일로 보낸다', () => {
@@ -390,6 +441,16 @@ describe('shouldHoldNavigation', () => {
     expect(shouldHoldNavigation({ ...background, appState: null })).toBe(false);
   });
 
+  it('폼 전송은 붙잡지 않는다 — 주소만 다시 열면 애플이 보낸 로그인 결과가 사라진다', () => {
+    expect(
+      shouldHoldNavigation({
+        ...background,
+        appState: 'inactive',
+        navigationType: 'formsubmit',
+      }),
+    ).toBe(false);
+  });
+
   it('Android · iframe 안 이동 · 웹뷰 밖 주소는 붙잡지 않는다', () => {
     expect(shouldHoldNavigation({ ...background, platform: 'android' })).toBe(
       false,
@@ -408,5 +469,47 @@ describe('toLoadUrlScript', () => {
       "https://dev.check-out.dev/auth/kakao/callback?code=a'b&state=c";
     new Function('window', toLoadUrlScript(url))({ location: { assign } });
     expect(assign).toHaveBeenCalledWith(url);
+  });
+});
+
+describe('toLoginStep', () => {
+  it.each([
+    ['로그인', '/login', 'login'],
+    ['쿼리가 붙은 로그인', '/login?next=%2Fcollection', 'login'],
+    ['챗봇', '/chat', 'member'],
+    ['저장물 상세', '/collection/items/7?from=all', 'member'],
+    ['가져오기', '/import', 'member'],
+    ['내보내기 가이드', '/bulk-import/kakaotalk/guide', 'member'],
+    ['마이페이지 하위', '/mypage/account', 'member'],
+    ['가입 동의', '/signup/consent', null],
+    ['가입 동의에서 여는 약관', '/terms', null],
+    ['인증 라우트', '/auth/kakao/callback?code=x', null],
+    ['이름만 비슷한 경로', '/chatting', null],
+  ])('%s %s → %s', (_, path, expected) => {
+    expect(toLoginStep(`${WEB_ORIGIN}${path}`, WEB_ORIGIN)).toBe(expected);
+  });
+
+  it('카카오 로그인 화면은 경로가 같아도 우리 로그인 화면이 아니다', () => {
+    expect(
+      toLoginStep('https://accounts.kakao.com/login', WEB_ORIGIN),
+    ).toBeNull();
+  });
+});
+
+describe('toBackStep', () => {
+  it('창 · 시트가 열려 있으면 돌아갈 기록이 있든 없든 그것만 닫는다', () => {
+    expect(toBackStep({ isModalOpen: true, canGoBack: false })).toBe(
+      'close-modal',
+    );
+    expect(toBackStep({ isModalOpen: true, canGoBack: true })).toBe(
+      'close-modal',
+    );
+  });
+
+  it('열린 것이 없으면 앞 화면으로 가고, 첫 화면이면 OS 에 맡긴다', () => {
+    expect(toBackStep({ isModalOpen: false, canGoBack: true })).toBe('go-back');
+    expect(toBackStep({ isModalOpen: false, canGoBack: false })).toBe(
+      'leave-app',
+    );
   });
 });

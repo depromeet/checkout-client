@@ -1,0 +1,85 @@
+diff --git a/plugin/swift/ShareExtensionViewController.swift b/plugin/swift/ShareExtensionViewController.swift
+index af0012f8f27e17ecadfef5a29850e8fadb8a6bf9..b73227921b1a62d7f3b4ab6ad0c88ebbc2a39594 100644
+--- a/plugin/swift/ShareExtensionViewController.swift
++++ b/plugin/swift/ShareExtensionViewController.swift
+@@ -92,6 +92,72 @@ class ShareExtensionViewController: UIViewController {
+     cleanupAfterClose()
+   }
+   
++  // 시스템 시트 틀(확장 화면의 상위 뷰들)의 배경 · 그림자를 지운다
++  private func clearSheetChrome() {
++    var ancestor = view.superview
++    while let current = ancestor {
++      current.backgroundColor = .clear
++      current.layer.shadowOpacity = 0
++      ancestor = current.superview
++    }
++  }
++
++  // 시트가 뜰 때 · 크기가 바뀔 때마다 다시 지운다
++  override func viewDidLayoutSubviews() {
++    super.viewDidLayoutSubviews()
++    clearSheetChrome()
++  }
++
++  // 저장 · 동의를 처리하는 동안과 그 결과 토스트가 끝날 때까지 끌어내려도 닫지 않는다. 평소에는 시스템 시트 그대로 닫힌다
++  override var isModalInPresentation: Bool {
++    get { super.isModalInPresentation || viewIfLoaded.map(holdsSheet) ?? false }
++    set { super.isModalInPresentation = newValue }
++  }
++
++  private func holdsSheet(_ root: UIView) -> Bool {
++    if root.responds(to: NSSelectorFromString("nativeId")),
++      root.value(forKey: "nativeId") as? String == "share-sheet-hold" { return true }
++    return root.subviews.contains(where: holdsSheet)
++  }
++
++  // 키보드를 따라 움직일 RN 화면
++  private weak var keyboardFollower: UIView?
++
++  private func followKeyboard(_ rootView: UIView) {
++    keyboardFollower = rootView
++    NotificationCenter.default.addObserver(
++      self, selector: #selector(keyboardWillChangeFrame(_:)),
++      name: UIResponder.keyboardWillChangeFrameNotification, object: nil)
++    NotificationCenter.default.addObserver(
++      self, selector: #selector(keyboardWillHide(_:)),
++      name: UIResponder.keyboardWillHideNotification, object: nil)
++  }
++
++  @objc private func keyboardWillChangeFrame(_ notification: Notification) {
++    guard
++      let end = (notification.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue,
++      let window = view.window
++    else { return }
++    // 키보드가 확장 화면 아래쪽을 가리는 만큼 — 확장 화면은 화면 맨 위가 아니라 시트 자리에서 시작한다
++    let keyboard = view.convert(end, from: window.screen.coordinateSpace)
++    moveKeyboardFollower(by: max(view.bounds.maxY - keyboard.minY, 0), notification)
++  }
++
++  @objc private func keyboardWillHide(_ notification: Notification) {
++    moveKeyboardFollower(by: 0, notification)
++  }
++
++  // 키보드와 같은 시간 · 곡선으로 옮긴다
++  private func moveKeyboardFollower(by overlap: CGFloat, _ notification: Notification) {
++    guard let follower = keyboardFollower, follower.transform.ty != -overlap else { return }
++    let info = notification.userInfo
++    let duration = (info?[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double) ?? 0.25
++    let curve = (info?[UIResponder.keyboardAnimationCurveUserInfoKey] as? UInt) ?? 7
++    UIView.animate(
++      withDuration: duration, delay: 0, options: UIView.AnimationOptions(rawValue: curve << 16),
++      animations: { follower.transform = CGAffineTransform(translationX: 0, y: -overlap) })
++  }
++
+   func close() {
+     self.extensionContext?.completeRequest(returningItems: [], completionHandler: nil)
+     // we need to clean up when the view is closed via the close() method in react native
+@@ -139,6 +205,7 @@ class ShareExtensionViewController: UIViewController {
+       
+       configureRootView(reactNativeRootView, withBackgroundColorDict: backgroundFromInfoPlist, withHeight: heightFromInfoPlist)
+       view.addSubview(reactNativeRootView)
++      followKeyboard(reactNativeRootView)
+ 
+       // Hide loading indicator once React content is ready
+       self.loadingIndicator.stopAnimating()

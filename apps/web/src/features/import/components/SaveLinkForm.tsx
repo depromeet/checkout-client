@@ -1,7 +1,8 @@
 'use client';
 
 /**
- * 링크 담기 입력 묶음과 [링크 담기] — 가져오기 탭 아래 담기 영역(`SavePanel`)과 챗봇 [첫 링크 담기] 시트(CHAT-05)가 같이 쓴다.
+ * 링크 담기 입력 묶음과 [링크 담기] — 가져오기 탭 아래 담기 영역(`SavePanel`)과 챗봇 [첫 링크 담기] 시트(CHAT-05), 컬렉션 링크로 담기 시트(`SaveLinkSheet`)가 같이 쓴다.
+ * 컬렉션 시트는 시안대로 버튼이 [취소] · [담기]이고 입력 묶음과 버튼 사이가 40 이다.
  * 시안 `Save Input Group` + CTA [링크 담기](저장 중이면 로딩 · "담는 중"). 입력 묶음과 버튼 사이 20(입력 아래 8 + 버튼 위 12).
  *
  * 저장 흐름(스펙 I-1 · 6절 저장): 새로 저장하면 입력을 비우고 `onSaved` 로 알린다,
@@ -47,6 +48,14 @@ const INLINE_ERRORS: ReadonlySet<SaveErrorKind> = new Set([
 ]);
 
 interface SaveLinkFormProps {
+  /** 메모 칸 안내 문구 — 컬렉션 링크로 담기 시트만 다르다 */
+  memoPlaceholder?: string;
+  /** 저장 버튼 글자 — 컬렉션 링크로 담기 시트만 다르다 */
+  saveLabel?: string;
+  /** 주면 저장 버튼 왼쪽에 [취소]를 같은 폭으로 둔다 — 누르면 입력을 비우고 부른다 */
+  onCancel?: () => void;
+  /** 입력 묶음과 버튼 사이 간격 — 컬렉션 링크로 담기 시트만 시안이 40 이다 */
+  buttonGap?: 20 | 40;
   /** 새로 저장했을 때 — 목록 맨 위 카드 · 채팅 다시 받기는 쿼리 훅이 한다 */
   onSaved: () => void;
   /** 입력 칸 아래에 그리지 않는 실패(연결 끊김 · 알 수 없는 오류 등) */
@@ -60,6 +69,10 @@ interface SaveLinkFormProps {
 }
 
 export function SaveLinkForm({
+  memoPlaceholder = '내용을 입력해주세요.',
+  saveLabel = '링크 담기',
+  onCancel,
+  buttonGap = 20,
   onSaved,
   onSaveFailed,
   onConsentRequired,
@@ -92,6 +105,17 @@ export function SaveLinkForm({
     setServerError(null);
   };
 
+  const clearInput = () => {
+    setInput(EMPTY_INPUT);
+    setUrlChecked(false);
+  };
+
+  const handleCancel = (cancel: () => void) => {
+    clearInput();
+    setServerError(null);
+    cancel();
+  };
+
   const handleSave = () => {
     if (consentWithdrawn) {
       onConsentRequired();
@@ -103,8 +127,7 @@ export function SaveLinkForm({
           setDuplicate(result.item);
           return;
         }
-        setInput(EMPTY_INPUT);
-        setUrlChecked(false);
+        clearInput();
         onSaved();
       },
       onError: (error) => {
@@ -119,8 +142,15 @@ export function SaveLinkForm({
   };
 
   return (
-    <div className={cn('flex flex-col gap-20', className)}>
+    <div
+      className={cn(
+        'flex flex-col',
+        buttonGap === 40 ? 'gap-40' : 'gap-20',
+        className,
+      )}
+    >
       <SaveInputGroup
+        memoPlaceholder={memoPlaceholder}
         value={input}
         onValueChange={handleInputChange}
         error={urlError === null ? serverError : urlError}
@@ -129,16 +159,27 @@ export function SaveLinkForm({
         consentWithdrawn={consentWithdrawn}
         onConsentRequired={onConsentRequired}
       />
-      <Button className="w-full" disabled={disabled} onClick={handleSave}>
-        {saveItem.isPending ? (
-          <span className="flex items-center gap-6">
-            <LoadingIndicator size={20} />
-            담는 중
-          </span>
-        ) : (
-          '링크 담기'
+      <div className="flex gap-8 *:flex-1">
+        {onCancel !== undefined && (
+          <Button
+            variant="secondary"
+            disabled={saveItem.isPending}
+            onClick={() => handleCancel(onCancel)}
+          >
+            취소
+          </Button>
         )}
-      </Button>
+        <Button disabled={disabled} onClick={handleSave}>
+          {saveItem.isPending ? (
+            <span className="flex items-center gap-6">
+              <LoadingIndicator size={20} />
+              담는 중
+            </span>
+          ) : (
+            saveLabel
+          )}
+        </Button>
+      </div>
       {duplicate !== null && (
         <DuplicateDialog
           item={duplicate}

@@ -20,6 +20,12 @@ describe('parseWebToAppMessage', () => {
     expect(parseWebToAppMessage('{"type":"WITHDRAW"}')).toEqual({
       type: 'WITHDRAW',
     });
+    expect(parseWebToAppMessage('{"type":"MODAL_OPENED"}')).toEqual({
+      type: 'MODAL_OPENED',
+    });
+    expect(parseWebToAppMessage('{"type":"MODAL_CLOSED"}')).toEqual({
+      type: 'MODAL_CLOSED',
+    });
   });
 
   it('JSON 이 아니면 null', () => {

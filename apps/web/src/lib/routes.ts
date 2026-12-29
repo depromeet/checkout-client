@@ -8,6 +8,11 @@ export const ROUTES = {
   collectionUnconfirmed: '/collection/unconfirmed',
   collectionBookmarked: '/collection/bookmarked',
   import: '/import',
+  // 다른 앱에서 한 번에 가져오기 — 이 주소 자체의 화면은 아직 없고, 아래 화면을 회원만 보게 막는 데 쓴다
+  bulkImport: '/bulk-import',
+  bulkImportKakaoTalkGuide: '/bulk-import/kakaotalk/guide',
+  bulkImportBrowserGuide: '/bulk-import/browser/guide',
+  bulkImportNotionGuide: '/bulk-import/notion/guide',
   login: '/login',
   // 첫 로그인 뒤 가입 동의 — 스플래시 · 온보딩은 시안이 비어 경로를 두지 않는다
   signupConsent: '/signup/consent',
@@ -18,6 +23,9 @@ export const ROUTES = {
   // 약관 화면 — 마이페이지와 가입 동의(#11)가 같이 연다
   terms: '/terms',
   privacyPolicy: '/privacy-policy',
+  // 시행 전인 바뀐 글 — 약관 변경 공지가 연다(#405)
+  termsUpcoming: '/terms/upcoming',
+  privacyPolicyUpcoming: '/privacy-policy/upcoming',
   aiConsent: '/ai-consent',
 } as const;
 
@@ -25,10 +33,13 @@ export const ROUTES = {
 export type CollectionItemSource =
   'dashboard' | 'all' | 'unconfirmed' | 'bookmarked' | 'import';
 
+/** 저장물 상세 주소의 앞부분 — 뒤에 저장물 번호가 붙는다. 주소가 상세인지 볼 때도 이것으로 본다(`route-prefetch.ts`) */
+export const COLLECTION_ITEM_PATH_PREFIX = `${ROUTES.collection}/items/`;
+
 export function collectionItemRoute(
   itemId: number,
   source?: CollectionItemSource,
 ) {
-  const path = `${ROUTES.collection}/items/${itemId}`;
+  const path = `${COLLECTION_ITEM_PATH_PREFIX}${itemId}`;
   return source === undefined ? path : `${path}?from=${source}`;
 }

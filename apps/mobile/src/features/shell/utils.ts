@@ -10,11 +10,16 @@ import {
 } from '@checkout/shared';
 
 /**
- * 웹뷰 안에서 열어야 하는 남의 주소 — 카카오 로그인.
+ * 웹뷰 안에서 열어야 하는 남의 주소 — 카카오 · 애플 로그인.
  * 인가 화면을 웹뷰 밖에서 열면 로그인 뒤 BFF 가 심는 쿠키가 웹뷰에 남지 않는다(결정 기록 0011).
  * kauth 는 웹이 보내는 인가 주소(`features/auth/utils.ts`), accounts 는 카카오 계정 로그인 화면이다.
+ * appleid 는 애플 인가 · 로그인 화면이다. 앱도 웹 로그인을 쓴다(#361).
  */
-const IN_WEBVIEW_HOSTS = ['kauth.kakao.com', 'accounts.kakao.com'];
+const IN_WEBVIEW_HOSTS = [
+  'kauth.kakao.com',
+  'accounts.kakao.com',
+  'appleid.apple.com',
+];
 
 /**
  * 카카오 JS SDK 가 iOS 에서 카카오톡을 여는 유니버설 링크의 호스트(결정 기록 0024).
@@ -75,6 +80,21 @@ export function toNavigationTarget(
   if (IN_WEBVIEW_HOSTS.includes(parsed.hostname)) return 'webview';
   if (parsed.hostname === KAKAO_TALK_LINK_HOST) return 'os';
   return 'browser';
+}
+
+/**
+ * 밀어서 뒤로 가기를 끄는 웹 화면 — `apps/web/src/lib/routes.ts` 와 맞춘다.
+ * 하단 탭이 있는 화면은 여기서 끄지 않고 웹이 막는다(`useBlockEdgeSwipe`) — iOS 는 밀기가 켜진 화면만 떠날 때 사진을 찍어, 끄면 그 위 화면에서 밀 때 뒤가 하얗다.
+ * 가입 동의의 왼쪽 위 뒤로 가기는 로그인을 지우고 나가는데 밀기는 그것을 건너뛰어, 다시 가입 동의로 돌아온다.
+ */
+const SWIPE_BACK_OFF_PATHS = ['/login', '/signup/consent'];
+
+/** 지금 화면에서 iOS 밀어서 뒤로 가기를 켤지. 남의 주소(카카오 · 애플 로그인)에서는 로그인 화면으로 돌아올 수 있게 켠다 */
+export function canSwipeBack(url: string, webOrigin: string): boolean {
+  const parsed = parseUrl(url);
+  if (parsed === null) return false;
+  if (parsed.origin !== webOrigin) return true;
+  return !SWIPE_BACK_OFF_PATHS.includes(parsed.pathname);
 }
 
 interface IntentUrl {
@@ -304,30 +324,59 @@ interface HoldRequest {
   appState: string | null | undefined;
   target: NavigationTarget;
   isTopFrame?: boolean;
+  /** 웹뷰가 알려 주는 이동의 종류. Android 는 늘 `other` 다(react-native-webview 문서) */
+  navigationType?: string;
 }
+
+/** 폼을 보내며 넘어가는 이동(react-native-webview 의 값) */
+const FORM_SUBMIT = 'formsubmit';
 
 /**
  * 앱이 뒤에 있는 동안 웹뷰가 우리 웹의 다른 문서로 넘어가려 하면 앱이 앞으로 올 때까지 붙잡을지.
  * iOS 웹뷰는 뒤에서 불러온 문서를 앞으로 와도 그리지 않아 흰 화면에 멈춘다 — 카카오톡에서 승인하면 카카오 SDK 가 앱이 뒤에 있는 채로
  * 로그인 콜백으로 옮긴다(결정 기록 0024, 2026-12-20 iPhone 14 실측). Android 는 그렇지 않아 붙잡지 않는다.
+ * 폼 전송은 붙잡지 않는다 — 앞으로 온 뒤 주소만 다시 열어 폼 내용이 사라진다. 애플은 로그인 결과를 폼으로 돌려보낸다(#388).
  */
 export function shouldHoldNavigation({
   platform,
   appState,
   target,
   isTopFrame,
+  navigationType,
 }: HoldRequest): boolean {
   return (
     platform === 'ios' &&
     APP_AWAY_STATES.includes(appState) &&
     target === 'webview' &&
-    isTopFrame === true
+    isTopFrame === true &&
+    navigationType !== FORM_SUBMIT
   );
 }
 
 /** 웹뷰가 지금 문서에서 다른 주소로 옮겨 가게 할 스크립트 — 셸이 붙잡았거나 대신 열 주소를 웹뷰 안에서 연다 */
 export function toLoadUrlScript(url: string): string {
   return `window.location.assign(${JSON.stringify(url)}); true;`;
+}
+
+/**
+ * 웹에서 열린 창 · 시트 · 메뉴를 닫는 스크립트. 웹뷰의 `goBack()` 은 사용자가 누르지 않고 쌓인 기록 칸을 건너뛰지만(#431)
+ * 페이지가 부르는 `history.back()` 은 건너뛰지 않아, 웹의 닫는 규칙(`useModalHistory`)이 그대로 돈다.
+ */
+export const CLOSE_MODAL_SCRIPT = 'window.history.back(); true;';
+
+interface BackPressState {
+  /** 웹에 창 · 시트 · 메뉴가 열려 있나(`MODAL_OPENED` · `MODAL_CLOSED`) */
+  isModalOpen: boolean;
+  canGoBack: boolean;
+}
+
+/** Android 뒤로 가기를 받았을 때 할 일 — 열린 창을 닫거나(PRD COMMON-06), 앞 화면으로 가거나, OS 에 맡긴다(앱 닫기) */
+export function toBackStep({
+  isModalOpen,
+  canGoBack,
+}: BackPressState): 'close-modal' | 'go-back' | 'leave-app' {
+  if (isModalOpen) return 'close-modal';
+  return canGoBack ? 'go-back' : 'leave-app';
 }
 
 /** 웹 → 앱 메시지마다 셸이 할 일 — 메시지가 늘면 타입 오류로 빠진 곳이 드러난다 */
@@ -374,4 +423,32 @@ function parseUrl(url: string) {
   } catch {
     return null;
   }
+}
+
+/** 로그인 화면 · 로그인해야 보는 화면 — `apps/web/src/lib/routes.ts` 와 맞춘다 */
+const LOGIN_PATH = '/login';
+const MEMBER_PATHS = [
+  '/bulk-import',
+  '/chat',
+  '/collection',
+  '/import',
+  '/mypage',
+];
+
+/**
+ * 지금 화면이 로그인의 시작(`login`)인지, 로그인을 마치고 들어온 화면(`member`)인지. 둘 다 아니면 null.
+ * 그 사이의 카카오 · 애플 · 가입 동의와 거기서 여는 약관은 null 이다 — 가입 동의에서는 뒤로 가면 로그인 화면이어야 해서(PRD COMMON-03) 마친 것으로 보지 않는다.
+ */
+export function toLoginStep(
+  url: string,
+  webOrigin: string,
+): 'login' | 'member' | null {
+  const parsed = parseUrl(url);
+  if (parsed === null || parsed.origin !== webOrigin) return null;
+  const { pathname } = parsed;
+  if (pathname === LOGIN_PATH) return 'login';
+  const isMember = MEMBER_PATHS.some(
+    (path) => pathname === path || pathname.startsWith(`${path}/`),
+  );
+  return isMember ? 'member' : null;
 }

@@ -82,7 +82,11 @@ const cases: Case[] = [
     useHook: useStartNewChat,
     variables: undefined,
   },
-  { name: '원문 열기', useHook: useOpenOriginal, variables: 3 },
+  {
+    name: '원문 열기',
+    useHook: useOpenOriginal,
+    variables: { savedItemId: 3, messageId: 7 },
+  },
 ];
 
 describe('채팅 변경 요청', () => {
@@ -126,6 +130,17 @@ describe('채팅 변경 요청', () => {
     act(() => {
       result.current.mutate(7);
       result.current.mutate(8);
+    });
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+  });
+
+  it('원문 열기 — 같은 저장물이라도 다른 답변에서 열면 각각 보낸다', async () => {
+    const { result } = renderWithClient(() => useOpenOriginal());
+
+    act(() => {
+      result.current.mutate({ savedItemId: 3, messageId: 7 });
+      result.current.mutate({ savedItemId: 3, messageId: 8 });
     });
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));

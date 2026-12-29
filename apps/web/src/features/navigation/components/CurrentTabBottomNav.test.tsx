@@ -14,7 +14,10 @@ import { makeQueryClient } from '@/lib/query/get-query-client';
 
 let pathname = '/chat';
 
-vi.mock('next/navigation', () => ({ usePathname: () => pathname }));
+vi.mock('next/navigation', () => ({
+  usePathname: () => pathname,
+  useRouter: () => ({}),
+}));
 
 // 탭 화면에서 내 정보를 묻는지 본다 — 캐시를 심은 경우엔 다시 묻지 않는다(staleTime)
 const getMyInfo = vi.fn<() => Promise<MyInfo>>(() => new Promise(() => {}));
@@ -90,7 +93,7 @@ describe('CurrentTabBottomNav', () => {
   });
 
   it.each(['/collection/3', '/mypage', '/login'])(
-    '탭 첫 화면이 아니면(%s) 내 정보를 묻지 않고 보이지 않는다',
+    '하단 탭이 없는 화면이면(%s) 내 정보를 묻지 않고 보이지 않는다',
     (path) => {
       pathname = path;
       renderNav(null);

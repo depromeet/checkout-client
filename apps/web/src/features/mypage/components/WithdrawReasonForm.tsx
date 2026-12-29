@@ -7,7 +7,7 @@
  * 아래 버튼 칸은 디자인 시스템 `CTA`(Single), 확인 창은 공용 `Dialog`(Tone=Negative · Type=Double — 취소 Text · 탈퇴하기 Negative, 2896:21183).
  * 머리 글 위아래 `spacing/24` · 좌우 `spacing/20` · `Heading 2/Bold` `gray/900`, 사유 줄 위아래 `spacing/12`(2896:19725).
  * 확인 창은 시안대로 가운데 `Dialog` 다(12/10 결정) — PRD COMMON-04 의 "확인 시트"와 달라 기획에 PRD 수정을 요청한다.
- * 웹에서는 Safe Area 를 비우지 않는다(옛 ActionArea 판단 그대로).
+ * 버튼 칸 아래에 기기 아래 안전 영역을 비운다 — iPhone 앱에서 버튼이 홈 바 자리에 붙는다(#387).
  */
 import { useState } from 'react';
 
@@ -73,7 +73,7 @@ export function WithdrawReasonForm({
           </Checkbox>
         ))}
       </fieldset>
-      <Cta safeArea={false}>
+      <Cta safeArea>
         <Button
           variant="primary"
           size="large"

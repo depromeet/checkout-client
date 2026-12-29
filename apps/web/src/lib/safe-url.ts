@@ -3,6 +3,10 @@
  * `http:` · `https:` 와 우리 사이트 안 경로(`/…`)만 통과시키고 `javascript:` · `data:` 같은 나머지 스킴은 막는다.
  */
 const ALLOWED_PROTOCOLS = ['http:', 'https:'];
+
+/** 링크로 보는 길이 상한 — 스펙 I-1 `ITEM_URL_TOO_LONG` */
+export const URL_MAX_LENGTH = 2_048;
+
 /**
  * 경로를 읽을 때 붙이는 가짜 기준 주소. 브라우저는 `/\example.com` · `/<탭>/example.com` 을 `//example.com` 으로 읽어
  * 다른 사이트가 된다 — 글자로 따지지 않고 브라우저와 같은 규칙(`new URL`)으로 읽은 뒤 출처가 그대로인지 본다.

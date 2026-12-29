@@ -3,11 +3,11 @@ import { z } from 'zod';
 /** A-5 `GET /api/v1/members/me` 응답 — 서버 `AuthDtos.kt` 의 `MyInfoResponse` */
 export const myInfoSchema = z.object({
   memberId: z.number(),
-  /** 카카오 닉네임 */
+  /** 카카오 닉네임 · 애플 이름. 애플이 이름을 주지 않았으면 서버가 "회원"으로 준다 */
   nickname: z.string(),
-  /** 로그인 방식. 지금은 카카오뿐 */
-  loginProvider: z.literal('KAKAO'),
-  /** 가린 카카오 이메일(`hy****@kakao.com`). 카카오가 주지 않았으면 null */
+  /** 로그인 방식 */
+  loginProvider: z.enum(['KAKAO', 'APPLE']),
+  /** 로그인한 계정의 가린 이메일(`hy****@kakao.com`). 받지 못했으면 null */
   email: z.string().nullable(),
   /** 가입 시각 */
   joinedAt: z.iso.datetime({ offset: true }),

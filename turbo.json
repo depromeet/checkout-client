@@ -9,6 +9,7 @@
         "API_URL",
         "KAKAO_REST_API_KEY",
         "KAKAO_JAVASCRIPT_KEY",
+        "APPLE_CLIENT_ID",
         "GTM_ID"
       ],
       "outputs": [".next/**", "!.next/cache/**", "dist/**"]

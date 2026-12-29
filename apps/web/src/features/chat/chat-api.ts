@@ -70,7 +70,16 @@ export function startNewChat(): Promise<null> {
   return api.post(CHAT_API.newChat, startNewChatSchema);
 }
 
+interface OpenItemVariables {
+  savedItemId: number;
+  /** 관련 저장물을 누른 답변의 id */
+  messageId: number;
+}
+
 /** S-4 원문 열기 (204). 새 탭을 연 뒤 보내므로 페이지를 떠나도 끝까지 가게 keepalive 로 보낸다 */
-export function openItem(savedItemId: number): Promise<null> {
-  return openSavedItem(savedItemId, 'CHAT');
+export function openItem({
+  savedItemId,
+  messageId,
+}: OpenItemVariables): Promise<null> {
+  return openSavedItem(savedItemId, { entryPath: 'CHAT', messageId });
 }
