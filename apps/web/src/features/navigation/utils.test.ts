@@ -14,14 +14,14 @@ import {
 } from '@/features/navigation/utils';
 
 describe('toActiveTab', () => {
-  it.each(['/collection', '/chat', '/mypage'])(
+  it.each(['/collection', '/chat', '/import'])(
     '탭 첫 화면(%s)이면 그 탭',
     (pathname) => {
       expect(toActiveTab(pathname)).toBe(pathname);
     },
   );
 
-  it.each(['/collection/3', '/mypage/account', '/import', '/login', '/'])(
+  it.each(['/collection/3', '/mypage', '/mypage/account', '/login', '/'])(
     '탭 첫 화면이 아니면(%s) null',
     (pathname) => {
       expect(toActiveTab(pathname)).toBeNull();
@@ -38,9 +38,9 @@ describe('toTabMove', () => {
       { type: 'push' },
     ],
     [
-      '컬렉션 → 마이페이지는 바꿔 끼운다',
+      '컬렉션 → 가져오기는 바꿔 끼운다',
       ['/chat', '/collection'],
-      '/mypage',
+      '/import',
       { type: 'replace' },
     ],
     [
@@ -57,7 +57,7 @@ describe('toTabMove', () => {
     ],
     [
       '챗봇이 여럿이면 가까운 것으로 돌아간다',
-      ['/chat', '/chat', '/mypage'],
+      ['/chat', '/chat', '/import'],
       '/chat',
       { type: 'back', steps: 1 },
     ],
@@ -80,9 +80,9 @@ describe('toTabMove', () => {
       { type: 'replace' },
     ],
     [
-      '다른 계정으로 로그인했으면 로그인 전 마이페이지로 돌아가지 않는다',
-      ['/chat', '/mypage', '/login', '/chat'],
-      '/mypage',
+      '다른 계정으로 로그인했으면 로그인 전 가져오기로 돌아가지 않는다',
+      ['/chat', '/import', '/login', '/chat'],
+      '/import',
       { type: 'push' },
     ],
     [
@@ -133,14 +133,14 @@ describe('toTabMove', () => {
 });
 
 describe('hasBottomNav', () => {
-  it.each(['/collection', '/chat', '/mypage', '/import'])(
-    '탭 첫 화면과 가져오기(%s)에는 둔다',
+  it.each(['/collection', '/chat', '/import'])(
+    '탭 첫 화면(%s)에는 둔다',
     (pathname) => {
       expect(hasBottomNav(pathname)).toBe(true);
     },
   );
 
-  it.each(['/collection/3', '/mypage/account', '/login', '/chatting', '/'])(
+  it.each(['/collection/3', '/mypage', '/login', '/chatting', '/'])(
     '그 밖의 화면(%s)에는 두지 않는다',
     (pathname) => {
       expect(hasBottomNav(pathname)).toBe(false);

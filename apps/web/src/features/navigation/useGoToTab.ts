@@ -2,6 +2,7 @@ import { usePathname, useRouter } from 'next/navigation';
 
 import { type TabRoute, toTabMove } from '@/features/navigation/utils';
 import { readVisitedPaths } from '@/lib/history';
+import { ROUTES } from '@/lib/routes';
 
 /**
  * 안쪽 화면에서 정해진 탭으로 간다 — 한 칸 뒤가 아니라 그 탭이 목적지다(탈퇴 실패 [취소] → 마이페이지, PRD COMMON-04).
@@ -11,7 +12,7 @@ export function useGoToTab() {
   const router = useRouter();
   const pathname = usePathname();
 
-  return (target: TabRoute) => {
+  return (target: TabRoute | typeof ROUTES.mypage) => {
     const move = toTabMove({ ...readVisitedPaths(), pathname, target });
     if (move.type === 'back') window.history.go(-move.steps);
     else router.replace(target);
