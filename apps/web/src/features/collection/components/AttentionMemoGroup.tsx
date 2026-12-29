@@ -1,3 +1,4 @@
+import type { UpdateItemMemoResult } from '@/features/collection/api/update-item-memo.schema';
 import { AttentionGroupHeader } from '@/features/collection/components/AttentionGroupHeader';
 import { AttentionMemoCard } from '@/features/collection/components/AttentionMemoCard';
 import type { AttentionItem } from '@/lib/api/get-attention-items.schema';
@@ -9,8 +10,8 @@ interface AttentionMemoGroupProps {
   now: Date;
   isConsentWithdrawn: boolean;
   onConsentRequired: () => void;
-  onSaved: (itemId: number) => void;
-  onSaveFailed: (error: Error) => void;
+  onSaved: (result: UpdateItemMemoResult) => void;
+  onSaveFailed: () => void;
 }
 
 /** "메모가 필요해요" 묶음 — 내용을 읽을 수 없는데 메모가 없는 것 (PRD 4-1, 시안 5804:26997) */
@@ -42,7 +43,7 @@ export function AttentionMemoGroup({
               now={now}
               isConsentWithdrawn={isConsentWithdrawn}
               onConsentRequired={onConsentRequired}
-              onSaved={() => onSaved(item.card.itemId)}
+              onSaved={onSaved}
               onSaveFailed={onSaveFailed}
             />
           </li>

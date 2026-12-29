@@ -22,7 +22,7 @@ interface Callbacks {
 
 const { retryItem, updateMemo } = vi.hoisted(() => ({
   retryItem: vi.fn<(itemId: number, options: Partial<Callbacks>) => void>(),
-  updateMemo: vi.fn<(memo: string | null, options: Callbacks) => void>(),
+  updateMemo: vi.fn<(memo: string | null) => Promise<unknown>>(),
 }));
 vi.mock('@/lib/query/item-queries', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -30,7 +30,10 @@ vi.mock('@/lib/query/item-queries', async (importOriginal) => ({
 }));
 vi.mock('@/features/collection/collection-queries', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  useUpdateItemMemo: () => ({ mutate: updateMemo, isPending: false }),
+  useUpdateItemMemo: () => ({
+    mutateAsyncOnce: updateMemo,
+    isPending: false,
+  }),
 }));
 // 한도를 심지 않은 시험에서는 응답 없이 멈춰 둔다
 vi.mock('@/lib/api/item-api', async (importOriginal) => ({
@@ -114,7 +117,7 @@ function renderRetry({
         items={[item(retry)]}
         isConsentWithdrawn={isConsentWithdrawn}
         onRetryAll={onRetryAll}
-        isRetryingAll={false}
+        isRetryAllDisabled={false}
       />
     </QueryClientProvider>,
   );
@@ -209,8 +212,9 @@ function renderMemo(isConsentWithdrawn = false) {
 }
 
 describe('AttentionMemoGroup', () => {
-  it('쓰면 [취소] · [저장]이 나오고, 저장하면 그 저장물을 알린다', async () => {
-    updateMemo.mockImplementation((_memo, { onSuccess }) => onSuccess());
+  it('쓰면 [취소] · [저장]이 나오고, 저장하면 결과를 알린다', async () => {
+    const result = { memo: '거실', classification: 'STARTED' };
+    updateMemo.mockResolvedValue(result);
     const field = renderMemo();
     expect(
       screen.queryByRole('button', { name: '저장' }),
@@ -219,11 +223,8 @@ describe('AttentionMemoGroup', () => {
     await userEvent.type(field, '거실');
     await userEvent.click(screen.getByRole('button', { name: '저장' }));
 
-    expect(updateMemo).toHaveBeenCalledExactlyOnceWith(
-      '거실',
-      expect.anything(),
-    );
-    expect(onSaved).toHaveBeenCalledExactlyOnceWith(7);
+    expect(updateMemo).toHaveBeenCalledExactlyOnceWith('거실');
+    expect(onSaved).toHaveBeenCalledExactlyOnceWith(result);
   });
 
   it('[취소]를 누르면 쓴 글을 비운다', async () => {
@@ -243,15 +244,14 @@ describe('AttentionMemoGroup', () => {
   });
 
   it('저장하지 못하면 쓴 글을 그대로 두고 알린다', async () => {
-    const error = new Error('네트워크');
-    updateMemo.mockImplementation((_memo, { onError }) => onError(error));
+    updateMemo.mockRejectedValue(new Error('네트워크'));
     const field = renderMemo();
 
     await userEvent.type(field, '거실');
     await userEvent.click(screen.getByRole('button', { name: '저장' }));
 
     expect(field).toHaveValue('거실');
-    expect(onSaveFailed).toHaveBeenCalledExactlyOnceWith(error);
+    expect(onSaveFailed).toHaveBeenCalledOnce();
   });
 
   it('동의를 철회했으면 칸을 누를 때 안내 창을 띄우고 쓰지 못한다', async () => {

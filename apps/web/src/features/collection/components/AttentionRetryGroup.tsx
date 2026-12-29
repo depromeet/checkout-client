@@ -18,7 +18,8 @@ interface AttentionRetryGroupProps {
   isConsentWithdrawn: boolean;
   onConsentRequired: () => void;
   onRetryAll: () => void;
-  isRetryingAll: boolean;
+  /** 모두 다시 정리하기를 보내는 중이거나, 지금 다시 정리할 수 있는 것이 없다 */
+  isRetryAllDisabled: boolean;
 }
 
 /** "정리하지 못했어요" 묶음 — 일시적 오류나 하루 한도로 정리에 실패한 것 (IMPORT-03 · IMPORT-04, 시안 5804:26961 · 5804:26890) */
@@ -29,7 +30,7 @@ export function AttentionRetryGroup({
   isConsentWithdrawn,
   onConsentRequired,
   onRetryAll,
-  isRetryingAll,
+  isRetryAllDisabled,
 }: AttentionRetryGroupProps) {
   // 남은 횟수는 보조 조회다 — 받기 전이나 실패하면 횟수만 비우고 다시 정리는 그대로 쓴다. 정말 다 썼으면 서버가 막는다(C-17)
   const { data: limits } = useQuery(itemQueries.limits());
@@ -58,7 +59,7 @@ export function AttentionRetryGroup({
             <Button
               variant="outlined"
               size="small"
-              disabled={isRetryingAll}
+              disabled={isRetryAllDisabled}
               onClick={isConsentWithdrawn ? onConsentRequired : onRetryAll}
             >
               전체 다시 정리

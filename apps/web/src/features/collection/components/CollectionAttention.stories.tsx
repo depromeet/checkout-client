@@ -2,22 +2,23 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { z } from 'zod';
 
-import { AttentionHeading } from '@/features/collection/components/AttentionHeading';
-import { AttentionMemoGroup } from '@/features/collection/components/AttentionMemoGroup';
-import { AttentionRetryGroup } from '@/features/collection/components/AttentionRetryGroup';
-import { CollectionItemDetailHeader } from '@/features/collection/components/CollectionItemDetailHeader';
+import { collectionQueries } from '@/features/collection/collection-queries';
+import { CollectionAttentionScreen } from '@/features/collection/components/CollectionAttentionScreen';
+import { myInfoSchema } from '@/features/member/api/get-my-info.schema';
+import { memberQueries } from '@/features/member/member-queries';
 import {
+  type AttentionGroup,
   type AttentionItem,
   attentionItemSchema,
+  getAttentionItemsSchema,
 } from '@/lib/api/get-attention-items.schema';
 import { getImportLimitsSchema } from '@/lib/api/get-import-limits.schema';
+import { getItemSummarySchema } from '@/lib/api/get-item-summary.schema';
 import { makeQueryClient } from '@/lib/query/get-query-client';
 import { itemQueries } from '@/lib/query/item-queries';
-import { ROUTES } from '@/lib/routes';
 
 // 시안 "③ 확인이 필요한 정보 (IMPORT-04)" 프레임과 나란히 보려고 둔다 — 주소 · 개수는 시안 값.
-// 서버 값이 올라오면 목록 화면이 이 순서로 그린다(#453)
-const NOW = new Date('2026-12-28T12:00:00+09:00');
+// 서버 값이 올라오면 이 화면을 `/collection/attention` 에 붙인다(#455)
 const BRUNCH = 'https://brunch.co.kr/@msp-writer/128';
 const PINTEREST = 'https://kr.pinterest.com/search/pins/?q=interior';
 
@@ -74,35 +75,43 @@ const meta = {
         reclassify: { ...daily, used: 0 },
       }),
     );
-    const shared = {
-      now: NOW,
-      isConsentWithdrawn: false,
-      onConsentRequired: () => undefined,
-    };
+    client.setQueryData(
+      memberQueries.me().queryKey,
+      myInfoSchema.parse({
+        memberId: 1,
+        nickname: '회원',
+        loginProvider: 'KAKAO',
+        email: null,
+        joinedAt: '2026-12-01T00:00:00Z',
+        termsAgreementRequired: false,
+        aiTransferAgreed: true,
+      }),
+    );
+    client.setQueryData(
+      collectionQueries.summary().queryKey,
+      getItemSummarySchema.parse({
+        unconfirmed: { count: 0, lastSavedAt: null, thumbnailUrl: null },
+        total: { count: 48 },
+        bookmarked: { count: 0 },
+        recent: [],
+      }),
+    );
+    const seed = (group: AttentionGroup, items: AttentionItem[]) =>
+      client.setQueryData(collectionQueries.attention(group).queryKey, {
+        pages: [
+          getAttentionItemsSchema.parse({
+            counts: { retry: retryItems.length, memo: memoItems.length },
+            items,
+            nextCursor: null,
+          }),
+        ],
+        pageParams: [null],
+      });
+    seed('RETRY', retryItems);
+    seed('MEMO', memoItems);
     return (
       <QueryClientProvider client={client}>
-        <CollectionItemDetailHeader backHref={ROUTES.collection} />
-        <AttentionHeading count={retryItems.length + memoItems.length} />
-        <div className="flex flex-col gap-40 px-20 pt-40 pb-24">
-          {retryItems.length > 0 && (
-            <AttentionRetryGroup
-              {...shared}
-              count={retryItems.length}
-              items={retryItems}
-              onRetryAll={() => undefined}
-              isRetryingAll={false}
-            />
-          )}
-          {memoItems.length > 0 && (
-            <AttentionMemoGroup
-              {...shared}
-              count={memoItems.length}
-              items={memoItems}
-              onSaved={() => undefined}
-              onSaveFailed={() => undefined}
-            />
-          )}
-        </div>
+        <CollectionAttentionScreen />
       </QueryClientProvider>
     );
   },

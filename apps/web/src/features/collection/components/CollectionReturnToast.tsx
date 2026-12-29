@@ -9,6 +9,7 @@
  *   조회 실패는 뮤테이션이 아니라서 돌아가는 쪽(`CollectionMissingItem`)이 `useNotifyMissingItem` 으로 알린다.
  *   주소를 쳐서 들어온 상세에서 뒤로 가면 앞 화면이 다른 문서라 이 토스트도 함께 사라진다 — 떠나는 문서가 세션 저장소에 남기고
  *   돌아간 문서가 꺼내 띄운다(`pagehide` → `pageshow` · 처음 그릴 때).
+ * - 확인이 필요한 정보를 모두 해결해 컬렉션으로 옮겨 가면 "모두 확인했어요." (PRD 4-1, 시안 5804:26900) — 옮기는 쪽(`AttentionAllResolved`)이 `useNotifyAllResolved` 로 알린다.
  * 화면 아래 자리 · 시간 · 모션은 시안 Toast 공통 규칙대로 `FloatingToast` 가 맡는다.
  * ⚠️ 임시 문구: "삭제에 실패했어요." 는 시안 · PRD 에 없어 디자인 파트와 정한 임시 문구다.
  * "정보를 찾을 수 없어요." 도 시안 · PRD 에 없어 스펙 UX 라이팅 가이드(WR-01 · 용어집 "정보" · 해요체)로 정한 문구다 — 디자인 확인 전
@@ -34,12 +35,13 @@ import { Toast } from '@/components/toast/Toast';
 import { COLLECTION_DELETE_MUTATION_KEY } from '@/features/collection/collection-queries';
 import { ApiError } from '@/lib/api/api-error';
 
-type ReturnResult = 'deleted' | 'failed' | 'missing';
+type ReturnResult = 'deleted' | 'failed' | 'missing' | 'resolved';
 
 const TOAST: Record<ReturnResult, ReactNode> = {
   deleted: <Toast status="positive">정보를 삭제했어요.</Toast>,
   failed: <Toast status="negative">삭제에 실패했어요.</Toast>,
   missing: <Toast variant="text">정보를 찾을 수 없어요.</Toast>,
+  resolved: <Toast status="positive">모두 확인했어요.</Toast>,
 };
 
 interface ShownToast {
@@ -79,6 +81,18 @@ export function useNotifyMissingItem() {
   if (notify === null)
     throw new Error(
       'useNotifyMissingItem 은 CollectionReturnToast 안에서만 쓴다',
+    );
+  return notify;
+}
+
+const NotifyAllResolvedContext = createContext<(() => void) | null>(null);
+
+/** 확인이 필요한 정보를 모두 해결해 떠날 때 돌아간 화면에 알린다. `CollectionReturnToast` 밖에서 부르면 알릴 곳이 없어 던진다 */
+export function useNotifyAllResolved() {
+  const notify = use(NotifyAllResolvedContext);
+  if (notify === null)
+    throw new Error(
+      'useNotifyAllResolved 는 CollectionReturnToast 안에서만 쓴다',
     );
   return notify;
 }
@@ -125,6 +139,9 @@ export function CollectionReturnToast({
     show('missing');
   }, [show]);
 
+  // 메모: 떠나는 효과의 의존성에 든다 — 위와 같은 까닭으로 함수를 고정한다
+  const notifyAllResolved = useCallback(() => show('resolved'), [show]);
+
   const handleDone = () => {
     missingPending.current = false;
     setShown(null);
@@ -166,7 +183,9 @@ export function CollectionReturnToast({
 
   return (
     <NotifyMissingItemContext value={notifyMissingItem}>
-      {children}
+      <NotifyAllResolvedContext value={notifyAllResolved}>
+        {children}
+      </NotifyAllResolvedContext>
       {shown !== null && (
         <FloatingToast key={shown.turn} onDone={handleDone}>
           {TOAST[shown.result]}

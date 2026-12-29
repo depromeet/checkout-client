@@ -9,7 +9,10 @@ import { type KeyboardEvent, type MouseEvent, useState } from 'react';
 
 import { TextArea } from '@/components/text-area/TextArea';
 import { isTypingKey } from '@/components/text-field/utils';
-import { MEMO_MAX_LENGTH } from '@/features/collection/api/update-item-memo.schema';
+import {
+  MEMO_MAX_LENGTH,
+  type UpdateItemMemoResult,
+} from '@/features/collection/api/update-item-memo.schema';
 import { useUpdateItemMemo } from '@/features/collection/collection-queries';
 import { AttentionCard } from '@/features/collection/components/AttentionCard';
 import { attentionTitle, MEMO_LIMIT_ERROR } from '@/features/collection/utils';
@@ -24,10 +27,10 @@ interface AttentionMemoCardProps {
   isConsentWithdrawn: boolean;
   /** 동의가 없어 막혔을 때 — 화면이 안내 창을 띄운다 */
   onConsentRequired: () => void;
-  /** 저장했다 — 화면이 목록에서 빼고 알린다 */
-  onSaved: () => void;
+  /** 저장했다 — 카드는 목록에서 빠지고, 화면이 알린다 */
+  onSaved: (result: UpdateItemMemoResult) => void;
   /** 저장하지 못했다 — 화면이 알린다 */
-  onSaveFailed: (error: Error) => void;
+  onSaveFailed: () => void;
 }
 
 const ACTION_CLASS =
@@ -46,15 +49,17 @@ export function AttentionMemoCard({
   const [draft, setDraft] = useState('');
   const isAtLimit = isMemoAtLimit(draft);
 
-  const handleSave = () => {
-    updateMemo.mutate(draft, {
-      onSuccess: onSaved,
-      onError: (error) => {
-        refetchMeOnConsentBlock(error);
-        if (isConsentRequiredError(error)) onConsentRequired();
-        else onSaveFailed(error);
-      },
-    });
+  // 저장하면 이 카드가 목록에서 빠져 사라진다 — 사라진 뒤에도 알리도록 `mutate` 콜백 대신 프로미스로 받는다(C-25)
+  const handleSave = async () => {
+    const saving = updateMemo.mutateAsyncOnce(draft);
+    if (saving === undefined) return;
+    try {
+      onSaved(await saving);
+    } catch (error) {
+      if (error instanceof Error) refetchMeOnConsentBlock(error);
+      if (isConsentRequiredError(error)) onConsentRequired();
+      else onSaveFailed();
+    }
   };
 
   // 창을 닫으면 브라우저가 포커스를 열기 전 자리로 돌려보내, 꺼진 칸에 포커스가 남지 않게 먼저 뺀다
