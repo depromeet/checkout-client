@@ -6,6 +6,7 @@
  * 꺼진 동안(`disabled` — 답변을 기다림 · 외부 AI 전송 동의 철회)은 입력과 보내기를 모두 막는다.
  * 저장물이 0개면(`sendDisabled`) 입력창은 기본 상태로 두고 보내기만 막는다 (PRD CHAT-05, 시안 3012:60229). 칸 안 문구는 부르는 쪽이 상태에 맞춰 넘긴다.
  * 입력창 위 안내(`notice`, 동의 철회)는 입력창과 사이 16 (시안 3009:21700 `Chat/Composer`).
+ * 묶음 뒤에는 투명 → 흰색 그라데이션을 깔아 뒤로 지나가는 대화와 가른다 — 안내 · 500자 안내로 높아지면 같이 늘어난다.
  * Enter 는 보내고 Shift+Enter 는 줄을 바꾼다. 한글 조합 중의 Enter 는 글자를 확정하는 키라 보내지 않는다.
  */
 import { type KeyboardEvent, type ReactNode, useState } from 'react';
@@ -58,7 +59,8 @@ export function ChatComposer({
   };
 
   return (
-    <div className="flex flex-col gap-16 px-20 py-16">
+    // ⚠️ C-56 예외: 그라데이션이 흰색에 닿는 자리(65.87%)는 시안 `Chat/Composer` 의 채움 값 그대로다 — 토큰이 없다
+    <div className="flex flex-col gap-16 bg-linear-to-b from-white/0 to-white to-[65.87%] px-20 py-16">
       {notice}
       <ChatInput
         glass
