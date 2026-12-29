@@ -9,6 +9,10 @@ import {
   getCategoriesSchema,
 } from '@/features/collection/api/get-categories.schema';
 import {
+  getItemInsightSchema,
+  type ItemInsight,
+} from '@/features/collection/api/get-item-insight.schema';
+import {
   getItemStatusesSchema,
   type ItemStatuses,
 } from '@/features/collection/api/get-item-statuses.schema';
@@ -40,9 +44,10 @@ import {
 // 컬렉션이 부르는 서버 API — 주소를 정하고 부른 뒤 응답 스키마로 검사한 값을 돌려준다.
 // 캐시는 쿼리 훅(collection-queries.ts)이, 판단 · 계산은 utils.ts 가 한다.
 
-// 서버 `be/api-collection.md` S-1 ~ S-12. S-4 원문 열기는 채팅과 같이 쓰는 `@/lib/api/open-item` 에 있다
+// 서버 `be/api-collection.md` S-1 ~ S-12 · S-15. S-4 원문 열기는 채팅과 같이 쓰는 `@/lib/api/open-item` 에 있다
 export const COLLECTION_API = {
   summary: '/items/summary',
+  insight: '/items/insight',
   items: '/items',
   statuses: '/items/status',
   item: (itemId: number) => `/items/${itemId}`,
@@ -60,6 +65,18 @@ export const COLLECTION_PAGE_SIZE = 20;
 /** S-1 현황 카드 */
 export function getItemSummary(signal: AbortSignal): Promise<ItemSummary> {
   return api.get(COLLECTION_API.summary, getItemSummarySchema, { signal });
+}
+
+/** S-15 인사이트 한 줄. 최근 30일 동안 3개 이상 담은 카테고리가 없으면 null */
+export async function getItemInsight(
+  signal: AbortSignal,
+): Promise<ItemInsight | null> {
+  const { insight } = await api.get(
+    COLLECTION_API.insight,
+    getItemInsightSchema,
+    { signal },
+  );
+  return insight;
 }
 
 interface GetItemsParams {

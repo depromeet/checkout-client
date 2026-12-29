@@ -5,6 +5,7 @@
 // 미확인 카드 폴더에 썸네일 없는 자리나 쓸 수 없는 주소를 넣는 것,
 // 카테고리 진열대가 0개인 카테고리를 보이거나, 순서가 틀리거나, 기타나 하나뿐인 카테고리에 PICK 을 붙이는 것(#446),
 // 인사이트 그림의 빈자리를 채우지 않거나 그림이 하나도 없는데 빨간 폴더로 넘기지 않는 것(#446),
+// 정리 중인데 현황을 다시 받지 않거나 동의를 철회한 동안에도 계속 받는 것, 정리 결과가 바뀐 것을 놓치거나 상관없는 변화로 다시 받는 것(#446),
 // 진열대 + 가 다음에 채워질 칸이 아닌 곳에 붙는 것,
 // 상세 재분류 칸이 서버 상태와 다른 안내 · 버튼을 보이는 것,
 // 정리 실패 저장물의 메모 자동 분류 중에 실패 안내 · [다시 정리하기]가 남거나 재분류 칸과 분류 중 안내가 두 번 보이는 것(#266),
@@ -34,6 +35,7 @@ import {
   embedTarget,
   fillShelfSlots,
   findBookmarked,
+  hasOrganizingChange,
   insightArt,
   isDetailInProgress,
   isFirstBookmarkPress,
@@ -47,6 +49,7 @@ import {
   savedAgoLabel,
   shelfCategories,
   shelfItemTitle,
+  summaryPollInterval,
   thumbnailFit,
   unconfirmedThumbnail,
 } from '@/features/collection/utils';
@@ -1125,5 +1128,73 @@ describe('isDetailInProgress', () => {
         }),
       ),
     ).toBe(false);
+  });
+});
+
+describe('대시보드 다시 받기', () => {
+  const summary = (patch: Partial<z.input<typeof getItemSummarySchema>>) =>
+    getItemSummarySchema.parse({
+      unconfirmed: { count: 0, lastSavedAt: null, thumbnailUrl: null },
+      total: { count: 3 },
+      bookmarked: { count: 1 },
+      recent: [],
+      categories: [
+        { code: 'PLACE', name: '맛집·장소', count: 2, thumbnailUrl: null },
+        { code: 'ETC', name: '기타', count: 0, thumbnailUrl: null },
+      ],
+      attentionCount: 1,
+      inProgressCount: 1,
+      ...patch,
+    } satisfies z.input<typeof getItemSummarySchema>);
+
+  it.each([
+    { name: '정리 중인 것이 있으면 5초', inProgressCount: 1, interval: 5_000 },
+    { name: '없으면 받지 않는다', inProgressCount: 0, interval: false },
+  ])('$name', ({ inProgressCount, interval }) => {
+    expect(summaryPollInterval(summary({ inProgressCount }), false)).toBe(
+      interval,
+    );
+  });
+
+  it('외부 AI 전송 동의를 철회한 동안에는 정리 중인 것이 있어도 받지 않는다', () => {
+    expect(summaryPollInterval(summary({ inProgressCount: 1 }), true)).toBe(
+      false,
+    );
+  });
+
+  it.each([
+    { name: '정리 중인 개수', patch: { inProgressCount: 0 } },
+    {
+      name: '카테고리별 개수',
+      patch: {
+        categories: [
+          { code: 'PLACE', name: '맛집·장소', count: 1, thumbnailUrl: null },
+          { code: 'ETC', name: '기타', count: 1, thumbnailUrl: null },
+        ],
+      },
+    },
+  ])('$name 가 바뀌면 정리 결과가 달라진 것이다', ({ patch }) => {
+    expect(hasOrganizingChange(summary({}), summary(patch))).toBe(true);
+  });
+
+  it('북마크 개수나 썸네일만 바뀐 것은 정리 결과가 아니다', () => {
+    const after = summary({
+      bookmarked: { count: 2 },
+      categories: [
+        {
+          code: 'PLACE',
+          name: '맛집·장소',
+          count: 2,
+          thumbnailUrl: 'https://example.com/new.png',
+        },
+        { code: 'ETC', name: '기타', count: 0, thumbnailUrl: null },
+      ],
+    });
+
+    expect(hasOrganizingChange(summary({}), after)).toBe(false);
+  });
+
+  it('처음 받은 현황은 견줄 것이 없어 달라진 것으로 보지 않는다', () => {
+    expect(hasOrganizingChange(undefined, summary({}))).toBe(false);
   });
 });

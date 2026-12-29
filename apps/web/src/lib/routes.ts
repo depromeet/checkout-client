@@ -7,7 +7,7 @@ export const ROUTES = {
   collectionAll: '/collection/all',
   collectionUnconfirmed: '/collection/unconfirmed',
   collectionBookmarked: '/collection/bookmarked',
-  // "확인이 필요한 정보" 목록 — 화면은 아직 없다. 화면이 생기기 전에는 배너를 그리지 않는다(#446)
+  // "확인이 필요한 정보" 목록 — 화면은 아직 없다. 화면이 생기기 전에는 배너를 그리지 않는다(#455)
   collectionAttention: '/collection/attention',
   import: '/import',
   // 다른 앱에서 한 번에 가져오기 — 이 주소 자체의 화면은 아직 없고, 아래 화면을 회원만 보게 막는 데 쓴다

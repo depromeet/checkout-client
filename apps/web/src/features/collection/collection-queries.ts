@@ -1,5 +1,8 @@
+import { useEffect } from 'react';
+
 import {
   infiniteQueryOptions,
+  matchQuery,
   type QueryClient,
   queryOptions,
   useMutation,
@@ -12,6 +15,7 @@ import {
   deleteItem,
   getCategories,
   getItem,
+  getItemInsight,
   getItems,
   getItemStatuses,
   getItemSummary,
@@ -26,6 +30,7 @@ import {
   type BookmarkRequest,
   bookmarkCountDelta,
   findBookmarked,
+  hasOrganizingChange,
   isDetailInProgress,
   isFirstBookmarkPress,
   nextBookmarkAction,
@@ -56,6 +61,7 @@ import { useSingleFlightMutation } from '@/lib/query/useSingleFlightMutation';
 type ItemPageParam = string | null;
 const FIRST_PAGE: ItemPageParam = null;
 const DETAIL_POLL_INTERVAL_MS = 5_000;
+const INSIGHT_STALE_MS = 5_000;
 // 탭으로 돌아오면 신선한 동안(staleTime)에도 다시 받는다 — 다른 탭에서 지우거나 바꾼 저장물이 남지 않게(#299, COMMON-02)
 const REFETCH_ON_RETURN = 'always';
 
@@ -67,12 +73,25 @@ export const collectionQueries = {
 
   /**
    * S-1 현황 — 전체 · 북마크 · 카테고리별 · 확인이 필요한 정보 · 정리 중인 개수와 최근 저장한 정보.
+   * 정리 중일 때 5초마다 다시 받는 것은 동의 상태를 아는 대시보드가 붙인다(`summaryPollInterval`)
    */
   summary: () =>
     queryOptions({
       queryKey: collectionKeys.summary,
       queryFn: ({ signal }) => getItemSummary(signal),
       refetchOnWindowFocus: REFETCH_ON_RETURN,
+    }),
+
+  /**
+   * S-15 인사이트 한 줄. 보여 줄 인사이트가 없으면 null.
+   * 대시보드에 들어올 때마다 새로 받는다 — 0 으로 두면 현황을 기다리며 미리 받은 바로 뒤에 한 번 더 받는다.
+   * 정리가 끝나 개수가 바뀌었을 때는 `useSyncOrganizedItems` 가 다시 받는다
+   */
+  insight: () =>
+    queryOptions({
+      queryKey: [...collectionKeys.all, 'insight'] as const,
+      queryFn: ({ signal }) => getItemInsight(signal),
+      staleTime: INSIGHT_STALE_MS,
     }),
 
   /**
@@ -244,6 +263,35 @@ function bookmarkRequests(
       status: state.status === 'idle' ? 'pending' : state.status,
       press: isBookmarkPress(state.context) ? state.context : null,
     }));
+}
+
+// ── 정리 결과 반영 ────────────────────────────────────
+
+/**
+ * 현황(S-1)을 새로 받아 정리 결과가 달라졌으면 인사이트(S-15)와 목록(S-2)을 다시 받는다. 대시보드가 현황 조회 옆에서 부른다.
+ * 쿼리 캐시의 받음 알림을 구독한다(C-18) — 처음 그릴 때 · StrictMode 에서는 돌지 않고 새 응답마다 한 번 돈다.
+ * 직접 고친 값(`setQueryData`, `manual`)은 서버 응답이 아니라 다음에 견줄 값으로만 쓴다
+ */
+export function useSyncOrganizedItems() {
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    const { queryKey } = collectionQueries.summary();
+    let before = queryClient.getQueryData(queryKey);
+    return queryClient.getQueryCache().subscribe((event) => {
+      if (event.type !== 'updated' || event.action.type !== 'success') return;
+      if (!matchQuery({ queryKey, exact: true }, event.query)) return;
+      const after = queryClient.getQueryData(queryKey);
+      if (after === undefined) return;
+      const isChanged =
+        event.action.manual !== true && hasOrganizingChange(before, after);
+      before = after;
+      if (!isChanged) return;
+      void queryClient.invalidateQueries({
+        queryKey: collectionQueries.insight().queryKey,
+      });
+      void queryClient.invalidateQueries({ queryKey: collectionQueries.lists });
+    });
+  }, [queryClient]);
 }
 
 // ── 저장 ─────────────────────────────────────────────

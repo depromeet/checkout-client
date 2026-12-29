@@ -1,13 +1,30 @@
 // 잡으려는 실패: 저장물이 있는데 0개라고 안내하거나 그 반대인 것, 모두 정리 중인데 담으라고 안내하는 것,
 // 저장물을 모두 지운 뒤에도 앞서 받은 인사이트가 남는 것, 카테고리 카드가 다른 카테고리 목록으로 가는 것,
-// 썸네일을 불러오지 못한 자리가 깨진 그림으로 남는 것(#446)
-import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+// 썸네일을 불러오지 못한 자리가 깨진 그림으로 남는 것,
+// 인사이트 하나가 실패해 현황 · 진열대까지 막히는 것, 확인이 필요한 정보가 없는데 배너가 남는 것,
+// 정리가 끝나 개수가 바뀌었는데 인사이트 · 목록이 옛 값으로 남거나, 그대로인데 5초마다 인사이트까지 다시 받는 것(#446)
+import { QueryClientProvider } from '@tanstack/react-query';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { z } from 'zod';
 
 import { getItemInsightSchema } from '@/features/collection/api/get-item-insight.schema';
+import { collectionQueries } from '@/features/collection/collection-queries';
 import { CategoryShelf } from '@/features/collection/components/CategoryShelf';
+import { CollectionDashboard } from '@/features/collection/components/CollectionDashboard';
 import { InsightHeadline } from '@/features/collection/components/InsightHeadline';
-import { summaryCategorySchema } from '@/lib/api/get-item-summary.schema';
+import { myInfoSchema } from '@/features/member/api/get-my-info.schema';
+import { memberQueries } from '@/features/member/member-queries';
+import { setAccessToken } from '@/lib/api/access-token';
+import { ApiError } from '@/lib/api/api-error';
+import {
+  getItemSummarySchema,
+  summaryCategorySchema,
+} from '@/lib/api/get-item-summary.schema';
+import { getItemsSchema } from '@/lib/api/get-items.schema';
+import { makeQueryClient } from '@/lib/query/get-query-client';
+import { ROUTES } from '@/lib/routes';
 
 const THUMBNAIL = 'https://example.com/thumbnail.png';
 
@@ -89,4 +106,166 @@ describe('CategoryShelf', () => {
       expect(screen.getByText(text)).toBeVisible();
     },
   );
+});
+
+describe('CollectionDashboard', () => {
+  const fetchMock = vi.fn<typeof fetch>();
+
+  beforeEach(() => {
+    vi.stubGlobal('fetch', fetchMock);
+    // 토큰이 없으면 요청 전에 재발급부터 한다
+    setAccessToken('test-token');
+    fetchMock.mockImplementation(() =>
+      Promise.resolve(
+        Response.json({
+          data: {
+            insight: {
+              category: { code: 'PLACE', name: '맛집·장소' },
+              count: 7,
+              thumbnailUrls: [],
+            },
+          },
+        }),
+      ),
+    );
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    fetchMock.mockReset();
+  });
+
+  const summary = (patch: Partial<z.input<typeof getItemSummarySchema>>) =>
+    getItemSummarySchema.parse({
+      unconfirmed: { count: 0, lastSavedAt: null, thumbnailUrl: null },
+      total: { count: 1200 },
+      bookmarked: { count: 0 },
+      recent: [],
+      categories: [place],
+      attentionCount: 0,
+      inProgressCount: 1,
+      ...patch,
+    });
+
+  function renderDashboard(
+    current: ReturnType<typeof summary>,
+    { insightFailed } = { insightFailed: false },
+  ) {
+    const client = makeQueryClient();
+    client.setQueryData(
+      memberQueries.me().queryKey,
+      myInfoSchema.parse({
+        memberId: 1,
+        nickname: '회원',
+        loginProvider: 'KAKAO',
+        email: null,
+        joinedAt: '2026-12-01T00:00:00Z',
+        termsAgreementRequired: false,
+        aiTransferAgreed: true,
+      }),
+    );
+    client.setQueryData(collectionQueries.summary().queryKey, current);
+    client.setQueryData(collectionQueries.list('ALL').queryKey, {
+      pages: [getItemsSchema.parse({ count: 0, items: [], nextCursor: null })],
+      pageParams: [null],
+    });
+    if (insightFailed) {
+      client
+        .getQueryCache()
+        .build(client, { queryKey: collectionQueries.insight().queryKey })
+        .setState({
+          status: 'error',
+          error: ApiError.fromNetwork(new TypeError('연결 끊김'), '/insight'),
+        });
+    } else {
+      client.setQueryData(collectionQueries.insight().queryKey, insight);
+    }
+    render(
+      <QueryClientProvider client={client}>
+        <CollectionDashboard />
+      </QueryClientProvider>,
+    );
+    return client;
+  }
+
+  it('확인이 필요한 정보가 있으면 배너가 그 목록으로 간다', () => {
+    renderDashboard(summary({ attentionCount: 4 }));
+
+    expect(
+      screen.getByRole('link', { name: '확인이 필요한 정보 4개' }),
+    ).toHaveAttribute('href', ROUTES.collectionAttention);
+  });
+
+  it('확인이 필요한 정보가 0개면 배너가 없다', () => {
+    renderDashboard(summary({ attentionCount: 0 }));
+
+    expect(screen.queryByText('확인이 필요한 정보')).not.toBeInTheDocument();
+  });
+
+  it('인사이트를 받지 못해도 현황 · 진열대를 보이고, [다시 불러오기]로 인사이트만 다시 받는다', async () => {
+    // React 가 경계에서 잡은 오류를 console.error 로 찍는다(C-49)
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    renderDashboard(summary({}), { insightFailed: true });
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      '정보를 불러오지 못했어요.',
+    );
+    expect(screen.getByRole('link', { name: '전체 1,200' })).toBeVisible();
+    expect(screen.getByRole('link', { name: '1,200 맛집·장소' })).toBeVisible();
+
+    await userEvent.click(
+      screen.getByRole('button', { name: '다시 불러오기' }),
+    );
+
+    expect(await screen.findByText('7개 담았어요')).toBeVisible();
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  it('저장물이 0개면 인사이트를 받지 못해도 0개 안내를 보인다', () => {
+    renderDashboard(summary({ total: { count: 0 }, categories: [] }), {
+      insightFailed: true,
+    });
+
+    expect(screen.getByText('아직 담은 정보가 없어요')).toBeVisible();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  /** 서버에서 현황을 새로 받은 것처럼 바꾼다 */
+  const receive = (
+    client: ReturnType<typeof renderDashboard>,
+    next: ReturnType<typeof summary>,
+  ) =>
+    act(() =>
+      client.fetchQuery({
+        queryKey: collectionQueries.summary().queryKey,
+        queryFn: () => next,
+        staleTime: 0,
+      }),
+    );
+  const listState = (client: ReturnType<typeof renderDashboard>) =>
+    client.getQueryState(collectionQueries.list('ALL').queryKey);
+
+  it('정리가 끝나 개수가 바뀌면 인사이트와 목록을 다시 받는다', async () => {
+    const client = renderDashboard(summary({ inProgressCount: 1 }));
+
+    await receive(
+      client,
+      summary({
+        inProgressCount: 0,
+        categories: [{ ...place, count: 1201 }],
+      }),
+    );
+
+    expect(await screen.findByText('7개 담았어요')).toBeVisible();
+    expect(listState(client)).toMatchObject({ isInvalidated: true });
+  });
+
+  it('받은 현황이 그대로면 인사이트와 목록을 다시 받지 않는다', async () => {
+    const client = renderDashboard(summary({ inProgressCount: 1 }));
+
+    await receive(client, summary({ inProgressCount: 1 }));
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(listState(client)).toMatchObject({ isInvalidated: false });
+  });
 });

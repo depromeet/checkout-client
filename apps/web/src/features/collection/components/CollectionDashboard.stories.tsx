@@ -1,22 +1,26 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
+import { QueryClientProvider } from '@tanstack/react-query';
 import type { z } from 'zod';
 
 import {
   getItemInsightSchema,
   type ItemInsight,
 } from '@/features/collection/api/get-item-insight.schema';
-import { AttentionBanner } from '@/features/collection/components/AttentionBanner';
-import { CategoryShelf } from '@/features/collection/components/CategoryShelf';
-import { CountCards } from '@/features/collection/components/CountCards';
+import { collectionQueries } from '@/features/collection/collection-queries';
+import { CollectionDashboard } from '@/features/collection/components/CollectionDashboard';
 import { DashboardSkeleton } from '@/features/collection/components/DashboardSkeleton';
-import { InsightHeadline } from '@/features/collection/components/InsightHeadline';
+import { myInfoSchema } from '@/features/member/api/get-my-info.schema';
+import { memberQueries } from '@/features/member/member-queries';
+import { ApiError } from '@/lib/api/api-error';
 import {
+  getItemSummarySchema,
   type SummaryCategory,
   summaryCategorySchema,
 } from '@/lib/api/get-item-summary.schema';
+import { makeQueryClient } from '@/lib/query/get-query-client';
 
 // 시안 "① 대시보드 (INSIGHT-01 · 03)" 프레임과 나란히 보려고 둔다 — 문구 · 개수는 시안 값.
-// 서버 값이 올라오면 컬렉션 첫 화면이 이 순서로 그린다(#446)
+// 서버 값이 올라오면 이 컴포넌트를 컬렉션 첫 화면에 붙인다(#455)
 const THUMBNAIL = new URL('/collection-thumbnail.svg', window.location.origin)
   .href;
 
@@ -54,11 +58,53 @@ function insight(
 }
 
 interface DashboardStoryArgs {
-  insight: ItemInsight | null;
+  insight: ItemInsight | null | 'failed';
   total: number;
   bookmarked: number;
   attention: number;
   categories: SummaryCategory[];
+}
+
+/** 방금 받은 것처럼 캐시에 심는다 */
+function seededClient(args: DashboardStoryArgs) {
+  const client = makeQueryClient();
+  client.setQueryData(
+    memberQueries.me().queryKey,
+    myInfoSchema.parse({
+      memberId: 1,
+      nickname: '회원',
+      loginProvider: 'KAKAO',
+      email: null,
+      joinedAt: '2026-12-01T00:00:00Z',
+      termsAgreementRequired: false,
+      aiTransferAgreed: true,
+    }),
+  );
+  if (args.insight === 'failed')
+    client
+      .getQueryCache()
+      .build(client, { queryKey: collectionQueries.insight().queryKey })
+      .setState({
+        status: 'error',
+        error: ApiError.fromNetwork(
+          new TypeError('연결 끊김'),
+          '/items/insight',
+        ),
+      });
+  else client.setQueryData(collectionQueries.insight().queryKey, args.insight);
+  client.setQueryData(
+    collectionQueries.summary().queryKey,
+    getItemSummarySchema.parse({
+      unconfirmed: { count: 0, lastSavedAt: null, thumbnailUrl: null },
+      total: { count: args.total },
+      bookmarked: { count: args.bookmarked },
+      recent: [],
+      categories: args.categories,
+      attentionCount: args.attention,
+      inProgressCount: 0,
+    }),
+  );
+  return client;
 }
 
 const FULL = {
@@ -75,16 +121,9 @@ const FULL = {
 const meta = {
   title: '컬렉션/새 대시보드',
   render: (args: DashboardStoryArgs) => (
-    <>
-      <InsightHeadline insight={args.insight} totalCount={args.total} />
-      <div className="flex flex-col gap-12 px-[22px] py-16">
-        <CountCards
-          counts={{ total: args.total, bookmarked: args.bookmarked }}
-        />
-        {args.attention > 0 && <AttentionBanner count={args.attention} />}
-      </div>
-      <CategoryShelf categories={args.categories} totalCount={args.total} />
-    </>
+    <QueryClientProvider client={seededClient(args)}>
+      <CollectionDashboard />
+    </QueryClientProvider>
   ),
   parameters: { layout: 'fullscreen' },
   args: {
@@ -175,6 +214,9 @@ export const Organizing: Story = {
     categories: categories({}, null),
   },
 };
+
+/** 인사이트만 불러오지 못함 — 시안을 받기 전 임시 모양. 현황과 진열대는 그대로 보인다 */
+export const InsightFailed: Story = { args: { insight: 'failed' } };
 
 /** 시안 "불러오는 중" 5804:28662 */
 export const Loading: Story = { render: () => <DashboardSkeleton /> };

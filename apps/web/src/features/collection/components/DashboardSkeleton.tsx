@@ -3,7 +3,7 @@
  * 빛은 1초 동안 지나가고 1초 쉰다. 움직임 줄이기를 켠 기기에서는 지나가지 않는다.
  */
 import { CountCards } from '@/features/collection/components/CountCards';
-import { InsightFolder } from '@/features/collection/components/InsightFolder';
+import { InsightSkeleton } from '@/features/collection/components/InsightSkeleton';
 import { ShelfPanel } from '@/features/collection/components/ShelfPanel';
 import { SkeletonShine } from '@/features/collection/components/SkeletonShine';
 
@@ -14,17 +14,7 @@ export function DashboardSkeleton() {
   return (
     <div role="status">
       <span className="sr-only">불러오는 중</span>
-      {/* ⚠️ C-56 예외: 시안 5804:28662 의 빈 자리 막대 크기 */}
-      <div
-        aria-hidden="true"
-        className="relative h-[180px] overflow-hidden px-20 pt-12"
-      >
-        <div className="h-[18px] w-[88px] rounded-6 bg-gray-50" />
-        <div className="mt-8 h-[22px] w-[172px] rounded-6 bg-gray-50" />
-        <div className="mt-6 h-[22px] w-[150px] rounded-6 bg-gray-50" />
-        <InsightFolder className="absolute right-[25px] bottom-0 text-gray-50" />
-        <SkeletonShine />
-      </div>
+      <InsightSkeleton />
       <div className="px-[22px] py-16">
         <CountCards counts={null} />
       </div>
@@ -33,6 +23,7 @@ export function DashboardSkeleton() {
       </h2>
       <div aria-hidden="true" className="relative overflow-hidden">
         <div className="mx-20 grid grid-cols-2 gap-20 rounded-12 bg-gray-0 p-20">
+          {/* ⚠️ C-56 예외: 시안 5804:28662 의 빈 자리 막대 크기 */}
           {Array.from({ length: CARD_COUNT }, (_, index) => (
             <div key={index} className="relative h-[117px]">
               <ShelfPanel art={null}>

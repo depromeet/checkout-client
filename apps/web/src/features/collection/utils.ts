@@ -189,6 +189,41 @@ export function insightArt(thumbnailUrls: string[]): (string | null)[] {
   );
 }
 
+// ── 대시보드 다시 받기 ────────────────────────────────
+
+/** 정리 결과를 확인하는 간격 (INSIGHT-01) */
+const SUMMARY_POLL_INTERVAL_MS = 5_000;
+
+/**
+ * 현황(S-1)을 다시 받을 간격. 정리 · 분류 중인 저장물이 있을 때만 확인한다 (INSIGHT-01).
+ * 외부 AI 전송 동의를 철회한 동안에는 정리가 멈춰 개수가 줄지 않으므로 확인하지 않는다 (COMMON-03)
+ */
+export function summaryPollInterval(
+  summary: ItemSummary | undefined,
+  consentWithdrawn: boolean,
+): number | false {
+  const isOrganizing = summary !== undefined && summary.inProgressCount > 0;
+  return isOrganizing && !consentWithdrawn ? SUMMARY_POLL_INTERVAL_MS : false;
+}
+
+/**
+ * 새로 받은 현황에서 정리 결과가 달라졌나 — 정리 중인 개수나 카테고리별 개수가 바뀌었으면 참.
+ * 인사이트와 목록은 이때만 다시 받는다 (spec S-15). 앞서 받은 현황이 없으면 견줄 것이 없어 거짓이다
+ */
+export function hasOrganizingChange(
+  before: ItemSummary | undefined,
+  after: ItemSummary,
+) {
+  if (before === undefined) return false;
+  if (before.inProgressCount !== after.inProgressCount) return true;
+  const countsBefore = new Map(
+    before.categories.map(({ code, count }) => [code, count]),
+  );
+  return after.categories.some(
+    ({ code, count }) => (countsBefore.get(code) ?? 0) !== count,
+  );
+}
+
 /** 최근 담아둔 정보 진열 칸 수. 모양과 자리는 고정이다 (INSIGHT-03) */
 export const SHELF_SLOT_COUNT = 4;
 
