@@ -13,7 +13,9 @@ import { TermsChangeNotice } from '@/features/consent/components/TermsChangeNoti
 import { TERMS_CHANGE_EFFECTIVE_AT } from '@/features/consent/terms-change';
 import { CurrentTabBottomNav } from '@/features/navigation/components/CurrentTabBottomNav';
 import { KeyboardViewport } from '@/features/navigation/components/KeyboardViewport';
+import { OpenLinkFailedToast } from '@/features/navigation/components/OpenLinkFailedToast';
 import { RoutePrefetcher } from '@/features/navigation/components/RoutePrefetcher';
+import { SaveGuideSheet } from '@/features/onboarding/components/SaveGuideSheet';
 import { getGtmId } from '@/lib/env';
 import '@/app/globals.css';
 
@@ -65,6 +67,12 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
                     />
                   </Suspense>
                 )}
+                <Suspense>
+                  <SaveGuideSheet
+                    termsEffectiveAt={TERMS_CHANGE_EFFECTIVE_AT}
+                  />
+                </Suspense>
+                <OpenLinkFailedToast />
               </CollectionReturnToast>
             </div>
           </div>

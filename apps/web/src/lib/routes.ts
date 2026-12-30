@@ -14,7 +14,7 @@ export const ROUTES = {
   bulkImportBrowserGuide: '/bulk-import/browser/guide',
   bulkImportNotionGuide: '/bulk-import/notion/guide',
   login: '/login',
-  // 첫 로그인 뒤 가입 동의 — 스플래시 · 온보딩은 시안이 비어 경로를 두지 않는다
+  // 첫 로그인 뒤 가입 동의. 앱의 온보딩은 따로 주소가 없다 — 로그인 화면 자리에 먼저 뜬다(`OnboardingGate`)
   signupConsent: '/signup/consent',
   mypage: '/mypage',
   mypageAccount: '/mypage/account',
@@ -28,6 +28,10 @@ export const ROUTES = {
   privacyPolicyUpcoming: '/privacy-policy/upcoming',
   aiConsent: '/ai-consent',
 } as const;
+
+/** 로그인 화면에 들어온 곳 — 앱 셸이 공유 시트의 [CheckOut 열기]에 `?from=share` 를 붙인다(`apps/mobile/src/lib/share-routes.ts` 와 맞춘다) */
+export const LOGIN_FROM_PARAM = 'from';
+export const LOGIN_FROM_SHARE = 'share';
 
 /** 저장물 상세에 들어온 화면 — 상세 주소의 `from` 값. 돌아갈 곳 · 조회 기록 값은 `features/collection/utils.ts` */
 export type CollectionItemSource =

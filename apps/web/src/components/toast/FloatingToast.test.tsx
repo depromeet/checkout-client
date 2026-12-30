@@ -3,7 +3,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { CollectionFloatingToast } from '@/features/collection/components/CollectionFloatingToast';
+import { FloatingToast } from '@/components/toast/FloatingToast';
 
 const BAR_TOP = 700;
 const BAR_HEIGHT = 56;
@@ -25,9 +25,9 @@ const VISIBLE = { top: BAR_TOP, height: BAR_HEIGHT };
 
 async function renderToast() {
   render(
-    <CollectionFloatingToast onDone={() => undefined}>
+    <FloatingToast onDone={() => undefined}>
       <p role="status">알림</p>
-    </CollectionFloatingToast>,
+    </FloatingToast>,
   );
   // 처음 재기는 다음 프레임에 한다
   await act(() => new Promise(requestAnimationFrame));
@@ -40,7 +40,7 @@ afterEach(() => {
   document.querySelectorAll('[data-bottom-bar]').forEach((bar) => bar.remove());
 });
 
-describe('CollectionFloatingToast', () => {
+describe('FloatingToast', () => {
   it('숨은 고정 요소는 빼고 보이는 고정 요소 위 16 에 뜬다', async () => {
     addBottomBar(() => HIDDEN);
     addBottomBar(() => VISIBLE);

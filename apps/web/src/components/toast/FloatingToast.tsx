@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * 컬렉션 토스트를 화면 아래에 띄우는 자리 — 상세를 떠난 뒤 알림(`CollectionReturnToast`)과 상세의 메모 · 카테고리 알림이 같이 쓴다.
+ * 토스트를 화면 아래에 띄우는 자리 — 컬렉션 알림들과 앱의 바깥 링크 실패 안내(`OpenLinkFailedToast`)가 같이 쓴다.
  * 시안 Toast 공통 규칙(2981:22855): 하단 기준선(화면 아래에 고정된 요소 중 가장 위 요소의 윗변)에서 16 위,
  * 고정 요소가 없으면 안전 영역 위 16. 1.5초 보이고, 등장 220ms ease-out(아래 12 → 0 · 투명 → 불투명) · 퇴장 160ms ease-in(→ 투명).
  * 고정 요소는 `data-bottom-bar` 를 단다 — 하단 탭, 상세 [원문 보기] 칸.
@@ -9,23 +9,20 @@
  */
 import { type ReactNode, useEffect, useEffectEvent, useState } from 'react';
 
-import { bottomBarHeight } from '@/features/collection/utils';
+import { bottomBarHeight } from '@/lib/bottom-bar';
 import { cn } from '@/lib/cn';
 
 const TOAST_DURATION_MS = 1500;
 const TOAST_EXIT_MS = 160;
 const TOAST_GAP_PX = 16;
 
-interface CollectionFloatingToastProps {
+interface FloatingToastProps {
   /** 퇴장 모션까지 끝나면 부른다 — 부르는 쪽이 토스트를 내린다 */
   onDone: () => void;
   children: ReactNode;
 }
 
-export function CollectionFloatingToast({
-  onDone,
-  children,
-}: CollectionFloatingToastProps) {
+export function FloatingToast({ onDone, children }: FloatingToastProps) {
   const [leaving, setLeaving] = useState(false);
   const [barHeight, setBarHeight] = useState<number | null>(null);
   // 부르는 쪽이 그릴 때마다 새 함수를 넘겨도 센 시간을 처음으로 되돌리지 않게

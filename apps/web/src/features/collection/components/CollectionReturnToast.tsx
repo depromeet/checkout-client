@@ -9,7 +9,7 @@
  *   조회 실패는 뮤테이션이 아니라서 돌아가는 쪽(`CollectionMissingItem`)이 `useNotifyMissingItem` 으로 알린다.
  *   주소를 쳐서 들어온 상세에서 뒤로 가면 앞 화면이 다른 문서라 이 토스트도 함께 사라진다 — 떠나는 문서가 세션 저장소에 남기고
  *   돌아간 문서가 꺼내 띄운다(`pagehide` → `pageshow` · 처음 그릴 때).
- * 화면 아래 자리 · 시간 · 모션은 시안 Toast 공통 규칙대로 `CollectionFloatingToast` 가 맡는다.
+ * 화면 아래 자리 · 시간 · 모션은 시안 Toast 공통 규칙대로 `FloatingToast` 가 맡는다.
  * ⚠️ 임시 문구: "삭제에 실패했어요." 는 시안 · PRD 에 없어 디자인 파트와 정한 임시 문구다.
  * "정보를 찾을 수 없어요." 도 시안 · PRD 에 없어 스펙 UX 라이팅 가이드(WR-01 · 용어집 "정보" · 해요체)로 정한 문구다 — 디자인 확인 전
  */
@@ -29,9 +29,9 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 
+import { FloatingToast } from '@/components/toast/FloatingToast';
 import { Toast } from '@/components/toast/Toast';
 import { COLLECTION_DELETE_MUTATION_KEY } from '@/features/collection/collection-queries';
-import { CollectionFloatingToast } from '@/features/collection/components/CollectionFloatingToast';
 import { ApiError } from '@/lib/api/api-error';
 
 type ReturnResult = 'deleted' | 'failed' | 'missing';
@@ -168,9 +168,9 @@ export function CollectionReturnToast({
     <NotifyMissingItemContext value={notifyMissingItem}>
       {children}
       {shown !== null && (
-        <CollectionFloatingToast key={shown.turn} onDone={handleDone}>
+        <FloatingToast key={shown.turn} onDone={handleDone}>
           {TOAST[shown.result]}
-        </CollectionFloatingToast>
+        </FloatingToast>
       )}
     </NotifyMissingItemContext>
   );

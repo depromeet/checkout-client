@@ -30,7 +30,6 @@ import { isTypingKey } from '@/components/text-field/utils';
 import { useUpdateItemMemo } from '@/features/collection/collection-queries';
 import {
   type DetailToast,
-  bottomBarHeight,
   canEditItem,
   isMissingItemError,
   memoChange,
@@ -39,6 +38,7 @@ import { isMemoAtLimit, MEMO_MAX_LENGTH } from '@/features/import/utils';
 import { useRefetchMeOnConsentBlock } from '@/features/member/member-queries';
 import { isConsentRequiredError } from '@/features/member/utils';
 import type { ItemDetail } from '@/lib/api/get-item.schema';
+import { bottomBarHeight } from '@/lib/bottom-bar';
 
 const MEMO_PLACEHOLDER = '내용을 입력해주세요.';
 const MEMO_LIMIT_ERROR = `메모는 ${MEMO_MAX_LENGTH}자까지 입력할 수 있어요.`;

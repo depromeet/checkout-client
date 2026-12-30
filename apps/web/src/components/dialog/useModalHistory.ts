@@ -19,7 +19,7 @@ import { sendToApp } from '@/lib/app-bridge';
  *   열린 채 화면을 옮기는 곳은 `leaveModalHistory` 로 칸을 먼저 걷고 옮긴다.
  * 앱에는 열리고 닫힌 것을 알린다(결정 기록 0020) — 누르지 않아도 저절로 열린 창(약관 변경 공지)의 칸은 Android 웹뷰의 뒤로 가기가 건너뛰어 앱이 닫힌다.
  * 앱은 열려 있는 동안 웹뷰의 뒤로 가기 대신 페이지의 `history.back()` 을 부른다 — 이것은 칸을 건너뛰지 않아 위 규칙대로 닫힌다(#431).
- * 열린 것 목록을 모듈 변수로 따로 들지 않고(C-27) 브라우저가 이미 가진 상태 — 맨 위 기록의 표시와 열린 `<dialog>` · 그려진 메뉴 판 — 만 본다.
+ * 열린 것 목록을 모듈 변수로 따로 들지 않고(C-27) 브라우저가 이미 가진 상태 — 맨 위 기록의 표시와 열린 `<dialog>` · 그려진 메뉴 판 등(`OPEN_HOLDER_SELECTOR`) — 만 본다.
  */
 export function useModalHistory(open: boolean, onBack: () => void) {
   // 열려 있었는지 — 처음부터 닫힌 채 그려진 것은 칸을 걷지 않는다
@@ -78,11 +78,11 @@ export function leaveModalHistory(navigate: () => void) {
 const MODAL_HISTORY_KEY = 'modalDialog';
 
 /**
- * 칸을 넘겨받을 수 있는 열린 것 — 열린 `<dialog>`(닫히는 모션 중인 창은 빼고)와 그려진 메뉴 판.
+ * 칸을 넘겨받을 수 있는 열린 것 — 열린 `<dialog>`(닫히는 모션 중인 창은 빼고) · 그려진 메뉴 판 · 창이 아닌데 칸을 쥐는 화면(`data-modal-history`, 온보딩 2장부터).
  * 공용 `Menu` 는 열려 있을 때만 그린다 — 그려진 `role="menu"` 판을 열린 메뉴로 센다.
  */
 const OPEN_HOLDER_SELECTOR =
-  'dialog[open]:not([data-modal-closing]), [role="menu"]';
+  'dialog[open]:not([data-modal-closing]), [role="menu"], [data-modal-history]';
 
 /** 기록 칸이 우리가 쌓은 칸인지 */
 function isModalHistoryEntry(state: unknown) {
