@@ -10,7 +10,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   AI_REAGREE_COPY,
-  CONSENT_REQUIRED_COPY,
+  CONSENT_REQUIRED_TITLE,
+  REAGREE_LABEL,
 } from '@/features/consent/consent-copy';
 import { saveItemSchema } from '@/features/import/api/save-item.schema';
 import { ImportScreen } from '@/features/import/components/ImportScreen';
@@ -322,39 +323,29 @@ describe('ImportScreen — 동의 철회', () => {
     renderScreen(WITHDRAWN);
     expect(screen.getByText(notice)).toBeInTheDocument();
 
-    fireEvent.click(
-      screen.getByRole('button', { name: CONSENT_REQUIRED_COPY.reagree }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: REAGREE_LABEL }));
     expect(
       screen.getByRole('dialog', { name: AI_REAGREE_COPY.title }),
     ).toBeInTheDocument();
   });
 
-  it('[링크 담기]는 저장하지 않고 안내 창 → [다시 동의하기]로 다시 동의 창', () => {
+  it('[링크 담기]는 저장하지 않고 동의 창을 띄운다', () => {
     renderScreen(WITHDRAWN);
     failSave();
-    expect(mutations.save.mutate).not.toHaveBeenCalled();
 
-    const dialog = screen.getByRole('dialog', {
-      name: CONSENT_REQUIRED_COPY.title,
-    });
-    fireEvent.click(
-      within(dialog).getByRole('button', {
-        name: CONSENT_REQUIRED_COPY.reagree,
-      }),
-    );
+    expect(mutations.save.mutate).not.toHaveBeenCalled();
     expect(
-      screen.getByRole('dialog', { name: AI_REAGREE_COPY.title }),
+      screen.getByRole('dialog', { name: CONSENT_REQUIRED_TITLE }),
     ).toBeInTheDocument();
   });
 
-  it('[다시 정리하기]는 다시 정리하지 않고 안내 창을 띄운다', () => {
+  it('[다시 정리하기]는 다시 정리하지 않고 동의 창을 띄운다', () => {
     renderScreen(WITHDRAWN);
     fireEvent.click(screen.getByRole('button', { name: '다시 정리하기' }));
 
     expect(mutations.retry.mutate).not.toHaveBeenCalled();
     expect(
-      screen.getByRole('dialog', { name: CONSENT_REQUIRED_COPY.title }),
+      screen.getByRole('dialog', { name: CONSENT_REQUIRED_TITLE }),
     ).toBeInTheDocument();
   });
 
@@ -374,13 +365,13 @@ describe('ImportScreen — 동의 철회', () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it('모르고 보낸 저장이 동의 403 으로 막히면 저장 실패 토스트 대신 안내 창', () => {
+  it('모르고 보낸 저장이 동의 403 으로 막히면 저장 실패 토스트 대신 동의 창', () => {
     mutations.saveError = CONSENT_BLOCKED;
     renderScreen();
     failSave();
 
     expect(
-      screen.getByRole('dialog', { name: CONSENT_REQUIRED_COPY.title }),
+      screen.getByRole('dialog', { name: CONSENT_REQUIRED_TITLE }),
     ).toBeInTheDocument();
     expect(screen.queryByText(SAVE_FAILED)).not.toBeInTheDocument();
   });
@@ -394,7 +385,7 @@ describe('ImportScreen — 동의 철회', () => {
     expectMeInvalidated(queryClient);
   });
 
-  it('모르고 보낸 [다시 정리하기]가 동의 403 으로 막히면 안내 창을 띄우고 내 정보를 다시 받는다', () => {
+  it('모르고 보낸 [다시 정리하기]가 동의 403 으로 막히면 동의 창을 띄우고 내 정보를 다시 받는다', () => {
     holdRefetch();
     mutations.retry.mutate.mockImplementation(
       (_itemId: number, options: { onError: (error: Error) => void }) =>
@@ -404,7 +395,7 @@ describe('ImportScreen — 동의 철회', () => {
     fireEvent.click(screen.getByRole('button', { name: '다시 정리하기' }));
 
     expect(
-      screen.getByRole('dialog', { name: CONSENT_REQUIRED_COPY.title }),
+      screen.getByRole('dialog', { name: CONSENT_REQUIRED_TITLE }),
     ).toBeInTheDocument();
     expectMeInvalidated(queryClient);
   });

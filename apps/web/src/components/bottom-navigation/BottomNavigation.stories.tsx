@@ -14,7 +14,7 @@ const TABS = (
       aria-label="컬렉션"
       icon={FolderSimpleIcon}
     />
-    <BottomNavItem href="/chat" aria-label="챗봇" icon={ChatIcon} />
+    <BottomNavItem href="/chat" aria-label="채팅" icon={ChatIcon} />
     <BottomNavItem href="/mypage" aria-label="마이페이지" icon={UserIcon} />
   </>
 );

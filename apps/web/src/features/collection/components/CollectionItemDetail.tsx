@@ -26,7 +26,6 @@ import {
   detailLeaveReason,
   type DetailToast,
 } from '@/features/collection/utils';
-import { AiReagreeDialog } from '@/features/consent/components/AiReagreeDialog';
 import { ConsentRequiredDialog } from '@/features/consent/components/ConsentRequiredDialog';
 import { memberQueries } from '@/features/member/member-queries';
 import { isAiConsentWithdrawn } from '@/features/member/utils';
@@ -36,8 +35,6 @@ interface CollectionItemDetailProps {
   itemId: number;
   navigation: CollectionItemNavigation;
 }
-
-type ConsentDialog = 'required' | 'reagree';
 
 /** 띄운 토스트 — 같은 알림이 이어져도 새로 띄우도록 차례를 쥔다 */
 interface ShownDetailToast extends DetailToast {
@@ -66,9 +63,7 @@ export function CollectionItemDetail({
   // 내 정보는 화면 입구(MemberGate)가 받아 두어 기다리지 않는다
   const { data: me } = useSuspenseQuery(memberQueries.me());
   const consentWithdrawn = isAiConsentWithdrawn(me);
-  const [consentDialog, setConsentDialog] = useState<ConsentDialog | null>(
-    null,
-  );
+  const [isConsentDialogOpen, setIsConsentDialogOpen] = useState(false);
   const [toast, setToast] = useState<ShownDetailToast | null>(null);
   // 다른 화면에 갔다 돌아오면 떠 있던 메모 · 카테고리 토스트는 닫혀 있다(#170)
   useCloseOnHide(() => setToast(null));
@@ -92,10 +87,6 @@ export function CollectionItemDetail({
       ...next,
       turn: current === null ? 1 : current.turn + 1,
     }));
-  };
-
-  const handleConsentDialogChange = (open: boolean) => {
-    if (!open) setConsentDialog(null);
   };
 
   useEffect(() => {
@@ -142,7 +133,7 @@ export function CollectionItemDetail({
         openingOriginal={original.isPending}
         onOpenOriginal={() => original.mutate()}
         consentWithdrawn={consentWithdrawn}
-        onConsentRequired={() => setConsentDialog('required')}
+        onConsentRequired={() => setIsConsentDialogOpen(true)}
         onNotify={handleNotify}
       />
       <CollectionBookmarkToast itemId={itemId} />
@@ -154,13 +145,8 @@ export function CollectionItemDetail({
         />
       )}
       <ConsentRequiredDialog
-        open={consentDialog === 'required'}
-        onOpenChange={handleConsentDialogChange}
-        onReagree={() => setConsentDialog('reagree')}
-      />
-      <AiReagreeDialog
-        open={consentDialog === 'reagree'}
-        onOpenChange={handleConsentDialogChange}
+        open={isConsentDialogOpen}
+        onOpenChange={setIsConsentDialogOpen}
       />
     </>
   );

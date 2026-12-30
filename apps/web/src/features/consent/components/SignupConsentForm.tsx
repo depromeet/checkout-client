@@ -66,7 +66,7 @@ const CONSENT_ITEMS: ConsentItem[] = [
     label: '[필수] 외부 AI 전송 동의(처리위탁 · 국외 이전)',
     documentHref: ROUTES.aiConsent,
     description:
-      '담아둔 정보를 정리하고 챗봇 답변을 만들 때 외부 AI 서비스로 보내요.',
+      '담아둔 정보를 정리하고 채팅 답변을 만들 때 외부 AI 서비스로 보내요.',
   },
 ];
 

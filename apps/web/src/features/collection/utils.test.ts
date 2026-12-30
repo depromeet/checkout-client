@@ -674,7 +674,7 @@ describe('detailNotice', () => {
     ).toEqual({ title: '오늘의 정리 한도를 초과했어요.', description: null });
   });
 
-  it('링크만 저장된 자료는 메모가 없을 때만 챗봇 안내를 더한다', () => {
+  it('링크만 저장된 자료는 메모가 없을 때만 채팅 안내를 더한다', () => {
     const linkOnly = {
       processStatus: 'DONE',
       failReason: null,
@@ -682,7 +682,7 @@ describe('detailNotice', () => {
     } as const;
     expect(detailNotice(detail({ ...linkOnly, memo: null }))).toEqual({
       title: '링크만 담아둔 정보예요.',
-      description: '메모를 남기면 챗봇에서 이 정보를 찾을 수 있어요.',
+      description: '메모를 남기면 채팅에서 찾을 수 있어요.',
     });
     expect(detailNotice(detail(linkOnly))).toEqual({
       title: '링크만 담아둔 정보예요.',
@@ -740,7 +740,7 @@ describe('detailNotice', () => {
     });
     expect(detailNotice(instagram, { embedFailed: false })).toEqual({
       title: '링크만 담아둔 정보예요.',
-      description: '메모를 남기면 챗봇에서 이 정보를 찾을 수 있어요.',
+      description: '메모를 남기면 채팅에서 찾을 수 있어요.',
     });
   });
 });
