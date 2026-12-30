@@ -1,7 +1,8 @@
 // 잡으려는 실패: 담을 수 없는 이미지인데 시트가 열리거나 까닭을 알리지 않는 것, 시트 안에서 다시 고르다 막히면 앞 이미지까지 잃는 것,
 // 이미지를 뺐는데 담을 수 있거나 메모까지 사라지는 것, 이미 담은 이미지인데 메모를 다 쓴 뒤에야 알리는 것,
 // 닫은 뒤 늦게 온 올리기 결과가 창을 띄우는 것, 저장에 실패하면 이미지 · 메모를 잃거나 알림이 내려가지 않는 것,
-// 한도를 다 썼거나 동의를 철회했는데 사진첩이 열리는 것
+// 한도를 다 썼거나 동의를 철회했는데 사진첩이 열리는 것,
+// 실패한 올리기를 쥐고 있어 [담기]를 눌러도 계속 실패하는 것
 import { createRef } from 'react';
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -26,7 +27,8 @@ interface SaveCallbacks {
 }
 
 const { upload, save } = vi.hoisted(() => ({
-  upload: vi.fn<() => Promise<UploadImageResult>>(),
+  upload:
+    vi.fn<(input: { signal: AbortSignal }) => Promise<UploadImageResult>>(),
   save: vi.fn<(input: unknown, callbacks: SaveCallbacks) => void>(),
 }));
 
@@ -217,6 +219,14 @@ describe('SaveImage', () => {
     press('취소');
     await act(async () => finish({ alreadySaved: true, savedItemId: 7 }));
     expect(onDuplicate).not.toHaveBeenCalled();
+  });
+
+  it('고를 때 올리지 못했으면 [담기]가 새로 올리게 넘긴다', async () => {
+    upload.mockRejectedValue(new Error('끊김'));
+    renderSaveImage();
+    await pick(PNG);
+    fireEvent.click(saveButton());
+    expect(save.mock.calls[0][0]).toMatchObject({ uploading: null });
   });
 
   it('담으면 시트를 닫고 알리고, 다시 고르면 메모가 비어 있다', async () => {

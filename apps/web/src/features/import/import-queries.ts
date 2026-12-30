@@ -279,8 +279,8 @@ export function useUploadImage() {
 
 export interface SavePickedImageInput {
   prepared: PreparedImage;
-  /** 고르자마자 시작한 올리기 */
-  uploading: Promise<UploadImageResult>;
+  /** 고르자마자 시작한 올리기. 이미 실패했으면 null — 담을 때 새로 올린다 */
+  uploading: Promise<UploadImageResult> | null;
   memo: string;
 }
 
@@ -302,7 +302,8 @@ async function saveUploadedImage(
 }
 
 /**
- * 고른 이미지 담기 — 올리기(I-10)가 끝나기를 기다려 담는다(I-11). 고를 때 올리지 못했거나 올린 지 24시간이 지났으면 다시 올린다.
+ * 고른 이미지 담기 — 올리기(I-10)가 끝나기를 기다려 담는다(I-11). 이미 실패했거나 올린 지 24시간이 지났으면 다시 올린다.
+ * 기다리는 도중에 실패하면 다시 올리지 않고 바로 알린다 — 통신이 멈췄을 때 기다리는 시간이 두 배가 되지 않게 한다.
  * 메모가 있으면 정리 전으로, 없으면 정리가 끝난 채로 담겨 가져오기 · 컬렉션 목록을 모두 다시 받는다.
  * I-11 은 컬렉션 카드를 줘서 링크처럼 가져오기 목록에 바로 붙일 수 없다
  */
@@ -315,7 +316,7 @@ export function useSavePickedImage() {
       uploading,
       memo,
     }: SavePickedImageInput): Promise<SavePickedImageResult> => {
-      const uploaded = await uploading.catch(() => uploadImage(prepared));
+      const uploaded = await (uploading ?? uploadImage(prepared));
       try {
         return await saveUploadedImage(uploaded, memo);
       } catch (error) {

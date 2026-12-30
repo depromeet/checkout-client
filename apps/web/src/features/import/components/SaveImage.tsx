@@ -71,7 +71,8 @@ export interface DuplicateImage {
 interface PickedImage {
   prepared: PreparedImage;
   previewUrl: string;
-  uploading: Promise<UploadImageResult>;
+  /** 고르자마자 시작한 올리기. 실패했으면 null — [담기]가 새로 올린다 */
+  uploading: Promise<UploadImageResult> | null;
 }
 
 interface SaveImageProps {
@@ -188,6 +189,12 @@ export function SaveImage({
       if (!isStale() && uploaded.alreadySaved)
         showDuplicate(uploaded.savedItemId, previewUrl);
     } catch (error) {
+      // 차례가 지났는지보다 먼저 한다 — 다시 고르다 막히면 이 이미지가 그대로 남아 있다
+      setPicked((current) =>
+        current !== null && current.uploading === uploading
+          ? { ...current, uploading: null }
+          : current,
+      );
       if (isStale()) return;
       // 동의를 철회한 것만 바로 알린다. 그 밖의 실패는 [담기]가 다시 올린다
       if (toSaveErrorKind(error) !== 'consentRequired') return;

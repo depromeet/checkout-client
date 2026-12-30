@@ -434,7 +434,7 @@ describe('고른 이미지 담기', () => {
     await act(async () => {
       saved = await result.current.mutateAsync({
         prepared,
-        uploading: Promise.reject(new Error('끊김')),
+        uploading: null,
         memo: '메모',
       });
     });
@@ -447,6 +447,20 @@ describe('고른 이미지 담기', () => {
     expect(saveInit).toMatchObject({
       body: JSON.stringify({ imageId: 'img', memo: '메모' }),
     });
+  });
+
+  it('기다리던 올리기가 실패하면 다시 올리지 않고 바로 알린다', async () => {
+    const { result } = renderWithClient(() => useSavePickedImage());
+    await act(async () => {
+      await expect(
+        result.current.mutateAsync({
+          prepared,
+          uploading: Promise.reject(new Error('시간 초과')),
+          memo: '',
+        }),
+      ).rejects.toThrow('시간 초과');
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('올린 이미지가 만료됐으면 다시 올려 새 값으로 담는다', async () => {
