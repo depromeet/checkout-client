@@ -395,7 +395,7 @@ describe('useSaveImages — 여러 장 한 번에 담기', () => {
     });
     const queryClient = new QueryClient();
     const { result } = renderWithClient(() => useSaveImages(), queryClient);
-    const options = importQueries.currentBatch({ canPoll: false });
+    const options = importQueries.currentBatch();
     const oldRequest = queryClient.fetchQuery(options).catch(() => undefined);
     await act(async () => {
       await result.current.mutateAsync([picked[0]]);

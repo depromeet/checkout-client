@@ -1,0 +1,70 @@
+'use client';
+
+/**
+ * 컬렉션 첫 화면의 진행 상황 배너 — 시안 `IMPORT-09 · 진행 상황 배너`(5491:18406 · 5491:18407) · 담기 실패(5921:52144), PRD IMPORT-08 · 09.
+ * 담는 중에는 어디를 눌러도, 끝나면 [결과 보기]로 담는 중 화면에 간다. 보여 줄 담기가 없으면 그리지 않는다.
+ * 진행을 받기 전이거나 받지 못했을 때도 그리지 않는다 — 화면을 막지 않는 보조 조회다(C-17).
+ * 이미지는 모두 담거나 하나도 담지 않아(I-7) 시안의 "N개 완료 · N개 실패"는 나올 수 없다.
+ * 놓는 자리는 부르는 쪽이 정한다.
+ */
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+
+import { useQuery } from '@tanstack/react-query';
+
+import { Button } from '@/components/button/Button';
+import { ImportBatchBannerContent } from '@/features/import/components/ImportBatchBannerContent';
+import {
+  importQueries,
+  useImagesSaving,
+} from '@/features/import/import-queries';
+import { BATCH_TYPE_NAME, batchPercent } from '@/features/import/utils';
+import { cn } from '@/lib/cn';
+import { ROUTES } from '@/lib/routes';
+
+// 시안의 그림자는 번짐 60 — Figma 가 코드로 준 값(30)이 아니라 같은 이름의 토큰을 쓴다
+const BANNER_CLASS =
+  'flex w-full items-center gap-16 rounded-full bg-white py-14 pr-24 pl-16 shadow-spread-small';
+
+export function ImportBatchBanner() {
+  const router = useRouter();
+  const saving = useImagesSaving();
+  const { data } = useQuery(importQueries.currentBatch());
+
+  const renderProgress = (typeName: string, percent: number) => (
+    <Link
+      // 배너가 있으면 화면 아래에 여백을 더한다(`CollectionAddFab`)
+      data-import-banner
+      href={ROUTES.collectionSaving}
+      className={cn(
+        BANNER_CLASS,
+        'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900',
+      )}
+    >
+      <ImportBatchBannerContent
+        title={`${typeName} 담는 중`}
+        description={`${percent}% 완료`}
+      />
+    </Link>
+  );
+  const renderResult = (title: string, description: string) => (
+    <div data-import-banner className={BANNER_CLASS}>
+      <ImportBatchBannerContent title={title} description={description} />
+      <Button size="small" onClick={() => router.push(ROUTES.collectionSaving)}>
+        결과 보기
+      </Button>
+    </div>
+  );
+
+  // 올리는 중 · 담지 못함은 이 기기만 안다. 담은 뒤에는 서버의 진행을 보인다
+  if (saving !== null && saving.kind === 'uploading')
+    return renderProgress(BATCH_TYPE_NAME.IMAGE, 0);
+  if (saving !== null && saving.kind === 'failed')
+    return renderResult('이미지 담기 실패', '이미지를 담지 못했어요');
+  if (data === undefined || data.batch === null) return null;
+  const { batch } = data;
+  const typeName = BATCH_TYPE_NAME[batch.type];
+  return batch.status === 'PROCESSING'
+    ? renderProgress(typeName, batchPercent(batch))
+    : renderResult(`${typeName} 담기 완료`, `${batch.totalCount}개 완료`);
+}

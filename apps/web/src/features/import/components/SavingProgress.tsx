@@ -2,11 +2,7 @@
 import { Button } from '@/components/button/Button';
 import { Cta } from '@/components/cta/Cta';
 import type { ImportBatch } from '@/features/import/api/import-batch.schema';
-
-const TYPE_NAME: Record<ImportBatch['type'], string> = {
-  LINK: '링크',
-  IMAGE: '이미지',
-};
+import { BATCH_TYPE_NAME } from '@/features/import/utils';
 
 interface SavingProgressProps {
   type: ImportBatch['type'];
@@ -36,7 +32,7 @@ export function SavingProgress({
                 중복 {duplicateCount}개를 제외한 <br />
               </>
             )}
-            {TYPE_NAME[type]} {count}개를 담고 있어요
+            {BATCH_TYPE_NAME[type]} {count}개를 담고 있어요
           </h2>
           <p
             role="progressbar"

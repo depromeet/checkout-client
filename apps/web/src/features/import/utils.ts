@@ -166,7 +166,7 @@ export function uniqueImages(
   ];
 }
 
-/** 한 번에 담은 것의 진행 상황(I-8)을 다시 받는 간격 — 서버 명세 */
+/** 한 번에 담은 것의 진행 상황(I-8)을 다시 받는 간격 */
 export const BATCH_POLL_INTERVAL_MS = 5_000;
 
 /** 정리가 끝난 비율(%). 하나라도 남았으면 100 이 되지 않게 내린다 */
@@ -191,3 +191,21 @@ export function rejectedCountOf(searchParams: URLSearchParams): number {
   const value = searchParams.get(EXCLUDED_PARAM);
   return value !== null && /^[1-9]\d{0,3}$/.test(value) ? Number(value) : 0;
 }
+
+/** 앞서 본 것과 같은 담기이고 정리가 더 끝났는지 */
+export function hasBatchProgressed(
+  previous: ImportBatch | null,
+  current: ImportBatch | null,
+): boolean {
+  return (
+    previous !== null &&
+    current !== null &&
+    previous.batchId === current.batchId &&
+    previous.finishedCount !== current.finishedCount
+  );
+}
+
+export const BATCH_TYPE_NAME: Record<ImportBatch['type'], string> = {
+  LINK: '링크',
+  IMAGE: '이미지',
+};
