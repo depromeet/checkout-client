@@ -4,6 +4,7 @@ import type {
   PreparedImage,
 } from '@/features/import/import-image';
 import { ApiError } from '@/lib/api/api-error';
+import type { ImportLimits } from '@/lib/api/get-import-limits.schema';
 import type { ImportCard, ItemDailyLimit } from '@/lib/api/import-card.schema';
 import { remainingCount } from '@/lib/query/utils';
 import { ROUTES } from '@/lib/routes';
@@ -209,3 +210,12 @@ export const BATCH_TYPE_NAME: Record<ImportBatch['type'], string> = {
   LINK: '링크',
   IMAGE: '이미지',
 };
+
+/** 담은 종류의 이번 주 한도. 서버가 종류별 한도를 주지 않으면 null */
+export function weeklyLimitOf(
+  { saveByType }: ImportLimits,
+  type: ImportBatch['type'],
+): ItemDailyLimit | null {
+  if (saveByType === null) return null;
+  return type === 'IMAGE' ? saveByType.image : saveByType.link;
+}

@@ -1,3 +1,4 @@
+import { confirmBatchResponseSchema } from '@/features/import/api/confirm-batch.schema';
 import {
   createImportBatchSchema,
   type CreateImportBatchResult,
@@ -29,6 +30,7 @@ export const IMPORT_API = {
   save: '/items',
   batches: '/import/batches',
   currentBatch: '/import/batches/current',
+  confirmBatch: (batchId: number) => `/import/batches/${batchId}/confirm`,
   uploadImage: '/import/images',
   saveImage: '/items/images',
 } as const;
@@ -94,4 +96,9 @@ export function getCurrentBatch(
   signal: AbortSignal,
 ): Promise<CurrentImportBatch> {
   return api.get(IMPORT_API.currentBatch, getCurrentBatchSchema, { signal });
+}
+
+/** I-9 한 번에 담기 결과 확인 (204). 그 뒤 I-8 이 주지 않아 완료 배너가 없어진다. 이미 확인했어도 204 다 */
+export function confirmBatch(batchId: number): Promise<null> {
+  return api.post(IMPORT_API.confirmBatch(batchId), confirmBatchResponseSchema);
 }

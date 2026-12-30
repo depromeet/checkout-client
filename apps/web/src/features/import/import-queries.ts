@@ -13,6 +13,7 @@ import {
 import type { ImportBatch } from '@/features/import/api/import-batch.schema';
 import type { UploadImageResult } from '@/features/import/api/upload-image.schema';
 import {
+  confirmBatch,
   createImageBatch,
   getCurrentBatch,
   saveImage,
@@ -91,6 +92,7 @@ export const importMutationKeys = {
   uploadImage: ['import', 'upload-image'] as const,
   saveImage: ['import', 'save-image'] as const,
   saveImages: ['import', 'save-images'] as const,
+  confirmBatch: ['import', 'confirm-batch'] as const,
 };
 
 /**
@@ -263,6 +265,50 @@ export function clearImagesSaving(queryClient: QueryClient) {
 }
 
 /**
+ * 화면을 떠나면 끝난 여러 장 담기의 결과를 지운다 — 이미 본 실패를 컬렉션 배너가 다시 알리지 않는다.
+ * 버튼 · 기기 뒤로 가기 어느 쪽으로 떠나도 지우려고 정리 함수에서 한다.
+ * 엄격 모드는 효과를 껐다 바로 다시 켜므로 한 박자 미루고, 다시 켜지면 취소한다
+ */
+export function useClearImagesSavingOnLeave() {
+  const queryClient = useQueryClient();
+  const clearTimerRef = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    window.clearTimeout(clearTimerRef.current);
+    return () => {
+      clearTimerRef.current = window.setTimeout(() =>
+        clearImagesSaving(queryClient),
+      );
+    };
+  }, [queryClient]);
+}
+
+/**
+ * 한 번에 담기의 결과를 봤다고 알린다(I-9) — 완료 배너가 없어진다.
+ * 담기를 통째로 받아, 부른 화면이 I-8 이 비워진 뒤에도 보던 결과(`variables`)를 이어 그린다.
+ * 실패는 알리지 않는다 — 결과는 이미 보고 있고, 배너가 남아 다시 누르면 또 보낸다(C-25)
+ */
+export function useConfirmBatch() {
+  const queryClient = useQueryClient();
+  return useSingleFlightMutation({
+    mutationKey: importMutationKeys.confirmBatch,
+    mutationFn: ({ batchId }: ImportBatch) => confirmBatch(batchId),
+    onSuccess: async (_result, { batchId }) => {
+      // 받는 중이던 진행 상황은 확인하기 전 값일 수 있다
+      await queryClient.cancelQueries({ queryKey: importKeys.currentBatch });
+      queryClient.setQueryData(
+        importQueries.currentBatch().queryKey,
+        (current) =>
+          current !== undefined &&
+          current.batch !== null &&
+          current.batch.batchId === batchId
+            ? { batch: null }
+            : current,
+      );
+    },
+  });
+}
+
+/**
  * 고른 이미지 여러 장을 한 번에 담는다 — 올리기(I-10)를 모두 마친 뒤 담기(I-7).
  * 다른 화면에 있는 동안 끝나도 결과를 알 수 있게 뮤테이션 캐시에서 지우지 않는다(`gcTime`). 다시 담으면 앞 결과를 지운다
  */
@@ -297,7 +343,11 @@ export type ImagesSaving =
       count: number;
       duplicateCount: number;
     }
-  | { kind: 'failed' }
+  | {
+      kind: 'failed';
+      /** 담지 못한 장수 — 고른 것 중 겹친 것은 뺀 수다 */
+      count: number;
+    }
   | { kind: 'allDuplicate' }
   | { kind: 'started'; batchId: number; duplicateCount: number };
 
@@ -310,7 +360,6 @@ function toImagesSaving({
   Error,
   readonly PreparedImage[]
 >): ImagesSaving {
-  if (status === 'error') return { kind: 'failed' };
   if (data !== undefined)
     return data.kind === 'allDuplicate'
       ? data
@@ -321,6 +370,7 @@ function toImagesSaving({
         };
   const images = variables === undefined ? [] : variables;
   const count = uniqueImages(images).length;
+  if (status === 'error') return { kind: 'failed', count };
   return { kind: 'uploading', count, duplicateCount: images.length - count };
 }
 

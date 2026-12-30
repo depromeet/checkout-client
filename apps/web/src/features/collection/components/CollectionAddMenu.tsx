@@ -3,6 +3,7 @@
 /**
  * 컬렉션의 담기 — 담기 메뉴와 거기서 이어지는 링크로 담기 시트 · 이미지로 담기(#438) · 가져올 곳 시트 (시안 4694:9770 · 4694:9871, #379).
  * 화면을 감싸 두면 안쪽 버튼이 `useCollectionAddMenu` 로 메뉴를 연다 — 첫 화면의 + 버튼(`CollectionAddFab`).
+ * 여러 장 담는 중 화면도 감싸, [다른 이미지 고르기]가 메뉴 없이 사진첩을 연다(#439).
  * 챗봇 [정보 담기]로 옮겨 온 요청(`CollectionAddMenuRequest`)이 있으면 메뉴를 연 채 보이고, 닫거나 다음으로 넘어가면 요청을 지운다(#457).
  * 한 번에 하나만 열린다. 메뉴에서 시트로 넘어갈 때 메뉴를 먼저 닫고 시트를 열도록 메뉴를 시트보다 앞에 그린다 —
  * 순서가 바뀌면 메뉴가 닫히며 포커스를 연 버튼으로 돌려보내 시트 밖에 포커스가 놓인다.
@@ -31,6 +32,7 @@ import { useSaveImages } from '@/features/import/import-queries';
 import { savingHref } from '@/features/import/utils';
 import { isMobileDevice } from '@/lib/device';
 import { itemQueries } from '@/lib/query/item-queries';
+import { ROUTES } from '@/lib/routes';
 import { useCloseOnHide } from '@/lib/useCloseOnHide';
 
 type OpenedPanel = 'menu' | 'link' | 'source';
@@ -44,6 +46,8 @@ interface CollectionAddMenuControl {
   /** 담기 메뉴가 열려 있는지 */
   isOpen: boolean;
   open: () => void;
+  /** 메뉴 없이 [이미지로 담기]를 바로 시작한다 — 누른 자리에서 불러야 사진첩이 열린다 */
+  pickImage: () => void;
 }
 
 const CollectionAddMenuContext = createContext<CollectionAddMenuControl | null>(
@@ -112,7 +116,11 @@ export function CollectionAddMenu({
   // 진행 · 결과는 담는 중 화면이 뮤테이션 캐시에서 읽는다
   const handlePickMany = (images: PreparedImage[], rejectedCount: number) => {
     saveImages.mutate(images);
-    router.push(savingHref(rejectedCount));
+    const href = savingHref(rejectedCount);
+    // 담는 중 화면에서 다시 고른 것이면 같은 화면이 방문 기록에 두 번 남지 않게 바꿔 끼운다
+    if (window.location.pathname === ROUTES.collectionSaving)
+      router.replace(href);
+    else router.push(href);
   };
   const handleSelectApp = () => {
     setIsMobile(isMobileDevice(window.navigator));
@@ -121,7 +129,11 @@ export function CollectionAddMenu({
 
   return (
     <CollectionAddMenuContext
-      value={{ isOpen: opened === 'menu', open: () => setOpened('menu') }}
+      value={{
+        isOpen: opened === 'menu',
+        open: () => setOpened('menu'),
+        pickImage: handleSelectImage,
+      }}
     >
       {children}
       <CollectionAddMenuDialog
