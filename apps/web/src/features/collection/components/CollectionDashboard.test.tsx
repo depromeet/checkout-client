@@ -1,7 +1,7 @@
 // 잡으려는 실패: 저장물이 있는데 0개라고 안내하거나 그 반대인 것, 모두 정리 중인데 담으라고 안내하는 것,
 // 저장물을 모두 지운 뒤에도 앞서 받은 인사이트가 남는 것, 카테고리 카드가 다른 카테고리 목록으로 가는 것,
 // 썸네일을 불러오지 못한 자리가 깨진 그림으로 남는 것,
-// 인사이트 하나가 실패해 현황 · 진열대까지 막히는 것, 확인이 필요한 정보가 없는데 배너가 남는 것,
+// 인사이트 하나가 실패해 현황 · 진열대까지 막히는 것, 다시 받다 또 실패했는데 알리지 않는 것(#446), 확인이 필요한 정보가 없는데 배너가 남는 것,
 // 정리가 끝나 개수가 바뀌었는데 인사이트 · 목록이 옛 값으로 남거나, 그대로인데 5초마다 인사이트까지 다시 받는 것(#446)
 import { QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen } from '@testing-library/react';
@@ -208,7 +208,7 @@ describe('CollectionDashboard', () => {
     renderDashboard(summary({}), { insightFailed: true });
 
     expect(screen.getByRole('alert')).toHaveTextContent(
-      '정보를 불러오지 못했어요.',
+      '인사이트를 불러오지 못했어요',
     );
     expect(screen.getByRole('link', { name: '전체 1,200' })).toBeVisible();
     expect(screen.getByRole('link', { name: '1,200 맛집·장소' })).toBeVisible();
@@ -218,6 +218,23 @@ describe('CollectionDashboard', () => {
     );
 
     expect(await screen.findByText('7개 담았어요')).toBeVisible();
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  it('인사이트를 다시 받다 또 실패하면 화면은 그대로 두고 토스트로 알린다', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    renderDashboard(summary({}), { insightFailed: true });
+    fetchMock.mockRejectedValue(new TypeError('연결 끊김'));
+
+    await userEvent.click(
+      screen.getByRole('button', { name: '다시 불러오기' }),
+    );
+
+    expect(
+      await screen.findByText('잠시 후 다시 시도해 주세요.'),
+    ).toBeVisible();
+    expect(screen.getByRole('alert')).toBeVisible();
+    expect(screen.getByRole('button', { name: '다시 불러오기' })).toBeVisible();
     expect(fetchMock).toHaveBeenCalledOnce();
   });
 

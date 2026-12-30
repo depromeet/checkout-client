@@ -46,7 +46,7 @@ export function CollectionDashboard() {
       ) : (
         <CollectionQueryBoundary
           fallback={<InsightSkeleton />}
-          renderError={({ retry }) => <InsightLoadError onRetry={retry} />}
+          renderError={({ retry }) => <InsightLoadError onLoaded={retry} />}
         >
           <DashboardInsight totalCount={totalCount} />
         </CollectionQueryBoundary>

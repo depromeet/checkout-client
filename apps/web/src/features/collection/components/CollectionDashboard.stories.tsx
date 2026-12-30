@@ -215,7 +215,7 @@ export const Organizing: Story = {
   },
 };
 
-/** 인사이트만 불러오지 못함 — 시안을 받기 전 임시 모양. 현황과 진열대는 그대로 보인다 */
+/** 시안 "인사이트만 불러오지 못함" 6876:27899 — 현황과 진열대는 그대로 보인다 */
 export const InsightFailed: Story = { args: { insight: 'failed' } };
 
 /** 시안 "불러오는 중" 5804:28662 */

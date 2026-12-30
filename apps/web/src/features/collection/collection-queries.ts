@@ -294,6 +294,24 @@ export function useSyncOrganizedItems() {
   }, [queryClient]);
 }
 
+/**
+ * S-15 인사이트만 다시 받기 — 실패 화면의 [다시 불러오기]. 서버를 바꾸지는 않지만 누를 때 한 번 하고 끝나는 일이라 뮤테이션으로 둔다.
+ * 경계부터 풀면 불러오는 틀로 바뀌었다 돌아온다 — 실패 화면을 둔 채 받고, 받은 뒤 부르는 쪽이 경계를 푼다.
+ * 누른 사람이 기다리니 되풀이하거나 연결을 기다리지 않고 바로 결과를 준다
+ */
+export function useRetryInsight() {
+  const queryClient = useQueryClient();
+  return useSingleFlightMutation({
+    mutationKey: [...collectionQueries.all, 'retry-insight'],
+    mutationFn: () =>
+      queryClient.fetchQuery({
+        ...collectionQueries.insight(),
+        retry: false,
+        networkMode: 'always',
+      }),
+  });
+}
+
 // ── 저장 ─────────────────────────────────────────────
 
 /**
