@@ -1,7 +1,8 @@
 // 잡으려는 실패: 탭 아래 화면(상세) · 탭이 아닌 화면 · 이름이 겹치는 다른 주소에서 하단 탭이 보이는 것,
 // 키보드가 없는데(휴대폰 흉내 · 키보드를 내림) 열렸다고 보거나 주소창 접힘을 키보드로 보는 것, 체크 · 라디오를 글 칸으로 보는 것,
 // 앱에서 탭을 오간 만큼 기록이 쌓여 뒤로 가기가 지나온 탭을 거슬러 가는 것, 같은 탭이 기록에 두 번 남는 것,
-// 계정을 바꿔 로그인한 뒤 탭을 누르면 앞 계정이 보던 화면으로 돌아가는 것
+// 계정을 바꿔 로그인한 뒤 탭을 누르면 앞 계정이 보던 화면으로 돌아가는 것,
+// 첫 화면을 옛 캐시로 정하거나, 못 받았을 때 로딩에 갇히거나, 로그인 만료 · 가입 동의로 가는 중에 끼어드는 것(#461)
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -10,8 +11,10 @@ import {
   hasBottomNav,
   isTextEntry,
   toActiveTab,
+  toFirstScreen,
   toTabMove,
 } from '@/features/navigation/utils';
+import { ApiError, SessionExpiredError } from '@/lib/api/api-error';
 
 describe('toActiveTab', () => {
   it.each(['/collection', '/chat', '/mypage'])(
@@ -258,5 +261,56 @@ describe('isTextEntry', () => {
 
   it('포커스가 없으면(null) 글 칸이 아님', () => {
     expect(isTextEntry(null)).toBe(false);
+  });
+});
+
+describe('toFirstScreen', () => {
+  const received = { error: null, isFetching: false };
+  const failure = (status: number, code: string) =>
+    new ApiError({
+      kind: 'http',
+      message: '요청을 처리하지 못했어요.',
+      url: '/chats/current',
+      status,
+      code,
+    });
+
+  it('저장물이 있으면 채팅, 하나도 없으면 컬렉션', () => {
+    expect(toFirstScreen({ ...received, hasSavedItems: true })).toBe('/chat');
+    expect(toFirstScreen({ ...received, hasSavedItems: false })).toBe(
+      '/collection',
+    );
+  });
+
+  it('받는 중이면 옛 값이 있어도 기다린다', () => {
+    expect(
+      toFirstScreen({ hasSavedItems: null, error: null, isFetching: true }),
+    ).toBeNull();
+    expect(
+      toFirstScreen({ hasSavedItems: false, error: null, isFetching: true }),
+    ).toBeNull();
+  });
+
+  it.each([null, true])(
+    '못 받았으면 옛 값(%s)과 상관없이 컬렉션으로 보낸다',
+    (hasSavedItems) => {
+      expect(
+        toFirstScreen({
+          hasSavedItems,
+          error: failure(500, 'INTERNAL_ERROR'),
+          isFetching: false,
+        }),
+      ).toBe('/collection');
+    },
+  );
+
+  it.each([
+    ['로그인이 끝남', new SessionExpiredError(failure(401, 'UNAUTHORIZED'))],
+    ['가입 동의가 남음', failure(403, 'AUTH_TERMS_AGREEMENT_REQUIRED')],
+  ])('%s 실패면 다른 곳이 보내므로 기다린다', (_, error) => {
+    for (const hasSavedItems of [null, true])
+      expect(
+        toFirstScreen({ hasSavedItems, error, isFetching: false }),
+      ).toBeNull();
   });
 });

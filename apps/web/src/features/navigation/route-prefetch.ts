@@ -103,7 +103,8 @@ const NONE: readonly RoutePrefetch[] = [];
  * 내 정보(A-5)는 화면 입구(`MemberGate`)가 받아 두어 적지 않는다
  */
 export const ROUTE_PREFETCH: Record<StaticRoute, readonly RoutePrefetch[]> = {
-  [ROUTES.home]: NONE,
+  // 저장물이 있는지 보고 채팅 · 컬렉션으로 보낸다(`FirstScreenRedirect`)
+  [ROUTES.home]: [routeInfiniteQuery(chatQueries.current())],
   [ROUTES.chat]: [routeInfiniteQuery(chatQueries.current())],
   [ROUTES.collection]: [routeQuery(collectionQueries.summary())],
   [ROUTES.collectionAll]: [routeInfiniteQuery(collectionQueries.list('ALL'))],

@@ -1,3 +1,5 @@
+import { isConsentRequiredError } from '@/features/member/utils';
+import { SessionExpiredError } from '@/lib/api/api-error';
 import { ROUTES } from '@/lib/routes';
 
 /** 하단 탭 — 시안 `Bottom Navigation` 의 Active(Collection · Chat · MY) 순서. PRD COMMON-06 은 아직 셋째가 가져오기다 */
@@ -25,6 +27,33 @@ export function hasBottomNav(pathname: string): boolean {
   return toActiveTab(pathname) !== null || pathname === ROUTES.import;
 }
 
+interface FirstScreenInput {
+  /** C-1 의 `hasSavedItems` — 정리 중 · 정리 실패도 세고 지운 저장물은 뺀다(서버). 아직 못 받았으면 null */
+  hasSavedItems: boolean | null;
+  error: Error | null;
+  isFetching: boolean;
+}
+
+/**
+ * 첫 화면(`/`)에서 보낼 곳 — 저장물이 있으면 채팅, 없으면 컬렉션(PRD COMMON-06). 아직 모르면 null.
+ * 다시 받는 중이면 옛 캐시로 정하지 않고 기다린다. 못 받았으면 옛 값이 있어도 컬렉션으로 보낸다(PRD 에 없어 정한 값, #461).
+ * 로그인이 끝났거나(API 클라이언트가 로그인 화면으로) 가입 동의가 남은(입구 `MemberGate` 가 가입 동의로) 실패는
+ * 보내는 곳이 따로 있어 기다린다 — 여기서 컬렉션으로 보내면 로그인 · 동의를 마친 뒤 컬렉션으로 돌아온다
+ */
+export function toFirstScreen({
+  hasSavedItems,
+  error,
+  isFetching,
+}: FirstScreenInput): TabRoute | null {
+  if (isFetching) return null;
+  if (error !== null)
+    return error instanceof SessionExpiredError || isConsentRequiredError(error)
+      ? null
+      : ROUTES.collection;
+  if (hasSavedItems === null) return null;
+  return hasSavedItems ? ROUTES.chat : ROUTES.collection;
+}
+
 /** 앱에서 하단 탭을 눌렀을 때 방문 기록을 다루는 방법 — `back` 은 `steps` 칸 앞에 있는 그 탭으로 돌아간다 */
 export type TabMove =
   { type: 'push' } | { type: 'replace' } | { type: 'back'; steps: number };
@@ -40,7 +69,7 @@ interface TabMoveInput {
 
 /**
  * 앱의 탭 이동 — 지나온 탭을 기록에 쌓지 않는다. 쌓으면 Android 뒤로 가기가 지나온 탭을 하나씩 거슬러 간다.
- * 첫 화면(챗봇)만 밑에 남겨, 다른 탭에서 뒤로 가면 챗봇이고 챗봇에서 뒤로 가면 앱이 닫힌다.
+ * 채팅만 밑에 남겨, 채팅에서 연 탭에서 뒤로 가면 채팅이고 채팅에서 뒤로 가면 앱이 닫힌다.
  * 가려는 탭이 이미 밑에 있으면(챗봇, 컬렉션에서 연 마이페이지 · 가져오기) 거기로 돌아간다 — 새로 열면 뒤로 갔을 때 같은 탭이 또 나온다.
  * 마지막 로그인 화면보다 앞의 기록으로는 돌아가지 않는다 — 다른 계정으로 로그인했으면 앞 계정이 보던 화면이 저장된 채 되살아날 수 있다
  */

@@ -77,6 +77,7 @@ export function toLoginPath(next: string): string {
 
 /** 로그인한 회원만 보는 화면 — proxy 가 로그인됨 표시가 없으면 로그인 화면으로 보낸다 */
 export const MEMBER_ROUTES = [
+  ROUTES.home,
   ROUTES.chat,
   ROUTES.collection,
   ROUTES.import,
@@ -96,7 +97,7 @@ interface ProxyRequest {
 /**
  * 화면을 그리기 전에 로그인 여부로 보낼 곳 — 그대로 두면 null.
  * - 로그인 안 된 사람이 회원 화면에 오면 로그인 화면으로(로그인 뒤 지금 주소로 돌아온다)
- * - 로그인된 사람이 로그인 화면에 오면 돌아갈 곳(`?next=`, 없으면 첫 화면)으로 — PRD 1절 "로그인 했나 → 예 → 챗봇"
+ * - 로그인된 사람이 로그인 화면에 오면 돌아갈 곳(`?next=`, 없으면 첫 화면)으로 — PRD COMMON-06
  * 낙관적 확인이다 — 표시는 있는데 세션이 끝났으면 화면의 API 요청이 401 → 재발급 실패로 로그인 화면에 보낸다.
  * 가입 동의가 남았는지는 회원 상태라 여기서 모른다 — 화면 입구(`MemberGate` · `SignupConsentGate`)가 가른다.
  */
