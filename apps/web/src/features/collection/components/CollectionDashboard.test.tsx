@@ -1,10 +1,17 @@
 // 잡으려는 실패: 저장물이 있는데 0개라고 안내하거나 그 반대인 것, 모두 정리 중인데 담으라고 안내하는 것,
 // 저장물을 모두 지운 뒤에도 앞서 받은 인사이트가 남는 것, 카테고리 카드가 다른 카테고리 목록으로 가는 것,
 // 썸네일을 불러오지 못한 자리가 깨진 그림으로 남는 것,
-// 인사이트 하나가 실패해 현황 · 진열대까지 막히는 것, 다시 받다 또 실패했는데 알리지 않는 것(#446), 확인이 필요한 정보가 없는데 배너가 남는 것,
+// 인사이트 하나가 실패해 현황 · 진열대까지 막히는 것, 다시 받다 또 실패했는데 알리지 않는 것,
+// 한 번 실패한 인사이트가 대시보드에 다시 들어오거나 정리가 끝나도 실패 화면으로 남는 것(#446), 확인이 필요한 정보가 없는데 배너가 남는 것,
 // 정리가 끝나 개수가 바뀌었는데 인사이트 · 목록이 옛 값으로 남거나, 그대로인데 5초마다 인사이트까지 다시 받는 것(#446)
 import { QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { z } from 'zod';
@@ -17,7 +24,6 @@ import { InsightHeadline } from '@/features/collection/components/InsightHeadlin
 import { myInfoSchema } from '@/features/member/api/get-my-info.schema';
 import { memberQueries } from '@/features/member/member-queries';
 import { setAccessToken } from '@/lib/api/access-token';
-import { ApiError } from '@/lib/api/api-error';
 import {
   getItemSummarySchema,
   summaryCategorySchema,
@@ -169,24 +175,18 @@ describe('CollectionDashboard', () => {
       pages: [getItemsSchema.parse({ count: 0, items: [], nextCursor: null })],
       pageParams: [null],
     });
-    if (insightFailed) {
-      client
-        .getQueryCache()
-        .build(client, { queryKey: collectionQueries.insight().queryKey })
-        .setState({
-          status: 'error',
-          error: ApiError.fromNetwork(new TypeError('연결 끊김'), '/insight'),
-        });
-    } else {
+    if (!insightFailed)
       client.setQueryData(collectionQueries.insight().queryKey, insight);
-    }
+    show(client);
+    return client;
+  }
+
+  const show = (client: ReturnType<typeof makeQueryClient>) =>
     render(
       <QueryClientProvider client={client}>
         <CollectionDashboard />
       </QueryClientProvider>,
     );
-    return client;
-  }
 
   it('확인이 필요한 정보가 있으면 배너가 그 목록으로 간다', () => {
     renderDashboard(summary({ attentionCount: 4 }));
@@ -202,40 +202,100 @@ describe('CollectionDashboard', () => {
     expect(screen.queryByText('확인이 필요한 정보')).not.toBeInTheDocument();
   });
 
-  it('인사이트를 받지 못해도 현황 · 진열대를 보이고, [다시 불러오기]로 인사이트만 다시 받는다', async () => {
-    // React 가 경계에서 잡은 오류를 console.error 로 찍는다(C-49)
-    vi.spyOn(console, 'error').mockImplementation(() => {});
-    renderDashboard(summary({}), { insightFailed: true });
+  describe('인사이트를 받지 못하면', () => {
+    const retryButton = () =>
+      screen.findByRole('button', { name: '다시 불러오기' });
 
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      '인사이트를 불러오지 못했어요',
-    );
-    expect(screen.getByRole('link', { name: '전체 1,200' })).toBeVisible();
-    expect(screen.getByRole('link', { name: '1,200 맛집·장소' })).toBeVisible();
+    /** 다음 응답을 붙잡아 두었다가 돌려주는 함수로 끝낸다 */
+    function hold() {
+      let answer: (response: Response) => void = () => {};
+      fetchMock.mockImplementationOnce(
+        () => new Promise((resolve) => (answer = resolve)),
+      );
+      return (response: Response) => act(async () => answer(response));
+    }
+    const insightResponse = () =>
+      Response.json({
+        data: {
+          insight: {
+            category: { code: 'PLACE', name: '맛집·장소' },
+            count: 7,
+            thumbnailUrls: [],
+          },
+        },
+      });
+    // 4xx 는 되풀이하지 않아 바로 실패로 끝난다
+    const failedResponse = () => new Response(null, { status: 400 });
 
-    await userEvent.click(
-      screen.getByRole('button', { name: '다시 불러오기' }),
-    );
+    async function renderFailed() {
+      fetchMock.mockResolvedValueOnce(failedResponse());
+      const client = renderDashboard(summary({}), { insightFailed: true });
+      await retryButton();
+      return client;
+    }
 
-    expect(await screen.findByText('7개 담았어요')).toBeVisible();
-    expect(fetchMock).toHaveBeenCalledOnce();
-  });
+    it('현황 · 진열대를 보이고, [다시 불러오기]를 누르는 동안 불러오는 틀로 바뀐다', async () => {
+      await renderFailed();
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        '인사이트를 불러오지 못했어요',
+      );
+      expect(screen.getByRole('link', { name: '전체 1,200' })).toBeVisible();
+      expect(
+        screen.getByRole('link', { name: '1,200 맛집·장소' }),
+      ).toBeVisible();
 
-  it('인사이트를 다시 받다 또 실패하면 화면은 그대로 두고 토스트로 알린다', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
-    renderDashboard(summary({}), { insightFailed: true });
-    fetchMock.mockRejectedValue(new TypeError('연결 끊김'));
+      const answer = hold();
+      await userEvent.click(await retryButton());
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 
-    await userEvent.click(
-      screen.getByRole('button', { name: '다시 불러오기' }),
-    );
+      await answer(insightResponse());
+      expect(await screen.findByText('7개 담았어요')).toBeVisible();
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
 
-    expect(
-      await screen.findByText('잠시 후 다시 시도해 주세요.'),
-    ).toBeVisible();
-    expect(screen.getByRole('alert')).toBeVisible();
-    expect(screen.getByRole('button', { name: '다시 불러오기' })).toBeVisible();
-    expect(fetchMock).toHaveBeenCalledOnce();
+    it('다시 받다 또 실패하면 실패 화면으로 돌아와 토스트로 알린다', async () => {
+      await renderFailed();
+      expect(
+        screen.queryByText('잠시 후 다시 시도해 주세요.'),
+      ).not.toBeInTheDocument();
+
+      fetchMock.mockResolvedValueOnce(failedResponse());
+      await userEvent.click(await retryButton());
+
+      expect(
+        await screen.findByText('잠시 후 다시 시도해 주세요.'),
+      ).toBeVisible();
+      expect(screen.getByRole('alert')).toBeVisible();
+    });
+
+    it('대시보드에 다시 들어오면 새로 받는다', async () => {
+      const client = await renderFailed();
+
+      cleanup();
+      show(client);
+
+      expect(await screen.findByText('7개 담았어요')).toBeVisible();
+    });
+
+    it('정리가 끝나 개수가 바뀌면 새로 받는다', async () => {
+      const client = await renderFailed();
+
+      await receive(client, summary({ inProgressCount: 0 }));
+
+      expect(await screen.findByText('7개 담았어요')).toBeVisible();
+    });
+
+    it('다시 받는 중에 나갔다 돌아와도 인사이트를 보인다', async () => {
+      const client = await renderFailed();
+      const answer = hold();
+      await userEvent.click(await retryButton());
+
+      cleanup();
+      await answer(insightResponse());
+      show(client);
+
+      expect(await screen.findByText('7개 담았어요')).toBeVisible();
+    });
   });
 
   it('저장물이 0개면 인사이트를 받지 못해도 0개 안내를 보인다', () => {

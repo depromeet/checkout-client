@@ -80,7 +80,11 @@ function seededClient(args: DashboardStoryArgs) {
       aiTransferAgreed: true,
     }),
   );
-  if (args.insight === 'failed')
+  if (args.insight === 'failed') {
+    // 그려지면서 다시 받지 않게 해 실패한 모양을 그대로 본다
+    client.setQueryDefaults(collectionQueries.insight().queryKey, {
+      retryOnMount: false,
+    });
     client
       .getQueryCache()
       .build(client, { queryKey: collectionQueries.insight().queryKey })
@@ -91,7 +95,8 @@ function seededClient(args: DashboardStoryArgs) {
           '/items/insight',
         ),
       });
-  else client.setQueryData(collectionQueries.insight().queryKey, args.insight);
+  } else
+    client.setQueryData(collectionQueries.insight().queryKey, args.insight);
   client.setQueryData(
     collectionQueries.summary().queryKey,
     getItemSummarySchema.parse({
