@@ -74,10 +74,7 @@ export function CollectionItemCategory({
 
   const handleConfirm = () => {
     if (selected === null) return;
-    if (selected === current) {
-      setIsSheetOpen(false);
-      return;
-    }
+    // 지금과 같은 것을 골라도 보낸다 — 서버가 직접 고른 것으로 기억해, 나중에 메모를 써도 자동으로 바꾸지 않는다 (PROCESS-02, spec S-7)
     chooseCategory.mutate(selected, {
       onSuccess: () => setIsSheetOpen(false),
       onError: (error) => {

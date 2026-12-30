@@ -1,4 +1,4 @@
-// 잡으려는 실패: [저장]을 누르지 않았는데 저장되거나 눌러도 보내지 않는 것, 바뀌지 않은 메모를 보내는 것, 비운 메모를 저장으로 보내는 것,
+// 잡으려는 실패: [저장]을 누르지 않았는데 저장되거나 눌러도 보내지 않는 것, 글자가 그대로라고 [저장]을 눌러도 보내지 않는 것(하루 분류 횟수를 다 쓴 날 쓴 메모를 분류할 수 없다), 비운 메모를 저장으로 보내는 것,
 // [취소]가 쓰던 글을 남기는 것, 쓰는 동안 [삭제]가 보이는 것, [실행취소]가 지우기 전 메모로 되돌리지 않는 것,
 // 저장 실패를 알리지 않거나 쓴 글을 날리는 것, 없는 저장물(404)을 실패로 알리는 것,
 // 고치고 저장하지 않은 채 뒤로 갔는데 묻지 않고 나가는 것, [계속 쓰기] 뒤 다음 뒤로 가기에 묻지 않는 것, [나가기]로도 나가지 못하는 것,
@@ -149,8 +149,20 @@ describe('CollectionItemMemo', () => {
     expect(queryButton('저장')).not.toBeInTheDocument();
   });
 
-  it('바뀐 것이 앞뒤 공백뿐이면 보내지 않고 쓰기를 끝낸다', async () => {
-    await userEvent.type(renderMemo(), '  ');
+  it('글자를 고치지 않아도 [저장]을 누르면 보낸다', async () => {
+    succeed();
+    await userEvent.click(renderMemo());
+    await userEvent.click(button('저장'));
+
+    expect(updateMemo).toHaveBeenCalledExactlyOnceWith(
+      '주말에 갈 곳',
+      expect.anything(),
+    );
+    expect(queryButton('저장')).not.toBeInTheDocument();
+  });
+
+  it('메모가 없는데 빈 채로 [저장]을 누르면 보내지 않고 쓰기를 끝낸다', async () => {
+    await userEvent.type(renderMemo({ memo: null }), '  ');
     await userEvent.click(button('저장'));
 
     expect(updateMemo).not.toHaveBeenCalled();

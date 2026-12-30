@@ -5,6 +5,7 @@
  * 시안: 기본 5804:27635 · 메모 있음 5804:27645 · 편집 중 5804:27310 · 200자 5804:27341 · 저장하지 않고 나가기 5804:27407 · 삭제 토스트 5804:27443.
  * - 칸을 누르면 쓰기 시작하고 칸 안에 [취소] · [저장]이 나온다. [저장]을 눌러야 저장한다. 고친 것 없이 칸을 벗어나면 쓰기를 끝낸다.
  * - 고치고 저장하지 않은 채 뒤로 가면 나갈지 묻는다(`useLeaveGuard`).
+ * - 글자를 고치지 않고 [저장]을 눌러도 보낸다. 하루 분류 횟수를 다 쓴 날 쓴 메모를 분류하는 방법이다(PROCESS-02).
  * - 비우거나 공백만 남기고 저장하면 지운 것과 같다. 지우면 스낵바 [실행취소]로 지우기 전 메모를 되살린다.
  * - 200자에서 더 입력되지 않고 칸 아래에 알린다. [저장]은 켜 둔다.
  * - 동의를 철회한 동안은 읽기만 된다. 칸 · 버튼을 숨기지 않고 누르면 안내 창(COMMON-03). 모르고 보냈다가 403 이 와도 같다.
@@ -29,9 +30,9 @@ import { useLeaveGuard } from '@/features/collection/useLeaveGuard';
 import {
   type DetailToast,
   hasMemo,
+  isMemoChanged,
   isMissingItemError,
   MEMO_LIMIT_ERROR,
-  memoChange,
 } from '@/features/collection/utils';
 import { isMemoAtLimit } from '@/features/import/utils';
 import { useRefetchMeOnConsentBlock } from '@/features/member/member-queries';
@@ -74,7 +75,7 @@ export function CollectionItemMemo({
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fieldRef = useRef<HTMLDivElement>(null);
   const isEditing = draft !== null;
-  const isDirty = isEditing && memoChange(item.memo, draft) !== 'none';
+  const isDirty = isEditing && isMemoChanged(item.memo, draft);
   const shown = draft ?? item.memo ?? '';
   const isAtLimit = isEditing && isMemoAtLimit(shown);
   const { isAsking, keepWriting, leave } = useLeaveGuard(isDirty, () =>
@@ -123,9 +124,10 @@ export function CollectionItemMemo({
 
   const handleSave = () => {
     if (draft === null) return;
-    const change = memoChange(item.memo, draft);
-    if (change === 'none') finishEditing();
-    else send(change === 'delete' ? null : draft, item.memo);
+    const next = draft.trim() === '' ? null : draft;
+    // 글자가 그대로여도 보낸다 — 하루 분류 횟수를 다 쓴 날 쓴 메모는 다시 저장해야 분류한다 (PROCESS-02, spec S-6)
+    if (next === null && !hasMemo(item)) finishEditing();
+    else send(next, item.memo);
   };
 
   const handleBlockedClick = (event: MouseEvent<HTMLTextAreaElement>) => {

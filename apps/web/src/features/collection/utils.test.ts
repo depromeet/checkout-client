@@ -20,7 +20,7 @@
 // 상세의 정리 상태 안내가 서버 상태와 다르거나, 메모로 분류하는 동안 다른 안내가 남거나, 메모가 있는데 메모를 남기라고 하는 것(#454),
 // 저장물 상세에서 진입한 화면으로 돌아가지 못하거나 외부 주소로 이동하는 것,
 // 상세 주소의 잘못된 저장물 번호로 서버를 부르는 것,
-// 정리 전 · 정리 중 저장물의 메모 · 카테고리를 고치게 하는 것, 바뀌지 않은 메모를 보내거나 비운 메모를 저장으로 보내는 것,
+// 정리 전 · 정리 중 저장물의 메모 · 카테고리를 고치게 하는 것, 쓰던 메모가 바뀌지 않았는데 나갈 때 묻게 하는 것,
 // 동의를 철회해 정리가 멈춘 저장물(정리 전 · 서버가 정리 중으로 주는 것 포함)의 상세를 보여 주는 것,
 // 정리 전 · 정리 중 상세에 머무는 동안 다시 받지 않아 정리가 끝나도 화면이 그대로인 것(#269)
 import { describe, expect, it, vi } from 'vitest';
@@ -47,12 +47,12 @@ import {
   isDetailInProgress,
   isDoubleTap,
   isFirstBookmarkPress,
+  isMemoChanged,
   isRetryJobSettled,
   isStoppedByConsent,
   listCardStatus,
   listCardTitle,
   listViewHref,
-  memoChange,
   nextBookmarkAction,
   nextLeavingCards,
   parseItemId,
@@ -1020,17 +1020,14 @@ describe('canEditItem', () => {
   });
 });
 
-describe('memoChange', () => {
-  it('앞뒤 공백을 빼고 저장된 메모와 같으면 보내지 않는다', () => {
-    expect(memoChange('주말에 갈 곳', '  주말에 갈 곳 ')).toBe('none');
-    expect(memoChange(null, '   ')).toBe('none');
-  });
-
-  it('바뀌었으면 저장, 비우거나 공백만 남기면 지우기', () => {
-    expect(memoChange(null, '새 메모')).toBe('save');
-    expect(memoChange('주말에 갈 곳', '주말에 갈 곳 두 군데')).toBe('save');
-    expect(memoChange('주말에 갈 곳', '')).toBe('delete');
-    expect(memoChange('주말에 갈 곳', '  ')).toBe('delete');
+describe('isMemoChanged', () => {
+  it.each([
+    { saved: '주말에 갈 곳', draft: '  주말에 갈 곳 ', changed: false },
+    { saved: null, draft: '   ', changed: false },
+    { saved: null, draft: '새 메모', changed: true },
+    { saved: '주말에 갈 곳', draft: '', changed: true },
+  ])('저장된 것이 $saved 일 때 "$draft" 이면 $changed', (memo) => {
+    expect(isMemoChanged(memo.saved, memo.draft)).toBe(memo.changed);
   });
 });
 

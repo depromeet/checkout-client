@@ -1,4 +1,5 @@
-// 잡으려는 실패: 카테고리 줄을 눌러도 고르기 시트가 열리지 않는 것, 고른 카테고리가 아닌 값을 보내거나 같은 값을 다시 보내는 것,
+// 잡으려는 실패: 카테고리 줄을 눌러도 고르기 시트가 열리지 않는 것, 고른 카테고리가 아닌 값을 보내는 것,
+// 지금과 같은 것을 골랐다고 보내지 않아 서버가 직접 고른 것으로 기억하지 못하는 것,
 // 미분류에서 아무것도 고르지 않고 [확인]이 눌리는 것, 실패를 알리지 않는 것,
 // 동의를 철회한 동안 › 가 보이거나 줄이 눌리는 것(시안대로 숨김), 모르고 보낸 고르기가 동의 403 으로 막혀도 안내 창을 띄우지 않는 것,
 // 숨겨 살려 둔 앞 상세의 시트 라디오와 묶음 이름이 겹쳐 선택 표시가 옮겨 가지 않는 것(QA).
@@ -170,14 +171,16 @@ describe('CollectionItemCategory', () => {
     expect(chooseCategory.mutate).not.toHaveBeenCalled();
   });
 
-  it('지금 카테고리 그대로 [확인]하면 보내지 않고 닫는다', async () => {
-    renderCategory();
+  it('지금 카테고리 그대로 [확인]해도 직접 고른 것으로 보낸다', async () => {
+    renderCategory({ category: { code: 'ETC', name: '기타' } });
 
-    const sheet = await openSheet();
+    await openSheet();
     await userEvent.click(screen.getByRole('button', { name: '확인' }));
 
-    expect(chooseCategory.mutate).not.toHaveBeenCalled();
-    expect(sheet).not.toHaveAttribute('open');
+    expect(chooseCategory.mutate).toHaveBeenCalledExactlyOnceWith(
+      'ETC',
+      expect.anything(),
+    );
   });
 
   it('미분류는 아무것도 골라져 있지 않아 고르기 전에는 [확인]을 누를 수 없다', async () => {

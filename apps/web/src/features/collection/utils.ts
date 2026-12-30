@@ -914,17 +914,9 @@ export interface DetailToast {
 /** 메모가 최대 길이에 닿았을 때 칸 아래 안내 */
 export const MEMO_LIMIT_ERROR = `메모는 ${MEMO_MAX_LENGTH}자까지 입력할 수 있어요.`;
 
-/** 메모를 저장할 때 보낼 일 — `none` 그대로, `save` 쓰기 · 고치기, `delete` 지우기 */
-export type MemoChange = 'none' | 'save' | 'delete';
-
-/**
- * 메모를 저장할 때 보낼 일. 서버처럼 앞뒤 공백을 빼고 저장된 메모와 견준다 — 같으면 보내지 않는다.
- * 비우거나 공백만 남기면 지운 것과 같다 (INSIGHT-05, spec S-6)
- */
-export function memoChange(saved: string | null, draft: string): MemoChange {
-  const next = draft.trim();
-  if (next === (saved ?? '')) return 'none';
-  return next === '' ? 'delete' : 'save';
+/** 쓰던 메모가 저장된 것과 다른가 — 서버처럼 앞뒤 공백을 빼고 견준다 (spec S-6). 다르면 나갈 때 묻는다 (INSIGHT-05) */
+export function isMemoChanged(saved: string | null, draft: string) {
+  return draft.trim() !== (saved ?? '');
 }
 
 /**

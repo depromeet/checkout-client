@@ -249,6 +249,7 @@ function moveCategoryCount(
   );
   if (detail === undefined) return;
   const previousCode = detail.category === null ? null : detail.category.code;
+  if (previousCode === nextCode) return;
   queryClient.setQueryData(collectionQueries.summary().queryKey, (summary) =>
     summary === undefined
       ? summary
