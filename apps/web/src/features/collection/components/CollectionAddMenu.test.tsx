@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CollectionAddFab } from '@/features/collection/components/CollectionAddFab';
 import { CollectionAddMenu } from '@/features/collection/components/CollectionAddMenu';
+import { CollectionAddMenuRequest } from '@/features/collection/components/CollectionAddMenuRequest';
 import { saveItemSchema } from '@/features/import/api/save-item.schema';
 import { importMutationKeys } from '@/features/import/import-queries';
 import { myInfoSchema } from '@/features/member/api/get-my-info.schema';
@@ -100,9 +101,11 @@ function renderMenu(userAgent = IPHONE) {
   queryClient.setQueryData(memberQueries.me().queryKey, me);
   render(
     <QueryClientProvider client={queryClient}>
-      <CollectionAddMenu hideUnfinished={false}>
-        <CollectionAddFab />
-      </CollectionAddMenu>
+      <CollectionAddMenuRequest>
+        <CollectionAddMenu hideUnfinished={false}>
+          <CollectionAddFab />
+        </CollectionAddMenu>
+      </CollectionAddMenuRequest>
     </QueryClientProvider>,
   );
   return queryClient;

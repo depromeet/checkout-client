@@ -8,6 +8,7 @@ import type { z } from 'zod';
 
 import { collectionQueries } from '@/features/collection/collection-queries';
 import { CollectionAddMenu } from '@/features/collection/components/CollectionAddMenu';
+import { CollectionAddMenuRequest } from '@/features/collection/components/CollectionAddMenuRequest';
 import { CollectionDashboardContent } from '@/features/collection/components/CollectionDashboardContent';
 import { getItemSummarySchema } from '@/lib/api/get-item-summary.schema';
 import { makeQueryClient } from '@/lib/query/get-query-client';
@@ -56,9 +57,11 @@ function renderContent(data: ReturnType<typeof summary>) {
   });
   render(
     <QueryClientProvider client={client}>
-      <CollectionAddMenu hideUnfinished={false}>
-        <CollectionDashboardContent />
-      </CollectionAddMenu>
+      <CollectionAddMenuRequest>
+        <CollectionAddMenu hideUnfinished={false}>
+          <CollectionDashboardContent />
+        </CollectionAddMenu>
+      </CollectionAddMenuRequest>
     </QueryClientProvider>,
   );
 }

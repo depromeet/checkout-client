@@ -37,7 +37,7 @@ export const NoSavedItems: Story = {
       '담아둔 정보가 없어서 지금은 질문할 수 없어요. 정보를 담으면 다시 물어볼 수 있어요.',
     action: (
       <Button type="button" variant="action" size="small">
-        첫 링크 담기
+        정보 담기
       </Button>
     ),
   },
