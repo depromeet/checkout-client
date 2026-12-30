@@ -51,6 +51,7 @@ import {
   MEMO_LIMIT_MESSAGE,
   MEMO_MAX_LENGTH,
   toSaveErrorKind,
+  uniqueImages,
 } from '@/features/import/utils';
 import {
   memberQueries,
@@ -88,7 +89,10 @@ interface PickedImage {
 
 /** 이번 주 남은 개수보다 많이 고른 이미지 */
 interface OverLimitPick {
+  /** 뺄 것을 고를 이미지 — 같은 이미지는 한 장만 보인다 */
   images: ImagePreview[];
+  /** 고른 이미지 전부. 같은 이미지도 들어 있어, 담을 때 중복으로 뺀 장수를 알릴 수 있다 */
+  picked: PreparedImage[];
   limit: number;
   rejectedCount: number;
 }
@@ -279,17 +283,20 @@ export function SaveImage({
     const { images, rejectedCount } = prepared;
     // 한 번에 올릴 수 있는 장수는 아직 정해지지 않아(PRD IMPORT-09 결정 필요) 이번 주 남은 개수만 본다
     const limit = readImageLimit();
-    if (limit !== null && images.length > remainingCount(limit)) {
+    // 같은 이미지는 한 장만 담겨 남은 개수에서도 한 번만 뺀다(PRD IMPORT-09)
+    const distinct = uniqueImages(images);
+    if (limit !== null && distinct.length > remainingCount(limit)) {
       // 고르는 사이 다른 기기에서 다 썼으면 제외할 것이 없다
       if (isLimitUsedUp(limit)) {
         setIsLimitDialogOpen(true);
         return;
       }
       setOverLimit({
-        images: images.map((image) => ({
+        images: distinct.map((image) => ({
           prepared: image,
           previewUrl: URL.createObjectURL(image.image),
         })),
+        picked: images,
         limit: remainingCount(limit),
         rejectedCount,
       });
@@ -304,6 +311,20 @@ export function SaveImage({
       for (const { previewUrl } of overLimit.images)
         URL.revokeObjectURL(previewUrl);
     setOverLimit(null);
+  };
+
+  /** 남긴 이미지와, 그와 같아 보이지 않던 것까지 함께 넘긴다 — 담는 쪽이 중복을 빼고 몇 장인지 알린다 */
+  const handleSaveKept = (kept: PreparedImage[]) => {
+    if (overLimit === null) return;
+    const keptHashes = new Set(kept.map(({ originalHash }) => originalHash));
+    const images = overLimit.picked.filter(({ originalHash }) =>
+      keptHashes.has(originalHash),
+    );
+    // 부모가 화면을 옮길 수 있어 제외 화면이 쌓은 방문 기록을 먼저 걷는다
+    leaveModalHistory(() => {
+      closeOverLimit();
+      onPickMany(images, 0);
+    });
   };
 
   const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
@@ -430,13 +451,7 @@ export function SaveImage({
         limit={overLimit === null ? 0 : overLimit.limit}
         rejectedCount={overLimit === null ? 0 : overLimit.rejectedCount}
         onRejectedNoticeDone={clearRejectedNotice}
-        // 부모가 화면을 옮길 수 있어 이 화면이 쌓은 방문 기록을 먼저 걷는다
-        onSave={(images) =>
-          leaveModalHistory(() => {
-            closeOverLimit();
-            onPickMany(images, 0);
-          })
-        }
+        onSave={handleSaveKept}
         onClose={closeOverLimit}
       />
       <ImageLimitDialog

@@ -4,7 +4,7 @@
 // 한도를 다 썼거나 동의를 철회했는데 사진첩이 열리는 것, 빼거나 닫은 이미지가 끝까지 올라가는 것,
 // 실패한 올리기를 쥐고 있어 [담기]를 눌러도 계속 실패하는 것,
 // 여러 장을 골랐는데 한 장만 담거나 담을 수 없는 이미지 때문에 나머지까지 못 담는 것, 시트에서 다시 고를 때 여러 장이 골라지는 것,
-// 남은 개수보다 많이 골랐는데 그대로 넘어가는 것
+// 남은 개수보다 많이 골랐는데 그대로 넘어가는 것, 같은 이미지를 따로 세어 담을 수 있는데도 빼라고 하거나 뺀 중복을 알리지 못하는 것
 import { createRef } from 'react';
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -57,6 +57,7 @@ const count = (used: number) => ({ used, limit: 20, resetAt: RESET_AT });
 
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 const PNG = new File([new Uint8Array(PNG_SIGNATURE)], 'a.png');
+const OTHER_PNG = new File([new Uint8Array([...PNG_SIGNATURE, 1])], 'b.png');
 const GIF = new File(['GIF89a'], 'a.gif');
 
 const onSaved = vi.fn();
@@ -198,8 +199,7 @@ const writeMemo = (value: string) =>
 describe('SaveImage — 여러 장', () => {
   it('두 장 이상 고르면 시트 없이 고른 순서대로 넘긴다', async () => {
     renderSaveImage();
-    const second = new File([new Uint8Array([...PNG_SIGNATURE, 1])], 'b.png');
-    await pick(PNG, second);
+    await pick(PNG, OTHER_PNG);
     await waitFor(() => expect(onPickMany).toHaveBeenCalledOnce());
     expect(sheet()).not.toBeInTheDocument();
     expect(upload).not.toHaveBeenCalled();
@@ -207,7 +207,7 @@ describe('SaveImage — 여러 장', () => {
     const [images] = onPickMany.mock.calls[0];
     expect(images.map(({ image }) => image.size)).toEqual([
       PNG.size,
-      second.size,
+      OTHER_PNG.size,
     ]);
   });
 
@@ -238,7 +238,7 @@ describe('SaveImage — 여러 장', () => {
       .mockReturnValueOnce('blob:http://localhost/1')
       .mockReturnValueOnce('blob:http://localhost/2');
     renderSaveImage({ used: 19 });
-    await pick(PNG, GIF, PNG);
+    await pick(PNG, GIF, OTHER_PNG);
     expect(onPickMany).not.toHaveBeenCalled();
     expect(
       screen.getByRole('dialog', {
@@ -260,6 +260,36 @@ describe('SaveImage — 여러 장', () => {
     expect(rejectedCount).toBe(0);
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:http://localhost/2');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('같은 이미지는 한 장으로 세어, 남은 개수 안이면 빼라고 하지 않는다', async () => {
+    renderSaveImage({ used: 18 });
+    await pick(PNG, OTHER_PNG, PNG);
+    // 담는 쪽이 뺀 중복을 알리게 고른 것은 그대로 넘긴다
+    await waitFor(() => expect(onPickMany).toHaveBeenCalledOnce());
+    expect(onPickMany.mock.calls[0][0]).toHaveLength(3);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('합쳐도 넘으면 같은 이미지는 한 번만 보이고, 남긴 것의 중복은 함께 넘긴다', async () => {
+    URL.createObjectURL = vi
+      .fn()
+      .mockReturnValueOnce('blob:http://localhost/1')
+      .mockReturnValueOnce('blob:http://localhost/2');
+    renderSaveImage({ used: 19 });
+    await pick(PNG, OTHER_PNG, PNG, OTHER_PNG, PNG);
+    await screen.findByRole('dialog', {
+      name: '이미지 2개 중 1개 이상 제외해 주세요',
+    });
+    press('2번째 이미지 제외');
+    press('1개 담기');
+    await waitFor(() => expect(onPickMany).toHaveBeenCalledOnce());
+    const [images] = onPickMany.mock.calls[0];
+    expect(images.map(({ image }) => image.size)).toEqual([
+      PNG.size,
+      PNG.size,
+      PNG.size,
+    ]);
   });
 
   it('한 번에 담는 중에는 한 장만 고른다', () => {
