@@ -1,9 +1,16 @@
 // 잡으려는 실패: 메뉴가 열리거나 닫히지 않는 것, 메뉴에서 다른 시트가 열리거나 둘이 함께 열리는 것,
 // 휴대폰에서 브라우저 북마크를 누를 수 있거나 PC 에서 막히는 것, 링크로 담기 시트의 문구가 가져오기 탭 것으로 나오는 것,
 // 담았는데 시트가 남거나 알림이 없는 것, 담는 중에 시트가 닫혀 결과 안내를 볼 수 없는 것, 취소했는데 쓰던 글이 남는 것,
-// 컬렉션에 들어오기만 해도 저장 한도를 묻는 것, [이미지로 담기]가 사진첩을 열지 않거나 담을 수 없는 이미지를 골라도 알림이 없는 것
+// 컬렉션에 들어오기만 해도 저장 한도를 묻는 것, [이미지로 담기]가 사진첩을 열지 않거나 담을 수 없는 이미지를 골라도 알림이 없는 것,
+// 이미지를 준비하는 사이 연 다른 시트 위로 이미지 시트가 겹쳐 뜨는 것
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CollectionAddFab } from '@/features/collection/components/CollectionAddFab';
@@ -89,6 +96,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
@@ -252,6 +260,36 @@ describe('CollectionAddMenu', () => {
       await screen.findByText('GIF는 담을 수 없어요.'),
     ).toBeInTheDocument();
     expect(openDialogs()).toEqual([]);
+  });
+
+  it('고른 이미지를 준비하는 사이 링크로 담기를 열면 이미지 시트가 겹쳐 뜨지 않는다', async () => {
+    let finishDecoding: () => void = () => {};
+    const decode = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          finishDecoding = () =>
+            resolve({ width: 800, height: 600, close: () => {} });
+        }),
+    );
+    vi.stubGlobal('createImageBitmap', decode);
+    URL.createObjectURL = vi.fn(() => 'blob:http://localhost/preview');
+    renderMenu();
+    const png = new File(
+      [new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])],
+      'a.png',
+    );
+    fireEvent.change(screen.getByLabelText('담을 이미지'), {
+      target: { files: { item: () => png, length: 1 } },
+    });
+    await waitFor(() => expect(decode).toHaveBeenCalled());
+
+    openFromMenu('링크로 담기');
+    await act(async () => {
+      finishDecoding();
+      // 남은 준비(해시)는 마이크로태스크로 끝나지 않는다
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(openDialogs()).toEqual(['링크로 담기']);
   });
 
   it('링크로 담기를 열기 전에는 저장 한도를 보지 않는다', () => {

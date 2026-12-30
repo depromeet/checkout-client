@@ -60,6 +60,8 @@ const ACCEPT = 'image/*,.heic,.heif';
 export interface SaveImageHandle {
   /** 사진첩을 연다. 브라우저가 막지 않게 누른 자리에서 바로 부른다 */
   start: () => void;
+  /** 준비 중인 이미지를 버린다 — 부모가 다른 창을 여는데 그 위로 시트가 뜨지 않게 한다 */
+  cancelPick: () => void;
 }
 
 export interface DuplicateImage {
@@ -130,10 +132,13 @@ export function SaveImage({
     }
     openPicker();
   };
-  useImperativeHandle(ref, () => ({ start }));
+  const cancelPick = () => {
+    pickTurnRef.current += 1;
+  };
+  useImperativeHandle(ref, () => ({ start, cancelPick }));
 
   const close = () => {
-    pickTurnRef.current += 1;
+    cancelPick();
     setToast(null);
     setOpen(false);
   };
@@ -212,7 +217,7 @@ export function SaveImage({
   };
 
   const handleRemove = () => {
-    pickTurnRef.current += 1;
+    cancelPick();
     releasePreview();
     setPicked(null);
   };

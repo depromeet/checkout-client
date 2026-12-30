@@ -67,10 +67,14 @@ export function CollectionAddMenu({
 }: CollectionAddMenuProps) {
   const addMenuRequest = useCollectionAddMenuRequest();
   const [selected, setSelected] = useState<OpenedPanel | null>(null);
+  const saveImageRef = useRef<SaveImageHandle>(null);
   const opened = addMenuRequest.isRequested ? 'menu' : selected;
   const setOpened = (panel: OpenedPanel | null) => {
     addMenuRequest.clear();
     setSelected(panel);
+    // 고른 이미지를 준비하는 동안 다른 창을 열면 그 이미지는 버린다 — 나중에 그 위로 겹쳐 뜨지 않게 한다
+    if (panel !== null && saveImageRef.current !== null)
+      saveImageRef.current.cancelPick();
   };
   const [isConsentDialogOpen, setIsConsentDialogOpen] = useState(false);
   // 링크 시트는 처음 열 때부터 그린다 — 컬렉션에 들어올 때마다 저장 한도를 묻지 않게
@@ -81,7 +85,6 @@ export function CollectionAddMenu({
     null,
   );
   const [toast, setToast] = useState<AddToast | null>(null);
-  const saveImageRef = useRef<SaveImageHandle>(null);
   const queryClient = useQueryClient();
   // 다른 화면에 갔다 돌아오면 떠 있던 토스트는 닫혀 있다(#170)
   useCloseOnHide(() => setToast(null));
