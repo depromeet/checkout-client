@@ -81,16 +81,17 @@ export function saveItem(input: SaveItemInput): Promise<SaveItemResult> {
 /** 이미지는 최대 10MB 라 기본 시간(10초)으로는 느린 통신에서 끊긴다 */
 const UPLOAD_TIMEOUT_MS = 60_000;
 
-/** I-10 이미지 올리기. 올리면 201, 이미 담은 이미지면 200 + `alreadySaved` */
-export function uploadImage({
-  image,
-  originalHash,
-}: PreparedImage): Promise<UploadImageResult> {
+/** I-10 이미지 올리기. 올리면 201, 이미 담은 이미지면 200 + `alreadySaved`. 도중에 그만둘 수 있으면 `signal` 을 넘긴다 */
+export function uploadImage(
+  { image, originalHash }: PreparedImage,
+  signal?: AbortSignal,
+): Promise<UploadImageResult> {
   const body = new FormData();
   body.append('file', image);
   body.append('originalHash', originalHash);
   return api.post(IMPORT_API.uploadImage, uploadImageSchema, {
     body,
+    signal,
     timeoutMs: UPLOAD_TIMEOUT_MS,
   });
 }

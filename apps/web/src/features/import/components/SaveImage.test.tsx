@@ -1,7 +1,7 @@
 // 잡으려는 실패: 담을 수 없는 이미지인데 시트가 열리거나 까닭을 알리지 않는 것, 시트 안에서 다시 고르다 막히면 앞 이미지까지 잃는 것,
 // 이미지를 뺐는데 담을 수 있거나 메모까지 사라지는 것, 이미 담은 이미지인데 메모를 다 쓴 뒤에야 알리는 것,
 // 닫은 뒤 늦게 온 올리기 결과가 창을 띄우는 것, 저장에 실패하면 이미지 · 메모를 잃거나 알림이 내려가지 않는 것,
-// 한도를 다 썼거나 동의를 철회했는데 사진첩이 열리는 것,
+// 한도를 다 썼거나 동의를 철회했는데 사진첩이 열리는 것, 빼거나 닫은 이미지가 끝까지 올라가는 것,
 // 실패한 올리기를 쥐고 있어 [담기]를 눌러도 계속 실패하는 것
 import { createRef } from 'react';
 
@@ -220,6 +220,19 @@ describe('SaveImage', () => {
     await act(async () => finish({ alreadySaved: true, savedItemId: 7 }));
     expect(onDuplicate).not.toHaveBeenCalled();
   });
+
+  it.each(['이미지 빼기', '취소'])(
+    '올리는 중에 [%s]를 누르면 올리기를 멈춘다',
+    async (name) => {
+      upload.mockReturnValue(new Promise(() => {}));
+      renderSaveImage();
+      await pick(PNG);
+      const { signal } = upload.mock.calls[0][0];
+      expect(signal.aborted).toBe(false);
+      press(name);
+      expect(signal.aborted).toBe(true);
+    },
+  );
 
   it('고를 때 올리지 못했으면 [담기]가 새로 올리게 넘긴다', async () => {
     upload.mockRejectedValue(new Error('끊김'));

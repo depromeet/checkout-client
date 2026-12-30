@@ -269,11 +269,18 @@ export function useSaveItem() {
   });
 }
 
+interface UploadImageInput {
+  prepared: PreparedImage;
+  /** 담지 않기로 한 이미지의 올리기를 멈춘다 */
+  signal: AbortSignal;
+}
+
 /** I-10 이미지 올리기 — 저장물은 만들지 않아 고칠 캐시가 없다 */
 export function useUploadImage() {
   return useMutation({
     mutationKey: importMutationKeys.uploadImage,
-    mutationFn: uploadImage,
+    mutationFn: ({ prepared, signal }: UploadImageInput) =>
+      uploadImage(prepared, signal),
   });
 }
 

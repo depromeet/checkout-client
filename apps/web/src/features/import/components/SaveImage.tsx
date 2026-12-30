@@ -5,6 +5,7 @@
  * 부모가 `ref` 의 `start()` 로 사진첩을 연다. 고르면 기기에서 검사 · 변환한 뒤 시트를 열고, 메모를 쓰는 동안 뒤에서 올린다 —
  * 올려야 이미 담은 이미지인지 알 수 있고, [담기]를 누를 때 기다리는 시간도 준다. 저장물은 [담기]를 눌러야 생긴다.
  * 고를 때 올리지 못한 것은 따로 알리지 않는다 — [담기]가 다시 올리고, 그래도 안 되면 그때 알린다.
+ * 빼거나 닫은 이미지의 올리기는 멈춘다 — 담지 않을 사진이 데이터를 쓰고 서버에 남지 않게 한다.
  * 담는 중에는 닫지 않는다(`SaveLinkSheet` 와 같다). 닫을 때 비우면 내려가는 동안 빈 칸이 비쳐, 새로 고를 때 비운다.
  */
 import {
@@ -110,6 +111,8 @@ export function SaveImage({
   const inputRef = useRef<HTMLInputElement>(null);
   // 마지막으로 고른 차례 — 다시 고르거나 닫은 뒤에 늦게 온 결과를 버린다
   const pickTurnRef = useRef(0);
+  // 지금 올리는 이미지를 멈추는 손잡이
+  const uploadAbortRef = useRef<AbortController | null>(null);
   // 다른 화면에 갔다 돌아오면 떠 있던 실패 토스트는 닫혀 있다(#170)
   useCloseOnHide(() => setToast(null));
 
@@ -137,8 +140,13 @@ export function SaveImage({
   };
   useImperativeHandle(ref, () => ({ start, cancelPick }));
 
+  const abortUpload = () => {
+    if (uploadAbortRef.current !== null) uploadAbortRef.current.abort();
+  };
+
   const close = () => {
     cancelPick();
+    abortUpload();
     setToast(null);
     setOpen(false);
   };
@@ -152,7 +160,8 @@ export function SaveImage({
     onDuplicate({ itemId, previewUrl });
   };
 
-  const releasePreview = () => {
+  const discardPicked = () => {
+    abortUpload();
     if (picked !== null) URL.revokeObjectURL(picked.previewUrl);
   };
 
@@ -180,9 +189,14 @@ export function SaveImage({
       return;
     }
 
-    releasePreview();
+    discardPicked();
     const previewUrl = URL.createObjectURL(result.image);
-    const uploading = upload.mutateAsync(result);
+    const uploadAbort = new AbortController();
+    uploadAbortRef.current = uploadAbort;
+    const uploading = upload.mutateAsync({
+      prepared: result,
+      signal: uploadAbort.signal,
+    });
     setPicked({ prepared: result, previewUrl, uploading });
     // 시트 안에서 다시 고를 때는 쓰던 메모를 둔다
     if (!open) setMemo('');
@@ -218,7 +232,7 @@ export function SaveImage({
 
   const handleRemove = () => {
     cancelPick();
-    releasePreview();
+    discardPicked();
     setPicked(null);
   };
 
