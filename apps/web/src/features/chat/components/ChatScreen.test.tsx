@@ -23,7 +23,8 @@ import { ChatScreen } from '@/features/chat/components/ChatScreen';
 import { CollectionAddMenuRequest } from '@/features/collection/components/CollectionAddMenuRequest';
 import {
   AI_REAGREE_COPY,
-  CONSENT_REQUIRED_COPY,
+  CONSENT_REQUIRED_TITLE,
+  REAGREE_LABEL,
 } from '@/features/consent/consent-copy';
 import { myInfoSchema } from '@/features/member/api/get-my-info.schema';
 import { memberQueries } from '@/features/member/member-queries';
@@ -66,6 +67,7 @@ const { mutations, mutationDouble } = vi.hoisted(() => {
       retry: double(),
       newChat: double(),
       openOriginal: double(),
+      agree: double(),
     },
   };
 });
@@ -83,6 +85,11 @@ vi.mock('@/features/chat/chat-queries', async (importOriginal) => ({
   useRetryAnswer: () => mutations.retry,
   useStartNewChat: () => mutations.newChat,
   useOpenOriginal: () => mutations.openOriginal,
+}));
+
+vi.mock('@/features/member/member-queries', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useAgreeTerms: () => mutations.agree,
 }));
 
 // 만드는 중 답변은 떠 있는 동안 다시 부른다(C-3) — 다시 부르기 흐름은 진짜 서버로 보고, 여기서는 응답 없이 멈춰 둔다.
@@ -193,6 +200,7 @@ beforeEach(() => {
   mutations.send = mutationDouble();
   mutations.retry = mutationDouble();
   mutations.newChat = mutationDouble();
+  mutations.agree = mutationDouble();
   mutations.openOriginal = mutationDouble();
   // jsdom 은 dialog 의 showModal · close 가 없다 — open 속성만 바꾸는 흉내로 채운다
   HTMLDialogElement.prototype.showModal = vi.fn(function (
@@ -879,15 +887,13 @@ describe('외부 AI 전송 동의 철회 (COMMON-03)', () => {
 
   it('[다시 동의하기]는 이 화면에서 다시 동의 창을 띄운다', async () => {
     const { user } = renderScreen({ me: withdrawn });
-    await user.click(
-      screen.getByRole('button', { name: CONSENT_REQUIRED_COPY.reagree }),
-    );
+    await user.click(screen.getByRole('button', { name: REAGREE_LABEL }));
     expect(
       screen.getByRole('dialog', { name: AI_REAGREE_COPY.title }),
     ).toBeInTheDocument();
   });
 
-  it('[다시 시도하기]는 숨기지 않고, 누르면 다시 묻지 않고 안내 창 → [다시 동의하기]로 다시 동의 창', async () => {
+  it('[다시 시도하기]는 숨기지 않고, 누르면 다시 묻지 않고 동의 창을 띄운다 — [동의하기]로 다른 창 없이 바로 동의한다', async () => {
     const { user } = renderScreen({
       messages: [question, failed],
       me: withdrawn,
@@ -895,17 +901,17 @@ describe('외부 AI 전송 동의 철회 (COMMON-03)', () => {
     await user.click(screen.getByRole('button', { name: CHAT_COPY.retry }));
     expect(mutations.retry.mutate).not.toHaveBeenCalled();
 
-    const dialog = screen.getByRole('dialog', {
-      name: CONSENT_REQUIRED_COPY.title,
-    });
+    const dialog = screen.getByRole('dialog', { name: CONSENT_REQUIRED_TITLE });
     await user.click(
-      within(dialog).getByRole('button', {
-        name: CONSENT_REQUIRED_COPY.reagree,
-      }),
+      within(dialog).getByRole('button', { name: AI_REAGREE_COPY.confirm }),
+    );
+    expect(mutations.agree.mutate).toHaveBeenCalledWith(
+      ['AI_TRANSFER'],
+      expect.anything(),
     );
     expect(
-      screen.getByRole('dialog', { name: AI_REAGREE_COPY.title }),
-    ).toBeInTheDocument();
+      screen.queryByRole('dialog', { name: AI_REAGREE_COPY.title }),
+    ).not.toBeInTheDocument();
   });
 
   const blocked = new ApiError({

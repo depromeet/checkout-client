@@ -15,16 +15,12 @@ import { Toast } from '@/components/toast/Toast';
 import { ImportSourceSheet } from '@/features/bulk-import/components/ImportSourceSheet';
 import { CollectionAddMenuDialog } from '@/features/collection/components/CollectionAddMenuDialog';
 import { useCollectionAddMenuRequest } from '@/features/collection/components/CollectionAddMenuRequest';
-import { AiReagreeDialog } from '@/features/consent/components/AiReagreeDialog';
 import { ConsentRequiredDialog } from '@/features/consent/components/ConsentRequiredDialog';
 import { SaveLinkSheet } from '@/features/import/components/SaveLinkSheet';
 import { isMobileDevice } from '@/lib/device';
 import { useCloseOnHide } from '@/lib/useCloseOnHide';
 
 type OpenedPanel = 'menu' | 'link' | 'source';
-
-/** 동의 철회 동안 띄우는 창 — 담으려 하면 안내 창, [다시 동의하기]를 누르면 다시 동의 확인 창 */
-type ConsentDialog = 'required' | 'reagree';
 
 interface CollectionAddMenuControl {
   /** 담기 메뉴가 열려 있는지 */
@@ -62,9 +58,7 @@ export function CollectionAddMenu({
     addMenuRequest.clear();
     setSelected(panel);
   };
-  const [consentDialog, setConsentDialog] = useState<ConsentDialog | null>(
-    null,
-  );
+  const [isConsentDialogOpen, setIsConsentDialogOpen] = useState(false);
   // 링크 시트는 처음 열 때부터 그린다 — 컬렉션에 들어올 때마다 저장 한도를 묻지 않게
   const [hasOpenedLink, setHasOpenedLink] = useState(false);
   // 기기는 누를 때 읽는다 — 그리는 중에는 읽지 않는다(C-18)
@@ -75,9 +69,6 @@ export function CollectionAddMenu({
 
   const handleOpenChange = (open: boolean) => {
     if (!open) setOpened(null);
-  };
-  const handleConsentDialogChange = (open: boolean) => {
-    if (!open) setConsentDialog(null);
   };
   const handleSelectLink = () => {
     setHasOpenedLink(true);
@@ -105,7 +96,7 @@ export function CollectionAddMenu({
           open={opened === 'link'}
           onOpenChange={handleOpenChange}
           onSaved={() => setIsSavedToastOpen(true)}
-          onConsentRequired={() => setConsentDialog('required')}
+          onConsentRequired={() => setIsConsentDialogOpen(true)}
         />
       )}
       <ImportSourceSheet
@@ -114,13 +105,8 @@ export function CollectionAddMenu({
         isMobile={isMobile}
       />
       <ConsentRequiredDialog
-        open={consentDialog === 'required'}
-        onOpenChange={handleConsentDialogChange}
-        onReagree={() => setConsentDialog('reagree')}
-      />
-      <AiReagreeDialog
-        open={consentDialog === 'reagree'}
-        onOpenChange={handleConsentDialogChange}
+        open={isConsentDialogOpen}
+        onOpenChange={setIsConsentDialogOpen}
       />
       {isSavedToastOpen && (
         <FloatingToast onDone={() => setIsSavedToastOpen(false)}>

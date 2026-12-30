@@ -321,7 +321,6 @@ export function ChatScreen() {
       <ConsentRequiredDialog
         open={consentDialog === 'required'}
         onOpenChange={handleConsentDialogChange}
-        onReagree={() => setConsentDialog('reagree')}
       />
       <AiReagreeDialog
         open={consentDialog === 'reagree'}
