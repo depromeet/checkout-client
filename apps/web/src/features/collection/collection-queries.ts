@@ -511,11 +511,25 @@ export function useRetryAllItems() {
 /**
  * S-11 조회 기록. 상세에 들어올 때 한 번만 부른다 — S-3 을 다시 받을 때는 부르지 않는다.
  * 사용자가 한 일이 아니라 기록이라 실패해도 화면에 알리지 않는다 (C-25)
+ * 이미지는 서버가 이 요청으로 확인 처리한다(INSIGHT-02) — 원문을 연 링크처럼 목록의 미확인 점과 개수를 바로 맞춘다.
  */
 export function useRecordItemView(itemId: number) {
+  const queryClient = useQueryClient();
+  const { queryKey } = collectionQueries.detail(itemId);
   return useSingleFlightMutation({
     mutationKey: itemMutationKeys.recordView(itemId),
     mutationFn: (request: ViewItemRequest) => recordItemView(itemId, request),
+    onSuccess: async () => {
+      const item = queryClient.getQueryData(queryKey);
+      if (item === undefined || item.itemType !== 'IMAGE' || item.confirmed)
+        return;
+      // 맞추면서 받고 있던 상세 조회를 취소한다 — 다시 들어와 새로 받던 중이었으면 이어서 받는다.
+      // 늘 다시 받지는 않는다 — 이미지 주소가 받을 때마다 바뀌어 보고 있는 이미지를 또 내려받는다
+      const wasFetching = queryClient.isFetching({ queryKey, exact: true }) > 0;
+      await syncOpenedCollectionItem(queryClient, itemId);
+      if (wasFetching)
+        void queryClient.invalidateQueries({ queryKey, exact: true });
+    },
   });
 }
 
