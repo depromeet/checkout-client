@@ -297,8 +297,10 @@ describe('CollectionAddMenu', () => {
     const limitsQuery = queryClient
       .getQueryCache()
       .find({ queryKey: itemQueries.limits().queryKey });
-    expect(limitsQuery).toHaveProperty('observers', []);
+    const isWatching = () =>
+      limitsQuery !== undefined && limitsQuery.isActive();
+    expect(isWatching()).toBe(false);
     openFromMenu('링크로 담기');
-    expect(limitsQuery).not.toHaveProperty('observers', []);
+    expect(isWatching()).toBe(true);
   });
 });

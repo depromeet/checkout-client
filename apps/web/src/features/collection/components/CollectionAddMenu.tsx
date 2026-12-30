@@ -10,7 +10,7 @@
  */
 import { createContext, type ReactNode, use, useRef, useState } from 'react';
 
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 
 import { FloatingToast } from '@/components/toast/FloatingToast';
 import { Toast } from '@/components/toast/Toast';
@@ -85,7 +85,9 @@ export function CollectionAddMenu({
     null,
   );
   const [toast, setToast] = useState<AddToast | null>(null);
-  const queryClient = useQueryClient();
+  // 이미지 한도를 다 썼는지는 사진첩을 열기 전에 알아야 해 메뉴가 열리면 받아 둔다. 그리지 않는 보조 조회라
+  // 받기 전 · 실패 때는 고르게 두고 서버가 막는다(C-17)
+  useQuery({ ...itemQueries.limits(), enabled: opened === 'menu' });
   // 다른 화면에 갔다 돌아오면 떠 있던 토스트는 닫혀 있다(#170)
   useCloseOnHide(() => setToast(null));
 
@@ -101,11 +103,6 @@ export function CollectionAddMenu({
     // 브라우저는 누른 그 자리에서 열 때만 사진첩을 띄운다 — 다음 그림까지 미루지 않는다
     if (saveImageRef.current !== null) saveImageRef.current.start();
   };
-  const handleOpenMenu = () => {
-    setOpened('menu');
-    // 이미지 한도를 다 썼는지는 사진첩을 열기 전에 알아야 해 메뉴를 열 때 받아 둔다
-    void queryClient.prefetchQuery(itemQueries.limits());
-  };
   const handleSelectApp = () => {
     setIsMobile(isMobileDevice(window.navigator));
     setOpened('source');
@@ -113,7 +110,7 @@ export function CollectionAddMenu({
 
   return (
     <CollectionAddMenuContext
-      value={{ isOpen: opened === 'menu', open: handleOpenMenu }}
+      value={{ isOpen: opened === 'menu', open: () => setOpened('menu') }}
     >
       {children}
       <CollectionAddMenuDialog
