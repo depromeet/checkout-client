@@ -8,7 +8,6 @@
  * 로그인해야 보는 화면에 닿은 앱에는 온보딩을 본 것으로도 남긴다 — 로그아웃 · 만료 뒤 로그인 화면에서 뜨지 않게(COMMON-08).
  * ⚠️ 시안 색 중 토큰이 없는 #f6f6f7 · #17171a · #b2b2b8 은 가장 가까운 `gray/0` · `gray/900` · `gray/300` 을 쓴다.
  */
-import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 
@@ -26,6 +25,7 @@ import {
 import { isBeforeEffectiveDate } from '@/features/consent/utils';
 import { memberQueries } from '@/features/member/member-queries';
 import { hasBottomNav } from '@/features/navigation/utils';
+import { CheckOutAppIcon } from '@/features/onboarding/components/CheckOutAppIcon';
 import {
   finishOnboarding,
   finishSaveGuide,
@@ -121,13 +121,7 @@ export function SaveGuideSheet({ termsEffectiveAt }: SaveGuideSheetProps) {
           <CaretRightIcon className="size-dimension-16 text-gray-300" />
         </li>
         <li className={STEP_CLASS}>
-          <Image
-            src="/icons/icon-192.png"
-            alt=""
-            width={48}
-            height={48}
-            className="rounded-10"
-          />
+          <CheckOutAppIcon className="size-dimension-48 rounded-10" />
           <span className="typo-label-1-normal-bold text-gray-900">
             CheckOut 선택
           </span>
