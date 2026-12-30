@@ -1,8 +1,8 @@
 # 0032 웹을 불러오지 못했을 때의 화면은 RN 으로 그린다
 
-- 상태: 제안
+- 상태: 확정
 - 날짜: 2026-12-28
-- 정한 곳: 이슈 #324 · PRD COMMON-10
+- 정한 곳: 이슈 #324 · PRD COMMON-10 · PR [#444](https://github.com/depromeet/checkout-client/pull/444)
 
 ## 정한 것
 
