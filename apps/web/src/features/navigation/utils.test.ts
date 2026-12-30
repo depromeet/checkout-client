@@ -77,9 +77,51 @@ describe('toTabMove', () => {
       { type: 'back', steps: 1 },
     ],
     [
-      '밑에 챗봇이 없으면 바꿔 끼운다',
+      '컬렉션에서 시작했으면 챗봇을 컬렉션 위에 쌓는다',
+      ['/collection'],
+      '/chat',
+      { type: 'push' },
+    ],
+    [
+      '컬렉션에서 시작했으면 마이페이지를 컬렉션 위에 쌓는다',
+      ['/collection'],
+      '/mypage',
+      { type: 'push' },
+    ],
+    [
+      '컬렉션에서 시작해 연 챗봇 → 마이페이지는 바꿔 끼운다',
+      ['/collection', '/chat'],
+      '/mypage',
+      { type: 'replace' },
+    ],
+    [
+      '컬렉션에서 시작해 연 챗봇 → 컬렉션은 밑의 컬렉션으로 돌아간다',
+      ['/collection', '/chat'],
+      '/collection',
+      { type: 'back', steps: 1 },
+    ],
+    [
+      '탭이 아닌 화면 위에 열린 첫 탭에서도 쌓는다',
       ['/import', '/collection'],
       '/chat',
+      { type: 'push' },
+    ],
+    [
+      '탭이 아닌 화면에서 탭으로 가면 바꿔 끼운다',
+      ['/import'],
+      '/collection',
+      { type: 'replace' },
+    ],
+    [
+      '다시 로그인해 컬렉션에서 시작했으면 로그인 전 챗봇으로 가지 않고 쌓는다',
+      ['/chat', '/login', '/collection'],
+      '/chat',
+      { type: 'push' },
+    ],
+    [
+      '다시 로그인한 뒤에 처음 열린 탭 위에서는 바꿔 끼운다',
+      ['/chat', '/login', '/collection', '/chat'],
+      '/mypage',
       { type: 'replace' },
     ],
     [
@@ -112,16 +154,18 @@ describe('toTabMove', () => {
     ).toEqual(expected);
   });
 
-  it('기록을 모르면(navigation 이 없는 웹뷰) 챗봇도 바꿔 끼운다', () => {
-    expect(
-      toTabMove({
-        history: [],
-        currentIndex: 0,
-        pathname: '/collection',
-        target: '/chat',
-      }),
-    ).toEqual({ type: 'replace' });
-  });
+  it.each([
+    ['/collection', '/chat', 'replace'],
+    ['/mypage', '/collection', 'replace'],
+    ['/chat', '/collection', 'push'],
+  ] as const)(
+    '기록을 모르면(navigation 이 없는 웹뷰) 챗봇에서만 쌓는다: %s → %s',
+    (pathname, target, type) => {
+      expect(
+        toTabMove({ history: [], currentIndex: 0, pathname, target }),
+      ).toEqual({ type });
+    },
+  );
 
   it('앞으로 가기 칸에 남은 챗봇으로는 돌아가지 않는다', () => {
     expect(
@@ -131,7 +175,7 @@ describe('toTabMove', () => {
         pathname: '/collection',
         target: '/chat',
       }),
-    ).toEqual({ type: 'replace' });
+    ).toEqual({ type: 'push' });
   });
 });
 
