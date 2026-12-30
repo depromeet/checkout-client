@@ -2,8 +2,8 @@
 
 import { Button } from '@/components/button/Button';
 import { ArrowsClockwiseIcon } from '@/components/icons/ArrowsClockwiseIcon';
-import { LoadingIndicator } from '@/components/loading-indicator/LoadingIndicator';
 import { AttentionCard } from '@/features/collection/components/AttentionCard';
+import { ButtonSpinner } from '@/features/collection/components/ButtonSpinner';
 import {
   attentionRetryButton,
   shouldNotifyRetryFailure,
@@ -21,6 +21,8 @@ interface AttentionRetryCardProps {
   isConsentWithdrawn: boolean;
   /** 동의가 없어 막혔을 때 — 화면이 안내 창을 띄운다 */
   onConsentRequired: () => void;
+  /** 서버가 받아들였다 — 화면이 끝날 때까지 지켜보고 결과를 알린다 */
+  onRetryStarted: (itemId: number) => void;
   /** 요청이 실패했을 때 — 화면이 토스트로 알린다 */
   onRetryFailed: () => void;
 }
@@ -36,6 +38,7 @@ export function AttentionRetryCard({
   isRetryLimitUsedUp,
   isConsentWithdrawn,
   onConsentRequired,
+  onRetryStarted,
   onRetryFailed,
 }: AttentionRetryCardProps) {
   const retryItem = useRetryItem();
@@ -50,7 +53,9 @@ export function AttentionRetryCard({
       onConsentRequired();
       return;
     }
-    retryItem.mutate(item.card.itemId, {
+    const { itemId } = item.card;
+    retryItem.mutate(itemId, {
+      onSuccess: () => onRetryStarted(itemId),
       onError: (error) => {
         refetchMeOnConsentBlock(error);
         if (isConsentRequiredError(error)) onConsentRequired();
@@ -67,15 +72,19 @@ export function AttentionRetryCard({
           size="medium"
           disabled={isLoading}
           aria-busy={isLoading}
+          aria-label={isLoading ? '정리 중' : undefined}
           onClick={handleRetry}
-          className="w-full"
+          // 기다리는 동안에도 꺼진 색으로 바꾸지 않는다 — 글자만 로딩 표시로 바뀐다 (디자인 프로토타입 12/30)
+          className="w-full disabled:bg-primary-50 disabled:text-primary-500"
         >
           {isLoading ? (
-            <LoadingIndicator />
+            <ButtonSpinner size={20} />
           ) : (
-            <ArrowsClockwiseIcon className="size-dimension-16" />
+            <>
+              <ArrowsClockwiseIcon className="size-dimension-16" />
+              다시 정리하기
+            </>
           )}
-          {isLoading ? '정리 중' : '다시 정리하기'}
         </Button>
       )}
     </AttentionCard>

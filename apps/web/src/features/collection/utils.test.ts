@@ -13,6 +13,7 @@
 // 정리 중인데 현황을 다시 받지 않거나 동의를 철회한 동안에도 계속 받는 것, 정리 결과가 바뀐 것을 놓치거나 상관없는 변화로 다시 받는 것(#446),
 // 진열대 + 가 다음에 채워질 칸이 아닌 곳에 붙는 것,
 // 다시 정리 요청이 실패했는데 알리지 않거나, 화면이 바뀌어 아는 실패까지 알리는 것(#368),
+// 접히는 카드가 다른 자리로 튀거나 다시 들어온 카드까지 접는 것, 다시 정리한 결과의 개수를 잘못 세는 것(#453),
 // 상세 재분류 칸이 서버 상태와 다른 안내 · 버튼을 보이는 것,
 // 정리 실패 저장물의 메모 자동 분류 중에 실패 안내 · [다시 정리하기]가 남거나 재분류 칸과 분류 중 안내가 두 번 보이는 것(#266),
 // 카테고리가 있는 정리 실패 저장물에 실패 원인이 보이지 않는 것(#424),
@@ -48,16 +49,20 @@ import {
   insightArt,
   isDetailInProgress,
   isFirstBookmarkPress,
+  isRetryJobSettled,
   isStoppedByConsent,
   listCardStatus,
   listCardTitle,
   listViewHref,
   memoChange,
   nextBookmarkAction,
+  nextLeavingCards,
   parseItemId,
   pickableCategories,
   isMemoAutoClassifying,
   reclassifyNotice,
+  retryOutcome,
+  retryOutcomeToast,
   retryRemainingLabel,
   savedAgoLabel,
   shelfCategories,
@@ -67,9 +72,11 @@ import {
   thumbnailFit,
   toListView,
   unconfirmedThumbnail,
+  withLeavingCards,
 } from '@/features/collection/utils';
 import { ApiError, SessionExpiredError } from '@/lib/api/api-error';
 import { itemCardSchema } from '@/lib/api/collection-item.schema';
+import { attentionItemSchema } from '@/lib/api/get-attention-items.schema';
 import {
   getItemSummarySchema,
   summaryCategorySchema,
@@ -954,6 +961,102 @@ describe('shouldNotifyRetryFailure', () => {
     '%d 면 바뀐 화면이 결과라 알리지 않는다',
     (status) => {
       expect(shouldNotifyRetryFailure(failed(status))).toBe(false);
+    },
+  );
+});
+
+describe('접히는 카드', () => {
+  const card = (itemId: number) =>
+    attentionItemSchema.parse({
+      card: {
+        itemId,
+        cardType: 'B',
+        title: `정보 ${itemId}`,
+        thumbnailUrl: null,
+        platform: 'OTHER',
+        platformName: null,
+        savedAt: '2026-12-27T03:00:00Z',
+        memo: null,
+        confirmed: false,
+        bookmarked: false,
+      },
+      failReason: 'TEMPORARY',
+      retry: 'AVAILABLE',
+    });
+  const cards = (...ids: number[]) => ids.map(card);
+  const order = (shown: ReturnType<typeof withLeavingCards>) =>
+    shown.map(({ item, leaving }) => [item.card.itemId, leaving]);
+
+  it('빠진 카드를 원래 자리에 남기고, 그사이 또 빠지면 이어서 접는다', () => {
+    const first = nextLeavingCards(
+      withLeavingCards(cards(1, 2, 3), []),
+      cards(2, 3),
+      [],
+    );
+    expect(order(withLeavingCards(cards(2, 3), first))).toEqual([
+      [1, 'holding'],
+      [2, null],
+      [3, null],
+    ]);
+
+    const folding = first.map((leaving) => ({
+      ...leaving,
+      phase: 'folding' as const,
+    }));
+    const second = nextLeavingCards(
+      withLeavingCards(cards(2, 3), folding),
+      cards(3),
+      folding,
+    );
+    expect(order(withLeavingCards(cards(3), second))).toEqual([
+      [1, 'folding'],
+      [2, 'holding'],
+      [3, null],
+    ]);
+  });
+
+  it('접히던 카드가 목록에 다시 들어오면 접지 않는다', () => {
+    const leaving = nextLeavingCards(
+      withLeavingCards(cards(1, 2), []),
+      cards(2),
+      [],
+    );
+    expect(
+      nextLeavingCards(
+        withLeavingCards(cards(2), leaving),
+        cards(1, 2),
+        leaving,
+      ),
+    ).toEqual([]);
+  });
+
+  it('이어 받지 않은 것까지 묶음 개수로 결과를 센다', () => {
+    const job = {
+      itemIds: [1, 2],
+      isAll: true,
+      unseenCount: 28,
+      countBefore: 30,
+    };
+
+    // 보이는 것은 끝났지만 뒤쪽이 아직 정리 중이다
+    expect(isRetryJobSettled(job, cards(2), 5)).toBe(false);
+    expect(isRetryJobSettled(job, cards(2), 0)).toBe(true);
+    expect(retryOutcome([job], cards(2), 4)).toEqual({ done: 26, failed: 4 });
+  });
+
+  it.each([
+    { done: 1, failed: 0, message: '정보를 정리했어요.' },
+    { done: 1200, failed: 0, message: '정보 1,200개를 정리했어요.' },
+    {
+      done: 2,
+      failed: 1,
+      message: '2개를 정리했어요. 1개는 정리하지 못했어요.',
+    },
+    { done: 0, failed: 3, message: '정보를 정리하지 못했어요.' },
+  ])(
+    '정리 $done 개 · 실패 $failed 개면 "$message"',
+    ({ message, ...outcome }) => {
+      expect(retryOutcomeToast(outcome).message).toBe(message);
     },
   );
 });

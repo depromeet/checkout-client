@@ -3,6 +3,10 @@ import type { ViewEntryPath } from '@/features/collection/api/view-item.schema';
 import { ApiError, SessionExpiredError } from '@/lib/api/api-error';
 import type { ItemCard } from '@/lib/api/collection-item.schema';
 import type {
+  AttentionItem,
+  AttentionPage,
+} from '@/lib/api/get-attention-items.schema';
+import type {
   ItemSummary,
   SummaryCategory,
 } from '@/lib/api/get-item-summary.schema';
@@ -579,6 +583,135 @@ export function shouldNotifyRetryFailure(error: unknown) {
 /** 제목이 없으면 원문 주소다 — 플랫폼 이름은 위 줄에 따로 있다 (시안 5804:26980) */
 export function attentionTitle(card: Pick<ListCard, 'title' | 'originalUrl'>) {
   return card.title ?? card.originalUrl;
+}
+
+/** 이어 받은 쪽을 한 목록으로 잇는다 */
+export function attentionItems({ pages }: { pages: AttentionPage[] }) {
+  return pages.flatMap(({ items }) => items);
+}
+
+/** 목록에서 빠졌지만 접히는 동안 남겨 두는 카드 */
+export interface LeavingCard {
+  item: AttentionItem;
+  /** 빠지기 전 바로 앞에 있던 저장물 — 이 뒤에 그대로 둔다. 맨 앞이었으면 null */
+  afterId: number | null;
+  /** 토스트가 먼저 뜨도록 잠깐 그대로 두다가(holding) 접는다(folding) */
+  phase: 'holding' | 'folding';
+}
+
+/** 화면에 그릴 카드 한 장 */
+export interface ShownCard {
+  item: AttentionItem;
+  /** 목록에 있으면 null */
+  leaving: LeavingCard['phase'] | null;
+}
+
+/** 받은 목록에, 접히는 중인 카드를 빠지기 전 자리에 끼운다 */
+export function withLeavingCards(
+  items: AttentionItem[],
+  leaving: LeavingCard[],
+): ShownCard[] {
+  const shown: ShownCard[] = items.map((item) => ({ item, leaving: null }));
+  for (const { item, afterId, phase } of leaving) {
+    const before = shown.findIndex((card) => card.item.card.itemId === afterId);
+    shown.splice(before + 1, 0, { item, leaving: phase });
+  }
+  return shown;
+}
+
+/** 목록을 새로 받았을 때 접을 카드 — 이미 접던 것은 이어 가고, 새로 빠진 것을 더한다. 다시 들어온 것은 접지 않는다 */
+export function nextLeavingCards(
+  shown: ShownCard[],
+  items: AttentionItem[],
+  leaving: LeavingCard[],
+): LeavingCard[] {
+  const listed = new Set(items.map(({ card }) => card.itemId));
+  const phases = new Map(
+    leaving.map(({ item, phase }) => [item.card.itemId, phase]),
+  );
+  return shown.flatMap(({ item }, index) =>
+    listed.has(item.card.itemId)
+      ? []
+      : {
+          item,
+          afterId: index === 0 ? null : shown[index - 1].item.card.itemId,
+          phase: phases.get(item.card.itemId) ?? 'holding',
+        },
+  );
+}
+
+/** 받아들여진 다시 정리 요청 하나 — 결과를 알릴 때까지 쥔다 */
+export interface RetryJob {
+  itemIds: number[];
+  /** [전체 다시 정리]인가 */
+  isAll: boolean;
+  /** [전체 다시 정리]가 받은 것 가운데 아직 이어 받지 않아 어느 것인지 모르는 개수 */
+  unseenCount: number;
+  /** 누를 때 "정리하지 못했어요" 묶음의 개수 */
+  countBefore: number;
+}
+
+/** 다시 정리한 결과의 개수 */
+export interface RetryOutcome {
+  done: number;
+  failed: number;
+}
+
+/** 이 요청으로 정리 중인 것이 남지 않았나. 아직 이어 받지 않은 것은 현황의 정리 중인 개수로 본다 */
+export function isRetryJobSettled(
+  { itemIds, unseenCount }: RetryJob,
+  items: AttentionItem[],
+  inProgressCount: number,
+) {
+  return (
+    !items.some(
+      ({ card, retry }) =>
+        retry === 'IN_PROGRESS' && itemIds.includes(card.itemId),
+    ) &&
+    (unseenCount === 0 || inProgressCount === 0)
+  );
+}
+
+/** 끝난 요청들의 결과 — 묶음에서 빠졌으면 정리됐고, 남아 있으면 다시 실패했다 */
+export function retryOutcome(
+  jobs: RetryJob[],
+  items: AttentionItem[],
+  count: number,
+): RetryOutcome {
+  const listed = new Set(items.map(({ card }) => card.itemId));
+  return jobs.reduce<RetryOutcome>(
+    (total, { itemIds, unseenCount, countBefore }) => {
+      const seenDone = itemIds.filter((itemId) => !listed.has(itemId)).length;
+      // 이어 받지 않은 것은 어느 것이 빠졌는지 몰라 묶음 개수가 줄어든 만큼으로 센다
+      const unseenDone = Math.min(
+        unseenCount,
+        Math.max(0, countBefore - count - seenDone),
+      );
+      const done = seenDone + unseenDone;
+      return {
+        done: total.done + done,
+        failed: total.failed + itemIds.length + unseenCount - done,
+      };
+    },
+    { done: 0, failed: 0 },
+  );
+}
+
+/** 다시 정리한 결과 토스트 (PRD 4-1, 디자인 제안 12/30) */
+export function retryOutcomeToast({ done, failed }: RetryOutcome): DetailToast {
+  if (done === 0)
+    return {
+      message: '정보를 정리하지 못했어요.',
+      status: 'negative',
+      undo: null,
+    };
+  const message =
+    failed > 0
+      ? `${formatCount(done)}개를 정리했어요. ${formatCount(failed)}개는 정리하지 못했어요.`
+      : done === 1
+        ? '정보를 정리했어요.'
+        : `정보 ${formatCount(done)}개를 정리했어요.`;
+  return { message, status: 'positive', undo: null };
 }
 
 // ── 상세 정리 상태 안내 ───────────────────────────────────────

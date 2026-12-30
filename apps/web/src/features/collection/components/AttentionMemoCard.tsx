@@ -15,15 +15,19 @@ import {
 } from '@/features/collection/api/update-item-memo.schema';
 import { useUpdateItemMemo } from '@/features/collection/collection-queries';
 import { AttentionCard } from '@/features/collection/components/AttentionCard';
+import { ButtonSpinner } from '@/features/collection/components/ButtonSpinner';
 import { attentionTitle, MEMO_LIMIT_ERROR } from '@/features/collection/utils';
 import { isMemoAtLimit } from '@/features/import/utils';
 import { useRefetchMeOnConsentBlock } from '@/features/member/member-queries';
 import { isConsentRequiredError } from '@/features/member/utils';
 import type { AttentionItem } from '@/lib/api/get-attention-items.schema';
+import { cn } from '@/lib/cn';
 
 interface AttentionMemoCardProps {
   item: AttentionItem;
   now: Date;
+  /** 저장해서 접히는 중 — 접힐 때까지 저장 중 모양을 그대로 둔다 */
+  isLeaving: boolean;
   isConsentWithdrawn: boolean;
   /** 동의가 없어 막혔을 때 — 화면이 안내 창을 띄운다 */
   onConsentRequired: () => void;
@@ -39,6 +43,7 @@ const ACTION_CLASS =
 export function AttentionMemoCard({
   item,
   now,
+  isLeaving,
   isConsentWithdrawn,
   onConsentRequired,
   onSaved,
@@ -48,6 +53,7 @@ export function AttentionMemoCard({
   const refetchMeOnConsentBlock = useRefetchMeOnConsentBlock();
   const [draft, setDraft] = useState('');
   const isAtLimit = isMemoAtLimit(draft);
+  const isSaving = updateMemo.isPending || isLeaving;
 
   // 저장하면 이 카드가 목록에서 빠져 사라진다 — 사라진 뒤에도 알리도록 `mutate` 콜백 대신 프로미스로 받는다(C-25)
   const handleSave = async () => {
@@ -79,7 +85,7 @@ export function AttentionMemoCard({
         aria-label={`${attentionTitle(item.card)} 메모`}
         placeholder="예: 거실 인테리어 참고"
         value={draft}
-        readOnly={isConsentWithdrawn || updateMemo.isPending}
+        readOnly={isConsentWithdrawn || isSaving}
         onChange={(event) => setDraft(event.target.value)}
         aria-disabled={isConsentWithdrawn}
         onClick={isConsentWithdrawn ? handleBlockedClick : undefined}
@@ -94,19 +100,42 @@ export function AttentionMemoCard({
             <span className="-mr-6 flex">
               <button
                 type="button"
-                disabled={updateMemo.isPending}
+                disabled={isSaving}
                 onClick={() => setDraft('')}
-                className={`${ACTION_CLASS} text-gray-300`}
+                className={cn(
+                  ACTION_CLASS,
+                  'text-gray-300',
+                  isSaving && 'invisible',
+                )}
               >
                 취소
               </button>
               <button
                 type="button"
-                disabled={draft.trim() === '' || updateMemo.isPending}
+                disabled={draft.trim() === '' || isSaving}
+                aria-busy={isSaving}
+                aria-label={isSaving ? '저장 중' : undefined}
                 onClick={handleSave}
-                className={`${ACTION_CLASS} text-primary-500 disabled:text-gray-200`}
+                className={cn(
+                  ACTION_CLASS,
+                  'grid place-items-center text-primary-500',
+                  !isSaving && 'disabled:text-gray-200',
+                )}
               >
-                저장
+                {/* 로딩으로 바뀌어도 버튼 크기가 그대로이게 글자 자리를 남긴다 */}
+                <span
+                  className={cn(
+                    'col-start-1 row-start-1',
+                    isSaving && 'invisible',
+                  )}
+                >
+                  저장
+                </span>
+                {isSaving && (
+                  <span className="col-start-1 row-start-1">
+                    <ButtonSpinner size={16} />
+                  </span>
+                )}
               </button>
             </span>
           )

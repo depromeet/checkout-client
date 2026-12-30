@@ -3,35 +3,45 @@
 import { useQuery } from '@tanstack/react-query';
 
 import { Button } from '@/components/button/Button';
+import { AttentionFold } from '@/features/collection/components/AttentionFold';
 import { AttentionGroupHeader } from '@/features/collection/components/AttentionGroupHeader';
 import { AttentionRetryCard } from '@/features/collection/components/AttentionRetryCard';
-import { retryRemainingLabel } from '@/features/collection/utils';
-import type { AttentionItem } from '@/lib/api/get-attention-items.schema';
+import { ButtonSpinner } from '@/features/collection/components/ButtonSpinner';
+import {
+  retryRemainingLabel,
+  type ShownCard,
+} from '@/features/collection/utils';
+import { cn } from '@/lib/cn';
 import { itemQueries } from '@/lib/query/item-queries';
 import { isLimitUsedUp } from '@/lib/query/utils';
 
 interface AttentionRetryGroupProps {
   /** 묶음 전체 개수 — 아직 이어 받지 않은 것도 센다 */
   count: number;
-  items: AttentionItem[];
+  cards: ShownCard[];
   now: Date;
   isConsentWithdrawn: boolean;
   onConsentRequired: () => void;
+  onRetryStarted: (itemId: number) => void;
   onRetryFailed: () => void;
   onRetryAll: () => void;
-  /** 모두 다시 정리하기를 보내는 중이거나, 지금 다시 정리할 수 있는 것이 없다 */
+  /** 모두 다시 정리하기로 보낸 것이 아직 끝나지 않았다 */
+  isRetryingAll: boolean;
+  /** 지금 다시 정리할 수 있는 것이 없다 */
   isRetryAllDisabled: boolean;
 }
 
 /** "정리하지 못했어요" 묶음 — 일시적 오류나 하루 한도로 정리에 실패한 것 (IMPORT-03 · IMPORT-04, 시안 5804:26961 · 5804:26890) */
 export function AttentionRetryGroup({
   count,
-  items,
+  cards,
   now,
   isConsentWithdrawn,
   onConsentRequired,
+  onRetryStarted,
   onRetryFailed,
   onRetryAll,
+  isRetryingAll,
   isRetryAllDisabled,
 }: AttentionRetryGroupProps) {
   // 남은 횟수는 보조 조회다 — 받기 전이나 실패하면 횟수만 비우고 다시 정리는 그대로 쓴다. 정말 다 썼으면 서버가 막는다(C-17)
@@ -49,36 +59,48 @@ export function AttentionRetryGroup({
         알맞은 카테고리에 넣어 드릴게요. 하루에 5번까지 할 수 있어요.
       </AttentionGroupHeader>
       <div className="flex flex-col gap-12">
-        {isUsedUp ? (
+        <div className="flex items-center justify-between gap-12">
           <p className="typo-label-1-normal-regular text-gray-500">
-            오늘 횟수를 모두 썼어요. 내일 다시 정리할 수 있어요
+            {isUsedUp
+              ? '오늘 횟수를 모두 썼어요. 내일 다시 정리할 수 있어요'
+              : limits !== undefined && retryRemainingLabel(limits.retry)}
           </p>
-        ) : (
-          <div className="flex items-center justify-between gap-12">
-            <p className="typo-label-1-normal-regular text-gray-500">
-              {limits === undefined ? null : retryRemainingLabel(limits.retry)}
-            </p>
+          {/* 마지막 횟수로 모두 다시 정리하는 동안에는 끝날 때까지 로딩 표시를 둔다 */}
+          {(!isUsedUp || isRetryingAll) && (
             <Button
               variant="outlined"
               size="small"
-              disabled={isRetryAllDisabled}
+              disabled={isRetryingAll || isRetryAllDisabled}
+              aria-busy={isRetryingAll}
+              aria-label={isRetryingAll ? '전체 정리 중' : undefined}
               onClick={isConsentWithdrawn ? onConsentRequired : onRetryAll}
+              // ⚠️ C-56 예외: 로딩으로 바뀌어도 버튼 폭이 그대로이게 프로토타입 폭 108px 로 둔다
+              className={cn(
+                'w-[108px]',
+                isRetryingAll && 'disabled:text-gray-500',
+              )}
             >
-              전체 다시 정리
+              {isRetryingAll ? <ButtonSpinner size={16} /> : '전체 다시 정리'}
             </Button>
-          </div>
-        )}
-        <ul className="flex flex-col gap-16">
-          {items.map((item) => (
-            <li key={item.card.itemId}>
-              <AttentionRetryCard
-                item={item}
-                now={now}
-                isRetryLimitUsedUp={isUsedUp}
-                isConsentWithdrawn={isConsentWithdrawn}
-                onConsentRequired={onConsentRequired}
-                onRetryFailed={onRetryFailed}
-              />
+          )}
+        </div>
+        {/* 카드 사이 간격을 카드 아래 여백으로 둔다 — 접을 때 함께 줄어 끝에서 튀지 않게. 마지막 카드 여백만큼 도로 뺀다 */}
+        <ul className="-mb-16">
+          {cards.map(({ item, leaving }) => (
+            <li key={item.card.itemId} inert={leaving !== null}>
+              <AttentionFold size="card" isFolding={leaving === 'folding'}>
+                <div className="pb-16">
+                  <AttentionRetryCard
+                    item={item}
+                    now={now}
+                    isRetryLimitUsedUp={isUsedUp}
+                    isConsentWithdrawn={isConsentWithdrawn}
+                    onConsentRequired={onConsentRequired}
+                    onRetryStarted={onRetryStarted}
+                    onRetryFailed={onRetryFailed}
+                  />
+                </div>
+              </AttentionFold>
             </li>
           ))}
         </ul>

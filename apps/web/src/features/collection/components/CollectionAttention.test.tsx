@@ -43,6 +43,7 @@ vi.mock('@/lib/api/item-api', async (importOriginal) => ({
 }));
 
 const onConsentRequired = vi.fn();
+const onRetryStarted = vi.fn();
 const onRetryFailed = vi.fn();
 const onRetryAll = vi.fn();
 const onSaved = vi.fn();
@@ -93,11 +94,13 @@ function renderRetry({
   retry = 'AVAILABLE',
   used = 1,
   isConsentWithdrawn = false,
+  isRetryingAll = false,
 }: {
   retry?: z.input<typeof attentionItemSchema>['retry'];
   /** null 이면 한도를 아직 받지 못했다 */
   used?: number | null;
   isConsentWithdrawn?: boolean;
+  isRetryingAll?: boolean;
 }) {
   const client = makeQueryClient();
   if (used !== null) {
@@ -116,10 +119,12 @@ function renderRetry({
     <QueryClientProvider client={client}>
       <AttentionRetryGroup
         {...shared}
-        items={[item(retry)]}
+        cards={[{ item: item(retry), leaving: null }]}
         isConsentWithdrawn={isConsentWithdrawn}
+        onRetryStarted={onRetryStarted}
         onRetryFailed={onRetryFailed}
         onRetryAll={onRetryAll}
+        isRetryingAll={isRetryingAll}
         isRetryAllDisabled={false}
       />
     </QueryClientProvider>,
@@ -148,6 +153,13 @@ describe('AttentionRetryGroup', () => {
     expect(screen.getByText(/오늘 횟수를 모두 썼어요/)).toBeVisible();
     expect(retryButton()).not.toBeInTheDocument();
     expect(retryAllButton()).not.toBeInTheDocument();
+  });
+
+  it('마지막 횟수로 모두 다시 정리하는 동안에는 끝날 때까지 로딩 표시를 둔다', () => {
+    renderRetry({ retry: 'IN_PROGRESS', used: 5, isRetryingAll: true });
+
+    expect(screen.getByRole('button', { name: '전체 정리 중' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '정리 중' })).toBeDisabled();
   });
 
   it('하루 한도로 실패한 날에는 그 카드의 버튼만 숨긴다', () => {
@@ -220,7 +232,7 @@ function renderMemo(isConsentWithdrawn = false) {
     <QueryClientProvider client={makeQueryClient()}>
       <AttentionMemoGroup
         {...shared}
-        items={[item('HIDDEN')]}
+        cards={[{ item: item('HIDDEN'), leaving: null }]}
         isConsentWithdrawn={isConsentWithdrawn}
         onSaved={onSaved}
         onSaveFailed={onSaveFailed}
