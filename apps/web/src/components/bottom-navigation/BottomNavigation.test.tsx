@@ -28,12 +28,12 @@ describe('BottomNavigation · BottomNavItem', () => {
           aria-label="컬렉션"
           icon={SquaresFourIcon}
         />
-        <BottomNavItem href="/chat" aria-label="챗봇" icon={SparkleIcon} />
+        <BottomNavItem href="/chat" aria-label="채팅" icon={SparkleIcon} />
       </BottomNavigation>,
     );
 
     const nav = screen.getByRole('navigation', { name: '하단 탭' });
-    expect(within(nav).getByRole('link', { name: '챗봇' })).toHaveAttribute(
+    expect(within(nav).getByRole('link', { name: '채팅' })).toHaveAttribute(
       'aria-current',
       'page',
     );
@@ -46,13 +46,13 @@ describe('BottomNavigation · BottomNavItem', () => {
     stubPointer({ coarse: true });
     render(
       <BottomNavigation aria-label="하단 탭" value="/chat">
-        <BottomNavItem href="/chat" aria-label="챗봇" icon={SparkleIcon} />
+        <BottomNavItem href="/chat" aria-label="채팅" icon={SparkleIcon} />
       </BottomNavigation>,
     );
 
     // fireEvent 는 기본 동작이 막혔으면 false 를 돌려준다
     expect(
-      fireEvent.contextMenu(screen.getByRole('link', { name: '챗봇' })),
+      fireEvent.contextMenu(screen.getByRole('link', { name: '채팅' })),
     ).toBe(false);
   });
 
@@ -60,12 +60,12 @@ describe('BottomNavigation · BottomNavItem', () => {
     stubPointer({ coarse: false });
     render(
       <BottomNavigation aria-label="하단 탭" value="/chat">
-        <BottomNavItem href="/chat" aria-label="챗봇" icon={SparkleIcon} />
+        <BottomNavItem href="/chat" aria-label="채팅" icon={SparkleIcon} />
       </BottomNavigation>,
     );
 
     expect(
-      fireEvent.contextMenu(screen.getByRole('link', { name: '챗봇' })),
+      fireEvent.contextMenu(screen.getByRole('link', { name: '채팅' })),
     ).toBe(true);
   });
 });

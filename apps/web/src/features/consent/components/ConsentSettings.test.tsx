@@ -102,7 +102,7 @@ describe('ConsentSettings', () => {
       screen.getByRole('dialog', { name: '외부 AI 전송 동의를 철회할까요?' }),
     ).toHaveAccessibleDescription(
       expect.stringContaining(
-        '새 링크 저장과 챗봇 질문을 쓸 수 없어요. 정리 중인 정보는 정리가 멈춰요.',
+        '새 링크 저장과 채팅 질문을 쓸 수 없어요. 정리 중인 정보는 정리가 멈춰요.',
       ),
     );
   });

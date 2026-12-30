@@ -111,7 +111,7 @@ export function WithdrawReasonForm({
         }
       >
         <span className="whitespace-pre-line">
-          {'모아둔 정보와 메모, 챗봇과 나눈 대화를\n다시 볼 수 없어요.'}
+          {'모아둔 정보와 메모, 채팅에서 나눈 대화를\n다시 볼 수 없어요.'}
         </span>
       </Dialog>
     </div>

@@ -26,7 +26,7 @@ interface TabItem {
 
 const TAB_ITEMS: Record<TabRoute, TabItem> = {
   [ROUTES.collection]: { label: '컬렉션', icon: FolderSimpleIcon },
-  [ROUTES.chat]: { label: '챗봇', icon: ChatIcon },
+  [ROUTES.chat]: { label: '채팅', icon: ChatIcon },
   [ROUTES.mypage]: { label: '마이페이지', icon: UserIcon },
 };
 
