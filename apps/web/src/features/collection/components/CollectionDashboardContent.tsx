@@ -14,22 +14,22 @@ import { ROUTES } from '@/lib/routes';
 export function CollectionDashboardContent() {
   const { data: summary } = useSuspenseQuery(collectionQueries.summary());
   const isEmpty = summary.total.count === 0;
-  const moveLink = isEmpty
-    ? { href: ROUTES.import, label: '정보 가져오기' }
-    : { href: ROUTES.collectionAll, label: '전체보기' };
 
   return (
     <>
       <SummaryCards summary={summary} />
       <RecentShelf recent={summary.recent} />
-      {isEmpty ? <CollectionDashboardEmpty /> : null}
-      <Link
-        href={moveLink.href}
-        className="flex items-center justify-center gap-4 pt-20 pb-24 typo-label-1-normal-medium text-gray-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900"
-      >
-        {moveLink.label}
-        <CaretRightIcon className="size-dimension-16" />
-      </Link>
+      {isEmpty ? (
+        <CollectionDashboardEmpty />
+      ) : (
+        <Link
+          href={ROUTES.collectionAll}
+          className="flex items-center justify-center gap-4 pt-20 pb-24 typo-label-1-normal-medium text-gray-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900"
+        >
+          전체보기
+          <CaretRightIcon className="size-dimension-16" />
+        </Link>
+      )}
     </>
   );
 }

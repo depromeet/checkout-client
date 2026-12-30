@@ -1,28 +1,28 @@
 import { ROUTES } from '@/lib/routes';
 
-/**
- * 하단 탭.
- * ⚠️ 임시(#448): 시안 · PRD COMMON-06 의 셋째는 마이페이지지만, 12월 29일 운영 배포 동안은 가져오기를 둔다. 배포 뒤 되돌린다.
- */
+/** 하단 탭 — 시안 `Bottom Navigation` 의 Active(Collection · Chat · MY) 순서. PRD COMMON-06 은 아직 셋째가 가져오기다 */
 export const TAB_ROUTES = [
   ROUTES.collection,
   ROUTES.chat,
-  ROUTES.import,
+  ROUTES.mypage,
 ] as const;
 
 export type TabRoute = (typeof TAB_ROUTES)[number];
 
 /**
  * 지금 주소가 탭 첫 화면이면 그 탭, 아니면 null — 하단 탭은 탭 첫 화면에서만 보인다.
- * 탭 아래 화면(상세 등) · 마이페이지 · 로그인은 뒤로가기만 둔다(시안).
+ * 탭 아래 화면(상세 등) · 로그인은 뒤로가기만 둔다(시안).
  */
 export function toActiveTab(pathname: string): TabRoute | null {
   return TAB_ROUTES.find((route) => route === pathname) ?? null;
 }
 
-/** 하단 탭을 두는 화면인가 — 탭 첫 화면 */
+/**
+ * 하단 탭을 두는 화면인가 — 탭 첫 화면과 가져오기.
+ * 가져오기는 탭에서 빠졌지만 뒤로 가기가 없는 화면이라, 켜진 탭 없이 하단 탭을 남겨 다른 화면으로 나갈 수 있게 한다
+ */
 export function hasBottomNav(pathname: string): boolean {
-  return toActiveTab(pathname) !== null;
+  return toActiveTab(pathname) !== null || pathname === ROUTES.import;
 }
 
 /** 앱에서 하단 탭을 눌렀을 때 방문 기록을 다루는 방법 — `back` 은 `steps` 칸 앞에 있는 그 탭으로 돌아간다 */
@@ -35,8 +35,7 @@ interface TabMoveInput {
   /** `history` 에서 지금 화면의 자리 */
   currentIndex: number;
   pathname: string;
-  /** 갈 탭. 마이페이지는 탭이 아니어도 탈퇴 실패 [취소]의 목적지다(`useGoToTab`) */
-  target: TabRoute | typeof ROUTES.mypage;
+  target: TabRoute;
 }
 
 /**

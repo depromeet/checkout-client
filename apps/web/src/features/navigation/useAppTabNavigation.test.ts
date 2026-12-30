@@ -39,8 +39,8 @@ describe('useAppTabNavigation', () => {
   it('앱에서 다른 탭으로 가면 지금 탭을 바꿔 끼운다', () => {
     stubApp();
 
-    expect(pressTab('/import')).toBe(true);
-    expect(replace).toHaveBeenCalledWith('/import');
+    expect(pressTab('/mypage')).toBe(true);
+    expect(replace).toHaveBeenCalledWith('/mypage');
   });
 
   it('앱에서 챗봇으로 가면 밑에 있는 챗봇으로 돌아간다', () => {
@@ -71,7 +71,7 @@ describe('useAppTabNavigation', () => {
   });
 
   it('브라우저에서는 링크 그대로다', () => {
-    expect(pressTab('/import')).toBe(false);
+    expect(pressTab('/mypage')).toBe(false);
     expect(replace).not.toHaveBeenCalled();
   });
 });

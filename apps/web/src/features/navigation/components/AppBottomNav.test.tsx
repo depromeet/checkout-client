@@ -12,7 +12,7 @@ vi.mock('next/navigation', () => ({
 }));
 
 describe('AppBottomNav', () => {
-  it('컬렉션 · 챗봇 · 가져오기 순서로 각 탭 주소에 연결한다', () => {
+  it('컬렉션 · 챗봇 · 마이페이지 순서로 각 탭 주소에 연결한다', () => {
     render(<AppBottomNav activeTab="/chat" />);
 
     const links = screen.getAllByRole('link');
@@ -25,7 +25,7 @@ describe('AppBottomNav', () => {
     ).toEqual([
       ['컬렉션', '/collection'],
       ['챗봇', '/chat'],
-      ['가져오기', '/import'],
+      ['마이페이지', '/mypage'],
     ]);
   });
 
@@ -39,8 +39,8 @@ describe('AppBottomNav', () => {
     expect(screen.getByRole('link', { name: '챗봇' })).not.toHaveAttribute(
       'aria-current',
     );
-    expect(screen.getByRole('link', { name: '가져오기' })).not.toHaveAttribute(
-      'aria-current',
-    );
+    expect(
+      screen.getByRole('link', { name: '마이페이지' }),
+    ).not.toHaveAttribute('aria-current');
   });
 });
