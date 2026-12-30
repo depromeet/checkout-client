@@ -146,6 +146,8 @@ export function ChatInput({
           icon={PaperPlaneRightIcon}
           aria-label={sendLabel}
           disabled={!canSend}
+          // 누르는 순간 포커스가 버튼으로 옮겨 가면 휴대폰 키보드가 닫힌다 — 보낸 뒤에도 이어서 쓰게 입력창에 남긴다
+          onMouseDown={(event) => event.preventDefault()}
           onClick={onSend}
           // ⚠️ C-60 예외: 시안 `Send Button` 은 켜짐 `primary/500` · 꺼짐 `gray/100` 바탕이고 아이콘이 입력창 상태로 갈리는데 `IconButton` 에 그 변형이 없어 덮는다. 눌림 색은 시안에 없어 바꾸지 않는다
           className={cn(
