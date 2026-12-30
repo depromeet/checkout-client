@@ -2,15 +2,22 @@
 // 연타 시험은 fetch 에서 받은 요청을 세고 409 로 끝낸다.
 // 새 링크 저장 뒤 컬렉션 현황 · 채팅이 기존 캐시를 계속 써, 정리 중인 개수가 늘지 않고 정리 결과 확인이 시작되지 않는 것도 본다.
 // 고를 때 올리지 못한 이미지를 다시 올리지 않아 [담기]가 계속 실패하는 것, 이미 담은 이미지를 새로 담았다고 알리는 것도 본다(#438).
-// 여러 장 중 하나를 올리지 못했는데 나머지만 담는 것, 응답이 끊겨 다시 보내다 두 번 담는 것, 뺀 중복 수가 틀리는 것도 본다(#439).
+// 여러 장 중 하나를 올리지 못했는데 나머지만 담는 것, 응답이 끊겨 다시 보내다 두 번 담는 것, 뺀 중복 수가 틀리는 것,
+// 다른 기기에서 담는 중이라 거절됐는데 그것을 모른 채 남아 계속 실패하는 것도 본다(#439).
 import type { ReactNode } from 'react';
 
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  QueryClient,
+  QueryClientProvider,
+  useQuery,
+} from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
 import {
+  importQueries,
+  isSavingMany,
   useSaveImages,
   useSaveItem,
   useSavePickedImage,
@@ -438,5 +445,35 @@ describe('useSaveImages — 여러 장 한 번에 담기', () => {
       .mockImplementation(() => Promise.resolve(fail(429)));
     expect(await save([picked[0]])).toHaveProperty('error');
     expect(batchBodies()).toHaveLength(1);
+  });
+
+  it('다른 기기에서 담는 중이라 거절되면 그 진행 상황을 받아 온다', async () => {
+    fetchMock.mockImplementation((url) => {
+      if (String(url).includes('/batches/current'))
+        return Promise.resolve(respond({ batch }));
+      if (String(url).includes('/import/images'))
+        return Promise.resolve(uploaded('1'));
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({ code: 'ITEM_BATCH_IN_PROGRESS', message: '' }),
+          { status: 409 },
+        ),
+      );
+    });
+    const queryClient = new QueryClient();
+    const options = importQueries.currentBatch();
+    queryClient.setQueryData(options.queryKey, { batch: null });
+    const { result } = renderWithClient(() => {
+      // 컬렉션 레이아웃이 진행 상황을 보고 있다(`ImportBatchWatcher`)
+      useQuery({ ...options, staleTime: Infinity });
+      return useSaveImages();
+    }, queryClient);
+    await act(async () => {
+      await result.current.mutateAsync([picked[0]]).catch(() => undefined);
+    });
+    await waitFor(() =>
+      expect(queryClient.getQueryData(options.queryKey)).toEqual({ batch }),
+    );
+    expect(isSavingMany(queryClient)).toBe(true);
   });
 });

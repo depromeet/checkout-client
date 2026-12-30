@@ -24,6 +24,7 @@ import type { PreparedImage } from '@/features/import/import-image';
 import {
   BATCH_POLL_INTERVAL_MS,
   hasBatchProgressed,
+  isBatchInProgress,
   isTemporaryFailure,
   isUploadedImageGone,
   toSaveErrorKind,
@@ -331,6 +332,11 @@ export function useSaveImages() {
     onError: (error) => {
       if (toSaveErrorKind(error) === 'limitExceeded')
         invalidateItemLimits(queryClient);
+      // 다른 기기에서 담는 중인 것을 몰랐다 — 다시 받아 배너를 보이고, 끝날 때까지 한 장만 고르게 한다
+      if (isBatchInProgress(error))
+        void queryClient.invalidateQueries({
+          queryKey: importKeys.currentBatch,
+        });
     },
   });
 }

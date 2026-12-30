@@ -157,6 +157,11 @@ export function isUploadedImageGone(error: unknown) {
   return error instanceof ApiError && error.code === 'ITEM_IMAGE_NOT_FOUND';
 }
 
+/** 앞서 한 번에 담은 것의 정리가 끝나지 않아 거절됐는지 — 다른 기기에서 담은 것도 같다 (스펙 I-7) */
+export function isBatchInProgress(error: unknown) {
+  return error instanceof ApiError && error.code === 'ITEM_BATCH_IN_PROGRESS';
+}
+
 /** 원본이 같은 이미지는 한 장만 남긴다. 고른 순서를 지킨다 */
 export function uniqueImages(
   images: readonly PreparedImage[],
