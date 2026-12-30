@@ -15,7 +15,7 @@ interface NotFoundScreenProps {
  * 없는 주소 · 없는 화면(`notFound()`) — Next 기본 영어 404 대신 보인다(#232).
  * 시안이 없어 임시 디자인이다(12/10 결정 — 시안이 오면 맞춘다). 모양은 목록 빈 상태(`CollectionListEmpty`)를 따른다 —
  * 회색 동그라미 안 아이콘 · 굵은 제목 · 회색 설명 · 글자 링크. 새 그림은 만들지 않고 기존 아이콘을 쓴다.
- * [홈으로 가기]는 첫 화면(`/`)으로 간다 — 로그인한 사람은 챗봇, 안 한 사람은 proxy 가 로그인 화면으로 보낸다.
+ * [홈으로 가기]는 첫 화면(`/`)으로 간다 — 로그인한 사람은 채팅이나 컬렉션, 안 한 사람은 proxy 가 로그인 화면으로 보낸다.
  * 클라이언트 컴포넌트다 — 하단 탭(`AppBottomNav`)이 아이콘 컴포넌트를 넘겨, 서버 컴포넌트(`not-found.tsx`)에서 바로 그리면 오류가 난다
  */
 export function NotFoundScreen({ showTabs }: NotFoundScreenProps) {

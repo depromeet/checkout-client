@@ -58,6 +58,8 @@ describe('toProxyRedirect', () => {
   const member = { search: '', hasSession: true };
 
   it.each([
+    // 첫 화면은 돌아갈 곳을 달지 않는다 — 로그인 뒤 저장물이 있는지 보고 다시 가른다(#461)
+    ['/', '/login'],
     ['/chat', '/login?next=%2Fchat'],
     ['/collection/3', '/login?next=%2Fcollection%2F3'],
     ['/import', '/login?next=%2Fimport'],
@@ -81,16 +83,12 @@ describe('toProxyRedirect', () => {
     ).toBe('/login?next=%2Fcollection%3Ftab%3D1');
   });
 
-  it.each([
-    '/login',
-    '/terms',
-    '/privacy-policy',
-    '/ai-consent',
-    '/',
-    '/chatting',
-  ])('로그인 안 됐어도 회원 화면이 아니면(%s) 그대로 둔다', (pathname) => {
-    expect(toProxyRedirect({ ...guest, pathname })).toBeNull();
-  });
+  it.each(['/login', '/terms', '/privacy-policy', '/ai-consent', '/chatting'])(
+    '로그인 안 됐어도 회원 화면이 아니면(%s) 그대로 둔다',
+    (pathname) => {
+      expect(toProxyRedirect({ ...guest, pathname })).toBeNull();
+    },
+  );
 
   it('로그인된 사람이 로그인 화면에 오면 첫 화면으로', () => {
     expect(toProxyRedirect({ ...member, pathname: '/login' })).toBe('/');

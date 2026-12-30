@@ -22,6 +22,7 @@ export function proxy(request: NextRequest) {
 // matcher 는 빌드 때 읽어 상수만 쓸 수 있다 — MEMBER_ROUTES 를 바꾸면 여기도 같이 바꾼다
 export const config = {
   matcher: [
+    '/',
     '/chat/:path*',
     '/collection/:path*',
     '/import/:path*',

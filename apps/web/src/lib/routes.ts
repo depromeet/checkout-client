@@ -1,6 +1,6 @@
 /** 화면 경로는 여기서만 꺼낸다 (C-11) */
 export const ROUTES = {
-  // 첫 화면 — 챗봇으로 보낸다. 로그인 뒤 돌아갈 곳이 없거나 안전하지 않을 때도 여기로
+  // 첫 화면 — 저장물이 있으면 채팅, 없으면 컬렉션으로 보낸다(`FirstScreenRedirect`). 로그인 뒤 돌아갈 곳이 없거나 안전하지 않을 때도 여기로
   home: '/',
   chat: '/chat',
   collection: '/collection',
