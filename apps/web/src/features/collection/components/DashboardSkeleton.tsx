@@ -1,6 +1,6 @@
 /**
  * 대시보드를 불러오는 동안의 틀 (INSIGHT-01, 시안 5804:28662). 제목과 카드 이름은 먼저 보이고 값 자리는 비운다.
- * 빛은 1초 동안 지나가고 1초 쉰다. 움직임 줄이기를 켠 기기에서는 지나가지 않는다.
+ * 빛은 1.2초 동안 지나가고 0.8초 쉰다 (시안 노트 5804:26750). 움직임 줄이기를 켠 기기에서는 지나가지 않는다.
  */
 import { CountCards } from '@/features/collection/components/CountCards';
 import { InsightSkeleton } from '@/features/collection/components/InsightSkeleton';
@@ -18,7 +18,7 @@ export function DashboardSkeleton() {
       <div className="px-[22px] py-16">
         <CountCards counts={null} />
       </div>
-      <h2 className="px-20 py-16 typo-headline-1-bold text-gray-900">
+      <h2 className="px-20 py-16 typo-headline-1-bold text-gray-850">
         카테고리
       </h2>
       <div aria-hidden="true" className="relative overflow-hidden">
@@ -27,7 +27,7 @@ export function DashboardSkeleton() {
           {Array.from({ length: CARD_COUNT }, (_, index) => (
             <div key={index} className="relative h-[117px]">
               <ShelfPanel art={null}>
-                <div className="mt-[26px] ml-16 h-[18px] w-dimension-32 rounded-6 bg-gray-50" />
+                <div className="mt-20 ml-16 h-dimension-24 w-dimension-32 rounded-6 bg-gray-50" />
                 <div className="mt-[7px] ml-16 h-dimension-16 w-[84px] rounded-6 bg-gray-50" />
               </ShelfPanel>
             </div>

@@ -48,7 +48,8 @@ export function CategoryShelfCard({ category }: CategoryShelfCardProps) {
             className="absolute top-12 right-10 size-8 rounded-full bg-gray-300"
           />
         )}
-        <span className="flex flex-col gap-2 px-16 pt-16">
+        {/* 오른쪽은 12 — 16 이면 폭 360px 휴대폰에서 "쿠폰·티켓·기프티콘"이 1px 모자라 잘린다 */}
+        <span className="flex flex-col gap-2 pt-16 pr-12 pl-16">
           <span className="typo-title-3-bold">
             {formatCount(category.count)}
           </span>{' '}

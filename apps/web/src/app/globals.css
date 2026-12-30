@@ -116,7 +116,7 @@ html[data-keyboard-open] dialog:modal {
   }
 }
 
-/* 불러오는 동안 빈 자리 위를 지나가는 빛 — 1초 지나가고 1초 쉰다 (시안 5804:28662 영상) */
+/* 불러오는 동안 빈 자리 위를 지나가는 빛 — 1.2초 지나가고 0.8초 쉰다 (시안 5804:28662, 노트 5804:26750) */
 @theme {
   --animate-skeleton-shine: skeleton-shine 2s linear infinite;
 
@@ -124,7 +124,7 @@ html[data-keyboard-open] dialog:modal {
     0% {
       transform: translateX(-100%);
     }
-    50%,
+    60%,
     100% {
       transform: translateX(100%);
     }

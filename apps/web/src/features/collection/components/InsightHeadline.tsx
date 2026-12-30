@@ -54,7 +54,7 @@ export function InsightHeadline({ insight, totalCount }: InsightHeadlineProps) {
         </p>
       ) : (
         <>
-          <p className="typo-label-1-reading-regular text-gray-500">
+          <p className="typo-label-1-reading-medium text-gray-500">
             최근 30일 동안
           </p>
           <p className="pt-2 typo-headline-1-bold text-gray-900">
@@ -80,7 +80,7 @@ export function InsightHeadline({ insight, totalCount }: InsightHeadlineProps) {
             <div
               key={order}
               className={cn(
-                'absolute overflow-hidden rounded-8 bg-gray-100 shadow-normal-small outline-2 outline-white',
+                'absolute overflow-hidden rounded-6 bg-gray-100 shadow-normal-small outline-2 outline-white',
                 className,
               )}
             >

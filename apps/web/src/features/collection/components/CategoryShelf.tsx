@@ -26,7 +26,7 @@ export function CategoryShelf({ categories, totalCount }: CategoryShelfProps) {
 
   return (
     <section aria-label="카테고리">
-      <h2 className="px-20 py-16 typo-headline-1-bold text-gray-900">
+      <h2 className="px-20 py-16 typo-headline-1-bold text-gray-850">
         카테고리
       </h2>
       {shelf.length === 0 ? (
