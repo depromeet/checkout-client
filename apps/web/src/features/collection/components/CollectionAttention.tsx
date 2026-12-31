@@ -4,7 +4,7 @@
  * 확인이 필요한 정보 두 묶음 — "정리하지 못했어요"와 "메모가 필요해요" (PRD 4-1, 시안 5804:26956).
  * 묶음마다 따로 이어 불러온다. 없는 묶음은 그리지 않고, 둘 다 비면 컬렉션으로 옮긴다.
  * 다시 정리한 결과는 현황의 정리 중인 개수로 안다 — 바뀌면 두 묶음을 다시 받는다(`useSyncOrganizedItems`).
- * 이 화면에서 다시 정리한 것은 끝나면 토스트로 알리고, 정리된 카드는 접어서 뺀다(`useLeavingCards`, 디자인 프로토타입 12/30).
+ * 이 화면에서 다시 정리한 것은 끝나면 토스트로 알리고, 정리된 카드는 접어서 뺀다(`useLeavingCards`).
  */
 import { useState } from 'react';
 
@@ -192,7 +192,10 @@ export function CollectionAttention() {
       <div className="px-20 pt-40 pb-24">
         <div className="-mb-40">
           {retry.groupCount > 0 && (
-            <AttentionFold size="group" isFolding={retry.isFolding}>
+            <AttentionFold
+              unit="group"
+              leaving={retry.isFolding ? 'group' : null}
+            >
               <div className="pb-40">
                 <AttentionRetryGroup
                   count={retry.groupCount}
@@ -216,7 +219,10 @@ export function CollectionAttention() {
             </AttentionFold>
           )}
           {memo.groupCount > 0 && (
-            <AttentionFold size="group" isFolding={memo.isFolding}>
+            <AttentionFold
+              unit="group"
+              leaving={memo.isFolding ? 'group' : null}
+            >
               <div className="pb-40">
                 <AttentionMemoGroup
                   count={memo.groupCount}

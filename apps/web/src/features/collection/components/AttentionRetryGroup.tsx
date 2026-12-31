@@ -89,9 +89,9 @@ export function AttentionRetryGroup({
         </div>
         {/* 카드 사이 간격을 카드 아래 여백으로 둔다 — 접을 때 함께 줄어 끝에서 튀지 않게. 마지막 카드 여백만큼 도로 뺀다 */}
         <ul className="-mb-16">
-          {cards.map(({ item, leaving }) => (
-            <li key={item.card.itemId} inert={leaving !== null}>
-              <AttentionFold size="card" isFolding={leaving === 'folding'}>
+          {cards.map(({ item, leaving }, order) => (
+            <li key={item.card.itemId}>
+              <AttentionFold unit="card" leaving={leaving} order={order}>
                 <div className="pb-16">
                   <AttentionRetryCard
                     item={item}

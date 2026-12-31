@@ -585,25 +585,32 @@ export function attentionTitle(card: Pick<ListCard, 'title' | 'originalUrl'>) {
   return card.title ?? card.originalUrl;
 }
 
+/** 묶음 하나에서 이어 받은 쪽들 — 캐시에 든 모양 그대로 */
+export interface AttentionPages {
+  pages: AttentionPage[];
+}
+
 /** 이어 받은 쪽을 한 목록으로 잇는다 */
-export function attentionItems({ pages }: { pages: AttentionPage[] }) {
+export function attentionItems({ pages }: AttentionPages) {
   return pages.flatMap(({ items }) => items);
 }
+
+/** 목록에서 빠진 카드가 접히는 단위 — 한 장씩(card), 묶음이 비면 제목까지 묶음째(group) (시안 모션 6889:12970) */
+export type FoldUnit = 'card' | 'group';
 
 /** 목록에서 빠졌지만 접히는 동안 남겨 두는 카드 */
 export interface LeavingCard {
   item: AttentionItem;
   /** 빠지기 전 바로 앞에 있던 저장물 — 이 뒤에 그대로 둔다. 맨 앞이었으면 null */
   afterId: number | null;
-  /** 토스트가 먼저 뜨도록 잠깐 그대로 두다가(holding) 접는다(folding) */
-  phase: 'holding' | 'folding';
+  unit: FoldUnit;
 }
 
 /** 화면에 그릴 카드 한 장 */
 export interface ShownCard {
   item: AttentionItem;
-  /** 목록에 있으면 null */
-  leaving: LeavingCard['phase'] | null;
+  /** 빠졌으면 접히는 단위, 목록에 있으면 null */
+  leaving: FoldUnit | null;
 }
 
 /** 받은 목록에, 접히는 중인 카드를 빠지기 전 자리에 끼운다 */
@@ -612,30 +619,27 @@ export function withLeavingCards(
   leaving: LeavingCard[],
 ): ShownCard[] {
   const shown: ShownCard[] = items.map((item) => ({ item, leaving: null }));
-  for (const { item, afterId, phase } of leaving) {
+  for (const { item, afterId, unit } of leaving) {
     const before = shown.findIndex((card) => card.item.card.itemId === afterId);
-    shown.splice(before + 1, 0, { item, leaving: phase });
+    shown.splice(before + 1, 0, { item, leaving: unit });
   }
   return shown;
 }
 
-/** 목록을 새로 받았을 때 접을 카드 — 이미 접던 것은 이어 가고, 새로 빠진 것을 더한다. 다시 들어온 것은 접지 않는다 */
+/** 목록을 새로 받았을 때 접을 카드 — 이미 접던 것은 이어 가고, 새로 빠진 것은 `unit` 으로 접는다. 다시 들어온 것은 접지 않는다 */
 export function nextLeavingCards(
   shown: ShownCard[],
   items: AttentionItem[],
-  leaving: LeavingCard[],
+  unit: FoldUnit,
 ): LeavingCard[] {
   const listed = new Set(items.map(({ card }) => card.itemId));
-  const phases = new Map(
-    leaving.map(({ item, phase }) => [item.card.itemId, phase]),
-  );
-  return shown.flatMap(({ item }, index) =>
+  return shown.flatMap(({ item, leaving }, index) =>
     listed.has(item.card.itemId)
       ? []
       : {
           item,
           afterId: index === 0 ? null : shown[index - 1].item.card.itemId,
-          phase: phases.get(item.card.itemId) ?? 'holding',
+          unit: leaving ?? unit,
         },
   );
 }

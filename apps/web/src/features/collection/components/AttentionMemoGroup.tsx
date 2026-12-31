@@ -38,9 +38,9 @@ export function AttentionMemoGroup({
       </AttentionGroupHeader>
       {/* 카드 사이 간격을 카드 아래 여백으로 두는 까닭은 `AttentionRetryGroup` 과 같다 */}
       <ul className="-mb-16">
-        {cards.map(({ item, leaving }) => (
-          <li key={item.card.itemId} inert={leaving !== null}>
-            <AttentionFold size="card" isFolding={leaving === 'folding'}>
+        {cards.map(({ item, leaving }, order) => (
+          <li key={item.card.itemId}>
+            <AttentionFold unit="card" leaving={leaving} order={order}>
               <div className="pb-16">
                 <AttentionMemoCard
                   item={item}
