@@ -1,6 +1,7 @@
 /**
  * 진행 상황 배너의 폴더 그림 48 — 시안 `그래픽 · 진행 상황 배너 48`(6903:15682) · `모션 · 진행 상황 배너`(6899:14802).
  * 담는 중: 열린 폴더에 카드가 1초마다 한 장씩 떨어진다. 링크는 글 카드, 이미지는 사진 카드다.
+ * 멈춤: 담는 중의 그림을 움직이지 않고 둔다 — 시안에 그림이 없는 상태라 동작 줄이기의 그림을 같이 쓴다.
  * 완료 · 실패: 열린 폴더가 닫히고 체크 · 느낌표가 그려진다. 그릴 때 한 번만 움직인다.
  * 그림을 파일로 두지 않고 시안의 경로를 그대로 그린다 — 파일이면 끝나는 순간에 받기 시작해, 0.4초짜리 움직임이 끝난 뒤에 폴더가 뜬다.
  * 동작 줄이기면 시안 '완성본'의 멈춘 그림이 된다.
@@ -11,7 +12,8 @@ import type { ReactNode } from 'react';
 import type { ImportBatch } from '@/features/import/api/import-batch.schema';
 import { cn } from '@/lib/cn';
 
-export type BannerStatus = 'saving' | 'done' | 'failed';
+/** `paused` 는 끝나지 않았지만 멈춘 것 — 외부 AI 전송 동의를 철회한 동안(COMMON-03)이거나, 뺄 이미지를 고르기를 기다리는 동안(IMPORT-09)이다 */
+export type BannerStatus = 'saving' | 'paused' | 'done' | 'failed';
 
 interface ImportBatchBannerArtProps {
   status: BannerStatus;
@@ -128,14 +130,16 @@ export function ImportBatchBannerArt({
     </>
   );
 
+  const isMoving = status === 'saving';
+
   return (
     <span aria-hidden="true" className="relative size-dimension-48 shrink-0">
-      {status === 'saving' ? (
+      {status === 'saving' || status === 'paused' ? (
         <>
           {renderLayer('', FOLDER_BACK)}
-          {renderLayer('animate-banner-card', CARD[type])}
+          {renderLayer(cn(isMoving && 'animate-banner-card'), CARD[type])}
           {renderLayer(
-            'origin-[23.8px_28.25px] animate-banner-press',
+            cn(isMoving && 'origin-[23.8px_28.25px] animate-banner-press'),
             FOLDER_FRONT,
           )}
         </>

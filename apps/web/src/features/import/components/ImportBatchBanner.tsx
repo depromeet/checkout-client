@@ -24,6 +24,8 @@ import {
   percentLabel,
   preparingLabel,
 } from '@/features/import/utils';
+import { memberQueries } from '@/features/member/member-queries';
+import { isAiConsentWithdrawn } from '@/features/member/utils';
 import { cn } from '@/lib/cn';
 import { ROUTES } from '@/lib/routes';
 
@@ -38,8 +40,15 @@ const ACTION_LINK_CLASS =
 export function ImportBatchBanner() {
   const saving = useImagesSaving();
   const { data } = useQuery(importQueries.currentBatch());
+  // 받기 전이거나 받지 못했으면 동의한 것으로 보고 움직인다 — 그림만 바뀌는 보조 조회다(C-17)
+  const { data: me } = useQuery(memberQueries.me());
+  const isConsentWithdrawn = me !== undefined && isAiConsentWithdrawn(me);
 
-  const renderProgress = (type: ImportBatch['type'], description: string) => (
+  const renderProgress = (
+    status: Extract<BannerStatus, 'saving' | 'paused'>,
+    type: ImportBatch['type'],
+    description: string,
+  ) => (
     <Link
       // 배너가 있으면 화면 아래에 여백을 더한다(`CollectionAddFab`)
       data-import-banner
@@ -50,7 +59,7 @@ export function ImportBatchBanner() {
       )}
     >
       <ImportBatchBannerContent
-        status="saving"
+        status={status}
         type={type}
         title={`${BATCH_TYPE_NAME[type]} 담는 중`}
         description={description}
@@ -96,20 +105,21 @@ export function ImportBatchBanner() {
     switch (saving.kind) {
       case 'preparing':
         return renderProgress(
+          'saving',
           'IMAGE',
           preparingLabel(saving.preparedCount, saving.totalCount),
         );
       // 다른 화면에 있는 동안 넘은 것을 알게 됐다 — 뺄 것을 골라야 담기 시작한다
       case 'overLimit':
         return renderAction(
-          'saving',
+          'paused',
           'IMAGE',
           '이미지 담기 대기 중',
           `${saving.previews.length - saving.limit}개 이상 제외해 주세요`,
           '선택하기',
         );
       case 'uploading':
-        return renderProgress('IMAGE', percentLabel(0));
+        return renderProgress('saving', 'IMAGE', percentLabel(0));
       case 'failed':
       case 'allRejected':
         return renderResult(
@@ -131,7 +141,11 @@ export function ImportBatchBanner() {
   if (data === undefined || data.batch === null) return null;
   const { batch } = data;
   return batch.status === 'PROCESSING'
-    ? renderProgress(batch.type, percentLabel(batchPercent(batch)))
+    ? renderProgress(
+        isConsentWithdrawn ? 'paused' : 'saving',
+        batch.type,
+        percentLabel(batchPercent(batch)),
+      )
     : renderResult(
         'done',
         batch.type,
