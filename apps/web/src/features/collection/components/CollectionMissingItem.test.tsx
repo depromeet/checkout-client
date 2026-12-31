@@ -1,5 +1,6 @@
 // 잡으려는 실패: 없는 저장물(404)에서 돌아갈 때 앞 기록이 있는데 목록을 바꿔 끼워 기록에 두 번 남기는 것,
 // StrictMode 이중 실행으로 뒤로 가기를 두 번 해 두 칸 물러나는 것,
+// 시트 · 창을 연 채 없는 저장물이 되면 그 창이 쌓은 기록만 걷히고 빈 화면에 갇히는 것,
 // 없는 저장물에서 아무 안내 없이 돌아가는 것(#273), 동의 철회로 막힌 저장물을 "찾을 수 없다"고 알리는 것
 import { StrictMode } from 'react';
 
@@ -63,6 +64,19 @@ describe('CollectionMissingItem', () => {
 
     await vi.waitFor(() => expect(replace).toHaveBeenCalledWith(BACK_HREF));
     expect(back).not.toHaveBeenCalled();
+  });
+
+  it('열린 창이 쌓은 기록이 있으면 그것부터 걷고 돌아간다', async () => {
+    window.history.pushState(null, '', '/collection/items/7');
+    // 공용 `useModalHistory` 가 창을 열 때 쌓는 칸
+    window.history.pushState({ modalDialog: true }, '');
+    const states: unknown[] = [];
+    back.mockImplementation(() => states.push(window.history.state));
+
+    renderMissing(true);
+
+    await vi.waitFor(() => expect(back).toHaveBeenCalledOnce());
+    expect(states).toEqual([null]);
   });
 
   it('없는 저장물에서 돌아가면 "정보를 찾을 수 없어요." 를 띄운다', async () => {
