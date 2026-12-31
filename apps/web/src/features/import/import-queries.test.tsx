@@ -3,7 +3,7 @@
 // 새 링크 저장 뒤 컬렉션 현황 · 채팅이 기존 캐시를 계속 써, 정리 중인 개수가 늘지 않고 정리 결과 확인이 시작되지 않는 것도 본다.
 // 고를 때 올리지 못한 이미지를 다시 올리지 않아 [담기]가 계속 실패하는 것, 이미 담은 이미지를 새로 담았다고 알리는 것도 본다(#438).
 // 여러 장 중 하나를 올리지 못했는데 나머지만 담는 것, 응답이 끊겨 다시 보내다 두 번 담는 것, 뺀 중복 수가 틀리는 것,
-// 다른 기기에서 담는 중이라 거절됐는데 그것을 모른 채 남아 계속 실패하는 것도 본다(#439).
+// 다른 기기에서 담는 중이거나 동의를 철회해 거절됐는데 그것을 모른 채 남아 계속 실패하는 것도 본다(#439).
 import type { ReactNode } from 'react';
 
 import {
@@ -22,6 +22,8 @@ import {
   useSaveItem,
   useSavePickedImage,
 } from '@/features/import/import-queries';
+import { myInfoSchema } from '@/features/member/api/get-my-info.schema';
+import { memberQueries } from '@/features/member/member-queries';
 import { setAccessToken } from '@/lib/api/access-token';
 import { getCurrentChatSchema } from '@/lib/api/get-current-chat.schema';
 import { getItemSummarySchema } from '@/lib/api/get-item-summary.schema';
@@ -445,6 +447,43 @@ describe('useSaveImages — 여러 장 한 번에 담기', () => {
       .mockImplementation(() => Promise.resolve(fail(429)));
     expect(await save([picked[0]])).toHaveProperty('error');
     expect(batchBodies()).toHaveLength(1);
+  });
+
+  it('올리는 사이 동의를 철회했으면 내 정보를 다시 받게 한다', async () => {
+    fetchMock.mockImplementation(() =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify({
+            code: 'AUTH_TERMS_AGREEMENT_REQUIRED',
+            message: '',
+          }),
+          { status: 403 },
+        ),
+      ),
+    );
+    const queryClient = new QueryClient();
+    const { queryKey } = memberQueries.me();
+    queryClient.setQueryData(
+      queryKey,
+      myInfoSchema.parse({
+        memberId: 1,
+        nickname: '나현',
+        loginProvider: 'KAKAO',
+        email: null,
+        joinedAt: '2026-11-20T01:00:00Z',
+        termsAgreementRequired: false,
+        aiTransferAgreed: true,
+      }),
+    );
+    const { result } = renderWithClient(() => useSaveImages(), queryClient);
+    await act(async () => {
+      await result.current.mutateAsync([picked[0]]).catch(() => undefined);
+    });
+    expect(queryClient.getQueryState(queryKey)).toHaveProperty(
+      'isInvalidated',
+      true,
+    );
+    expect(batchBodies()).toEqual([]);
   });
 
   it('다른 기기에서 담는 중이라 거절되면 그 진행 상황을 받아 온다', async () => {

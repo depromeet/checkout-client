@@ -30,6 +30,7 @@ import {
   toSaveErrorKind,
   uniqueImages,
 } from '@/features/import/utils';
+import { useRefetchMeOnConsentBlock } from '@/features/member/member-queries';
 import type { ItemDailyLimit } from '@/lib/api/import-card.schema';
 import { syncSavedItemToChat } from '@/lib/query/item-cache';
 import { collectionKeys, importKeys } from '@/lib/query/item-cache-keys';
@@ -60,6 +61,7 @@ export const importQueries = {
  * 한 번에 담은 것의 정리가 더 끝날 때마다 현황과 목록을 다시 받는다 — 정리가 끝난 저장물은 새로고침 없이 보인다(PRD INSIGHT-01).
  * 컬렉션의 정리 확인(`useSyncOrganizedItems`)은 대시보드와 목록에서만 돌아, 담는 중 화면에 있는 동안 끝난 것을 모른다.
  * 처음 받은 값은 견줄 앞 값이 없어 넘긴다 — 같은 때 받은 현황 · 목록에 이미 들어 있다
+ * 직접 넣은 값(`manual`)도 본다(C-18 과 다르다) — 담자마자 `useSaveImages` 가 넣은 진행이 다음 응답과 견줄 앞 값이 된다. 거르면 그 사이 끝난 것을 놓친다
  */
 export function useSyncBatchProgress() {
   const queryClient = useQueryClient();
@@ -315,6 +317,7 @@ export function useConfirmBatch() {
  */
 export function useSaveImages() {
   const queryClient = useQueryClient();
+  const refetchMeOnConsentBlock = useRefetchMeOnConsentBlock();
   return useSingleFlightMutation({
     mutationKey: importMutationKeys.saveImages,
     mutationFn: uploadAndSaveImages,
@@ -330,6 +333,8 @@ export function useSaveImages() {
       syncSavedImages(queryClient, result.imageLimit);
     },
     onError: (error) => {
+      // 올리는 사이 다른 화면으로 갔을 수 있어 화면이 아니라 여기서 부른다
+      refetchMeOnConsentBlock(error);
       if (toSaveErrorKind(error) === 'limitExceeded')
         invalidateItemLimits(queryClient);
       // 다른 기기에서 담는 중인 것을 몰랐다 — 다시 받아 배너를 보이고, 끝날 때까지 한 장만 고르게 한다
