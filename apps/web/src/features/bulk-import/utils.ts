@@ -1,5 +1,9 @@
 import { readAppVersion } from '@checkout/shared';
 
+import type {
+  BookmarkFolder,
+  BookmarkLink,
+} from '@/features/bulk-import/bookmark-export';
 import type { KakaoTalkGuideKind } from '@/features/bulk-import/guides';
 import type { KakaoLink } from '@/features/bulk-import/kakao-export';
 import { startOfKoreaDayMonthsAgo } from '@/lib/korea-date';
@@ -28,6 +32,12 @@ export function toFoundLinks<T extends { url: string }>(
   if (found.length === 0) return { kind: 'noLinks' };
   const links = found.filter(({ url }) => url.length <= URL_MAX_LENGTH);
   return { kind: 'links', links, tooLongCount: found.length - links.length };
+}
+
+/** 링크의 제목. 비었거나 제목 자리에 주소가 적혀 있으면 제목 없음(null)이다 */
+export function toLinkTitle(text: string): string | null {
+  const title = text.trim();
+  return title === '' || /^https?:\/\//i.test(title) ? null : title;
 }
 
 // ── 글에서 링크 뽑기 ───────────────────────────────────
@@ -224,6 +234,64 @@ export function filterKakaoLinks(
       // 파일은 오래된 것부터라, 뒤집어 두면 시각이 같은 링크도 나중에 보낸 것이 위로 온다(sort 는 같은 값의 순서를 지킨다)
       .reverse()
       .sort((a, b) => Date.parse(b.sentAt) - Date.parse(a.sentAt))
+  );
+}
+
+// ── 북마크 폴더 ────────────────────────────────────────
+
+/** 링크가 든 폴더부터 맨 위 폴더까지. 폴더에 들지 않은 링크는 `[null]` */
+function folderPath(
+  folderId: number | null,
+  parentById: ReadonlyMap<number, number | null>,
+): (number | null)[] {
+  if (folderId === null) return [null];
+  const path: number[] = [];
+  let current: number | null | undefined = folderId;
+  while (typeof current === 'number') {
+    path.push(current);
+    current = parentById.get(current);
+  }
+  return path;
+}
+
+const toParentById = (folders: readonly BookmarkFolder[]) =>
+  new Map(folders.map(({ id, parentId }) => [id, parentId]));
+
+/**
+ * 폴더별 링크 개수. 상위 폴더에는 하위 폴더의 링크도 넣고, `null` 은 폴더에 들지 않은 링크다.
+ * 한 폴더 안에서 주소가 같은 링크는 하나로 센다 — 골랐을 때 담기는 개수와 맞춘다
+ */
+export function countByFolder(
+  links: readonly BookmarkLink[],
+  folders: readonly BookmarkFolder[],
+): Map<number | null, number> {
+  const parentById = toParentById(folders);
+  const urlsById = new Map<number | null, Set<string>>([
+    [null, new Set()],
+    ...folders.map(({ id }) => [id, new Set<string>()] as const),
+  ]);
+  for (const { url, folderId } of links) {
+    for (const id of folderPath(folderId, parentById)) {
+      const urls = urlsById.get(id);
+      if (urls !== undefined) urls.add(url);
+    }
+  }
+  return new Map(Array.from(urlsById, ([id, urls]) => [id, urls.size]));
+}
+
+/**
+ * 고른 폴더와 그 하위 폴더의 링크만 남긴다 (IMPORT-08). `null` 은 폴더에 들지 않은 링크다. 하나도 고르지 않았으면 빈 배열.
+ * 같은 링크는 합치지 않는다 — 합치면 "중복 링크 N개는 제외했어요"의 개수를 셀 수 없다. 거른 뒤에 부르는 쪽이 합친다.
+ * 먼저 합치면 두 폴더에 든 링크가 뒤 폴더만 골랐을 때 빠진다
+ */
+export function filterByFolders(
+  links: readonly BookmarkLink[],
+  folders: readonly BookmarkFolder[],
+  selected: ReadonlySet<number | null>,
+): BookmarkLink[] {
+  const parentById = toParentById(folders);
+  return links.filter(({ folderId }) =>
+    folderPath(folderId, parentById).some((id) => selected.has(id)),
   );
 }
 
