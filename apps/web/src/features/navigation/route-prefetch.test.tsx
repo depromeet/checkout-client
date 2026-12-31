@@ -1,10 +1,12 @@
 // 잡으려는 실패: 링크 주소에 쿼리 문자열 · 해시가 붙으면 표를 못 찾아 미리 받지 않는 것,
 // 저장물 상세 주소를 못 알아보는 것, 표에 없는 주소 · 이름만 비슷한 주소에서 조회를 부르는 것,
 // 이미 받은 조회를 화면이 바뀔 때마다 다시 받는 것,
+// 화면이 꺼 둔 조회(담기 메뉴의 한도)를 이미 받은 것으로 보고 건너뛰어 마이페이지의 한도 카드가 늦게 끼어드는 것,
 // 미리 받다 실패한 것이 캐시에 남아 그 화면에 들어갔을 때 다시 시도하지 않고 실패 화면이 뜨는 것, 실패한 조회를 화면이 바뀔 때마다 다시 부르는 것,
 // 미리 받는 중에 그 화면에 들어가 기다리던 조회를 실패했다고 지워, 화면이 처음부터 다시 받느라 실패 화면이 늦게 뜨는 것
 import {
   QueryClientProvider,
+  QueryObserver,
   useSuspenseQuery,
   type UseSuspenseQueryOptions,
 } from '@tanstack/react-query';
@@ -94,6 +96,47 @@ describe('prefetchOnce', () => {
     expect(queryClient.getQueryState(failing.queryKey)).toBeUndefined();
     prefetchOnce(queryClient, failing, failed);
     expect(queryClient.isFetching()).toBe(0);
+  });
+
+  describe('화면이 꺼 둔 조회', () => {
+    const setup = (queryFn: () => Promise<string>) => {
+      const queryClient = makeQueryClient();
+      const options = { queryKey: ['disabled-test'], queryFn, retry: false };
+      const unsubscribe = new QueryObserver(queryClient, {
+        ...options,
+        enabled: false,
+      }).subscribe(() => {});
+      return { queryClient, options, unsubscribe };
+    };
+
+    it('받은 적이 없으면 미리 받고, 받는 중 · 받은 뒤에는 다시 받지 않는다', async () => {
+      const queryFn = vi.fn(() => Promise.resolve('한도'));
+      const { queryClient, options, unsubscribe } = setup(queryFn);
+      const prefetch = routeQuery(options);
+
+      prefetchOnce(queryClient, prefetch, new Set());
+      prefetchOnce(queryClient, prefetch, new Set());
+      await vi.waitFor(() =>
+        expect(queryClient.getQueryData(options.queryKey)).toBe('한도'),
+      );
+      prefetchOnce(queryClient, prefetch, new Set());
+
+      expect(queryFn).toHaveBeenCalledTimes(1);
+      unsubscribe();
+    });
+
+    it('미리 받다 실패하면 실패를 캐시에 남기지 않는다', async () => {
+      const { queryClient, options, unsubscribe } = setup(() =>
+        Promise.reject(new Error('연결 끊김')),
+      );
+      const failed = new Set<string>();
+
+      prefetchOnce(queryClient, routeQuery(options), failed);
+      await vi.waitFor(() => expect(failed.size).toBe(1));
+
+      expect(queryClient.getQueryState(options.queryKey)).toBeUndefined();
+      unsubscribe();
+    });
   });
 
   describe('지금 화면이 기다리는 조회', () => {
