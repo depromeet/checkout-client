@@ -1,28 +1,41 @@
 // 잡으려는 실패: 오늘 마지막 다시 정리가 받아들여졌는데 다른 정리 실패 카드의 [다시 정리하기]가 목록을 다시 받을 때까지 켜진 채 남고(#268),
 // 다른 저장물 상세도 옛 값으로 남는 것 · 남은 횟수가 있는데 다른 카드 버튼을 끄는 것.
+// 저장 한도가 일주일 단위가 된 뒤 화면을 열어 둔 채 자정을 넘기면 다시 정리 · 재분류의 "오늘 N회 남음"이 어제 값으로 남는 것.
 // 진짜 다시 정리 훅과 캐시를 쓰고 API 함수만 흉내 낸다 — 옆 CollectionItemRetry 시험과 같은 경계 (fetch 는 흉내 내지 않는다, C-35)
 import type { ReactNode } from 'react';
 
-import { type InfiniteData, QueryClientProvider } from '@tanstack/react-query';
+import {
+  type InfiniteData,
+  QueryClientProvider,
+  useQuery,
+} from '@tanstack/react-query';
 import { act, renderHook } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { z } from 'zod';
 
 import {
   getImportItemsSchema,
   type ImportItemsPage,
 } from '@/lib/api/get-import-items.schema';
+import { getImportLimitsSchema } from '@/lib/api/get-import-limits.schema';
 import { getItemSchema } from '@/lib/api/get-item.schema';
 import type { importCardSchema } from '@/lib/api/import-card.schema';
 import { retryItemSchema } from '@/lib/api/retry-item.schema';
 import { makeQueryClient } from '@/lib/query/get-query-client';
 import { collectionKeys, importKeys } from '@/lib/query/item-cache-keys';
-import { useRetryItem } from '@/lib/query/item-queries';
+import {
+  itemQueries,
+  LIMIT_RESET_DELAY_MS,
+  useRetryItem,
+} from '@/lib/query/item-queries';
 
-const { api } = vi.hoisted(() => ({ api: { retryItem: vi.fn() } }));
+const { api } = vi.hoisted(() => ({
+  api: { getImportLimits: vi.fn(), retryItem: vi.fn() },
+}));
 
 vi.mock('@/lib/api/item-api', async (importOriginal) => ({
   ...(await importOriginal<object>()),
+  getImportLimits: api.getImportLimits,
   retryItem: api.retryItem,
 }));
 
@@ -145,4 +158,54 @@ describe('useRetryItem — 다시 정리 한도', () => {
       { isInvalidated: false },
     );
   });
+});
+
+describe('itemQueries.limits', () => {
+  const NOW = '2026-12-31T14:59:00Z';
+  const MIDNIGHT = '2026-12-31T15:00:00Z';
+  const MONDAY = '2027-01-03T15:00:00Z';
+
+  beforeEach(() => {
+    vi.useFakeTimers({ now: Date.parse(NOW) });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it.each([
+    ['다시 정리', { retry: MIDNIGHT, reclassify: MONDAY }],
+    ['재분류', { retry: MONDAY, reclassify: MIDNIGHT }],
+  ])(
+    '저장 한도가 월요일에 채워져도 %s 한도가 채워지는 자정에 다시 받는다',
+    async (_, { retry, reclassify }) => {
+      const limitUntil = (resetAt: string) => ({ used: 1, limit: 5, resetAt });
+      api.getImportLimits.mockReset().mockResolvedValue(
+        getImportLimitsSchema.parse({
+          save: limitUntil(MONDAY),
+          retry: limitUntil(retry),
+          reclassify: limitUntil(reclassify),
+        }),
+      );
+      const queryClient = makeQueryClient();
+      const { unmount } = renderHook(() => useQuery(itemQueries.limits()), {
+        wrapper: ({ children }: { children: ReactNode }) => (
+          <QueryClientProvider client={queryClient}>
+            {children}
+          </QueryClientProvider>
+        ),
+      });
+      await act(() => vi.advanceTimersByTimeAsync(0));
+      expect(api.getImportLimits).toHaveBeenCalledTimes(1);
+
+      const untilMidnight = Date.parse(MIDNIGHT) - Date.now();
+      await act(() => vi.advanceTimersByTimeAsync(untilMidnight));
+      expect(api.getImportLimits).toHaveBeenCalledTimes(1);
+
+      // 조회가 화면에 알리는 데 드는 몇 ms 만큼 여유를 둔다
+      await act(() => vi.advanceTimersByTimeAsync(LIMIT_RESET_DELAY_MS + 100));
+      expect(api.getImportLimits).toHaveBeenCalledTimes(2);
+      unmount();
+    },
+  );
 });

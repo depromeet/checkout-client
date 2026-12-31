@@ -30,15 +30,24 @@ export function msUntilReset(resetAt: string, now: number): number {
 }
 
 export const itemQueries = {
-  /** I-4 오늘 남은 한도. 다시 채워지는 시각(한국 시간 자정)이 지나면 저절로 다시 받는다 */
+  /**
+   * I-4 남은 한도. 다시 채워지는 시각이 지나면 저절로 다시 받는다.
+   * 저장은 월요일, 다시 정리 · 재분류는 자정(한국 시간)에 채워져 가장 이른 시각을 본다
+   */
   limits: () =>
     queryOptions({
       queryKey: importKeys.limits,
       queryFn: ({ signal }) => getImportLimits(signal),
-      refetchInterval: (query) =>
-        query.state.data === undefined
-          ? false
-          : msUntilReset(query.state.data.save.resetAt, Date.now()),
+      refetchInterval: (query) => {
+        if (query.state.data === undefined) return false;
+        const { save, retry, reclassify } = query.state.data;
+        const now = Date.now();
+        return Math.min(
+          ...[save, retry, reclassify].map(({ resetAt }) =>
+            msUntilReset(resetAt, now),
+          ),
+        );
+      },
     }),
 };
 
