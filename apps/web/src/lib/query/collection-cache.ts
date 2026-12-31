@@ -1,6 +1,9 @@
 import type { InfiniteData, QueryClient } from '@tanstack/react-query';
 
-import type { ItemCard } from '@/lib/api/collection-item.schema';
+import type {
+  DisplayCategory,
+  ItemCard,
+} from '@/lib/api/collection-item.schema';
 import type { ItemSummary } from '@/lib/api/get-item-summary.schema';
 import type { ItemDetail } from '@/lib/api/get-item.schema';
 import type {
@@ -26,7 +29,7 @@ export type ItemPatch = Partial<
 function patchCards<T extends ItemCard>(
   cards: T[],
   itemId: number,
-  patch: ItemPatch,
+  patch: Partial<T>,
 ) {
   return cards.map((card) =>
     card.itemId === itemId ? { ...card, ...patch } : card,
@@ -57,7 +60,7 @@ export function removeSummaryItem(
 function patchListItem(
   data: ItemListData,
   itemId: number,
-  patch: ItemPatch,
+  patch: Partial<ListCard>,
 ): ItemListData {
   return {
     ...data,
@@ -267,6 +270,35 @@ export function patchCollectionItem(
   queryClient.setQueriesData<ItemListData>(
     { queryKey: collectionKeys.lists },
     (data) => (data === undefined ? data : patchListItem(data, itemId, patch)),
+  );
+}
+
+/**
+ * 고른 카테고리를 받아 둔 목록에 바로 반영한다 — 카드의 배지를 바꾸고, 앞 카테고리의 목록에서는 뺀다.
+ * 다시 받기만 기다리면 목록에 돌아온 뒤 옛 카테고리가 보였다 바뀐다. 새 카테고리의 목록은 어디에 끼울지 알 수 없어 다시 받아 맞춘다
+ */
+export function moveListItemCategory(
+  queryClient: QueryClient,
+  itemId: number,
+  category: DisplayCategory,
+) {
+  const lists = queryClient
+    .getQueriesData<ItemListData>({ queryKey: collectionKeys.lists })
+    .flatMap(([, data]) => (data === undefined ? [] : [data]));
+  const card = findListCard(lists, itemId);
+  if (card === null) return;
+  if (card.category !== null && card.category.code !== category.code)
+    queryClient.setQueriesData<ItemListData>(
+      {
+        queryKey: collectionKeys.list('ALL', { category: card.category.code }),
+      },
+      (data) =>
+        data === undefined ? data : removeListItemAndCount(data, itemId),
+    );
+  queryClient.setQueriesData<ItemListData>(
+    { queryKey: collectionKeys.lists },
+    (data) =>
+      data === undefined ? data : patchListItem(data, itemId, { category }),
   );
 }
 

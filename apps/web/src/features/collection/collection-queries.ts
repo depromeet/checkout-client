@@ -42,6 +42,7 @@ import { openItem } from '@/lib/api/open-item';
 import {
   findListCard,
   type ItemListData,
+  moveListItemCategory,
   patchCollectionItem,
   removeListItem,
   shiftCategoryCount,
@@ -426,7 +427,7 @@ export function useUpdateItemMemo(itemId: number) {
 }
 
 /**
- * S-7 카테고리 직접 고르기. 카드에는 카테고리가 없어 상세와 진열대의 카테고리 개수만 바로 고친다.
+ * S-7 카테고리 직접 고르기. 상세 · 목록 카드 · 진열대의 카테고리 개수를 바로 고친다.
  * 고르면 서버가 재분류 버튼 · 결과도 바꾸므로(S-7) 상세를 다시 받는다.
  * 카테고리 없는 정리 실패 저장물은 고르면 컬렉션에 들어가고(S-7) 가져오기 정리 상태에서 빠져, 컬렉션 · 가져오기 목록도 다시 받는다.
  * 실패(`ITEM_CATEGORY_NOT_EDITABLE` 등)는 화면이 `onError` 로 알린다
@@ -439,6 +440,7 @@ export function useChooseItemCategory(itemId: number) {
       chooseItemCategory(itemId, category),
     onSuccess: ({ category }) => {
       moveCategoryCount(queryClient, itemId, category.code);
+      moveListItemCategory(queryClient, itemId, category);
       queryClient.setQueryData(
         collectionQueries.detail(itemId).queryKey,
         (item) => (item === undefined ? item : { ...item, category }),
