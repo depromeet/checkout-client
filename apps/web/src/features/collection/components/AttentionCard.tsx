@@ -27,7 +27,7 @@ export function AttentionCard({ card, now, children }: AttentionCardProps) {
       >
         <span
           aria-hidden="true"
-          className="relative size-dimension-48 shrink-0 overflow-hidden rounded-8 bg-gray-50"
+          className="relative size-dimension-48 shrink-0 overflow-hidden rounded-10 bg-gray-50"
         >
           <CategoryArt
             thumbnailUrl={card.thumbnailUrl}
@@ -37,7 +37,7 @@ export function AttentionCard({ card, now, children }: AttentionCardProps) {
           />
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-2">
-          <span className="flex gap-4 typo-caption-1-regular text-gray-400">
+          <span className="flex gap-4 typo-caption-1-medium text-gray-400">
             {card.platformName === null ? null : (
               <>
                 <span className="truncate">{card.platformName}</span>

@@ -60,7 +60,7 @@ export function AttentionRetryGroup({
       </AttentionGroupHeader>
       <div className="flex flex-col gap-12">
         <div className="flex items-center justify-between gap-12">
-          <p className="typo-label-1-normal-regular text-gray-500">
+          <p className="typo-label-1-normal-medium text-gray-500">
             {isUsedUp
               ? '오늘 횟수를 모두 썼어요. 내일 다시 정리할 수 있어요'
               : limits !== undefined && retryRemainingLabel(limits.retry)}
@@ -74,13 +74,16 @@ export function AttentionRetryGroup({
               aria-busy={isRetryingAll}
               aria-label={isRetryingAll ? '전체 정리 중' : undefined}
               onClick={isConsentWithdrawn ? onConsentRequired : onRetryAll}
-              // ⚠️ C-56 예외: 로딩으로 바뀌어도 버튼 폭이 그대로이게 프로토타입 폭 108px 로 둔다
-              className={cn(
-                'w-[108px]',
-                isRetryingAll && 'disabled:text-gray-500',
-              )}
+              // 기다리는 동안에는 꺼진 색으로 바꾸지 않는다 (시안 Button State=Loading)
+              className={cn(isRetryingAll && 'disabled:text-gray-700')}
             >
-              {isRetryingAll ? <ButtonSpinner size={16} /> : '전체 다시 정리'}
+              {/* 로딩으로 바뀌어도 버튼 폭이 그대로이게 글자 자리를 남긴다 */}
+              <span className="grid place-items-center *:col-start-1 *:row-start-1">
+                <span className={cn(isRetryingAll && 'invisible')}>
+                  전체 다시 정리
+                </span>
+                {isRetryingAll && <ButtonSpinner size={16} />}
+              </span>
             </Button>
           )}
         </div>

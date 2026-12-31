@@ -74,7 +74,7 @@ export function AttentionRetryCard({
           aria-busy={isLoading}
           aria-label={isLoading ? '정리 중' : undefined}
           onClick={handleRetry}
-          // 기다리는 동안에도 꺼진 색으로 바꾸지 않는다 — 글자만 로딩 표시로 바뀐다 (디자인 프로토타입 12/30)
+          // 기다리는 동안에는 꺼진 색으로 바꾸지 않는다 — 글자만 로딩 표시로 바뀐다 (시안 Button State=Loading)
           className="w-full disabled:bg-primary-50 disabled:text-primary-500"
         >
           {isLoading ? (
