@@ -6,9 +6,10 @@
  * 받은 대화는 캐시에 남아 채팅 화면이 다시 부르지 않고 바로 그린다.
  * C-17 예외: 실패를 경계에 넘기지 않고 컬렉션으로 보낸다 — 이 주소에는 하단 탭이 없어 실패 화면에 막히면 나갈 곳이 없고,
  *   컬렉션은 저장물이 있든 없든 쓸 수 있다. 그래서 `useSuspenseInfiniteQuery` 대신 `useInfiniteQuery` 로 받는다. 받기 전에는 로딩을 보인다.
- * C-18 예외: `MemberGate` 와 같은 이유로 그리는 도중 `redirect` 한다.
+ * C-18 예외: 보낼 곳은 조회 결과로 정해져 핸들러 · 서버에 둘 수 없다(`MemberGate` 와 같다). 다만 그리는 도중 `redirect` 하지 않고 효과에서 옮긴다 —
+ *   `redirect` 는 갈 화면이 준비될 때까지 아무것도 그리지 않아 빈 화면이 보였다(#477). 효과에서 옮기면 그동안 로딩이 남는다.
  */
-import { redirect, useRouter } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
@@ -27,7 +28,7 @@ export function FirstScreenRedirect() {
     select: toChatView,
   });
 
-  // 보내는 동안은 아무것도 그리지 않는다(Next `redirect`) — 갈 화면을 대화와 함께 받아 두어 그 빈 화면을 줄인다
+  // 갈 화면을 대화와 함께 받아 두어 로딩이 보이는 시간을 줄인다
   useEffect(() => {
     router.prefetch(ROUTES.chat);
     router.prefetch(ROUTES.collection);
@@ -49,7 +50,10 @@ export function FirstScreenRedirect() {
     error,
     isFetching,
   });
-  if (firstScreen !== null) redirect(firstScreen);
+
+  useEffect(() => {
+    if (firstScreen !== null) router.replace(firstScreen);
+  }, [firstScreen, router]);
 
   return <LoadingStatus />;
 }
