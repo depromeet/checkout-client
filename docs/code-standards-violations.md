@@ -8,6 +8,10 @@
 
 C-13 두 곳은 #340 에서 고쳤다.
 
+## C-17 조회 컴포넌트는 성공 화면만 그린다
+
+- `ImportScreen` 의 탭 개수 — 틀은 목록 캐시를 읽고 목록은 경계에 둬, 실패한 뒤 다시 들어오면 탭 개수만 새로 보인다. 화면을 지우는 #468 에서 함께 없어진다.
+
 ## M-14 앱 시험은 Jest(`jest-expo` + React Native Testing Library)로
 
 - `apps/mobile` 의 시험 러너가 Vitest(node 환경)다 — `apps/mobile/vitest.config.ts` · `src/features/shell/utils.test.ts`. 러너를 바꾸는 일은 의존성을 들이는 일이라 결정 기록(C-41)과 함께 따로 한다. 그 전까지 새 시험도 지금 러너로 쓴다.
