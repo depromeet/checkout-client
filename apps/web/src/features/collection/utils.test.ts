@@ -22,7 +22,7 @@
 // 상세 주소의 잘못된 저장물 번호로 서버를 부르는 것,
 // 정리 전 · 정리 중 저장물의 메모 · 카테고리를 고치게 하는 것, 쓰던 메모가 바뀌지 않았는데 나갈 때 묻게 하는 것,
 // 동의를 철회해 정리가 멈춘 저장물(정리 전 · 서버가 정리 중으로 주는 것 포함)의 상세를 보여 주는 것,
-// 정리 전 · 정리 중 상세에 머무는 동안 다시 받지 않아 정리가 끝나도 화면이 그대로인 것(#269)
+// 정리 전 · 정리 중 상세에 머무는 동안 다시 받지 않아 정리가 끝나도 화면이 그대로인 것(#269), 자정이 지나도 "내일 시도할 수 있어요"로 남는 것(#454)
 import { describe, expect, it, vi } from 'vitest';
 import type { z } from 'zod';
 
@@ -35,6 +35,7 @@ import {
   clampImageZoom,
   collectionItemNavigation,
   detailLeaveReason,
+  detailPollInterval,
   detailStatus,
   detailTitle,
   fillShelfSlots,
@@ -44,7 +45,6 @@ import {
   hasStoppedNotice,
   isLoadFailure,
   insightArt,
-  isDetailInProgress,
   isDoubleTap,
   isFirstBookmarkPress,
   isMemoChanged,
@@ -1087,7 +1087,7 @@ describe('detailLeaveReason', () => {
   });
 });
 
-describe('isDetailInProgress', () => {
+describe('detailPollInterval', () => {
   const detail = (patch: Partial<z.input<typeof getItemSchema>>) =>
     getItemSchema.parse({
       itemId: 1,
@@ -1110,41 +1110,27 @@ describe('isDetailInProgress', () => {
       ...patch,
     } satisfies z.input<typeof getItemSchema>);
 
-  it.each(['PENDING', 'PROCESSING'] as const)(
-    '%s 면 정리가 끝날 때까지 다시 받는다(#269)',
-    (processStatus) => {
-      expect(
-        isDetailInProgress(detail({ processStatus, reclassify: 'NOT_READY' })),
-      ).toBe(true);
-    },
-  );
+  // 한국 자정 10초 전
+  const now = Date.parse('2026-12-31T14:59:50Z');
+  const failed = (retry: 'IN_PROGRESS' | 'AVAILABLE' | 'WAIT_NEXT_DAY') =>
+    detail({ processStatus: 'FAILED', failReason: 'TEMPORARY', retry });
 
-  it('재분류 중 · 다시 정리 중이면 다시 받는다', () => {
-    expect(isDetailInProgress(detail({ reclassify: 'IN_PROGRESS' }))).toBe(
-      true,
-    );
-    expect(
-      isDetailInProgress(
-        detail({
-          processStatus: 'FAILED',
-          failReason: 'TEMPORARY',
-          retry: 'IN_PROGRESS',
-        }),
-      ),
-    ).toBe(true);
+  it.each([
+    { name: '정리 전', item: detail({ processStatus: 'PENDING' }) },
+    { name: '정리 중', item: detail({ processStatus: 'PROCESSING' }) },
+    { name: '메모로 분류 중', item: detail({ reclassify: 'IN_PROGRESS' }) },
+    { name: '다시 정리 중', item: failed('IN_PROGRESS') },
+  ])('$name 이면 끝날 때까지 5초마다 다시 받는다(#269)', ({ item }) => {
+    expect(detailPollInterval(item, now, now)).toBe(5_000);
   });
 
-  it('정리가 끝나고 진행 중인 일이 없으면 다시 받지 않는다', () => {
-    expect(isDetailInProgress(detail({}))).toBe(false);
-    expect(
-      isDetailInProgress(
-        detail({
-          processStatus: 'FAILED',
-          failReason: 'TEMPORARY',
-          retry: 'AVAILABLE',
-        }),
-      ),
-    ).toBe(false);
+  it('오늘은 다시 정리할 수 없으면 한국 자정이 지난 뒤에 다시 받는다', () => {
+    expect(detailPollInterval(failed('WAIT_NEXT_DAY'), now, now)).toBe(11_000);
+  });
+
+  it('기다릴 것이 없으면 다시 받지 않는다', () => {
+    expect(detailPollInterval(detail({}), now, now)).toBe(false);
+    expect(detailPollInterval(failed('AVAILABLE'), now, now)).toBe(false);
   });
 });
 

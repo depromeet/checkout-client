@@ -31,9 +31,9 @@ import {
   type BookmarkPress,
   type BookmarkRequest,
   bookmarkCountDelta,
+  detailPollInterval,
   findBookmarked,
   hasOrganizingChange,
-  isDetailInProgress,
   isFirstBookmarkPress,
   nextBookmarkAction,
   shiftSummaryBookmarkCount,
@@ -67,7 +67,6 @@ import { useSingleFlightMutation } from '@/lib/query/useSingleFlightMutation';
 /** S-2 의 `cursor`. 첫 쪽은 null */
 type ItemPageParam = string | null;
 const FIRST_PAGE: ItemPageParam = null;
-const DETAIL_POLL_INTERVAL_MS = 5_000;
 const INSIGHT_STALE_MS = 5_000;
 const ATTENTION_STALE_MS = 5_000;
 // 탭으로 돌아오면 신선한 동안(staleTime)에도 다시 받는다 — 다른 탭에서 지우거나 바꾼 저장물이 남지 않게(#299, COMMON-02)
@@ -150,12 +149,11 @@ export const collectionQueries = {
     queryOptions({
       queryKey: collectionKeys.detail(itemId),
       queryFn: ({ signal }) => getItem(itemId, signal),
-      // 정리 전 · 정리 중 · 재분류 중 · 다시 정리 중(카테고리 있는 정리 실패)이면 끝날 때까지 5초마다 다시 받는다
-      // (spec 6절 저장물 상세 5 · 6, 정리 전 · 정리 중은 #269)
+      // 정리 전 · 정리 중 · 분류 중 · 다시 정리 중이면 끝날 때까지 다시 받는다 (spec 6절 저장물 상세 5 · 6, 정리 전 · 정리 중은 #269)
       refetchInterval: ({ state }) =>
-        state.data !== undefined && isDetailInProgress(state.data)
-          ? DETAIL_POLL_INTERVAL_MS
-          : false,
+        state.data === undefined
+          ? false
+          : detailPollInterval(state.data, state.dataUpdatedAt, Date.now()),
     }),
 
   /** S-12 정리 상태 확인. 지웠거나 없는 저장물은 `items` 에서 빠진다 */

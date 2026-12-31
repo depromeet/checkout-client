@@ -867,16 +867,31 @@ export function retryRemainingLabel(retry: ItemDailyLimit) {
   return `오늘 ${Math.max(retry.limit - retry.used, 0)}회 남음`;
 }
 
-/**
- * 정리 전 · 정리 중이거나, 메모로 분류 중이거나, 카테고리 있는 정리 실패를 다시 정리하는 중 — 끝날 때까지 상세를 다시 받는다.
- * 정리 전 · 정리 중 상세에 머무는 동안 정리가 끝나면 정리 완료 · 실패 화면으로 바뀐다(#269)
- */
-export function isDetailInProgress(item: ItemDetail) {
+/** 상세의 정리 결과를 확인하는 간격 */
+const DETAIL_POLL_INTERVAL_MS = 5_000;
+
+/** 정리 전 · 정리 중이거나, 메모로 분류 중이거나, 다시 정리하는 중 */
+function isDetailInProgress(item: ItemDetail) {
   return (
     isOrganizing(item) ||
     item.reclassify === 'IN_PROGRESS' ||
     item.retry === 'IN_PROGRESS'
   );
+}
+
+/**
+ * 상세를 다시 받을 간격. 끝나기를 기다리는 동안에는 5초마다다 — 머무는 동안 정리가 끝나면 정리 완료 · 실패 화면으로 바뀐다(#269).
+ * 오늘은 다시 정리할 수 없으면 자정에 한 번 받는다 — 보고 있어도 [다시 정리하기]로 바뀐다 (PRD 4-1 하루 한도, 시안 5804:27748)
+ */
+export function detailPollInterval(
+  item: ItemDetail,
+  receivedAt: number,
+  now: number,
+): number | false {
+  if (isDetailInProgress(item)) return DETAIL_POLL_INTERVAL_MS;
+  return detailStatus(item) === 'RETRY_TOMORROW'
+    ? msUntilNextDay(receivedAt, now)
+    : false;
 }
 
 // ── 상세 제목 ────────────────────────────────────────────────
