@@ -388,7 +388,9 @@ export function listViewHref(
   if (categoryCode !== null) params.set('category', categoryCode);
   if (itemType !== null) params.set('type', itemType);
   if (isUnconfirmedOnly) params.set('unconfirmed', 'true');
-  return params.size === 0 ? LIST_PATH[kind] : `${LIST_PATH[kind]}?${params}`;
+  // 개수(`size`)는 iOS 17 부터 있어, 앱의 iOS 16.4 웹뷰에서도 되게 글자로 본다
+  const query = params.toString();
+  return query === '' ? LIST_PATH[kind] : `${LIST_PATH[kind]}?${query}`;
 }
 
 /** 탭을 고르지 않았을 때 먼저 열 탭 — 링크다. 지금 보는 목록에 이미지만 있으면 이미지다 (INSIGHT-04) */

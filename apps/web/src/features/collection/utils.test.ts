@@ -22,7 +22,7 @@
 // 동의를 철회해 정리가 멈춘 저장물(정리 전 · 서버가 정리 중으로 주는 것 포함)의 상세를 보여 주는 것,
 // 정리 전 · 정리 중 상세가 시안(4056:22757 · 4056:22833)과 다른 배지 · 안내를 보이거나 메모 아래 재분류 칸을 남기는 것(#269),
 // 정리 전 · 정리 중 상세에 머무는 동안 다시 받지 않아 정리가 끝나도 화면이 그대로인 것(#269)
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { z } from 'zod';
 
 import {
@@ -1281,6 +1281,22 @@ describe('목록에서 고른 것을 주소에 담기', () => {
     expect(
       toListView(new URL(href, 'https://example.com').searchParams),
     ).toEqual(view);
+  });
+
+  it('쿼리 개수를 세지 못하는 iOS 16 에서도 고른 것이 없으면 물음표를 붙이지 않는다', () => {
+    vi.spyOn(URLSearchParams.prototype, 'size', 'get').mockReturnValue(
+      // @ts-expect-error -- iOS 17 전에는 이 값이 없다
+      undefined,
+    );
+
+    const href = listViewHref('ALL', {
+      categoryCode: null,
+      itemType: null,
+      isUnconfirmedOnly: false,
+    });
+    vi.restoreAllMocks();
+
+    expect(href).toBe('/collection/all');
   });
 
   it('북마크 목록은 북마크 주소에 담는다', () => {
