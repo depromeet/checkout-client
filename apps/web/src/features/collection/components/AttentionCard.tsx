@@ -1,15 +1,17 @@
+'use client';
+
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 
 import { CaretRightIcon } from '@/components/icons/CaretRightIcon';
 import { CategoryArt } from '@/features/collection/components/CategoryArt';
+import { useKoreaCalendarDay } from '@/features/collection/useKoreaCalendarDay';
 import { attentionTitle, savedAgoLabel } from '@/features/collection/utils';
 import type { ListCard } from '@/lib/api/get-items.schema';
 import { collectionItemRoute } from '@/lib/routes';
 
 interface AttentionCardProps {
   card: ListCard;
-  now: Date;
   /** 저장물 아래 할 일 — [다시 정리하기]나 메모 칸. 할 일이 없으면 null */
   children: ReactNode;
 }
@@ -18,7 +20,9 @@ interface AttentionCardProps {
  * 확인이 필요한 정보 카드 (시안 5804:26971 · 5804:27003). 위 줄을 누르면 상세로 간다.
  * 실패한 이유는 여기 쓰지 않고 상세에서 알린다 (PRD 4-1)
  */
-export function AttentionCard({ card, now, children }: AttentionCardProps) {
+export function AttentionCard({ card, children }: AttentionCardProps) {
+  const now = useKoreaCalendarDay();
+
   return (
     <div className="flex flex-col gap-12 rounded-12 border border-gray-100 bg-white p-12">
       <Link

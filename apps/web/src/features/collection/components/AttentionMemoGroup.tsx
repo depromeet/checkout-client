@@ -8,7 +8,6 @@ interface AttentionMemoGroupProps {
   /** 묶음 전체 개수 — 아직 이어 받지 않은 것도 센다 */
   count: number;
   cards: ShownCard[];
-  now: Date;
   isConsentWithdrawn: boolean;
   onConsentRequired: () => void;
   onReasonOpen: () => void;
@@ -20,7 +19,6 @@ interface AttentionMemoGroupProps {
 export function AttentionMemoGroup({
   count,
   cards,
-  now,
   isConsentWithdrawn,
   onConsentRequired,
   onReasonOpen,
@@ -42,7 +40,6 @@ export function AttentionMemoGroup({
               <div className="pb-16">
                 <AttentionMemoCard
                   item={item}
-                  now={now}
                   isLeaving={leaving !== null}
                   isConsentWithdrawn={isConsentWithdrawn}
                   onConsentRequired={onConsentRequired}

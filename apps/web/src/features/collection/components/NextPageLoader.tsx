@@ -1,15 +1,20 @@
+import type { UseInfiniteQueryResult } from '@tanstack/react-query';
+
 import { CollectionListPagination } from '@/features/collection/components/CollectionListPagination';
 import { CollectionLoadError } from '@/features/collection/components/CollectionLoadError';
 
+/** 이어 불러오는 조회에서 다음 쪽을 받는 데 쓰는 값 */
+export type NextPageQuery = Pick<
+  UseInfiniteQueryResult,
+  | 'hasNextPage'
+  | 'isFetching'
+  | 'isFetchingNextPage'
+  | 'isFetchNextPageError'
+  | 'fetchNextPage'
+>;
+
 interface NextPageLoaderProps {
-  /** `useSuspenseInfiniteQuery` 가 준 것 — 다음 쪽을 받는 데 쓰는 값만 */
-  query: {
-    hasNextPage: boolean;
-    isFetching: boolean;
-    isFetchingNextPage: boolean;
-    isFetchNextPageError: boolean;
-    fetchNextPage: (options: { cancelRefetch: boolean }) => Promise<unknown>;
-  };
+  query: NextPageQuery;
 }
 
 /** 이어 불러오는 목록의 끝 — 보이면 다음 쪽을 받고, 받지 못하면 받은 목록은 두고 그 아래에 알린다 (PRD 4-3 예외) */

@@ -270,12 +270,11 @@ interface RetryPollConditions {
  * - 오늘은 다시 정리할 수 없는 것이 있으면 자정에 한 번 받는다 — 횟수가 새로 채워졌는데 버튼이 숨은 채 남지 않게 (PRD 4-1 하루 한도)
  */
 export function retryPollInterval(
-  data: AttentionPages | undefined,
+  data: AttentionPages,
   { isSummaryPolled, isWatching, receivedAt, now }: RetryPollConditions,
 ): number | false {
-  const items = data === undefined ? [] : attentionItems(data);
   const has = (...states: RetryState[]) =>
-    items.some(({ retry }) => states.includes(retry));
+    attentionItems(data).some(({ retry }) => states.includes(retry));
   if (isWatching || has('IN_PROGRESS'))
     return isSummaryPolled ? false : SUMMARY_POLL_INTERVAL_MS;
   return has('WAIT_NEXT_DAY', 'LIMIT_REACHED')
@@ -695,15 +694,13 @@ export function nextLeavingCards(
   unit: FoldUnit,
 ): LeavingCard[] {
   const listed = new Set(items.map(({ card }) => card.itemId));
-  return shown.flatMap(({ item, leaving }, index) =>
-    listed.has(item.card.itemId)
-      ? []
-      : {
-          item,
-          afterId: index === 0 ? null : shown[index - 1].item.card.itemId,
-          unit: leaving ?? unit,
-        },
-  );
+  return shown
+    .map(({ item, leaving }, index) => ({
+      item,
+      afterId: index === 0 ? null : shown[index - 1].item.card.itemId,
+      unit: leaving ?? unit,
+    }))
+    .filter(({ item }) => !listed.has(item.card.itemId));
 }
 
 /** 받아들여진 다시 정리 요청 하나 — 모두 끝나 결과를 알릴 때까지 쥔다 */

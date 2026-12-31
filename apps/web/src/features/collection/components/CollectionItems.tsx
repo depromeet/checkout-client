@@ -6,14 +6,15 @@
  */
 import { useState } from 'react';
 
-import type { UseInfiniteQueryResult } from '@tanstack/react-query';
-
 import { FloatingToast } from '@/components/toast/FloatingToast';
 import { Toast } from '@/components/toast/Toast';
 import { CollectionBookmarkToast } from '@/features/collection/components/CollectionBookmarkToast';
 import { CollectionListBlank } from '@/features/collection/components/CollectionListBlank';
 import { CollectionListCard } from '@/features/collection/components/CollectionListCard';
-import { NextPageLoader } from '@/features/collection/components/NextPageLoader';
+import {
+  NextPageLoader,
+  type NextPageQuery,
+} from '@/features/collection/components/NextPageLoader';
 import { useKoreaCalendarDay } from '@/features/collection/useKoreaCalendarDay';
 import { type ListKind, listItemSource } from '@/features/collection/utils';
 import type { ItemPage, ListConditions } from '@/lib/api/get-items.schema';
@@ -24,15 +25,7 @@ interface CollectionItemsProps {
   conditions: ListConditions;
   /** 이어 받은 쪽들 */
   pages: ItemPage[];
-  /** 다음 쪽을 받는 데 쓰는 값 */
-  query: Pick<
-    UseInfiniteQueryResult,
-    | 'hasNextPage'
-    | 'isFetching'
-    | 'isFetchingNextPage'
-    | 'isFetchNextPageError'
-    | 'fetchNextPage'
-  >;
+  query: NextPageQuery;
   isUnconfirmedOnly: boolean;
   isConsentWithdrawn: boolean;
 }

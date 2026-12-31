@@ -19,7 +19,6 @@ interface AttentionRetryGroupProps {
   /** 묶음 전체 개수 — 아직 이어 받지 않은 것도 센다 */
   count: number;
   cards: ShownCard[];
-  now: Date;
   isConsentWithdrawn: boolean;
   onConsentRequired: () => void;
   onReasonOpen: () => void;
@@ -38,7 +37,6 @@ interface AttentionRetryGroupProps {
 export function AttentionRetryGroup({
   count,
   cards,
-  now,
   isConsentWithdrawn,
   onConsentRequired,
   onReasonOpen,
@@ -97,7 +95,6 @@ export function AttentionRetryGroup({
                 <div className="pb-16">
                   <AttentionRetryCard
                     item={item}
-                    now={now}
                     isRetrying={retryingIds.includes(item.card.itemId)}
                     isRetryLimitUsedUp={isUsedUp}
                     isConsentWithdrawn={isConsentWithdrawn}

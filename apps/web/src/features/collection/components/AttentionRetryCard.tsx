@@ -10,7 +10,6 @@ import { useRetryItem } from '@/lib/query/item-queries';
 
 interface AttentionRetryCardProps {
   item: AttentionItem;
-  now: Date;
   /** 다시 정리를 받아들여 끝나기를 기다린다 — 목록을 다시 받지 못해 옛 값이어도 다시 누르지 못하게 한다 */
   isRetrying: boolean;
   /** 오늘 다시 정리 횟수를 다 썼다 — 버튼을 숨긴다 */
@@ -30,7 +29,6 @@ interface AttentionRetryCardProps {
  */
 export function AttentionRetryCard({
   item,
-  now,
   isRetrying,
   isRetryLimitUsedUp,
   isConsentWithdrawn,
@@ -63,8 +61,8 @@ export function AttentionRetryCard({
   };
 
   return (
-    <AttentionCard card={item.card} now={now}>
-      {button === 'hidden' ? null : (
+    <AttentionCard card={item.card}>
+      {button !== 'hidden' && (
         <Button
           variant="primary-tonal"
           size="medium"

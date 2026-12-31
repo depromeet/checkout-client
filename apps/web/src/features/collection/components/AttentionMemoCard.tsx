@@ -33,7 +33,6 @@ import { useCloseOnHide } from '@/lib/useCloseOnHide';
 
 interface AttentionMemoCardProps {
   item: AttentionItem;
-  now: Date;
   /** 저장해서 접히는 중 — 접힐 때까지 저장 중 모양을 그대로 둔다 */
   isLeaving: boolean;
   isConsentWithdrawn: boolean;
@@ -50,7 +49,6 @@ const ACTION_CLASS =
 
 export function AttentionMemoCard({
   item,
-  now,
   isLeaving,
   isConsentWithdrawn,
   onConsentRequired,
@@ -124,7 +122,7 @@ export function AttentionMemoCard({
   };
 
   return (
-    <AttentionCard card={item.card} now={now}>
+    <AttentionCard card={item.card}>
       <div ref={fieldRef}>
         <TextArea
           ref={textareaRef}
