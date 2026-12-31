@@ -84,11 +84,10 @@ export function toNavigationTarget(
 }
 
 /**
- * 밀어서 뒤로 가기를 끄는 웹 화면 — `apps/web/src/lib/routes.ts` 와 맞춘다.
- * 하단 탭이 있는 화면은 여기서 끄지 않고 웹이 막는다(`useBlockEdgeSwipe`) — iOS 는 밀기가 켜진 화면만 떠날 때 사진을 찍어, 끄면 그 위 화면에서 밀 때 뒤가 하얗다.
- * 가입 동의의 왼쪽 위 뒤로 가기는 로그인을 지우고 나가는데 밀기는 그것을 건너뛰어, 다시 가입 동의로 돌아온다.
+ * 밀어서 뒤로 가기를 끄는 웹 화면 — `apps/web/src/lib/routes.ts` 와 맞춘다. 위에 다른 화면을 여는 화면은 넣지 않는다.
+ * 하단 탭이 있는 화면과 약관 동의는 여기서 끄지 않고 웹이 막는다(`useBlockEdgeSwipe`) — iOS 는 밀기가 켜진 화면만 떠날 때 사진을 찍어, 끄면 그 위 화면에서 밀 때 뒤가 하얗다.
  */
-const SWIPE_BACK_OFF_PATHS = ['/login', '/signup/consent'];
+const SWIPE_BACK_OFF_PATHS = ['/login'];
 
 /** 지금 화면에서 iOS 밀어서 뒤로 가기를 켤지. 남의 주소(카카오 · 애플 로그인)에서는 로그인 화면으로 돌아올 수 있게 켠다 */
 export function canSwipeBack(url: string, webOrigin: string): boolean {
