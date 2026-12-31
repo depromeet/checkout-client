@@ -257,7 +257,7 @@ async function uploadAndSaveImages(
   };
 }
 
-/** 끝난 여러 장 담기의 결과를 지운다 — 새로 담기 시작했거나 담지 못한 안내를 봤을 때 */
+/** 끝난 여러 장 담기의 결과를 지운다 — 새로 담기 시작했거나, 안내를 봤거나, 다른 담기를 보러 갈 때 */
 export function clearImagesSaving(queryClient: QueryClient) {
   const cache = queryClient.getMutationCache();
   for (const mutation of cache.findAll({

@@ -1,7 +1,8 @@
 // 잡으려는 실패: 담는 중 · 완료 · 실패를 서로 바꿔 알리는 것, 담는 중 배너를 눌러도 담는 중 화면으로 가지 않는 것,
-// 보여 줄 담기가 없는데 배너가 남는 것, 이미 본 실패 · 결과를 배너가 다시 알리는 것
+// 보여 줄 담기가 없는데 배너가 남는 것, 이미 본 실패 · 결과를 배너가 다시 알리는 것,
+// 다른 기기에서 담는 중인 배너를 눌렀는데 앞서 고른 것이 모두 중복이라는 안내가 보이는 것, 누르면 뺀 중복 수를 잃는 것
 import { QueryClientProvider } from '@tanstack/react-query';
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CollectionAddMenu } from '@/features/collection/components/CollectionAddMenu';
@@ -160,5 +161,34 @@ describe('ImportBatchBanner', () => {
     ).toBeInTheDocument();
     await show('collection');
     expect(screen.queryByText('이미지 담기 완료')).not.toBeInTheDocument();
+  });
+
+  it('앞서 고른 것이 모두 중복이었어도, 누르면 배너가 알린 담기를 보인다', async () => {
+    const { show } = await setup({
+      current: batchOf(2),
+      save: () => Promise.resolve({ kind: 'allDuplicate' }),
+    });
+    fireEvent.click(screen.getByRole('link', { name: /이미지 담는 중/ }));
+    await show('saving');
+    expect(
+      screen.getByRole('heading', { name: '이미지 4개를 담고 있어요' }),
+    ).toBeInTheDocument();
+  });
+
+  it('이 기기에서 담은 것이면 눌러도 뺀 중복 수를 그대로 보인다', async () => {
+    const { show } = await setup({
+      current: batchOf(2),
+      save: () =>
+        Promise.resolve({
+          kind: 'started',
+          batch: batchOf(2).batch,
+          duplicateCount: 3,
+        }),
+    });
+    fireEvent.click(screen.getByRole('link', { name: /이미지 담는 중/ }));
+    await show('saving');
+    expect(
+      screen.getByRole('heading', { name: /중복 3개를 제외한/ }),
+    ).toBeInTheDocument();
   });
 });

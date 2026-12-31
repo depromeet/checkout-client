@@ -9,10 +9,11 @@
  */
 import Link from 'next/link';
 
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { ImportBatchBannerContent } from '@/features/import/components/ImportBatchBannerContent';
 import {
+  clearImagesSaving,
   importQueries,
   useImagesSaving,
 } from '@/features/import/import-queries';
@@ -29,14 +30,23 @@ const RESULT_LINK_CLASS =
   'inline-flex h-dimension-32 shrink-0 items-center justify-center rounded-8 bg-primary-500 px-12 typo-label-1-normal-bold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900 active:bg-primary-600';
 
 export function ImportBatchBanner() {
+  const queryClient = useQueryClient();
   const saving = useImagesSaving();
   const { data } = useQuery(importQueries.currentBatch());
+
+  // 앞서 고른 것이 모두 중복이었으면 그 안내가 남아, 배너가 알린 담기(다른 기기에서 담은 것) 대신 보인다.
+  // 담은 결과는 지우지 않는다 — 뺀 중복 수를 그 화면이 쓴다
+  const handleOpen = () => {
+    if (saving !== null && saving.kind === 'allDuplicate')
+      clearImagesSaving(queryClient);
+  };
 
   const renderProgress = (typeName: string, percent: number) => (
     <Link
       // 배너가 있으면 화면 아래에 여백을 더한다(`CollectionAddFab`)
       data-import-banner
       href={ROUTES.collectionSaving}
+      onClick={handleOpen}
       className={cn(
         BANNER_CLASS,
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900',
@@ -51,7 +61,11 @@ export function ImportBatchBanner() {
   const renderResult = (title: string, description: string) => (
     <div data-import-banner className={BANNER_CLASS}>
       <ImportBatchBannerContent title={title} description={description} />
-      <Link href={ROUTES.collectionSaving} className={RESULT_LINK_CLASS}>
+      <Link
+        href={ROUTES.collectionSaving}
+        onClick={handleOpen}
+        className={RESULT_LINK_CLASS}
+      >
         결과 보기
       </Link>
     </div>
