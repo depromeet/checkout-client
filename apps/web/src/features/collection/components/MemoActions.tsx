@@ -1,3 +1,5 @@
+import type { MouseEvent } from 'react';
+
 import { ButtonSpinner } from '@/features/collection/components/ButtonSpinner';
 import { cn } from '@/lib/cn';
 
@@ -10,6 +12,12 @@ interface MemoActionsProps {
 
 const ACTION_CLASS =
   '-my-8 px-6 py-8 typo-body-2-normal-bold focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gray-900';
+
+/**
+ * 누르는 사이 칸에서 포커스가 빠지지 않게 한다 — 사파리는 버튼으로 옮겨 간 것을 알려 주지 않아,
+ * 고치지 않은 칸은 쓰기를 끝낸 것으로 보고 버튼이 눌리기 전에 사라진다
+ */
+const keepFieldFocus = (event: MouseEvent) => event.preventDefault();
 
 /**
  * 메모를 쓰는 동안 칸 안 오른쪽 아래의 [취소] · [저장] (시안 5804:27341 · 5804:27040). `TextArea` 의 `send` 자리에 넣는다.
@@ -27,6 +35,7 @@ export function MemoActions({
       <button
         type="button"
         disabled={isSaving}
+        onMouseDown={keepFieldFocus}
         onClick={onCancel}
         className={cn(ACTION_CLASS, 'text-gray-300', isSaving && 'invisible')}
       >
@@ -37,6 +46,7 @@ export function MemoActions({
         disabled={!canSave || isSaving}
         aria-busy={isSaving}
         aria-label={isSaving ? '저장 중' : undefined}
+        onMouseDown={keepFieldFocus}
         onClick={onSave}
         className={cn(
           ACTION_CLASS,
