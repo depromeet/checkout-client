@@ -195,6 +195,11 @@ describe('batchPercent', () => {
     expect(batchPercent({ finishedCount: 500, totalCount: 500 })).toBe(100);
   });
 
+  it('나누어떨어지는 비율이 소수 오차로 1 낮아지지 않는다', () => {
+    expect(batchPercent({ finishedCount: 57, totalCount: 100 })).toBe(57);
+    expect(batchPercent({ finishedCount: 29, totalCount: 50 })).toBe(58);
+  });
+
   it('담은 것이 없으면 0 이다', () => {
     expect(batchPercent({ finishedCount: 0, totalCount: 0 })).toBe(0);
   });

@@ -175,12 +175,12 @@ export function uniqueImages(
 /** 한 번에 담은 것의 진행 상황(I-8)을 다시 받는 간격 */
 export const BATCH_POLL_INTERVAL_MS = 5_000;
 
-/** 정리가 끝난 비율(%). 하나라도 남았으면 100 이 되지 않게 내린다 */
+/** 정리가 끝난 비율(%). 하나라도 남았으면 100 이 되지 않게 내린다. 먼저 나누면 소수 오차로 1 낮아질 수 있어(57/100 → 56) 곱한 뒤 나눈다 */
 export function batchPercent({
   finishedCount,
   totalCount,
 }: Pick<ImportBatch, 'finishedCount' | 'totalCount'>): number {
-  return totalCount === 0 ? 0 : Math.floor((finishedCount / totalCount) * 100);
+  return totalCount === 0 ? 0 : Math.floor((finishedCount * 100) / totalCount);
 }
 
 const EXCLUDED_PARAM = 'excluded';
