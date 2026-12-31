@@ -59,38 +59,42 @@ export function ImportBatchProgress({
     if (finished !== null) confirm(finished);
   }, [finished, confirm]);
 
-  if (batch === null) return <div aria-busy="true" className="flex-1" />;
-  const typeName = BATCH_TYPE_NAME[batch.type];
-  if (batch.status === 'DONE')
-    return (
-      <ImportBatchResult
-        type={batch.type}
-        title={`${typeName} ${batch.totalCount}개를 담았어요`}
-        lostCount={0}
-      >
-        <Button variant="secondary" onClick={onLeave}>
-          닫기
-        </Button>
-        {/* 뒤로 가면 이미 확인한 결과로 돌아오지 않게 바꿔 끼운다 */}
-        <Link href={ROUTES.collectionAll} replace className={VIEW_LINK_CLASS}>
-          담은 {typeName} 보기
-        </Link>
-      </ImportBatchResult>
-    );
   const isSavedHere =
+    batch !== null &&
     saving !== null &&
     saving.kind === 'started' &&
     saving.batchId === batch.batchId;
+
   return (
     <>
-      <ImportBatchHeader onBack={onLeave} />
-      <SavingProgress
-        type={batch.type}
-        count={batch.totalCount}
-        duplicateCount={isSavedHere ? saving.duplicateCount : 0}
-        percent={batchPercent(batch)}
-        onLeave={onLeave}
-      />
+      {batch === null && <div aria-busy="true" className="flex-1" />}
+      {batch !== null && batch.status === 'PROCESSING' && (
+        <>
+          <ImportBatchHeader onBack={onLeave} />
+          <SavingProgress
+            type={batch.type}
+            count={batch.totalCount}
+            duplicateCount={isSavedHere ? saving.duplicateCount : 0}
+            percent={batchPercent(batch)}
+            onLeave={onLeave}
+          />
+        </>
+      )}
+      {batch !== null && batch.status === 'DONE' && (
+        <ImportBatchResult
+          type={batch.type}
+          title={`${BATCH_TYPE_NAME[batch.type]} ${batch.totalCount}개를 담았어요`}
+          lostCount={0}
+        >
+          <Button variant="secondary" onClick={onLeave}>
+            닫기
+          </Button>
+          {/* 뒤로 가면 이미 확인한 결과로 돌아오지 않게 바꿔 끼운다 */}
+          <Link href={ROUTES.collectionAll} replace className={VIEW_LINK_CLASS}>
+            담은 {BATCH_TYPE_NAME[batch.type]} 보기
+          </Link>
+        </ImportBatchResult>
+      )}
     </>
   );
 }
