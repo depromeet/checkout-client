@@ -3,7 +3,32 @@ import { readAppVersion } from '@checkout/shared';
 import type { KakaoTalkGuideKind } from '@/features/bulk-import/guides';
 import type { KakaoLink } from '@/features/bulk-import/kakao-export';
 import { startOfKoreaDayMonthsAgo } from '@/lib/korea-date';
-import { isSafeUrl, toSafeExternalUrl, URL_MAX_LENGTH } from '@/lib/safe-url';
+import { toSafeExternalUrl, URL_MAX_LENGTH } from '@/lib/safe-url';
+
+// ── 내보내기 파일 ──────────────────────────────────────
+
+/** 읽을 수 있는 파일 크기 50MB (IMPORT-08) — zip 은 전체가 아니라 안에서 읽을 파일(카톡은 대화, 노션은 글)을 푼 크기로 잰다 */
+export const EXPORT_MAX_BYTES = 50 * 1024 * 1024;
+
+/** 파일을 읽은 결과. `noLinks` 는 읽었지만 링크가 하나도 없는 것 */
+export type FoundLinks<T> =
+  | {
+      kind: 'links';
+      /** 파일에 나온 순서. 찾은 링크가 모두 너무 길면 빈 배열이다 */
+      links: T[];
+      /** 2,048자를 넘어 뺀 개수 — "주소가 너무 긴 링크 N개는 제외했어요" */
+      tooLongCount: number;
+    }
+  | { kind: 'noLinks' };
+
+/** 서버가 받지 않는 2,048자 넘는 링크를 빼고 몇 개인지 센다 */
+export function toFoundLinks<T extends { url: string }>(
+  found: readonly T[],
+): FoundLinks<T> {
+  if (found.length === 0) return { kind: 'noLinks' };
+  const links = found.filter(({ url }) => url.length <= URL_MAX_LENGTH);
+  return { kind: 'links', links, tooLongCount: found.length - links.length };
+}
 
 // ── 글에서 링크 뽑기 ───────────────────────────────────
 
@@ -52,11 +77,11 @@ function trimAttachedText(candidate: string) {
   return url;
 }
 
-/** 글에 있는 링크를 나온 순서대로 모두 뽑는다. 링크 앞뒤에 붙은 문장부호와 한글은 떼고, 서버가 받지 않는 2,048자 넘는 링크는 뺀다 */
+/** 글에 있는 링크를 나온 순서대로 모두 뽑는다. 링크 앞뒤에 붙은 문장부호와 한글은 뗀다. 너무 긴 링크도 준다 — 빼고 세는 것은 `toFoundLinks` */
 export function extractUrls(text: string): string[] {
   return Array.from(text.matchAll(URL_CANDIDATE), ([candidate]) =>
     trimAttachedText(candidate),
-  ).filter((url) => url.length <= URL_MAX_LENGTH && isSafeUrl(url));
+  ).filter((url) => toSafeExternalUrl(url) !== null);
 }
 
 // ── 사이트 ─────────────────────────────────────────────
@@ -176,9 +201,9 @@ export interface KakaoLinkFilter {
 }
 
 /**
- * 보낸 사람 · 기간으로 거르고, 같은 링크를 합쳐 최근에 보낸 순으로 준다 (IMPORT-08).
- * 필터를 건 뒤에 합친다 — 먼저 합치면 상대도 보낸 링크가 '내가 보낸 링크'에서 빠질 수 있다.
- * 여러 번 보낸 링크는 가장 최근 것이 남는다. 사이트별 개수(`countBySite`)는 이 결과로 세고, 사이트는 그 뒤에 거른다(`filterBySites`)
+ * 보낸 사람 · 기간으로 거르고, 최근에 보낸 순으로 준다 (IMPORT-08).
+ * 같은 링크는 합치지 않는다 — 합치면 "중복 링크 N개는 제외했어요"의 개수를 셀 수 없다. 거른 뒤에 부르는 쪽이 합친다(`uniqueByUrl` — 앞에 있는 최근 것이 남는다).
+ * 먼저 합치면 상대도 보낸 링크가 '내가 보낸 링크'에서 빠질 수 있다. 사이트별 개수(`countBySite`)는 합친 결과로 세고, 사이트는 그 뒤에 거른다(`filterBySites`)
  */
 export function filterKakaoLinks(
   links: readonly KakaoLink[],
@@ -189,16 +214,17 @@ export function filterKakaoLinks(
       ? -Infinity
       : startOfKoreaDayMonthsAgo(now, PERIOD_MONTHS[period]);
 
-  const recentFirst = links
-    .filter(
-      (link) =>
-        (sender === 'all' || isSentBy(link, myName)) &&
-        Date.parse(link.sentAt) >= since,
-    )
-    // 파일은 오래된 것부터라, 뒤집어 두면 시각이 같은 링크도 나중에 보낸 것이 위로 온다(sort 는 같은 값의 순서를 지킨다)
-    .reverse()
-    .sort((a, b) => Date.parse(b.sentAt) - Date.parse(a.sentAt));
-  return uniqueByUrl(recentFirst);
+  return (
+    links
+      .filter(
+        (link) =>
+          (sender === 'all' || isSentBy(link, myName)) &&
+          Date.parse(link.sentAt) >= since,
+      )
+      // 파일은 오래된 것부터라, 뒤집어 두면 시각이 같은 링크도 나중에 보낸 것이 위로 온다(sort 는 같은 값의 순서를 지킨다)
+      .reverse()
+      .sort((a, b) => Date.parse(b.sentAt) - Date.parse(a.sentAt))
+  );
 }
 
 // ── 내보내기 가이드 ────────────────────────────────────

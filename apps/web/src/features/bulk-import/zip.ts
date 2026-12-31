@@ -35,9 +35,18 @@ const METHOD_DEFLATED = 8;
 
 const SIZE_MISMATCH = 'zip 목록에 적힌 크기가 실제와 다릅니다';
 
+/** zip 의 첫 네 바이트(`PK\x03\x04`)로 본다 — 파일 이름은 바꿀 수 있어 믿지 않는다 */
+export async function isZip(file: Blob) {
+  const head = new Uint8Array(await file.slice(0, 4).arrayBuffer());
+  return [0x50, 0x4b, 0x03, 0x04].every((byte, index) => head[index] === byte);
+}
+
 async function readView(file: Blob, start: number, end: number) {
   return new DataView(await file.slice(start, end).arrayBuffer());
 }
+
+/** 맥이 압축할 때 끼워 넣는 부가 정보 — 원래 파일과 확장자가 같아 이름만 보면 섞인다 */
+const MAC_METADATA_PREFIX = '__MACOSX/';
 
 async function readDirectory(file: Blob) {
   const tailLength = END_LENGTH + END_COMMENT_MAX_LENGTH;
@@ -75,7 +84,7 @@ function readEntries(directory: DataView<ArrayBuffer>): ZipEntry[] {
     });
     at += DIRECTORY_LENGTH + nameLength + extraLength + commentLength;
   }
-  return entries;
+  return entries.filter(({ name }) => !name.startsWith(MAC_METADATA_PREFIX));
 }
 
 async function readEntry(

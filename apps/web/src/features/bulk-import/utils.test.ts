@@ -1,7 +1,7 @@
 // 잡으려는 실패: 링크에 붙은 글 · 문장부호를 주소로 넣거나, 반대로 주소인 한글 · 괄호를 떼는 것,
 // 이름만 비슷한 도메인(fake-coupang.com)을 그 사이트로 나누는 것,
-// 쉼표로 이어 쓴 링크를 하나로 읽는 것, 서버가 거절할 긴 링크나 주소가 아닌 것을 목록에 넣는 것, 상대도 보낸 링크가 '내가 보낸 링크'에서 빠지는 것,
-// 여러 번 보낸 링크를 옛 자리에 두는 것, 기간 경계를 기기 시간대로 잡는 것, 남은 개수와 같을 때 넘었다고 하는 것,
+// 쉼표로 이어 쓴 링크를 하나로 읽는 것, 주소가 아닌 것을 목록에 넣는 것, 상대도 보낸 링크가 '내가 보낸 링크'에서 빠지는 것,
+// 여러 번 보낸 링크를 옛 자리에 두는 것, 거르면서 합쳐 중복 개수를 셀 수 없게 되는 것, 기간 경계를 기기 시간대로 잡는 것, 남은 개수와 같을 때 넘었다고 하는 것,
 // 다른 기기의 가이드를 보여 주는 것(특히 맥이라고 알리는 iPad), 알 수 없는 기기를 아무 기기로 정하는 것,
 // 살짝 움직였는데 단계가 넘어가거나 · 미는 방향과 반대로 가거나 · 처음과 끝을 벗어나는 것
 import { describe, expect, it } from 'vitest';
@@ -19,6 +19,7 @@ import {
   stepAfterSwipe,
   SWIPE_MIN_DISTANCE,
   toKakaoTalkGuideKind,
+  uniqueByUrl,
 } from '@/features/bulk-import/utils';
 
 describe('extractUrls', () => {
@@ -68,20 +69,11 @@ describe('extractUrls', () => {
   });
 });
 
-describe('extractUrls — 쉼표와 길이', () => {
+describe('extractUrls — 쉼표', () => {
   it('쉼표 바로 뒤에 http(s):// 가 오면 링크 두 개다', () => {
     expect(extractUrls('https://a.com/x,https://b.com/y,http://c.com')).toEqual(
       ['https://a.com/x', 'https://b.com/y', 'http://c.com'],
     );
-  });
-
-  it('2,048자까지 뽑고 넘으면 뺀다', () => {
-    const longest = 'https://a.com/'.padEnd(2048, 'x');
-
-    expect(extractUrls(`${longest} ${longest}x https://b.com`)).toEqual([
-      longest,
-      'https://b.com',
-    ]);
   });
 });
 
@@ -136,14 +128,17 @@ describe('filterKakaoLinks', () => {
     ]);
   });
 
-  it('최근에 보낸 순이고, 여러 번 보낸 링크는 가장 최근 자리에 하나만 둔다', () => {
+  it('최근에 보낸 순이고, 여러 번 보낸 링크는 합치면 가장 최근 것이 남는다', () => {
     const links = [
       link('https://a.com', '나', '2026-12-01T09:00:00+09:00'),
       link('https://b.com', '나', '2026-12-02T09:00:00+09:00'),
       link('https://a.com', '나', '2026-12-03T09:00:00+09:00'),
     ];
 
-    expect(filterKakaoLinks(links, ALL)).toEqual([links[2], links[1]]);
+    const filtered = filterKakaoLinks(links, ALL);
+
+    expect(filtered).toEqual([links[2], links[1], links[0]]);
+    expect(uniqueByUrl(filtered)).toEqual([links[2], links[1]]);
   });
 
   it('같은 분에 보낸 링크는 나중에 보낸 것이 위다', () => {
