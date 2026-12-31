@@ -7,6 +7,8 @@ export const ROUTES = {
   collectionAll: '/collection/all',
   collectionUnconfirmed: '/collection/unconfirmed',
   collectionBookmarked: '/collection/bookmarked',
+  // "확인이 필요한 정보" 목록 — 화면은 아직 없다. 화면이 생기기 전에는 배너를 그리지 않는다(#455)
+  collectionAttention: '/collection/attention',
   import: '/import',
   // 다른 앱에서 한 번에 가져오기 — 이 주소 자체의 화면은 아직 없고, 아래 화면을 회원만 보게 막는 데 쓴다
   bulkImport: '/bulk-import',
@@ -32,6 +34,11 @@ export const ROUTES = {
 /** 로그인 화면에 들어온 곳 — 앱 셸이 공유 시트의 [CheckOut 열기]에 `?from=share` 를 붙인다(`apps/mobile/src/lib/share-routes.ts` 와 맞춘다) */
 export const LOGIN_FROM_PARAM = 'from';
 export const LOGIN_FROM_SHARE = 'share';
+
+/** 카테고리 목록 — 전체 목록과 같은 화면에서 카테고리만 고른 것이다 (INSIGHT-04) */
+export function collectionCategoryRoute(categoryCode: string) {
+  return `${ROUTES.collectionAll}?category=${encodeURIComponent(categoryCode)}`;
+}
 
 /** 저장물 상세에 들어온 화면 — 상세 주소의 `from` 값. 돌아갈 곳 · 조회 기록 값은 `features/collection/utils.ts` */
 export type CollectionItemSource =

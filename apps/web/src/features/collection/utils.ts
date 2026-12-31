@@ -1,7 +1,10 @@
 import type { ViewEntryPath } from '@/features/collection/api/view-item.schema';
 import { ApiError } from '@/lib/api/api-error';
 import type { ItemCard } from '@/lib/api/collection-item.schema';
-import type { ItemSummary } from '@/lib/api/get-item-summary.schema';
+import type {
+  ItemSummary,
+  SummaryCategory,
+} from '@/lib/api/get-item-summary.schema';
 import type { ItemDetail } from '@/lib/api/get-item.schema';
 import type { ItemDailyLimit } from '@/lib/api/import-card.schema';
 import type { FailReason } from '@/lib/api/item.schema';
@@ -134,6 +137,92 @@ function confirmedBefore(requests: BookmarkRequest[]) {
 }
 
 // ── 컬렉션 탭 (대시보드) ──────────────────────────────
+
+/** 대시보드의 개수 표기 — 세 자리마다 쉼표 (INSIGHT-03) */
+export function formatCount(count: number) {
+  return count.toLocaleString('ko-KR');
+}
+
+/** 진열대에서 늘 맨 뒤에 두고 PICK 을 붙이지 않는 카테고리 */
+const LAST_CATEGORY_CODE = 'ETC';
+
+/** 카테고리 진열대의 한 칸 */
+export interface ShelfCategory extends SummaryCategory {
+  isPick: boolean;
+}
+
+/**
+ * 카테고리 진열대에 보일 카테고리와 순서 (INSIGHT-03).
+ * 많이 담은 순서다. 개수가 같으면 받은 순서(S-1 은 카테고리 고정 순서로 준다)를 지키고, 기타는 개수와 상관없이 맨 뒤다.
+ * 0개인 카테고리는 뺀다. PICK 은 2개 이상 보일 때 맨 앞 하나에만 붙는다 — 기타는 맨 뒤라 그때 맨 앞에 오지 않는다
+ */
+export function shelfCategories(
+  categories: SummaryCategory[],
+): ShelfCategory[] {
+  const visible = categories
+    .filter((category) => category.count > 0)
+    .sort((a, b) => {
+      const lastDiff =
+        Number(a.code === LAST_CATEGORY_CODE) -
+        Number(b.code === LAST_CATEGORY_CODE);
+      return lastDiff === 0 ? b.count - a.count : lastDiff;
+    });
+  return visible.map((category, index) => ({
+    ...category,
+    isPick: index === 0 && visible.length > 1,
+  }));
+}
+
+/** 인사이트 문장 옆 그림 자리 수 (INSIGHT-07) */
+const INSIGHT_ART_COUNT = 3;
+
+/**
+ * 인사이트 문장 옆 그림 3장. null 은 그 카테고리의 대체 이미지 자리다 (INSIGHT-07).
+ * 쓸 수 있는 썸네일이 하나도 없으면 빈 배열 — 빨간 폴더 그림을 보여 준다
+ */
+export function insightArt(thumbnailUrls: string[]): (string | null)[] {
+  const usable = thumbnailUrls.filter(isSafeUrl).slice(0, INSIGHT_ART_COUNT);
+  if (usable.length === 0) return [];
+  return Array.from(
+    { length: INSIGHT_ART_COUNT },
+    (_, position) => usable.at(position) ?? null,
+  );
+}
+
+// ── 대시보드 다시 받기 ────────────────────────────────
+
+/** 정리 결과를 확인하는 간격 (INSIGHT-01) */
+const SUMMARY_POLL_INTERVAL_MS = 5_000;
+
+/**
+ * 현황(S-1)을 다시 받을 간격. 정리 · 분류 중인 저장물이 있을 때만 확인한다 (INSIGHT-01).
+ * 외부 AI 전송 동의를 철회한 동안에는 정리가 멈춰 개수가 줄지 않으므로 확인하지 않는다 (COMMON-03)
+ */
+export function summaryPollInterval(
+  summary: ItemSummary | undefined,
+  consentWithdrawn: boolean,
+): number | false {
+  const isOrganizing = summary !== undefined && summary.inProgressCount > 0;
+  return isOrganizing && !consentWithdrawn ? SUMMARY_POLL_INTERVAL_MS : false;
+}
+
+/**
+ * 새로 받은 현황에서 정리 결과가 달라졌나 — 정리 중인 개수나 카테고리별 개수가 바뀌었으면 참.
+ * 인사이트와 목록은 이때만 다시 받는다 (spec S-15). 앞서 받은 현황이 없으면 견줄 것이 없어 거짓이다
+ */
+export function hasOrganizingChange(
+  before: ItemSummary | undefined,
+  after: ItemSummary,
+) {
+  if (before === undefined) return false;
+  if (before.inProgressCount !== after.inProgressCount) return true;
+  const countsBefore = new Map(
+    before.categories.map(({ code, count }) => [code, count]),
+  );
+  return after.categories.some(
+    ({ code, count }) => (countsBefore.get(code) ?? 0) !== count,
+  );
+}
 
 /** 최근 담아둔 정보 진열 칸 수. 모양과 자리는 고정이다 (INSIGHT-03) */
 export const SHELF_SLOT_COUNT = 4;

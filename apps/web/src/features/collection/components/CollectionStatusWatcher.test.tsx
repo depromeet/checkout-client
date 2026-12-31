@@ -200,7 +200,10 @@ it('가져오기 화면을 연 적이 없어도 정리 중인 카드를 찾아 �
 it('컬렉션에서 담은 링크도 정리가 끝나면 현황에 들어간다', async () => {
   const { client, view } = setup([], { cached: false });
   client.setQueryData(collectionKeys.summary, summary(4));
-  vi.spyOn(collectionApi, 'getItemSummary').mockResolvedValue(summary(5));
+  // 담자마자 한 번 다시 받는다 — 아직 정리 중이라 개수는 그대로다
+  vi.spyOn(collectionApi, 'getItemSummary')
+    .mockResolvedValueOnce(summary(4))
+    .mockResolvedValue(summary(5));
   vi.spyOn(importApi, 'saveItem').mockResolvedValue(
     saveItemSchema.parse({
       alreadySaved: false,

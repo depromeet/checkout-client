@@ -1,5 +1,8 @@
+import { useEffect } from 'react';
+
 import {
   infiniteQueryOptions,
+  matchQuery,
   type QueryClient,
   queryOptions,
   useMutation,
@@ -12,6 +15,7 @@ import {
   deleteItem,
   getCategories,
   getItem,
+  getItemInsight,
   getItems,
   getItemStatuses,
   getItemSummary,
@@ -26,6 +30,7 @@ import {
   type BookmarkRequest,
   bookmarkCountDelta,
   findBookmarked,
+  hasOrganizingChange,
   isDetailInProgress,
   isFirstBookmarkPress,
   nextBookmarkAction,
@@ -38,6 +43,7 @@ import {
   type ItemListData,
   patchCollectionItem,
   removeListItem,
+  shiftCategoryCount,
   shiftListCount,
   syncOpenedCollectionItem,
 } from '@/lib/query/collection-cache';
@@ -55,6 +61,7 @@ import { useSingleFlightMutation } from '@/lib/query/useSingleFlightMutation';
 type ItemPageParam = string | null;
 const FIRST_PAGE: ItemPageParam = null;
 const DETAIL_POLL_INTERVAL_MS = 5_000;
+const INSIGHT_STALE_MS = 5_000;
 // 탭으로 돌아오면 신선한 동안(staleTime)에도 다시 받는다 — 다른 탭에서 지우거나 바꾼 저장물이 남지 않게(#299, COMMON-02)
 const REFETCH_ON_RETURN = 'always';
 
@@ -64,12 +71,27 @@ export const collectionQueries = {
   /** 목록 셋 모두 — 무효화 · 취소용 */
   lists: collectionKeys.lists,
 
-  /** S-1 현황 카드 — 미확인 · 전체 · 북마크 개수와 최근 저장한 정보 */
+  /**
+   * S-1 현황 — 전체 · 북마크 · 카테고리별 · 확인이 필요한 정보 · 정리 중인 개수와 최근 저장한 정보.
+   * 정리 중일 때 5초마다 다시 받는 것은 동의 상태를 아는 대시보드가 붙인다(`summaryPollInterval`)
+   */
   summary: () =>
     queryOptions({
       queryKey: collectionKeys.summary,
       queryFn: ({ signal }) => getItemSummary(signal),
       refetchOnWindowFocus: REFETCH_ON_RETURN,
+    }),
+
+  /**
+   * S-15 인사이트 한 줄. 보여 줄 인사이트가 없으면 null.
+   * 대시보드에 들어올 때마다 새로 받는다 — 0 으로 두면 현황을 기다리며 미리 받은 바로 뒤에 한 번 더 받는다.
+   * 정리가 끝나 개수가 바뀌었을 때는 `useSyncOrganizedItems` 가 다시 받는다
+   */
+  insight: () =>
+    queryOptions({
+      queryKey: [...collectionKeys.all, 'insight'] as const,
+      queryFn: ({ signal }) => getItemInsight(signal),
+      staleTime: INSIGHT_STALE_MS,
     }),
 
   /**
@@ -191,6 +213,28 @@ function setBookmarked(
   );
 }
 
+/** 진열대에서 이 저장물을 앞 카테고리에서 빼고 새 카테고리에 더한다. 상세가 없으면 앞 카테고리를 몰라 그대로 둔다 */
+function moveCategoryCount(
+  queryClient: QueryClient,
+  itemId: number,
+  nextCode: string,
+) {
+  const detail = queryClient.getQueryData(
+    collectionQueries.detail(itemId).queryKey,
+  );
+  if (detail === undefined) return;
+  const previousCode = detail.category === null ? null : detail.category.code;
+  queryClient.setQueryData(collectionQueries.summary().queryKey, (summary) =>
+    summary === undefined
+      ? summary
+      : shiftCategoryCount(
+          shiftCategoryCount(summary, previousCode, -1),
+          nextCode,
+          1,
+        ),
+  );
+}
+
 function isBookmarkPress(context: unknown): context is BookmarkPress {
   return (
     typeof context === 'object' &&
@@ -219,6 +263,53 @@ function bookmarkRequests(
       status: state.status === 'idle' ? 'pending' : state.status,
       press: isBookmarkPress(state.context) ? state.context : null,
     }));
+}
+
+// ── 정리 결과 반영 ────────────────────────────────────
+
+/**
+ * 현황(S-1)을 새로 받아 정리 결과가 달라졌으면 인사이트(S-15)와 목록(S-2)을 다시 받는다. 대시보드가 현황 조회 옆에서 부른다.
+ * 쿼리 캐시의 받음 알림을 구독한다(C-18) — 처음 그릴 때 · StrictMode 에서는 돌지 않고 새 응답마다 한 번 돈다.
+ * 직접 고친 값(`setQueryData`, `manual`)은 서버 응답이 아니라 다음에 견줄 값으로만 쓴다
+ */
+export function useSyncOrganizedItems() {
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    const { queryKey } = collectionQueries.summary();
+    let before = queryClient.getQueryData(queryKey);
+    return queryClient.getQueryCache().subscribe((event) => {
+      if (event.type !== 'updated' || event.action.type !== 'success') return;
+      if (!matchQuery({ queryKey, exact: true }, event.query)) return;
+      const after = queryClient.getQueryData(queryKey);
+      if (after === undefined) return;
+      const isChanged =
+        event.action.manual !== true && hasOrganizingChange(before, after);
+      before = after;
+      if (!isChanged) return;
+      void queryClient.invalidateQueries({
+        queryKey: collectionQueries.insight().queryKey,
+      });
+      void queryClient.invalidateQueries({ queryKey: collectionQueries.lists });
+    });
+  }, [queryClient]);
+}
+
+/**
+ * S-15 인사이트만 다시 받기 — 실패 화면의 [다시 불러오기]. 서버를 바꾸지는 않지만 누를 때 한 번 하고 끝나는 일이라 뮤테이션으로 둔다.
+ * 결과는 같은 조회(`collectionQueries.insight`)에 남아 화면이 그것을 그린다. 받는 중에 나가면 끊기고, 돌아오면 화면이 새로 받는다.
+ * 누른 사람이 기다리니 되풀이하거나 연결을 기다리지 않고 바로 결과를 준다
+ */
+export function useRetryInsight() {
+  const queryClient = useQueryClient();
+  return useSingleFlightMutation({
+    mutationKey: [...collectionQueries.all, 'retry-insight'],
+    mutationFn: () =>
+      queryClient.fetchQuery({
+        ...collectionQueries.insight(),
+        retry: false,
+        networkMode: 'always',
+      }),
+  });
 }
 
 // ── 저장 ─────────────────────────────────────────────
@@ -314,6 +405,10 @@ export function useUpdateItemMemo(itemId: number) {
     mutationFn: (memo: string | null) => updateItemMemo(itemId, memo),
     onSuccess: ({ memo }) => {
       patchCollectionItem(queryClient, itemId, { memo });
+      // 메모가 생기면 확인이 필요한 정보에서 빠지고, 분류를 시작하면 정리 중인 개수가 는다(S-1)
+      void queryClient.invalidateQueries({
+        queryKey: collectionQueries.summary().queryKey,
+      });
       // 메모를 바꾸면 서버가 재분류 버튼을 바꾸고, 정리 실패 저장물은 메모로 자동 분류를 시작한다(S-6) — 상세를 다시 받아
       // 분류 중이면 5초 확인이 붙는다. 가져오기 정리 상태 카드도 메모 · 분류 상태를 보여 줘 다시 받는다
       invalidateImportLists(queryClient);
@@ -325,7 +420,7 @@ export function useUpdateItemMemo(itemId: number) {
 }
 
 /**
- * S-7 카테고리 직접 고르기. 카드에는 카테고리가 없어 상세만 바로 고친다.
+ * S-7 카테고리 직접 고르기. 카드에는 카테고리가 없어 상세와 진열대의 카테고리 개수만 바로 고친다.
  * 고르면 서버가 재분류 버튼 · 결과도 바꾸므로(S-7) 상세를 다시 받는다.
  * 카테고리 없는 정리 실패 저장물은 고르면 컬렉션에 들어가고(S-7) 가져오기 정리 상태에서 빠져, 컬렉션 · 가져오기 목록도 다시 받는다.
  * 실패(`ITEM_CATEGORY_NOT_EDITABLE` 등)는 화면이 `onError` 로 알린다
@@ -337,6 +432,7 @@ export function useChooseItemCategory(itemId: number) {
     mutationFn: (category: CategoryCode) =>
       chooseItemCategory(itemId, category),
     onSuccess: ({ category }) => {
+      moveCategoryCount(queryClient, itemId, category.code);
       queryClient.setQueryData(
         collectionQueries.detail(itemId).queryKey,
         (item) => (item === undefined ? item : { ...item, category }),

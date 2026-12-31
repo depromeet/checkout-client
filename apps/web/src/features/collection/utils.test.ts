@@ -3,6 +3,9 @@
 // 썸네일 비율에 따라 흐린 배경(blur)과 자르기(crop)를 잘못 고르는 것, 메모 없는 C 카드의 제목 줄이 비는 것,
 // 지운 저장물이 최근 저장한 정보에 남거나 다른 저장물이 빠지는 것,
 // 미확인 카드 폴더에 썸네일 없는 자리나 쓸 수 없는 주소를 넣는 것,
+// 카테고리 진열대가 0개인 카테고리를 보이거나, 순서가 틀리거나, 기타나 하나뿐인 카테고리에 PICK 을 붙이는 것(#446),
+// 인사이트 그림의 빈자리를 채우지 않거나 그림이 하나도 없는데 빨간 폴더로 넘기지 않는 것(#446),
+// 정리 중인데 현황을 다시 받지 않거나 동의를 철회한 동안에도 계속 받는 것, 정리 결과가 바뀐 것을 놓치거나 상관없는 변화로 다시 받는 것(#446),
 // 진열대 + 가 다음에 채워질 칸이 아닌 곳에 붙는 것,
 // 상세 재분류 칸이 서버 상태와 다른 안내 · 버튼을 보이는 것,
 // 정리 실패 저장물의 메모 자동 분류 중에 실패 안내 · [다시 정리하기]가 남거나 재분류 칸과 분류 중 안내가 두 번 보이는 것(#266),
@@ -32,6 +35,8 @@ import {
   embedTarget,
   fillShelfSlots,
   findBookmarked,
+  hasOrganizingChange,
+  insightArt,
   isDetailInProgress,
   isFirstBookmarkPress,
   isStoppedByConsent,
@@ -42,13 +47,18 @@ import {
   reclassifyNotice,
   retryRemainingLabel,
   savedAgoLabel,
+  shelfCategories,
   shelfItemTitle,
+  summaryPollInterval,
   thumbnailFit,
   unconfirmedThumbnail,
 } from '@/features/collection/utils';
 import { ApiError } from '@/lib/api/api-error';
 import { itemCardSchema } from '@/lib/api/collection-item.schema';
-import { getItemSummarySchema } from '@/lib/api/get-item-summary.schema';
+import {
+  getItemSummarySchema,
+  summaryCategorySchema,
+} from '@/lib/api/get-item-summary.schema';
 import { getItemSchema } from '@/lib/api/get-item.schema';
 import { getItemsSchema } from '@/lib/api/get-items.schema';
 import {
@@ -284,6 +294,73 @@ describe('removeSummaryItem', () => {
     expect(
       removeSummaryItem(summary, 1).recent.map((item) => item.itemId),
     ).toEqual([2]);
+  });
+});
+
+describe('shelfCategories', () => {
+  /** 서버가 주는 순서(카테고리 고정 순서)대로 적는다 */
+  function shelf(counts: [code: string, count: number][]) {
+    const categories = counts.map(([code, count]) =>
+      summaryCategorySchema.parse({
+        code,
+        name: code,
+        count,
+        thumbnailUrl: null,
+      }),
+    );
+    return shelfCategories(categories).map(({ code, isPick }) =>
+      isPick ? `${code} PICK` : code,
+    );
+  }
+
+  it('많이 담은 순서로 놓고 0개인 카테고리는 뺀다', () => {
+    expect(
+      shelf([
+        ['PLACE', 3],
+        ['SHOPPING', 0],
+        ['DESIGN', 12],
+      ]),
+    ).toEqual(['DESIGN PICK', 'PLACE']);
+  });
+
+  it('개수가 같으면 받은 순서를 지키고 PICK 은 앞의 하나에만 붙는다', () => {
+    expect(
+      shelf([
+        ['LIFESTYLE', 1],
+        ['PLACE', 5],
+        ['DESIGN', 5],
+      ]),
+    ).toEqual(['PLACE PICK', 'DESIGN', 'LIFESTYLE']);
+  });
+
+  it('기타는 가장 많아도 맨 뒤다', () => {
+    expect(
+      shelf([
+        ['PLACE', 1],
+        ['ETC', 30],
+        ['NEW_CATEGORY', 2],
+      ]),
+    ).toEqual(['NEW_CATEGORY PICK', 'PLACE', 'ETC']);
+  });
+
+  it.each(['PLACE', 'ETC'])('%s 하나만 보이면 PICK 이 없다', (code) => {
+    expect(shelf([[code, 3]])).toEqual([code]);
+  });
+});
+
+describe('insightArt', () => {
+  const url = (id: number) => `https://example.com/${id}.png`;
+
+  it.each([
+    { name: '3장이면 그대로', urls: [1, 2, 3], art: [url(1), url(2), url(3)] },
+    { name: '모자라면 대체 이미지 자리', urls: [1], art: [url(1), null, null] },
+    { name: '없으면 빨간 폴더', urls: [], art: [] },
+  ])('$name', ({ urls, art }) => {
+    expect(insightArt(urls.map(url))).toEqual(art);
+  });
+
+  it('쓸 수 없는 주소만 있으면 빨간 폴더다', () => {
+    expect(insightArt(['javascript:alert(1)'])).toEqual([]);
   });
 });
 
@@ -1051,5 +1128,73 @@ describe('isDetailInProgress', () => {
         }),
       ),
     ).toBe(false);
+  });
+});
+
+describe('대시보드 다시 받기', () => {
+  const summary = (patch: Partial<z.input<typeof getItemSummarySchema>>) =>
+    getItemSummarySchema.parse({
+      unconfirmed: { count: 0, lastSavedAt: null, thumbnailUrl: null },
+      total: { count: 3 },
+      bookmarked: { count: 1 },
+      recent: [],
+      categories: [
+        { code: 'PLACE', name: '맛집·장소', count: 2, thumbnailUrl: null },
+        { code: 'ETC', name: '기타', count: 0, thumbnailUrl: null },
+      ],
+      attentionCount: 1,
+      inProgressCount: 1,
+      ...patch,
+    } satisfies z.input<typeof getItemSummarySchema>);
+
+  it.each([
+    { name: '정리 중인 것이 있으면 5초', inProgressCount: 1, interval: 5_000 },
+    { name: '없으면 받지 않는다', inProgressCount: 0, interval: false },
+  ])('$name', ({ inProgressCount, interval }) => {
+    expect(summaryPollInterval(summary({ inProgressCount }), false)).toBe(
+      interval,
+    );
+  });
+
+  it('외부 AI 전송 동의를 철회한 동안에는 정리 중인 것이 있어도 받지 않는다', () => {
+    expect(summaryPollInterval(summary({ inProgressCount: 1 }), true)).toBe(
+      false,
+    );
+  });
+
+  it.each([
+    { name: '정리 중인 개수', patch: { inProgressCount: 0 } },
+    {
+      name: '카테고리별 개수',
+      patch: {
+        categories: [
+          { code: 'PLACE', name: '맛집·장소', count: 1, thumbnailUrl: null },
+          { code: 'ETC', name: '기타', count: 1, thumbnailUrl: null },
+        ],
+      },
+    },
+  ])('$name 가 바뀌면 정리 결과가 달라진 것이다', ({ patch }) => {
+    expect(hasOrganizingChange(summary({}), summary(patch))).toBe(true);
+  });
+
+  it('북마크 개수나 썸네일만 바뀐 것은 정리 결과가 아니다', () => {
+    const after = summary({
+      bookmarked: { count: 2 },
+      categories: [
+        {
+          code: 'PLACE',
+          name: '맛집·장소',
+          count: 2,
+          thumbnailUrl: 'https://example.com/new.png',
+        },
+        { code: 'ETC', name: '기타', count: 0, thumbnailUrl: null },
+      ],
+    });
+
+    expect(hasOrganizingChange(summary({}), after)).toBe(false);
+  });
+
+  it('처음 받은 현황은 견줄 것이 없어 달라진 것으로 보지 않는다', () => {
+    expect(hasOrganizingChange(undefined, summary({}))).toBe(false);
   });
 });
