@@ -29,6 +29,7 @@ import { useRefetchMeOnConsentBlock } from '@/features/member/member-queries';
 import { isConsentRequiredError } from '@/features/member/utils';
 import type { AttentionItem } from '@/lib/api/get-attention-items.schema';
 import { cn } from '@/lib/cn';
+import { useCloseOnHide } from '@/lib/useCloseOnHide';
 
 interface AttentionMemoCardProps {
   item: AttentionItem;
@@ -65,6 +66,11 @@ export function AttentionMemoCard({
   const memo = draft ?? '';
   const isAtLimit = isMemoAtLimit(memo);
   const isSaving = updateMemo.isPending || isLeaving;
+
+  // 쓴 것 없이 떠나면 도로 들어간다 — 돌아왔을 때 [취소] · [저장]이 남지 않게
+  useCloseOnHide(() => {
+    if (draft === '') setDraft(null);
+  });
 
   // 200자에 닿아 칸 아래에 안내가 붙으면 키보드에 가리지 않게 올린다 — 안내는 그려진 뒤에야 있어 효과에서 한다(C-18 스크롤)
   useEffect(() => {
