@@ -85,6 +85,13 @@ export function removeListItem(
   };
 }
 
+/** 받아 둔 목록 모두 — 종류 · 카테고리 · 탭마다 따로 있다 */
+export function cachedLists(queryClient: QueryClient) {
+  return queryClient
+    .getQueriesData<ItemListData>({ queryKey: collectionKeys.lists })
+    .flatMap(([, data]) => (data === undefined ? [] : [data]));
+}
+
 /** 받아 둔 목록들에서 이 저장물의 카드를 찾는다. 없으면 null */
 export function findListCard(lists: ItemListData[], itemId: number) {
   const card = lists
@@ -226,13 +233,10 @@ function findCountedItem(
   itemId: number,
 ): CountedState | null {
   const summary = queryClient.getQueryData<ItemSummary>(collectionKeys.summary);
-  const lists = queryClient.getQueriesData<ItemListData>({
-    queryKey: collectionKeys.lists,
-  });
   const cards = [
     ...(summary === undefined ? [] : summary.recent),
-    ...lists.flatMap(([, data]) =>
-      data === undefined ? [] : data.pages.flatMap((page) => page.items),
+    ...cachedLists(queryClient).flatMap((data) =>
+      data.pages.flatMap((page) => page.items),
     ),
   ];
   const card = cards.find((item) => item.itemId === itemId);
@@ -282,10 +286,7 @@ export function moveListItemCategory(
   itemId: number,
   category: DisplayCategory,
 ) {
-  const lists = queryClient
-    .getQueriesData<ItemListData>({ queryKey: collectionKeys.lists })
-    .flatMap(([, data]) => (data === undefined ? [] : [data]));
-  const card = findListCard(lists, itemId);
+  const card = findListCard(cachedLists(queryClient), itemId);
   if (card === null) return;
   if (card.category !== null && card.category.code !== category.code)
     queryClient.setQueriesData<ItemListData>(

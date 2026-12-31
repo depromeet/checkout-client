@@ -40,6 +40,7 @@ import type { CategoryCode } from '@/lib/api/collection-item.schema';
 import type { ItemFilter, ListConditions } from '@/lib/api/get-items.schema';
 import { openItem } from '@/lib/api/open-item';
 import {
+  cachedLists,
   findListCard,
   type ItemListData,
   moveListItemCategory,
@@ -181,12 +182,6 @@ export const deleteMutationKey = (itemId: number) =>
 
 // ── 캐시 고치기 ───────────────────────────────────────
 // 무엇으로 바꿀지는 `utils.ts` 의 순수 함수가 정하고, 여기서는 캐시에 잇기만 한다 (C-44)
-
-function cachedLists(queryClient: QueryClient) {
-  return queryClient
-    .getQueriesData<ItemListData>({ queryKey: collectionQueries.lists })
-    .flatMap(([, data]) => (data === undefined ? [] : [data]));
-}
 
 function cachedBookmarked(queryClient: QueryClient, itemId: number) {
   return findBookmarked(
