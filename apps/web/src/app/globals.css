@@ -285,3 +285,99 @@ html[data-keyboard-open] dialog:modal {
     }
   }
 }
+
+/*
+  진행 상황 배너의 폴더 모션 — 시안 `모션 · 진행 상황 배너`(6899:14802)의 5초 타임라인을 둘로 나눈 것(`ImportBatchBannerArt`).
+  담는 중은 카드 한 장이 떨어지는 1초를 되풀이하고, 끝나면 3초 지점부터의 마무리(0.42초)를 한 번 재생한다. 거리 · 길이 · 이징은 시안 그대로다.
+*/
+@theme {
+  /* 자리는 가속하며, 투명도는 일정하게 바뀌어 따로 건다 */
+  --animate-banner-card:
+    banner-card-fall 1s cubic-bezier(0.5, 0, 0.9, 0.6) infinite,
+    banner-card-fade 1s linear infinite;
+  --animate-banner-press: banner-press 1s linear infinite;
+  --animate-banner-open-out: banner-fade-out 0.12s linear 0.06s both;
+  --animate-banner-close:
+    banner-close 0.28s cubic-bezier(0.25, 0.65, 0.3, 1) both,
+    banner-fade-in 0.11s linear both;
+  --animate-banner-check: banner-wipe-right 0.22s
+    cubic-bezier(0.25, 0.65, 0.3, 1) 0.2s both;
+  --animate-banner-exclamation: banner-wipe-down 0.22s
+    cubic-bezier(0.25, 0.65, 0.3, 1) 0.2s both;
+  --animate-banner-result: banner-fade-in 0.16s linear both;
+
+  @keyframes banner-card-fall {
+    0% {
+      transform: translateY(-7px);
+    }
+    88%,
+    100% {
+      transform: translateY(20px);
+    }
+  }
+  @keyframes banner-card-fade {
+    0% {
+      opacity: 0;
+    }
+    28%,
+    88% {
+      opacity: 1;
+    }
+    89%,
+    100% {
+      opacity: 0;
+    }
+  }
+  /* 카드가 들어가는 순간 폴더 앞면이 눌린다 */
+  @keyframes banner-press {
+    0%,
+    84%,
+    100% {
+      transform: none;
+    }
+    92% {
+      transform: translateY(0.7px) scale(1.04, 0.94);
+    }
+  }
+  @keyframes banner-close {
+    from {
+      transform: translateY(1.65px) scale(1.04, 0.9);
+    }
+    to {
+      transform: none;
+    }
+  }
+  @keyframes banner-fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  @keyframes banner-fade-out {
+    from {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+    }
+  }
+  /* 48 그림에서 체크(가로 14.25 ~ 34.25) · 느낌표(세로 18.2 ~ 35.2)가 있는 칸만 차례로 드러낸다 */
+  @keyframes banner-wipe-right {
+    from {
+      clip-path: inset(0 33.75px 0 0);
+    }
+    to {
+      clip-path: inset(0 13.75px 0 0);
+    }
+  }
+  @keyframes banner-wipe-down {
+    from {
+      clip-path: inset(0 0 29.8px 0);
+    }
+    to {
+      clip-path: inset(0 0 12.8px 0);
+    }
+  }
+}
