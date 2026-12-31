@@ -26,6 +26,12 @@ interface CollectionListCardProps {
   onOrganizingPress: () => void;
 }
 
+/** 정리가 끝나지 않은 카드는 카테고리 · 저장 시점 대신 이것을 보인다 */
+const UNFINISHED_BADGE = {
+  ORGANIZING: { label: '정리 중', color: 'primary' },
+  STOPPED: { label: '정리 멈춤', color: 'neutral' },
+} as const;
+
 const BODY_CLASS =
   'flex min-w-0 flex-1 items-start gap-14 py-16 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gray-900';
 
@@ -52,9 +58,9 @@ export function CollectionListCard({
           {listCardTitle(item)}
         </span>
         <span className="flex flex-wrap gap-4">
-          {isReady ? (
+          {status === 'READY' ? (
             <>
-              {item.category === null ? null : (
+              {item.category !== null && (
                 <Badge variant="tonal">{item.category.name}</Badge>
               )}
               <Badge variant="tonal">
@@ -69,11 +75,8 @@ export function CollectionListCard({
               )}
             </>
           ) : (
-            <Badge
-              variant="tonal"
-              color={status === 'ORGANIZING' ? 'primary' : 'neutral'}
-            >
-              {status === 'ORGANIZING' ? '정리 중' : '정리 멈춤'}
+            <Badge variant="tonal" color={UNFINISHED_BADGE[status].color}>
+              {UNFINISHED_BADGE[status].label}
             </Badge>
           )}
         </span>

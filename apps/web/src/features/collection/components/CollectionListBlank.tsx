@@ -1,5 +1,10 @@
 import { BookmarkSimpleIcon } from '@/components/icons/BookmarkSimpleIcon';
 
+const EMPTY_TAB_TEXT = {
+  LINK: '아직 담은 링크가 없어요.',
+  IMAGE: '아직 담은 이미지가 없어요.',
+} as const;
+
 interface CollectionListBlankProps {
   /** 비어 있는 탭, 또는 북마크 목록 */
   kind: 'LINK' | 'IMAGE' | 'BOOKMARKED';
@@ -28,9 +33,7 @@ export function CollectionListBlank({ kind }: CollectionListBlankProps) {
         </>
       ) : (
         <p className="typo-label-1-reading-regular text-gray-500">
-          {kind === 'LINK'
-            ? '아직 담은 링크가 없어요.'
-            : '아직 담은 이미지가 없어요.'}
+          {EMPTY_TAB_TEXT[kind]}
         </p>
       )}
     </div>
