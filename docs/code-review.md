@@ -16,7 +16,7 @@
 
 ## AI 리뷰
 
-- PR 을 `dev` 로 열면 Claude 가 먼저 리뷰한다. 커밋을 더 올리면 그 커밋분만 다시 본다 — `docs/decisions/0005-ai-review-claude.md`.
+- PR 을 `dev` 로 열거나 `hotfix/` 브랜치에서 `main` 으로 열면 Claude 가 먼저 리뷰한다. 커밋을 더 올리면 그 커밋분만 다시 본다 — `docs/decisions/0005-ai-review-claude.md`.
 - 지시문은 `.github/claude-review.md`. 머리말(`[필수]` · `[제안]` · `[질문]`) + 종류: 장부 위반은 `C-xx`, 장부에 없는 결함은 `[결함]`(예시 입력이 근거).
 - Claude 지적이 틀렸으면 `반영 안 함:` 에 왜 틀렸는지 한 줄.
 - Claude 지적도 사람 지적과 같이 스레드마다 답한다. 처리한 뒤 작성자가 직접 닫는다(봇 스레드 예외).
