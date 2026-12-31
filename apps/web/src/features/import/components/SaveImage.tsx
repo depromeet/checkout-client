@@ -2,7 +2,7 @@
 
 /**
  * 이미지로 담기 — 시안 `IMPORT-09 · 하나씩 담기`(4694:10839 · 5221:13482), PRD IMPORT-09.
- * 부모가 `ref` 의 `start()` 로 사진첩을 연다. 두 장 이상 고르면 메모 없이 담는 것이라 시트를 열지 않고 부모에게 넘긴다(`onPickMany`). 이번 주 남은 개수보다 많으면 뺄 이미지를 먼저 고르게 한다(`ImageExclusionScreen`). 한 장을 고르면 기기에서 검사 · 변환한 뒤 시트를 열고, 메모를 쓰는 동안 뒤에서 올린다 —
+ * 부모가 `ref` 의 `start()` 로 사진첩을 연다. 두 장 이상 고르면 메모 없이 담는 것이라 시트를 열지 않고 부모에게 넘긴다(`onPickMany`). 이번 주 남은 개수보다 많으면 뺄 이미지를 먼저 고르게 한다(`ImageExclusionScreen`). 한 장을 고르면 바로 시트를 열어 메모를 쓰게 하고, 그동안 뒤에서 검사 · 변환하고 올린다. 이미지가 준비돼야 [담기]가 켜진다(디자인 답변) —
  * 올려야 이미 담은 이미지인지 알 수 있고, [담기]를 누를 때 기다리는 시간도 준다. 저장물은 [담기]를 눌러야 생긴다.
  * 고를 때 올리지 못한 것은 따로 알리지 않는다 — [담기]가 다시 올리고, 그래도 안 되면 그때 알린다.
  * 빼거나 닫은 이미지의 올리기는 멈춘다 — 담지 않을 사진이 데이터를 쓰고 서버에 남지 않게 한다.
@@ -70,7 +70,7 @@ const ACCEPT = 'image/*,.heic,.heif';
 export interface SaveImageHandle {
   /** 사진첩을 연다. 브라우저가 막지 않게 누른 자리에서 바로 부른다 */
   start: () => void;
-  /** 준비 중인 이미지를 버린다 — 부모가 다른 창을 여는데 그 위로 시트가 뜨지 않게 한다 */
+  /** 준비 중인 이미지를 버린다 — 부모가 다른 창을 연 뒤에 제외 화면이 겹쳐 뜨거나 담기가 시작되지 않게 한다 */
   cancelPick: () => void;
 }
 
@@ -101,7 +101,7 @@ interface SaveImageProps {
   ref: Ref<SaveImageHandle>;
   /** 새로 담았을 때 — 시트는 이 컴포넌트가 닫는다 */
   onSaved: () => void;
-  /** 시트를 열기 전에 고른 이미지를 담을 수 없을 때 — 시트가 없어 부모가 알린다 */
+  /** 여러 장을 골랐는데 하나도 담을 수 없을 때 — 시트가 없어 부모가 알린다 */
   onPickFailed: (message: string) => void;
   /**
    * 두 장 이상 골랐을 때 — 담을 수 없는 이미지와 한도에 맞춰 제외한 이미지를 뺀 나머지를 고른 순서대로 준다.
@@ -131,6 +131,8 @@ export function SaveImage({
   // 시트는 처음 고른 뒤부터 그린다 — 닫힐 때 내려가는 모습은 남아야 해 `open` 으로 가르지 않는다
   const [hasOpened, setHasOpened] = useState(false);
   const [picked, setPicked] = useState<PickedImage | null>(null);
+  // 고른 한 장을 기기에서 검사 · 변환하는 중인지
+  const [isPreparing, setIsPreparing] = useState(false);
   const [memo, setMemo] = useState('');
   const [isLimitDialogOpen, setIsLimitDialogOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -144,12 +146,6 @@ export function SaveImage({
     setOverLimit((pick) =>
       pick === null ? pick : { ...pick, rejectedCount: 0 },
     );
-
-  // 다른 화면에 갔다 돌아오면 떠 있던 실패 토스트는 닫혀 있다(#170)
-  useCloseOnHide(() => {
-    setToast(null);
-    clearRejectedNotice();
-  });
 
   /** 이번 주 이미지 한도 — 아직 받지 못했거나 서버가 종류별 한도를 주지 않으면 null */
   const readImageLimit = () => {
@@ -182,8 +178,15 @@ export function SaveImage({
   };
   const cancelPick = () => {
     pickTurnRef.current += 1;
+    setIsPreparing(false);
   };
   useImperativeHandle(ref, () => ({ start, cancelPick }));
+
+  useCloseOnHide(() => {
+    // 다른 화면에 갔다 돌아오면 떠 있던 실패 토스트는 닫혀 있다(#170)
+    setToast(null);
+    clearRejectedNotice();
+  });
 
   const abortUpload = () => {
     if (uploadAbortRef.current !== null) uploadAbortRef.current.abort();
@@ -210,31 +213,36 @@ export function SaveImage({
     if (picked !== null) URL.revokeObjectURL(picked.previewUrl);
   };
 
-  const showPickFailure = (message: string) => {
-    if (open) setToast(message);
-    else onPickFailed(message);
-  };
-
   const handlePick = async (file: File) => {
     pickTurnRef.current += 1;
     const turn = pickTurnRef.current;
     const isStale = () => pickTurnRef.current !== turn;
     setToast(null);
+    discardPicked();
+    setPicked(null);
+    setIsPreparing(true);
+    // 시트 안에서 다시 고를 때는 쓰던 메모를 둔다
+    if (!open) setMemo('');
+    setHasOpened(true);
+    setOpen(true);
 
     let result;
     try {
       result = await prepareImage(file);
     } catch {
-      if (!isStale()) showPickFailure(IMAGE_SAVE_FAILED_MESSAGE);
+      if (isStale()) return;
+      setIsPreparing(false);
+      setToast(IMAGE_SAVE_FAILED_MESSAGE);
       return;
     }
     if (isStale()) return;
+    setIsPreparing(false);
+    // 쓰던 메모를 잃지 않게 시트를 둔 채 알리고 다시 고르게 한다
     if (result.kind === 'rejected') {
-      showPickFailure(IMAGE_REJECT_MESSAGE[result.reason]);
+      setToast(IMAGE_REJECT_MESSAGE[result.reason]);
       return;
     }
 
-    discardPicked();
     const previewUrl = URL.createObjectURL(result.image);
     const uploadAbort = new AbortController();
     uploadAbortRef.current = uploadAbort;
@@ -243,17 +251,12 @@ export function SaveImage({
       signal: uploadAbort.signal,
     });
     setPicked({ prepared: result, previewUrl, uploading });
-    // 시트 안에서 다시 고를 때는 쓰던 메모를 둔다
-    if (!open) setMemo('');
-    setHasOpened(true);
-    setOpen(true);
 
     try {
       const uploaded = await uploading;
       if (!isStale() && uploaded.alreadySaved)
         showDuplicate(uploaded.savedItemId, previewUrl);
     } catch (error) {
-      // 차례가 지났는지보다 먼저 한다 — 다시 고르다 막히면 이 이미지가 그대로 남아 있다
       setPicked((current) =>
         current !== null && current.uploading === uploading
           ? { ...current, uploading: null }
@@ -400,6 +403,7 @@ export function SaveImage({
               <div className="flex flex-col items-center gap-16">
                 <ImagePickerSlot
                   src={picked === null ? null : picked.previewUrl}
+                  isPreparing={isPreparing}
                   onPick={() => openPicker({ multiple: false })}
                   onRemove={handleRemove}
                   disabled={save.isPending}

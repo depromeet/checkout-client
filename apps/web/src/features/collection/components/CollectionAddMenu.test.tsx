@@ -249,10 +249,18 @@ describe('CollectionAddMenu', () => {
     expect(openDialogs()).toEqual(['링크로 담기']);
   });
 
-  it('[이미지로 담기]를 누르면 메뉴를 닫고 사진첩을 열며, 담을 수 없는 이미지면 까닭을 알린다', async () => {
+  it('[이미지로 담기]를 누르면 메뉴를 닫고 사진첩을 열며, 담을 수 없는 이미지면 시트에서 까닭을 알린다', async () => {
     const openPicker = vi
       .spyOn(HTMLInputElement.prototype, 'click')
       .mockImplementation(() => {});
+    // jsdom 에는 ResizeObserver 가 없다 — 시트의 토스트가 자리를 잡을 때 쓴다
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    );
     renderMenu();
     openFromMenu('이미지로 담기');
     expect(openDialogs()).toEqual([]);
@@ -265,40 +273,38 @@ describe('CollectionAddMenu', () => {
     expect(
       await screen.findByText('GIF는 담을 수 없어요.'),
     ).toBeInTheDocument();
-    expect(openDialogs()).toEqual([]);
+    expect(openDialogs()).toEqual(['이미지로 담기']);
   });
 
-  it.each([1, 2])(
-    '고른 이미지 %i장을 준비하는 사이 링크로 담기를 열면 그 이미지는 버린다',
-    async (imageCount) => {
-      let finishDecoding: () => void = () => {};
-      const decoded = new Promise<void>((resolve) => {
-        finishDecoding = resolve;
-      });
-      const decode = vi.fn(async () => {
-        await decoded;
-        return { width: 800, height: 600, close: () => {} };
-      });
-      vi.stubGlobal('createImageBitmap', decode);
-      URL.createObjectURL = vi.fn(() => 'blob:http://localhost/preview');
-      renderMenu();
-      const png = new File([new Uint8Array(PNG_SIGNATURE)], 'a.png');
-      fireEvent.change(screen.getByLabelText('담을 이미지'), {
-        target: { files: Array.from({ length: imageCount }, () => png) },
-      });
-      await waitFor(() => expect(decode).toHaveBeenCalled());
+  // 한 장이면 준비하는 동안 시트가 화면을 덮어 다른 창을 열 수 없다
+  it('고른 이미지 여러 장을 준비하는 사이 링크로 담기를 열면 그 이미지는 버린다', async () => {
+    let finishDecoding: () => void = () => {};
+    const decoded = new Promise<void>((resolve) => {
+      finishDecoding = resolve;
+    });
+    const decode = vi.fn(async () => {
+      await decoded;
+      return { width: 800, height: 600, close: () => {} };
+    });
+    vi.stubGlobal('createImageBitmap', decode);
+    URL.createObjectURL = vi.fn(() => 'blob:http://localhost/preview');
+    renderMenu();
+    const png = new File([new Uint8Array(PNG_SIGNATURE)], 'a.png');
+    fireEvent.change(screen.getByLabelText('담을 이미지'), {
+      target: { files: [png, png] },
+    });
+    await waitFor(() => expect(decode).toHaveBeenCalled());
 
-      openFromMenu('링크로 담기');
-      await act(async () => {
-        finishDecoding();
-        // 남은 준비(해시)는 마이크로태스크로 끝나지 않는다
-        await new Promise((resolve) => setTimeout(resolve, 50));
-      });
-      expect(openDialogs()).toEqual(['링크로 담기']);
-      expect(saveImages).not.toHaveBeenCalled();
-      expect(push).not.toHaveBeenCalled();
-    },
-  );
+    openFromMenu('링크로 담기');
+    await act(async () => {
+      finishDecoding();
+      // 남은 준비(해시)는 마이크로태스크로 끝나지 않는다
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(openDialogs()).toEqual(['링크로 담기']);
+    expect(saveImages).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
+  });
 
   it('여러 장을 고르면 담기 시작하고 담는 중 화면으로 간다', async () => {
     vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => {});

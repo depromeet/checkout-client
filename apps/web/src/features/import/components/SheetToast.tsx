@@ -48,8 +48,8 @@ export function SheetToast({ onDone, children }: SheetToastProps) {
     const sheet = toast === null ? null : toast.closest('dialog');
     if (toast === null || sheet === null) return;
     const place = () => {
-      const top =
-        sheet.getBoundingClientRect().top - TOAST_GAP_PX - toast.offsetHeight;
+      // 시트가 올라오는 중에 떠도 다 올라온 자리에 맞추게, 움직임(transform)이 섞이는 getBoundingClientRect 대신 쓴다
+      const top = sheet.offsetTop - TOAST_GAP_PX - toast.offsetHeight;
       // 키보드가 올라와 시트 위가 좁으면 화면 밖으로 나가지 않게 위에 붙인다
       toast.style.top = `${Math.max(top, TOAST_GAP_PX)}px`;
     };

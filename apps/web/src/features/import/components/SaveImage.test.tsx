@@ -1,11 +1,12 @@
-// 잡으려는 실패: 담을 수 없는 이미지인데 시트가 열리거나 까닭을 알리지 않는 것, 시트 안에서 다시 고르다 막히면 앞 이미지까지 잃는 것,
+// 잡으려는 실패: 이미지를 준비하는 동안 메모를 못 쓰거나 [담기]가 눌리는 것, 담을 수 없는 이미지인데 까닭을 알리지 않거나 쓰던 메모를 잃는 것,
+// 시트 안에서 다시 고르다 막히면 앞 이미지까지 잃는 것,
 // 이미지를 뺐는데 담을 수 있거나 메모까지 사라지는 것, 이미 담은 이미지인데 메모를 다 쓴 뒤에야 알리는 것,
 // 닫은 뒤 늦게 온 올리기 결과가 창을 띄우는 것, 저장에 실패하면 이미지 · 메모를 잃거나 알림이 내려가지 않는 것,
 // 한도를 다 썼거나 동의를 철회했는데 사진첩이 열리는 것, 빼거나 닫은 이미지가 끝까지 올라가는 것,
 // 실패한 올리기를 쥐고 있어 [담기]를 눌러도 계속 실패하는 것,
 // 여러 장을 골랐는데 한 장만 담거나 담을 수 없는 이미지 때문에 나머지까지 못 담는 것, 시트에서 다시 고를 때 여러 장이 골라지는 것,
 // 남은 개수보다 많이 골랐는데 그대로 넘어가는 것, 같은 이미지를 따로 세어 담을 수 있는데도 빼라고 하거나 뺀 중복을 알리지 못하는 것
-import { createRef } from 'react';
+import { Activity, createRef } from 'react';
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
@@ -95,8 +96,10 @@ beforeEach(() => {
   upload.mockResolvedValue({ alreadySaved: false, imageId: 'img' });
 });
 
-afterEach(() => {
+afterEach(async () => {
   vi.useRealTimers();
+  // 닫은 시트의 `history.back()` 은 늦게 끝난다 — 다음 시험이 연 시트를 닫지 않게 기다린다
+  await new Promise((resolve) => setTimeout(resolve, 20));
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   for (const mock of [
@@ -157,21 +160,43 @@ function renderSaveImage({
     }),
   );
   const ref = createRef<SaveImageHandle>();
-  render(
+  // Next 는 떠난 화면을 지우지 않고 `<Activity>` 로 숨긴다
+  const view = (mode: 'visible' | 'hidden') => (
     <QueryClientProvider client={queryClient}>
-      <SaveImage
-        ref={ref}
-        onSaved={onSaved}
-        onPickFailed={onPickFailed}
-        onPickMany={onPickMany}
-        onDuplicate={onDuplicate}
-        onConsentRequired={onConsentRequired}
-      />
-    </QueryClientProvider>,
+      <Activity mode={mode}>
+        <SaveImage
+          ref={ref}
+          onSaved={onSaved}
+          onPickFailed={onPickFailed}
+          onPickMany={onPickMany}
+          onDuplicate={onDuplicate}
+          onConsentRequired={onConsentRequired}
+        />
+      </Activity>
+    </QueryClientProvider>
   );
-  return () =>
+  const { rerender } = render(view('visible'));
+  const start = () =>
     act(() => {
       if (ref.current !== null) ref.current.start();
+    });
+  return Object.assign(start, { leave: () => rerender(view('hidden')) });
+}
+
+/** 이미지 디코더를 멈춰 두고, 이어 갈 함수를 준다 */
+function holdDecoding() {
+  let release: () => void = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  vi.stubGlobal('createImageBitmap', async () => {
+    await held;
+    return { width: 800, height: 600, close: () => {} };
+  });
+  return () =>
+    act(async () => {
+      release();
+      await new Promise((resolve) => setTimeout(resolve, 50));
     });
 }
 
@@ -321,13 +346,40 @@ describe('SaveImage', () => {
     );
   });
 
-  it('처음 고른 이미지를 담을 수 없으면 시트를 열지 않고 까닭을 알린다', async () => {
+  it('준비하는 동안 메모를 쓸 수 있고, 준비되면 [담기]가 켜진다', async () => {
+    const finishDecoding = holdDecoding();
+    renderSaveImage();
+    await pick(PNG);
+    expect(screen.getByText('불러오는 중')).toBeInTheDocument();
+    expect(saveButton()).toBeDisabled();
+    writeMemo('부산 여행');
+
+    await finishDecoding();
+    expect(screen.queryByText('불러오는 중')).not.toBeInTheDocument();
+    expect(saveButton()).toBeEnabled();
+    expect(memoBox()).toHaveValue('부산 여행');
+  });
+
+  it('준비하는 중에 이미지를 빼면 늦게 준비된 이미지를 버린다', async () => {
+    const finishDecoding = holdDecoding();
+    renderSaveImage();
+    await pick(PNG);
+    press('이미지 빼기');
+    await finishDecoding();
+    expect(
+      screen.getByRole('button', { name: '이미지 고르기' }),
+    ).toBeInTheDocument();
+    expect(upload).not.toHaveBeenCalled();
+  });
+
+  it('처음 고른 이미지를 담을 수 없으면 시트에서 까닭을 알리고 다시 고르게 한다', async () => {
     renderSaveImage();
     await pick(GIF);
-    expect(sheet()).not.toBeInTheDocument();
-    expect(onPickFailed).toHaveBeenCalledExactlyOnceWith(
-      'GIF는 담을 수 없어요.',
-    );
+    expect(screen.getByText('GIF는 담을 수 없어요.')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: '이미지 고르기' }),
+    ).toBeInTheDocument();
+    expect(saveButton()).toBeDisabled();
   });
 
   it('이미지를 빼면 담을 수 없고, 다시 고르다 막혀도 메모가 남는다', async () => {
