@@ -31,48 +31,48 @@ export function ImportBatchScreen() {
   const rejectedCount = rejectedCountOf(useSearchParams());
   const saving = useImagesSaving();
   const addMenu = useCollectionAddMenu();
-  const leave = () => goBackOrReplace(router, ROUTES.collection);
+  const handleLeave = () => goBackOrReplace(router, ROUTES.collection);
 
   const renderContent = () => {
     if (saving !== null && saving.kind === 'uploading')
       return (
         <>
-          <ImportBatchHeader onBack={leave} />
+          <ImportBatchHeader onBack={handleLeave} />
           {/* ⚠️ 임시: 올리는 동안의 화면은 시안이 없어 담는 중 화면을 0% 로 보인다 — 디자인 확인 필요 */}
           <SavingProgress
             type="IMAGE"
             count={saving.count}
             duplicateCount={saving.duplicateCount}
             percent={0}
-            onLeave={leave}
+            onLeave={handleLeave}
           />
         </>
       );
     if (saving !== null && saving.kind === 'failed')
-      return <ImportBatchFailure count={saving.count} onClose={leave} />;
+      return <ImportBatchFailure count={saving.count} onClose={handleLeave} />;
     if (saving !== null && saving.kind === 'allDuplicate')
       return (
         <>
-          <ImportBatchHeader onBack={leave} />
-          <NoNewImages onClose={leave} onPickAgain={addMenu.pickImage} />
+          <ImportBatchHeader onBack={handleLeave} />
+          <NoNewImages onClose={handleLeave} onPickAgain={addMenu.pickImage} />
         </>
       );
     return (
       <QueryBoundary
         fallback={
           <>
-            <ImportBatchHeader onBack={leave} />
+            <ImportBatchHeader onBack={handleLeave} />
             <LoadingStatus />
           </>
         }
         renderError={({ retry }) => (
           <>
-            <ImportBatchHeader onBack={leave} />
+            <ImportBatchHeader onBack={handleLeave} />
             <ImportLoadError onRetry={retry} />
           </>
         )}
       >
-        <ImportBatchProgress saving={saving} onLeave={leave} />
+        <ImportBatchProgress saving={saving} onLeave={handleLeave} />
       </QueryBoundary>
     );
   };

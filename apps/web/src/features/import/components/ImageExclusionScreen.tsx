@@ -68,7 +68,7 @@ export function ImageExclusionScreen({
   const keptCount = images.length - excluded.size;
   const overCount = keptCount - limit;
 
-  const leave = () => {
+  const handleLeave = () => {
     setIsLeaveDialogOpen(false);
     // 부모가 방문 기록을 걷으면 뒤로 가기로 와서, 표시가 남아 있으면 나갈지 또 묻는다
     setExcluded(NONE);
@@ -190,7 +190,7 @@ export function ImageExclusionScreen({
         title="이미지를 담지 않고 나갈까요?"
         actions={
           <>
-            <Button variant="secondary" size="medium" onClick={leave}>
+            <Button variant="secondary" size="medium" onClick={handleLeave}>
               나가기
             </Button>
             <Button size="medium" onClick={() => setIsLeaveDialogOpen(false)}>
