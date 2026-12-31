@@ -2,6 +2,7 @@ import type { ImportStatus } from '@/features/import/api/get-import-status.schem
 import type { ImageRejectReason } from '@/features/import/import-image';
 import { ApiError } from '@/lib/api/api-error';
 import type { ImportItemsPage } from '@/lib/api/get-import-items.schema';
+import type { ItemDetail } from '@/lib/api/get-item.schema';
 import type {
   ImportCard,
   ImportChip,
@@ -150,6 +151,19 @@ export function statusChanges(
         chipById.get(card.itemId) !== null,
     ),
   };
+}
+
+/**
+ * 정리 상태 확인(I-5)이 끝났다고 준 저장물에 정리 완료 토스트를 띄울지.
+ * 서버는 정리에 실패해 기타로 컬렉션에 넣은 저장물도 `completedItemIds` 에 넣는다 — 그것만 뺀다.
+ * 정리 실패여도 메모로 카테고리가 정해졌으면 띄운다(PRD IMPORT-03 12/11 확정)
+ */
+export function announcesCompletion({
+  processStatus,
+  category,
+}: Pick<ItemDetail, 'processStatus' | 'category'>): boolean {
+  const isEtc = category !== null && category.code === 'ETC';
+  return !(processStatus === 'FAILED' && isEtc);
 }
 
 const MINUTE_MS = 60_000;
