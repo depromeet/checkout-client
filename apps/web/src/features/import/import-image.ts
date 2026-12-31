@@ -1,3 +1,9 @@
+import {
+  drawImage,
+  type EncodeImageRequest,
+  JPEG_QUALITY,
+} from '@/features/import/encode-image';
+
 /** 담을 수 없는 이유 (IMPORT-09). `gif` 에는 움직이는 WebP 도 든다. `unsupported` 는 받지 않는 형식, `broken` 은 받는 형식인데 열리지 않는 파일이다 */
 export type ImageRejectReason =
   'gif' | 'tooLong' | 'tooLarge' | 'unsupported' | 'broken';
@@ -28,8 +34,6 @@ const MAX_PATCHES = 4784;
 const LONG_CAPTURE_RATIO = 3;
 const LONG_CAPTURE_MAX_WIDTH = 1440;
 const LONG_CAPTURE_MAX_HEIGHT = 8000;
-
-const JPEG_QUALITY = 0.9;
 
 // ── 형식 ───────────────────────────────────────────────
 
@@ -142,31 +146,10 @@ async function decodeImage(
   }
 }
 
-function hasTransparentPixel({ data }: ImageData) {
-  for (let alphaAt = 3; alphaAt < data.length; alphaAt += 4) {
-    if (data[alphaAt] !== 255) return true;
-  }
-  return false;
-}
-
-function encodeImage(
-  bitmap: ImageBitmap,
-  { width, height }: ImageSize,
-  format: ImageFormat,
-): Promise<Blob> {
+/** 화면에서 압축한다 — 워커에서 캔버스를 쓸 수 없는 브라우저(iOS 16.3 이하)용 */
+function encodeOnPage(request: EncodeImageRequest): Promise<Blob> {
   const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  const context = canvas.getContext('2d');
-  if (context === null) throw new Error('캔버스를 쓸 수 없습니다');
-  context.imageSmoothingQuality = 'high';
-  context.drawImage(bitmap, 0, 0, width, height);
-
-  // JPG 에는 투명이 없어 투명한 곳이 검게 나온다
-  const keepsPng =
-    format === 'png' ||
-    (format === 'webp' &&
-      hasTransparentPixel(context.getImageData(0, 0, width, height)));
+  const type = drawImage(canvas, request);
   return new Promise((resolve, reject) => {
     canvas.toBlob(
       (blob) => {
@@ -176,10 +159,33 @@ function encodeImage(
         if (blob === null) reject(new Error('이미지를 바꾸지 못했습니다'));
         else resolve(blob);
       },
-      keepsPng ? 'image/png' : 'image/jpeg',
+      type,
       JPEG_QUALITY,
     );
   });
+}
+
+/** 워커에서 압축한다. 워커를 받지 못한 것은 파일 탓이 아니라 던진다. 한 장마다 새로 띄우고 끝내 메모리를 바로 비운다 */
+function encodeInWorker(request: EncodeImageRequest): Promise<Blob> {
+  const worker = new Worker(
+    new URL('./encode-image.worker.ts', import.meta.url),
+    { type: 'module' },
+  );
+  return new Promise<Blob>((resolve, reject) => {
+    worker.onmessage = ({ data }: MessageEvent<Blob | null>) => {
+      if (data === null) reject(new Error('이미지를 바꾸지 못했습니다'));
+      else resolve(data);
+    };
+    worker.onerror = () => reject(new Error('이미지를 바꾸지 못했습니다'));
+    // 펼친 이미지는 수십 MB 라 복사하지 않고 넘긴다 — 넘긴 뒤에는 여기서 쓸 수 없다
+    worker.postMessage(request, [request.bitmap]);
+  }).finally(() => worker.terminate());
+}
+
+function encodeImage(request: EncodeImageRequest): Promise<Blob> {
+  return typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined'
+    ? encodeOnPage(request)
+    : encodeInWorker(request);
 }
 
 async function hashOf(file: Blob) {
@@ -214,7 +220,7 @@ export async function prepareImage(picked: Blob): Promise<PrepareImageResult> {
     const image =
       canKeepFile(format, bitmap, size) && !(await hasExif(file))
         ? file.slice(0, file.size, `image/${format}`)
-        : await encodeImage(bitmap, size, format);
+        : await encodeImage({ bitmap, ...size, format });
     if (image.size > MAX_BYTES) return { kind: 'rejected', reason: 'tooLarge' };
     return { kind: 'ready', image, originalHash: await hashOf(file) };
   } finally {
