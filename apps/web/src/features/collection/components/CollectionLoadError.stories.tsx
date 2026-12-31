@@ -11,5 +11,5 @@ const meta = {
 
 export default meta;
 
-/** 시안 "INSIGHT-02 · 불러오기 실패" */
+/** 시안 "목록 · 불러오기 실패" 5804:29285 */
 export const Default: StoryObj<typeof meta> = {};

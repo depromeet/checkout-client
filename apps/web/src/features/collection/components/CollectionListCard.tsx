@@ -82,7 +82,7 @@ export function CollectionListCard({
   );
 
   return (
-    <div className="flex items-start gap-4">
+    <div className="flex items-start gap-6">
       {status === 'READY' && (
         <Link
           href={collectionItemRoute(item.itemId, source)}

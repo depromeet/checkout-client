@@ -5,10 +5,13 @@ interface CollectionListBlankProps {
   kind: 'LINK' | 'IMAGE' | 'BOOKMARKED';
 }
 
-/** 새 목록의 빈 화면 (PRD 4-3 화면 상태, 시안 5804:29297 · 5804:28045). 담기 버튼은 두지 않는다 — 대시보드에서만 담는다 */
+/**
+ * 새 목록의 빈 화면 (PRD 4-3 화면 상태, 시안 5804:29297 · 5804:28035). 담기 버튼은 두지 않는다 — 대시보드에서만 담는다.
+ * 시안 `Empty State/Collection` 은 아래 여백(80)이 위(48)보다 커서 남은 자리의 가운데보다 조금 위에 온다
+ */
 export function CollectionListBlank({ kind }: CollectionListBlankProps) {
   return (
-    <div className="flex flex-1 flex-col items-center justify-center px-32 py-48 text-center">
+    <div className="flex flex-1 flex-col items-center justify-center px-20 pt-48 pb-80 text-center">
       {kind === 'BOOKMARKED' ? (
         <>
           {/* 시안은 그림 자리(80)만 있고 그림이 정해지지 않았다 — 지금 북마크 0개 화면의 아이콘을 쓴다 */}

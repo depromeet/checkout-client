@@ -52,7 +52,8 @@ export function CategoryPickerSheet({
       <h2 className="-mt-8 flex h-56 items-center typo-heading-2-bold text-gray-850">
         {TITLE}
       </h2>
-      <ul className="pb-12">
+      {/* 누르면 시안대로 배경이 글자 양옆으로 넓게 깔린다 — 시트 여백(20) 안으로 10 씩 (시안 Select List Item State=Pressed) */}
+      <ul className="-mx-10 pb-12">
         {options.map(({ code, name }) => (
           <li key={code ?? 'ALL'}>
             {/* ⚠️ C-56 예외: 시안 Select List Item 높이 54px */}
@@ -60,7 +61,7 @@ export function CategoryPickerSheet({
               type="button"
               aria-current={code === value ? 'true' : undefined}
               onClick={() => handlePick(code)}
-              className="flex h-[54px] w-full items-center justify-between gap-12 rounded-8 px-2 text-left typo-headline-2-bold text-gray-700 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gray-900 active:bg-gray-0"
+              className="flex h-[54px] w-full items-center justify-between gap-8 rounded-12 px-12 text-left typo-headline-2-bold text-gray-700 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gray-900 active:bg-gray-0"
             >
               <span className="min-w-0 truncate">{name}</span>
               {code === value && (
