@@ -1,3 +1,4 @@
+import { TERMS_VERSIONS } from '@/features/consent/terms-versions';
 import { agreeTermsSchema } from '@/features/member/api/agree-terms.schema';
 import {
   type MyInfo,
@@ -39,10 +40,15 @@ export function getTermsAgreements(
   });
 }
 
-/** A-4 약관 동의 — 응답 204(본문 없음) */
+/** A-4 약관 동의 — 동의한 약관마다 화면에 보여 준 글의 버전을 함께 보낸다. 응답 204(본문 없음) */
 export function agreeTerms(termsTypes: readonly TermsType[]): Promise<null> {
   return api.post(MEMBER_API.termsAgreements, agreeTermsSchema, {
-    body: { termsTypes },
+    body: {
+      termsTypes,
+      versions: Object.fromEntries(
+        termsTypes.map((type) => [type, TERMS_VERSIONS[type]]),
+      ),
+    },
   });
 }
 

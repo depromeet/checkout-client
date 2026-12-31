@@ -119,7 +119,7 @@ describe('I-1 저장 실패 판정', () => {
 });
 
 describe('A-4 외부 AI 전송 재동의', () => {
-  it('AI_TRANSFER만 보내고 회원 상태를 확인한다. 링크 저장은 별도다', async () => {
+  it('AI_TRANSFER만 보여 준 글의 버전과 함께 보내고 회원 상태를 확인한다. 링크 저장은 별도다', async () => {
     request.mockResolvedValueOnce(null).mockResolvedValueOnce(agreed);
     expect(await agreeToAiTransfer()).toBe('agreed');
     expect(request).toHaveBeenNthCalledWith(
@@ -127,7 +127,7 @@ describe('A-4 외부 AI 전송 재동의', () => {
       'POST',
       '/members/me/terms-agreements',
       expect.anything(),
-      { termsTypes: ['AI_TRANSFER'] },
+      { termsTypes: ['AI_TRANSFER'], versions: { AI_TRANSFER: '2' } },
     );
     expect(request).toHaveBeenNthCalledWith(
       2,
