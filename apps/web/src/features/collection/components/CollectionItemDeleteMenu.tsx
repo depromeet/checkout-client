@@ -19,15 +19,22 @@ import {
 } from '@/components/dialog/useModalHistory';
 import { IconButton } from '@/components/icon-button/IconButton';
 import { DotsThreeIcon } from '@/components/icons/DotsThreeIcon';
+import type { IconProps } from '@/components/icons/SvgIcon';
 import { Menu } from '@/components/menu/Menu';
 import { MenuItem } from '@/components/menu/MenuItem';
 import { useDeleteItem } from '@/features/collection/collection-queries';
+import { cn } from '@/lib/cn';
 import { goBackOrReplace } from '@/lib/history';
 
 interface CollectionItemDeleteMenuProps {
   itemId: number;
   backHref: string;
 }
+
+// 위 막대의 아이콘은 시안대로 진하다 (시안 App Bar 5804:27612) — 뒤로 가기 · 북마크와 같다
+const moreIcon = (props: IconProps) => (
+  <DotsThreeIcon {...props} className={cn(props.className, 'text-gray-900')} />
+);
 
 export function CollectionItemDeleteMenu({
   itemId,
@@ -77,7 +84,7 @@ export function CollectionItemDeleteMenu({
       <IconButton
         variant="ghost"
         size="large"
-        icon={DotsThreeIcon}
+        icon={moreIcon}
         aria-label="더보기"
         aria-haspopup="menu"
         aria-expanded={isMenuOpen}

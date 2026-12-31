@@ -4,6 +4,7 @@ import { useState } from 'react';
 
 import { Button } from '@/components/button/Button';
 import { useLoadItemImage } from '@/features/collection/collection-queries';
+import { ButtonSpinner } from '@/features/collection/components/ButtonSpinner';
 import { CollectionImageViewer } from '@/features/collection/components/CollectionImageViewer';
 import type { DetailToast } from '@/features/collection/utils';
 
@@ -56,14 +57,7 @@ export function CollectionImageOpenButton({
         onClick={handleOpen}
         className="w-full"
       >
-        {image.isPending ? (
-          <span
-            aria-hidden="true"
-            className="size-dimension-20 animate-spin rounded-full border-2 border-white border-l-transparent motion-reduce:animate-none"
-          />
-        ) : (
-          OPEN_LABEL
-        )}
+        {image.isPending ? <ButtonSpinner size={24} /> : OPEN_LABEL}
       </Button>
       {image.data !== undefined && (
         <CollectionImageViewer

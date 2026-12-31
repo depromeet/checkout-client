@@ -51,7 +51,7 @@ export function CollectionOriginalLink({
       className="flex h-dimension-56 items-center justify-center gap-6 rounded-16 bg-primary-500 bg-[radial-gradient(60%_160%_at_0%_100%,rgb(255_138_102/0.8)_0%,rgb(255_106_69/0.8)_35%,rgb(255_69_36/0)_90%)] typo-body-1-normal-bold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900 active:bg-primary-600"
     >
       보러가기
-      <ArrowSquareOutIcon className="size-dimension-24" />
+      <ArrowSquareOutIcon className="size-dimension-20" />
     </a>
   );
 }

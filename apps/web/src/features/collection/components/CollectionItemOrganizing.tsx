@@ -12,7 +12,7 @@ export function CollectionItemOrganizing() {
     // 시안에는 위 막대가 없다 — 상세 화면이 먼저 그린 뒤로 가기를 덮는다
     <div
       role="status"
-      className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-white px-20 text-center"
+      className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-white px-20 pt-48 pb-80 text-center"
     >
       {/* 시안은 그림 자리(80)만 있고 그림이 정해지지 않았다 */}
       <span className="flex size-80 items-center justify-center rounded-full bg-gray-50 text-gray-700">

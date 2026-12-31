@@ -42,7 +42,7 @@ export function CollectionItemDetailMedia({
         )}
       >
         {/* 흐린 가장자리가 안으로 들어오지 않게 바깥으로 넓혀 깐다 */}
-        <div aria-hidden="true" className="absolute -inset-24">
+        <div aria-hidden="true" className="absolute -inset-48">
           <Image
             src={thumbnailUrl}
             alt=""
@@ -50,8 +50,8 @@ export function CollectionItemDetailMedia({
             sizes={SIZES}
             unoptimized
             referrerPolicy="no-referrer"
-            // ⚠️ C-56 예외: 진열대 썸네일(`ShelfThumbnail`)의 흐린 배경과 같은 값
-            className="object-cover blur-[12.5px]"
+            // ⚠️ C-56 예외: 시안 레이어 블러 33 은 CSS 로 절반인 16.5px 다 — 토큰이 없다
+            className="object-cover blur-[16.5px]"
           />
         </div>
         <Image

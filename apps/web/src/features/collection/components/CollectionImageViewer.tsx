@@ -75,12 +75,12 @@ export function CollectionImageViewer({
           style={{ width: viewerImageWidth(image) }}
         />
       </div>
-      {/* ⚠️ C-56 예외: X 바탕은 시안의 검정 70% — 토큰이 없다 */}
+      {/* ⚠️ C-56 예외: X 바탕은 시안의 검정 70% 와 배경 흐림 20(CSS 로 절반) — 토큰이 없다 */}
       <button
         type="button"
         aria-label="닫기"
         onClick={() => onOpenChange(false)}
-        className="absolute top-4 left-8 flex size-dimension-48 items-center justify-center rounded-full bg-black/70 text-white focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white"
+        className="absolute top-4 left-8 flex size-dimension-48 items-center justify-center rounded-full bg-black/70 text-white backdrop-blur-[10px] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white"
       >
         <XIcon className="size-dimension-24" />
       </button>
