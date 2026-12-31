@@ -2,14 +2,14 @@
 
 /**
  * 확인이 필요한 정보 두 묶음 — "정리하지 못했어요"와 "메모가 필요해요" (PRD 4-1, 시안 5804:26956).
+ * 두 묶음의 첫 쪽을 받은 뒤에만 그린다 — 받는 동안과 실패는 틀(`CollectionAttentionScreen`)이 맡는다.
  * 묶음마다 따로 이어 불러온다. 없는 묶음은 그리지 않고, 둘 다 비면 컬렉션으로 옮긴다.
  * 다시 정리한 결과는 현황의 정리 중인 개수로 안다 — 바뀌면 두 묶음을 다시 받는다(`useSyncOrganizedItems`).
- * 이 화면에서 다시 정리한 것은 끝나면 토스트로 알리고, 정리된 카드는 접어서 뺀다(`useLeavingCards`).
+ * 이 화면에서 다시 정리한 것은 끝나면 토스트로 알리고(`useRetryJobs`), 빠진 카드는 접는다(`useLeavingCards`).
  */
 import { useState } from 'react';
 
 import {
-  usePrefetchInfiniteQuery,
   useQuery,
   useSuspenseInfiniteQuery,
   useSuspenseQuery,
@@ -26,19 +26,21 @@ import { AttentionAllResolved } from '@/features/collection/components/Attention
 import { AttentionFold } from '@/features/collection/components/AttentionFold';
 import { AttentionHeading } from '@/features/collection/components/AttentionHeading';
 import { AttentionMemoGroup } from '@/features/collection/components/AttentionMemoGroup';
+import { AttentionReasonSheet } from '@/features/collection/components/AttentionReasonSheet';
 import { AttentionRetryGroup } from '@/features/collection/components/AttentionRetryGroup';
 import { CollectionDetailToast } from '@/features/collection/components/CollectionDetailToast';
+import { CollectionLoadError } from '@/features/collection/components/CollectionLoadError';
 import { NextPageLoader } from '@/features/collection/components/NextPageLoader';
 import { useKoreaCalendarDay } from '@/features/collection/useKoreaCalendarDay';
 import { useLeavingCards } from '@/features/collection/useLeavingCards';
+import { useRetryJobs } from '@/features/collection/useRetryJobs';
 import {
   attentionItems,
   type DetailToast,
-  isRetryJobSettled,
+  hasRetryingItem,
   RETRY_FAILED_TOAST,
-  type RetryJob,
-  retryOutcome,
   retryOutcomeToast,
+  retryPollInterval,
   shouldNotifyRetryFailure,
   summaryPollInterval,
 } from '@/features/collection/utils';
@@ -51,7 +53,7 @@ import {
   isAiConsentWithdrawn,
   isConsentRequiredError,
 } from '@/features/member/utils';
-import { attentionGroupCount } from '@/lib/query/collection-cache';
+import type { AttentionGroup } from '@/lib/api/get-attention-items.schema';
 import { useCloseOnHide } from '@/lib/useCloseOnHide';
 
 const TOAST = {
@@ -75,13 +77,23 @@ interface ShownToast extends DetailToast {
 }
 
 export function CollectionAttention() {
-  // 첫 묶음을 기다리는 동안 둘째 묶음도 같이 받는다 — 한 컴포넌트의 suspense 조회는 차례로 돈다(C-17)
-  usePrefetchInfiniteQuery(collectionQueries.attention('MEMO'));
-  const retryList = useSuspenseInfiniteQuery(
-    collectionQueries.attention('RETRY'),
-  );
-  const memoList = useSuspenseInfiniteQuery(
-    collectionQueries.attention('MEMO'),
+  const [toast, setToast] = useState<ShownToast | null>(null);
+  const [isConsentDialogOpen, setIsConsentDialogOpen] = useState(false);
+  // 안내 창은 묶음 안이 아니라 여기서 연다 — 읽는 동안 묶음이 비어 접혀도 창은 남는다
+  const [reason, setReason] = useState<AttentionGroup | null>(null);
+  // 다른 화면에 갔다 돌아오면 떠 있던 토스트 · 창은 닫혀 있다(#170)
+  useCloseOnHide(() => {
+    setToast(null);
+    setIsConsentDialogOpen(false);
+    setReason(null);
+  });
+  const showToast = (next: DetailToast) =>
+    setToast((current) => ({
+      ...next,
+      turn: current === null ? 1 : current.turn + 1,
+    }));
+  const { jobs, watch } = useRetryJobs((outcome) =>
+    showToast(retryOutcomeToast(outcome)),
   );
 
   // 내 정보는 화면 입구(MemberGate)가 받아 두어 기다리지 않는다
@@ -94,159 +106,170 @@ export function CollectionAttention() {
       summaryPollInterval(state.data, isConsentWithdrawn),
   });
   useSyncOrganizedItems();
+  const isSummaryPolled =
+    summaryPollInterval(summary, isConsentWithdrawn) !== false;
 
+  const retryList = useSuspenseInfiniteQuery({
+    ...collectionQueries.attention('RETRY'),
+    refetchInterval: ({ state }) =>
+      retryPollInterval(
+        isSummaryPolled,
+        jobs.length > 0 ||
+          (state.data !== undefined && hasRetryingItem(state.data)),
+      ),
+  });
+  const memoList = useSuspenseInfiniteQuery(
+    collectionQueries.attention('MEMO'),
+  );
   const now = useKoreaCalendarDay();
   const retryAll = useRetryAllItems();
   const refetchMeOnConsentBlock = useRefetchMeOnConsentBlock();
-  const [toast, setToast] = useState<ShownToast | null>(null);
-  const [isConsentDialogOpen, setIsConsentDialogOpen] = useState(false);
-  const [retryJobs, setRetryJobs] = useState<RetryJob[]>([]);
-  // 다른 화면에 갔다 돌아오면 떠 있던 토스트 · 창은 닫혀 있다(#170). 다시 정리한 결과도 이 화면을 보고 있을 때만 알린다
-  useCloseOnHide(() => {
-    setToast(null);
-    setIsConsentDialogOpen(false);
-    setRetryJobs([]);
-  });
 
   const retryItems = attentionItems(retryList.data);
-  const retryCount = attentionGroupCount(retryList.data, 'RETRY');
-  const isEmpty = retryCount + attentionGroupCount(memoList.data, 'MEMO') === 0;
   const retry = useLeavingCards(retryList.data, 'RETRY');
   const memo = useLeavingCards(memoList.data, 'MEMO');
+  const isEmpty = retry.count + memo.count === 0;
+  // 마지막 카드가 흐려지는 동안에는 비었어도 그대로 그린다
+  const isShown = !isEmpty || retry.isFolding || memo.isFolding;
 
-  const showToast = (next: DetailToast) =>
-    setToast((current) => ({
-      ...next,
-      turn: current === null ? 1 : current.turn + 1,
-    }));
+  // 비었으면 서버에서 다시 확인한 뒤에 떠난다 — 앞서 받은 0개나 방금 뺀 결과만 보고 떠나면 새로 생긴 것을 놓친다
+  const lists = [retryList, memoList];
+  const isChecking = lists.some(({ isFetching }) => isFetching);
+  const isCheckFailed = lists.some(({ isRefetchError }) => isRefetchError);
+  const isResolved = isEmpty && !isChecking && !isCheckFailed;
 
-  // 다시 정리한 것이 모두 끝난 목록을 받은 그 자리에서 알린다. 다시 받는 중이면 옛 목록이라 기다린다
-  const settledJobs = retryList.isFetching
-    ? []
-    : retryJobs.filter((job) =>
-        isRetryJobSettled(
-          job,
-          retryItems,
-          summary === undefined ? 0 : summary.inProgressCount,
-        ),
-      );
-  if (settledJobs.length > 0) {
-    setRetryJobs(retryJobs.filter((job) => !settledJobs.includes(job)));
-    showToast(
-      retryOutcomeToast(retryOutcome(settledJobs, retryItems, retryCount)),
-    );
-  }
-
-  // 비었으면 서버에서 다시 확인한 뒤에 떠난다 — 앞서 받은 0개나 방금 뺀 결과만 보고 떠나면 새로 생긴 것을 놓친다.
-  // 마지막 카드가 접힌 뒤에 떠난다
-  if (isEmpty && retry.cards.length + memo.cards.length === 0)
-    return retryList.isFetching || memoList.isFetching ? (
-      <LoadingStatus />
-    ) : (
-      <AttentionAllResolved />
-    );
-
+  const handleRecheck = () => {
+    for (const { isRefetchError, refetch } of lists)
+      if (isRefetchError) void refetch();
+  };
   const handleSaved = ({ classification }: UpdateItemMemoResult) =>
     showToast(classification === 'STARTED' ? TOAST.classifying : TOAST.saved);
+  // 다른 기기에서 지웠거나 이미 해결한 것이면 다시 써도 저장되지 않는다 — 다시 받아 목록에서 빠지게 한다
+  const handleSaveFailed = () => {
+    showToast(TOAST.saveFailed);
+    void memoList.refetch();
+  };
   const handleConsentRequired = () => setIsConsentDialogOpen(true);
   const handleRetryStarted = (itemId: number) =>
-    setRetryJobs((jobs) => [
-      ...jobs,
-      {
-        itemIds: [itemId],
-        isAll: false,
-        unseenCount: 0,
-        countBefore: retryCount,
-      },
-    ]);
-  const handleRetryFailed = () => showToast(RETRY_FAILED_TOAST);
-  const handleRetryAll = () => {
+    watch({ itemIds: [itemId], isAll: false, unseenCount: 0, doneCount: 0 });
+  // 한도 소진처럼 서버가 막은 실패는 알리지 않는다 — 다시 받아 바뀐 화면이 결과다
+  const handleRetryFailed = (error: unknown) => {
+    if (error instanceof Error) refetchMeOnConsentBlock(error);
+    if (isConsentRequiredError(error)) handleConsentRequired();
+    else if (shouldNotifyRetryFailure(error)) showToast(RETRY_FAILED_TOAST);
+  };
+  // 누르고 바로 상세로 가도 이어서 지켜보도록 `mutate` 콜백 대신 프로미스로 받는다(C-25)
+  const handleRetryAll = async () => {
     const itemIds = retryItems
       .filter((item) => item.retry === 'AVAILABLE')
       .map(({ card }) => card.itemId);
-    retryAll.mutate(undefined, {
-      onSuccess: ({ acceptedCount }) => {
-        if (acceptedCount === 0) return;
-        setRetryJobs((jobs) => [
-          ...jobs,
-          {
-            itemIds,
-            isAll: true,
-            unseenCount: Math.max(0, acceptedCount - itemIds.length),
-            countBefore: retryCount,
-          },
-        ]);
-      },
-      onError: (error) => {
-        refetchMeOnConsentBlock(error);
-        if (isConsentRequiredError(error)) handleConsentRequired();
-        else if (shouldNotifyRetryFailure(error)) handleRetryFailed();
-      },
-    });
+    const retrying = retryAll.mutateAsyncOnce();
+    if (retrying === undefined) return;
+    try {
+      const { acceptedCount } = await retrying;
+      if (acceptedCount === 0) return;
+      watch({
+        itemIds,
+        isAll: true,
+        unseenCount: Math.max(0, acceptedCount - itemIds.length),
+        doneCount: 0,
+      });
+    } catch (error) {
+      handleRetryFailed(error);
+    }
   };
 
   return (
     <>
-      <AttentionHeading count={retry.count + memo.count} />
-      {/* 묶음 사이 간격을 묶음 아래 여백으로 둔다 — 접을 때 함께 준다. 마지막 묶음 여백만큼 도로 뺀다 */}
-      <div className="px-20 pt-40 pb-24">
-        <div className="-mb-40">
-          {retry.groupCount > 0 && (
-            <AttentionFold
-              unit="group"
-              leaving={retry.isFolding ? 'group' : null}
-            >
-              <div className="pb-40">
-                <AttentionRetryGroup
-                  count={retry.groupCount}
-                  cards={retry.cards}
-                  now={now}
-                  isConsentWithdrawn={isConsentWithdrawn}
-                  onConsentRequired={handleConsentRequired}
-                  onRetryStarted={handleRetryStarted}
-                  onRetryFailed={handleRetryFailed}
-                  onRetryAll={handleRetryAll}
-                  isRetryingAll={
-                    retryAll.isPending || retryJobs.some(({ isAll }) => isAll)
-                  }
-                  isRetryAllDisabled={
-                    !retryList.hasNextPage &&
-                    retryItems.every((item) => item.retry !== 'AVAILABLE')
-                  }
-                />
-                <NextPageLoader query={retryList} />
-              </div>
-            </AttentionFold>
-          )}
-          {memo.groupCount > 0 && (
-            <AttentionFold
-              unit="group"
-              leaving={memo.isFolding ? 'group' : null}
-            >
-              <div className="pb-40">
-                <AttentionMemoGroup
-                  count={memo.groupCount}
-                  cards={memo.cards}
-                  now={now}
-                  isConsentWithdrawn={isConsentWithdrawn}
-                  onConsentRequired={handleConsentRequired}
-                  onSaved={handleSaved}
-                  onSaveFailed={() => showToast(TOAST.saveFailed)}
-                />
-                <NextPageLoader query={memoList} />
-              </div>
-            </AttentionFold>
-          )}
+      {isShown && (
+        <>
+          {/* 떠날 때는 0 으로 바꾸지 않고 마지막 개수를 둔다 (시안 모션 6889:13611) */}
+          <AttentionHeading
+            count={
+              isEmpty
+                ? retry.groupCount + memo.groupCount
+                : retry.count + memo.count
+            }
+          />
+          {/* 묶음 사이 간격을 묶음 아래 여백으로 둔다 — 접을 때 함께 준다. 마지막 묶음 여백만큼 도로 뺀다 */}
+          <div className="px-20 pt-40 pb-24">
+            <div className="-mb-40">
+              {retry.groupCount > 0 && (
+                <AttentionFold
+                  unit="group"
+                  leaving={retry.isFolding ? 'group' : null}
+                >
+                  <div className="pb-40">
+                    <AttentionRetryGroup
+                      count={retry.groupCount}
+                      cards={retry.cards}
+                      now={now}
+                      isConsentWithdrawn={isConsentWithdrawn}
+                      onConsentRequired={handleConsentRequired}
+                      onReasonOpen={() => setReason('RETRY')}
+                      onRetryStarted={handleRetryStarted}
+                      onRetryFailed={handleRetryFailed}
+                      onRetryAll={handleRetryAll}
+                      retryingIds={jobs.flatMap(({ itemIds }) => itemIds)}
+                      isRetryingAll={
+                        retryAll.isPending || jobs.some(({ isAll }) => isAll)
+                      }
+                      isRetryAllDisabled={
+                        !retryList.hasNextPage &&
+                        retryItems.every((item) => item.retry !== 'AVAILABLE')
+                      }
+                    />
+                    <NextPageLoader query={retryList} />
+                  </div>
+                </AttentionFold>
+              )}
+              {memo.groupCount > 0 && (
+                <AttentionFold
+                  unit="group"
+                  leaving={memo.isFolding ? 'group' : null}
+                >
+                  <div className="pb-40">
+                    <AttentionMemoGroup
+                      count={memo.groupCount}
+                      cards={memo.cards}
+                      now={now}
+                      isConsentWithdrawn={isConsentWithdrawn}
+                      onConsentRequired={handleConsentRequired}
+                      onReasonOpen={() => setReason('MEMO')}
+                      onSaved={handleSaved}
+                      onSaveFailed={handleSaveFailed}
+                    />
+                    <NextPageLoader query={memoList} />
+                  </div>
+                </AttentionFold>
+              )}
+            </div>
+          </div>
+        </>
+      )}
+      {!isShown && isChecking && <LoadingStatus />}
+      {!isShown && !isChecking && isCheckFailed && (
+        <div className="flex flex-1 flex-col justify-center">
+          <CollectionLoadError onRetry={handleRecheck} />
         </div>
-      </div>
+      )}
+      {isResolved && <AttentionAllResolved isFading={isShown} />}
       {/* 마지막 정보였으면 옮겨 간 컬렉션에서 "모두 확인했어요."만 띄운다 */}
-      {toast !== null && !isEmpty && (
+      {toast !== null && (!isEmpty || isCheckFailed) && (
         <CollectionDetailToast
           key={toast.turn}
           toast={toast}
           onDone={() => setToast(null)}
         />
       )}
+      {(['RETRY', 'MEMO'] as const).map((group) => (
+        <AttentionReasonSheet
+          key={group}
+          group={group}
+          open={reason === group}
+          onClose={() => setReason(null)}
+        />
+      ))}
       <ConsentRequiredDialog
         open={isConsentDialogOpen}
         onOpenChange={setIsConsentDialogOpen}

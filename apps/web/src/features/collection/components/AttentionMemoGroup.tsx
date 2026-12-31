@@ -11,6 +11,7 @@ interface AttentionMemoGroupProps {
   now: Date;
   isConsentWithdrawn: boolean;
   onConsentRequired: () => void;
+  onReasonOpen: () => void;
   onSaved: (result: UpdateItemMemoResult) => void;
   onSaveFailed: () => void;
 }
@@ -22,20 +23,17 @@ export function AttentionMemoGroup({
   now,
   isConsentWithdrawn,
   onConsentRequired,
+  onReasonOpen,
   onSaved,
   onSaveFailed,
 }: AttentionMemoGroupProps) {
   return (
     <section className="flex flex-col gap-16">
       <AttentionGroupHeader
-        title="메모가 필요해요"
+        group="MEMO"
         count={count}
-        reasonTitle="왜 메모가 필요한가요?"
-      >
-        로그인이 필요하거나 공개되지 않은 링크처럼, 내용을 읽을 수 없는
-        링크예요. 어떤 내용인지 한 줄만 적어 두면 채팅에서 그 메모로 찾아
-        드릴게요.
-      </AttentionGroupHeader>
+        onReasonOpen={onReasonOpen}
+      />
       {/* 카드 사이 간격을 카드 아래 여백으로 두는 까닭은 `AttentionRetryGroup` 과 같다 */}
       <ul className="-mb-16">
         {cards.map(({ item, leaving }, order) => (

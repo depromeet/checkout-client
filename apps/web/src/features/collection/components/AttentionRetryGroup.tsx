@@ -22,9 +22,12 @@ interface AttentionRetryGroupProps {
   now: Date;
   isConsentWithdrawn: boolean;
   onConsentRequired: () => void;
+  onReasonOpen: () => void;
   onRetryStarted: (itemId: number) => void;
-  onRetryFailed: () => void;
+  onRetryFailed: (error: unknown) => void;
   onRetryAll: () => void;
+  /** 다시 정리를 받아들여 끝나기를 기다리는 저장물 */
+  retryingIds: number[];
   /** 모두 다시 정리하기로 보낸 것이 아직 끝나지 않았다 */
   isRetryingAll: boolean;
   /** 지금 다시 정리할 수 있는 것이 없다 */
@@ -38,9 +41,11 @@ export function AttentionRetryGroup({
   now,
   isConsentWithdrawn,
   onConsentRequired,
+  onReasonOpen,
   onRetryStarted,
   onRetryFailed,
   onRetryAll,
+  retryingIds,
   isRetryingAll,
   isRetryAllDisabled,
 }: AttentionRetryGroupProps) {
@@ -51,13 +56,10 @@ export function AttentionRetryGroup({
   return (
     <section className="flex flex-col gap-16">
       <AttentionGroupHeader
-        title="정리하지 못했어요"
+        group="RETRY"
         count={count}
-        reasonTitle="왜 다시 정리해야 하나요?"
-      >
-        일시적인 오류로 링크 내용을 읽지 못했어요. 다시 정리하면 내용을 읽고
-        알맞은 카테고리에 넣어 드릴게요. 하루에 5번까지 할 수 있어요.
-      </AttentionGroupHeader>
+        onReasonOpen={onReasonOpen}
+      />
       <div className="flex flex-col gap-12">
         <div className="flex items-center justify-between gap-12">
           <p className="typo-label-1-normal-medium text-gray-500">
@@ -96,6 +98,7 @@ export function AttentionRetryGroup({
                   <AttentionRetryCard
                     item={item}
                     now={now}
+                    isRetrying={retryingIds.includes(item.card.itemId)}
                     isRetryLimitUsedUp={isUsedUp}
                     isConsentWithdrawn={isConsentWithdrawn}
                     onConsentRequired={onConsentRequired}

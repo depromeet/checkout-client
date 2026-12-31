@@ -1,8 +1,7 @@
 // 잡으려는 실패: 오늘 다시 정리 횟수를 다 썼거나 하루 한도로 실패한 날인데 [다시 정리하기]가 보이는 것,
 // 남은 횟수를 받지 못했다고 다시 정리까지 막히는 것, 쓴 메모가 저장 실패나 [취소] 없이 사라지는 것,
 // 메모 칸을 눌렀는데 [취소] · [저장]이 없거나 [취소] 뒤에 키보드가 남는 것, 200자 안내가 키보드에 가리는 것, 빈칸뿐인 메모를 보내는 것,
-// 동의를 철회했는데 안내 창 없이 요청을 보내거나 아무 반응이 없는 것(#453),
-// 다시 정리 요청이 실패했는데 알리지 않는 것(#368)
+// 동의를 철회했는데 안내 창 없이 요청을 보내거나 아무 반응이 없는 것(#453), 다시 정리 요청이 실패했는데 알리지 않는 것(#368)
 import { QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -18,18 +17,13 @@ import { getImportLimitsSchema } from '@/lib/api/get-import-limits.schema';
 import { makeQueryClient } from '@/lib/query/get-query-client';
 import { itemQueries } from '@/lib/query/item-queries';
 
-interface Callbacks {
-  onSuccess: () => void;
-  onError: (error: Error) => void;
-}
-
 const { retryItem, updateMemo } = vi.hoisted(() => ({
-  retryItem: vi.fn<(itemId: number, options: Partial<Callbacks>) => void>(),
+  retryItem: vi.fn<(itemId: number) => Promise<unknown>>(),
   updateMemo: vi.fn<(memo: string | null) => Promise<unknown>>(),
 }));
 vi.mock('@/lib/query/item-queries', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  useRetryItem: () => ({ mutate: retryItem, isPending: false }),
+  useRetryItem: () => ({ mutateAsyncOnce: retryItem, isPending: false }),
 }));
 vi.mock('@/features/collection/collection-queries', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -50,14 +44,6 @@ const onRetryFailed = vi.fn();
 const onRetryAll = vi.fn();
 const onSaved = vi.fn();
 const onSaveFailed = vi.fn();
-
-const consentError = new ApiError({
-  kind: 'http',
-  message: '실패',
-  url: '/api/v1/items/7',
-  status: 403,
-  code: 'AUTH_TERMS_AGREEMENT_REQUIRED',
-});
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -90,18 +76,21 @@ const shared = {
   count: 1,
   now: new Date('2026-12-28T12:00:00+09:00'),
   onConsentRequired,
+  onReasonOpen: vi.fn(),
 };
 
 function renderRetry({
   retry = 'AVAILABLE',
   used = 1,
   isConsentWithdrawn = false,
+  isRetrying = false,
   isRetryingAll = false,
 }: {
   retry?: z.input<typeof attentionItemSchema>['retry'];
   /** null 이면 한도를 아직 받지 못했다 */
   used?: number | null;
   isConsentWithdrawn?: boolean;
+  isRetrying?: boolean;
   isRetryingAll?: boolean;
 }) {
   const client = makeQueryClient();
@@ -126,6 +115,7 @@ function renderRetry({
         onRetryStarted={onRetryStarted}
         onRetryFailed={onRetryFailed}
         onRetryAll={onRetryAll}
+        retryingIds={isRetrying ? [7] : []}
         isRetryingAll={isRetryingAll}
         isRetryAllDisabled={false}
       />
@@ -140,13 +130,15 @@ const retryAllButton = () =>
 
 describe('AttentionRetryGroup', () => {
   it('남은 횟수를 보이고, 누르면 그 저장물을 다시 정리한다', async () => {
+    retryItem.mockResolvedValue({});
     renderRetry({ used: 1 });
 
     expect(screen.getByText('오늘 4회 남음')).toBeVisible();
     await userEvent.click(
       screen.getByRole('button', { name: '다시 정리하기' }),
     );
-    expect(retryItem).toHaveBeenCalledExactlyOnceWith(7, expect.anything());
+    expect(retryItem).toHaveBeenCalledExactlyOnceWith(7);
+    expect(onRetryStarted).toHaveBeenCalledExactlyOnceWith(7);
   });
 
   it('오늘 횟수를 다 쓰면 버튼을 모두 숨기고 알린다', () => {
@@ -171,8 +163,15 @@ describe('AttentionRetryGroup', () => {
     expect(retryAllButton()).toBeEnabled();
   });
 
-  it('다시 정리하는 중이면 누를 수 없다', () => {
-    renderRetry({ retry: 'IN_PROGRESS' });
+  it.each([
+    { name: '서버가 정리하는 중이라고 하면', retry: 'IN_PROGRESS' as const },
+    {
+      name: '받아들여졌는데 목록이 아직 옛 값이면',
+      retry: 'AVAILABLE' as const,
+      isRetrying: true,
+    },
+  ])('$name 누를 수 없다', ({ name: _name, ...state }) => {
+    renderRetry(state);
 
     expect(screen.getByRole('button', { name: '정리 중' })).toBeDisabled();
   });
@@ -199,33 +198,17 @@ describe('AttentionRetryGroup', () => {
     expect(onRetryAll).not.toHaveBeenCalled();
   });
 
-  it('모르고 보냈다가 동의로 막혀도 안내 창을 띄운다', async () => {
-    retryItem.mockImplementation((_itemId, { onError }) => {
-      if (onError !== undefined) onError(consentError);
-    });
+  it('요청이 실패하면 화면에 넘긴다', async () => {
+    const error = ApiError.fromNetwork(new TypeError('끊김'), '/retry');
+    retryItem.mockRejectedValue(error);
     renderRetry({});
 
     await userEvent.click(
       screen.getByRole('button', { name: '다시 정리하기' }),
     );
 
-    expect(onConsentRequired).toHaveBeenCalledOnce();
-    expect(onRetryFailed).not.toHaveBeenCalled();
-  });
-
-  it('요청이 실패하면 알린다', async () => {
-    retryItem.mockImplementation((_itemId, { onError }) => {
-      if (onError !== undefined)
-        onError(ApiError.fromNetwork(new TypeError('끊김'), '/retry'));
-    });
-    renderRetry({});
-
-    await userEvent.click(
-      screen.getByRole('button', { name: '다시 정리하기' }),
-    );
-
-    expect(onRetryFailed).toHaveBeenCalledOnce();
-    expect(onConsentRequired).not.toHaveBeenCalled();
+    expect(onRetryFailed).toHaveBeenCalledExactlyOnceWith(error);
+    expect(onRetryStarted).not.toHaveBeenCalled();
   });
 });
 

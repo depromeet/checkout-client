@@ -4,18 +4,15 @@ import { Button } from '@/components/button/Button';
 import { ArrowsClockwiseIcon } from '@/components/icons/ArrowsClockwiseIcon';
 import { AttentionCard } from '@/features/collection/components/AttentionCard';
 import { ButtonSpinner } from '@/features/collection/components/ButtonSpinner';
-import {
-  attentionRetryButton,
-  shouldNotifyRetryFailure,
-} from '@/features/collection/utils';
-import { useRefetchMeOnConsentBlock } from '@/features/member/member-queries';
-import { isConsentRequiredError } from '@/features/member/utils';
+import { attentionRetryButton } from '@/features/collection/utils';
 import type { AttentionItem } from '@/lib/api/get-attention-items.schema';
 import { useRetryItem } from '@/lib/query/item-queries';
 
 interface AttentionRetryCardProps {
   item: AttentionItem;
   now: Date;
+  /** 다시 정리를 받아들여 끝나기를 기다린다 — 목록을 다시 받지 못해 옛 값이어도 다시 누르지 못하게 한다 */
+  isRetrying: boolean;
   /** 오늘 다시 정리 횟수를 다 썼다 — 버튼을 숨긴다 */
   isRetryLimitUsedUp: boolean;
   isConsentWithdrawn: boolean;
@@ -23,18 +20,18 @@ interface AttentionRetryCardProps {
   onConsentRequired: () => void;
   /** 서버가 받아들였다 — 화면이 끝날 때까지 지켜보고 결과를 알린다 */
   onRetryStarted: (itemId: number) => void;
-  /** 요청이 실패했을 때 — 화면이 토스트로 알린다 */
-  onRetryFailed: () => void;
+  /** 요청이 실패했을 때 — 화면이 토스트나 안내 창으로 알린다 */
+  onRetryFailed: (error: unknown) => void;
 }
 
 /**
  * "정리하지 못했어요" 카드 (IMPORT-03, 시안 5804:26971).
- * 한도 소진처럼 서버가 막은 실패는 따로 알리지 않는다 — 한도와 카드를 다시 받아 바뀐 모양이 결과다(`shouldNotifyRetryFailure`).
  * 동의를 철회한 동안은 버튼을 숨기지 않고 누르면 안내 창을 띄운다 (COMMON-03)
  */
 export function AttentionRetryCard({
   item,
   now,
+  isRetrying,
   isRetryLimitUsedUp,
   isConsentWithdrawn,
   onConsentRequired,
@@ -42,26 +39,27 @@ export function AttentionRetryCard({
   onRetryFailed,
 }: AttentionRetryCardProps) {
   const retryItem = useRetryItem();
-  const refetchMeOnConsentBlock = useRefetchMeOnConsentBlock();
-  const button = retryItem.isPending
-    ? 'loading'
-    : attentionRetryButton(item.retry, isRetryLimitUsedUp);
+  const button =
+    retryItem.isPending || isRetrying
+      ? 'loading'
+      : attentionRetryButton(item.retry, isRetryLimitUsedUp);
   const isLoading = button === 'loading';
 
-  const handleRetry = () => {
+  // 누르고 바로 상세로 가도 이어서 지켜보도록 `mutate` 콜백 대신 프로미스로 받는다(C-25)
+  const handleRetry = async () => {
     if (isConsentWithdrawn) {
       onConsentRequired();
       return;
     }
     const { itemId } = item.card;
-    retryItem.mutate(itemId, {
-      onSuccess: () => onRetryStarted(itemId),
-      onError: (error) => {
-        refetchMeOnConsentBlock(error);
-        if (isConsentRequiredError(error)) onConsentRequired();
-        else if (shouldNotifyRetryFailure(error)) onRetryFailed();
-      },
-    });
+    const retrying = retryItem.mutateAsyncOnce(itemId);
+    if (retrying === undefined) return;
+    try {
+      await retrying;
+      onRetryStarted(itemId);
+    } catch (error) {
+      onRetryFailed(error);
+    }
   };
 
   return (

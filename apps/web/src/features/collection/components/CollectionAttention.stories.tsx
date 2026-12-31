@@ -145,6 +145,17 @@ export const MemoWriting: Story = {
   },
 };
 
+/** 시안 "확인이 필요한 이유 바텀시트 · 다시 정리하기" 5417:11755 */
+export const ReasonSheet: Story = {
+  play: async ({ canvasElement }) => {
+    await userEvent.click(
+      within(canvasElement).getByRole('button', {
+        name: '왜 다시 정리해야 하나요?',
+      }),
+    );
+  },
+};
+
 /** 시안 "다시 정리 한도 소진" 5804:26892 */
 export const RetryLimitUsedUp: Story = {
   args: { memoItems: [], usedRetries: 5 },

@@ -14,7 +14,7 @@
 // 진열대 + 가 다음에 채워질 칸이 아닌 곳에 붙는 것,
 // 다시 정리 요청이 실패했는데 알리지 않거나, 화면이 바뀌어 아는 실패까지 알리는 것(#368),
 // 접히는 카드가 다른 자리로 튀거나 다시 들어온 카드까지 접는 것, 접던 카드가 묶음이 비면서 도로 펴지는 것(#453),
-// 다시 정리한 결과의 개수를 잘못 세는 것(#453),
+// 다시 정리한 결과의 개수를 잘못 세거나 상세에서 지운 것까지 정리했다고 세는 것, 현황이 지켜보지 않아 "정리 중"에 멈추는 것(#453),
 // 상세 재분류 칸이 서버 상태와 다른 안내 · 버튼을 보이는 것,
 // 정리 실패 저장물의 메모 자동 분류 중에 실패 안내 · [다시 정리하기]가 남거나 재분류 칸과 분류 중 안내가 두 번 보이는 것(#266),
 // 카테고리가 있는 정리 실패 저장물에 실패 원인이 보이지 않는 것(#424),
@@ -32,6 +32,7 @@ import {
   type BookmarkAction,
   type BookmarkRequest,
   type ShelfSlot,
+  advanceRetryJobs,
   bookmarkCountDelta,
   canEditItem,
   collectionItemNavigation,
@@ -64,6 +65,7 @@ import {
   reclassifyNotice,
   retryOutcome,
   retryOutcomeToast,
+  retryPollInterval,
   retryRemainingLabel,
   savedAgoLabel,
   shelfCategories,
@@ -77,7 +79,10 @@ import {
 } from '@/features/collection/utils';
 import { ApiError, SessionExpiredError } from '@/lib/api/api-error';
 import { itemCardSchema } from '@/lib/api/collection-item.schema';
-import { attentionItemSchema } from '@/lib/api/get-attention-items.schema';
+import {
+  type AttentionItem,
+  attentionItemSchema,
+} from '@/lib/api/get-attention-items.schema';
 import {
   getItemSummarySchema,
   summaryCategorySchema,
@@ -1031,37 +1036,94 @@ describe('접히는 카드', () => {
   });
 });
 
-describe('다시 정리한 결과', () => {
-  it('이어 받지 않은 것까지 묶음 개수로 결과를 센다', () => {
-    const job = {
-      itemIds: [1, 2],
-      isAll: true,
-      unseenCount: 28,
-      countBefore: 30,
-    };
+describe('지켜보는 다시 정리', () => {
+  /** 묶음의 첫 쪽만 받았다. `count` 는 이어 받지 않은 것까지 센 개수 */
+  const list = (count: number, ...items: AttentionItem[]) => ({
+    pages: [{ counts: { retry: count, memo: 0 }, items, nextCursor: null }],
+  });
+  const job = {
+    itemIds: [1, 2],
+    isAll: true,
+    unseenCount: 0,
+    doneCount: 0,
+  };
+  const retrying = [1, 2].map((id) => attentionItem(id, 'IN_PROGRESS'));
 
-    // 보이는 것은 끝났지만 뒤쪽이 아직 정리 중이다
-    expect(isRetryJobSettled(job, [attentionItem(2)], 5)).toBe(false);
-    expect(isRetryJobSettled(job, [attentionItem(2)], 0)).toBe(true);
-    expect(retryOutcome([job], [attentionItem(2)], 4)).toEqual({
-      done: 26,
-      failed: 4,
-    });
+  it('새로 받은 목록에서 빠진 것을 정리된 것으로 세고, 남은 것은 다시 실패한 것으로 센다', () => {
+    const [next] = advanceRetryJobs(
+      [job],
+      list(2, ...retrying),
+      list(1, attentionItem(2)),
+    );
+
+    expect(isRetryJobSettled(next, list(1, attentionItem(2)), 0)).toBe(true);
+    expect(retryOutcome([next])).toEqual({ done: 1, failed: 1, isAll: true });
+  });
+
+  it('하나라도 정리하는 중이면 끝난 것이 아니다', () => {
+    expect(isRetryJobSettled(job, list(2, ...retrying), 0)).toBe(false);
+  });
+
+  it('새로 받기 전에 이미 빠진 것은 상세에서 해결한 것이라 세지 않는다', () => {
+    const [next] = advanceRetryJobs(
+      [job],
+      list(1, attentionItem(2, 'IN_PROGRESS')),
+      list(0),
+    );
+
+    expect(retryOutcome([next])).toEqual({ done: 1, failed: 0, isAll: true });
+  });
+
+  it('이어 받지 않은 것은 묶음 개수가 줄어든 만큼 정리된 것으로 세고, 현황에 정리 중인 것이 없을 때 끝난다', () => {
+    const after = list(4, attentionItem(2));
+    const [next] = advanceRetryJobs(
+      [{ ...job, unseenCount: 28 }],
+      list(30, ...retrying),
+      after,
+    );
+
+    expect(isRetryJobSettled(next, after, 5)).toBe(false);
+    expect(isRetryJobSettled(next, after, 0)).toBe(true);
+    expect(retryOutcome([next])).toEqual({ done: 26, failed: 4, isAll: true });
   });
 
   it.each([
-    { done: 1, failed: 0, message: '정보를 정리했어요.' },
-    { done: 1200, failed: 0, message: '정보 1,200개를 정리했어요.' },
+    { done: 1, failed: 0, isAll: false, message: '정보를 정리했어요.' },
+    { done: 1, failed: 0, isAll: true, message: '정보 1개를 정리했어요.' },
+    { done: 2, failed: 0, isAll: false, message: '정보 2개를 정리했어요.' },
+    {
+      done: 1200,
+      failed: 0,
+      isAll: true,
+      message: '정보 1,200개를 정리했어요.',
+    },
     {
       done: 2,
       failed: 1,
+      isAll: true,
       message: '2개를 정리했어요. 1개는 정리하지 못했어요.',
     },
-    { done: 0, failed: 3, message: '정보를 정리하지 못했어요.' },
+    { done: 0, failed: 3, isAll: true, message: '정보를 정리하지 못했어요.' },
   ])(
-    '정리 $done 개 · 실패 $failed 개면 "$message"',
+    '정리 $done 개 · 실패 $failed 개 · 전체 $isAll 면 "$message"',
     ({ message, ...outcome }) => {
       expect(retryOutcomeToast(outcome).message).toBe(message);
+    },
+  );
+
+  it.each([
+    { name: '기다리는 것이 없다', polled: false, retrying: false, ms: false },
+    { name: '현황이 지켜본다', polled: true, retrying: true, ms: false },
+    {
+      name: '기다리는데 현황이 지켜보지 않는다',
+      polled: false,
+      retrying: true,
+      ms: 5_000,
+    },
+  ])(
+    '$name → 목록을 직접 다시 받는 간격 $ms',
+    ({ polled, retrying: isRetrying, ms }) => {
+      expect(retryPollInterval(polled, isRetrying)).toBe(ms);
     },
   );
 });
