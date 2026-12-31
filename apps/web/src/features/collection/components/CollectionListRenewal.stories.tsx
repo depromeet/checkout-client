@@ -1,16 +1,20 @@
-import { useState } from 'react';
+import { ReadonlyURLSearchParams } from 'next/navigation';
+import { useState, useSyncExternalStore } from 'react';
 
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
+import { useSearchParams } from '@storybook/nextjs-vite/navigation.mock';
 import { QueryClientProvider } from '@tanstack/react-query';
+import { spyOn } from 'storybook/test';
 import type { z } from 'zod';
 
 import { collectionQueries } from '@/features/collection/collection-queries';
 import { CategoryPickerSheet } from '@/features/collection/components/CategoryPickerSheet';
-import { CollectionItemsView } from '@/features/collection/components/CollectionItemsView';
+import { CollectionItemsScreen } from '@/features/collection/components/CollectionItemsScreen';
 import {
   isOrganizing,
   type ListKind,
   type ListView,
+  listViewHref,
   toListConditions,
 } from '@/features/collection/utils';
 import { myInfoSchema } from '@/features/member/api/get-my-info.schema';
@@ -165,23 +169,45 @@ function seededClient(args: ListStoryArgs) {
 
 function ListStory(args: ListStoryArgs) {
   const [client] = useState(() => seededClient(args));
-  const [view, setView] = useState(args.view);
   return (
     <QueryClientProvider client={client}>
       <div className="flex min-h-dvh flex-col">
-        <CollectionItemsView
-          kind={args.kind}
-          view={view}
-          onViewChange={setView}
-        />
+        <CollectionItemsScreen kind={args.kind} />
       </div>
     </QueryClientProvider>
   );
 }
 
+/**
+ * 화면이 `history.replaceState` 로 바꾸는 주소를 스토리가 대신 쥔다 — 누르면 스토리 안에서도 바뀌고, 스토리 창의 주소는 그대로다.
+ * Next 라우터가 `useSearchParams` 를 맞춰 주는 것과 같다
+ */
+function mockAddress(href: string) {
+  const searchOf = (url: string) => new URL(url, window.location.origin).search;
+  let search = searchOf(href);
+  const listeners = new Set<() => void>();
+  const subscribe = (notify: () => void) => {
+    listeners.add(notify);
+    return () => listeners.delete(notify);
+  };
+  useSearchParams.mockImplementation(function useAddress() {
+    return new ReadonlyURLSearchParams(
+      useSyncExternalStore(subscribe, () => search),
+    );
+  });
+  const replaceState = spyOn(window.history, 'replaceState').mockImplementation(
+    (_state, _title, url) => {
+      search = searchOf(String(url));
+      listeners.forEach((notify) => notify());
+    },
+  );
+  return () => replaceState.mockRestore();
+}
+
 const meta = {
   title: '컬렉션/새 목록',
   render: (args: ListStoryArgs) => <ListStory {...args} />,
+  beforeEach: ({ args }) => mockAddress(listViewHref(args.kind, args.view)),
   parameters: { layout: 'fullscreen', nextjs: { appDirectory: true } },
   args: {
     kind: 'ALL',

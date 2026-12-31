@@ -2,15 +2,14 @@
 
 /**
  * 새 목록의 카드 — 최근 저장순으로 이어 불러온다 (INSIGHT-04, 시안 5804:27937 · 빈 화면 5804:29297 · 5804:28035).
- * 첫 쪽을 받은 뒤에만 그린다 — 받는 동안과 실패는 틀(`CollectionItemsView`)이 맡는다
+ * 목록은 화면(`CollectionItemsScreen`)이 받아 넘긴다. 첫 쪽을 받은 뒤에만 그린다
  */
 import { useState } from 'react';
 
-import { useSuspenseInfiniteQuery } from '@tanstack/react-query';
+import type { UseInfiniteQueryResult } from '@tanstack/react-query';
 
 import { FloatingToast } from '@/components/toast/FloatingToast';
 import { Toast } from '@/components/toast/Toast';
-import { collectionQueries } from '@/features/collection/collection-queries';
 import { CollectionBookmarkToast } from '@/features/collection/components/CollectionBookmarkToast';
 import { CollectionListBlank } from '@/features/collection/components/CollectionListBlank';
 import { CollectionListCard } from '@/features/collection/components/CollectionListCard';
@@ -18,12 +17,23 @@ import { CollectionListPagination } from '@/features/collection/components/Colle
 import { CollectionLoadError } from '@/features/collection/components/CollectionLoadError';
 import { useKoreaCalendarDay } from '@/features/collection/useKoreaCalendarDay';
 import { type ListKind, listItemSource } from '@/features/collection/utils';
-import type { ListConditions } from '@/lib/api/get-items.schema';
+import type { ItemPage, ListConditions } from '@/lib/api/get-items.schema';
 import { useCloseOnHide } from '@/lib/useCloseOnHide';
 
 interface CollectionItemsProps {
   kind: ListKind;
   conditions: ListConditions;
+  /** 이어 받은 쪽들 */
+  pages: ItemPage[];
+  /** 다음 쪽을 받는 데 쓰는 값 */
+  query: Pick<
+    UseInfiniteQueryResult,
+    | 'hasNextPage'
+    | 'isFetching'
+    | 'isFetchingNextPage'
+    | 'isFetchNextPageError'
+    | 'fetchNextPage'
+  >;
   isUnconfirmedOnly: boolean;
   isConsentWithdrawn: boolean;
 }
@@ -31,16 +41,12 @@ interface CollectionItemsProps {
 export function CollectionItems({
   kind,
   conditions,
+  pages,
+  query,
   isUnconfirmedOnly,
   isConsentWithdrawn,
 }: CollectionItemsProps) {
-  const query = useSuspenseInfiniteQuery(
-    collectionQueries.list(
-      kind,
-      isUnconfirmedOnly ? { ...conditions, confirmed: false } : conditions,
-    ),
-  );
-  const items = query.data.pages.flatMap((page) => page.items);
+  const items = pages.flatMap((page) => page.items);
   // "미확인만 보기"에서 비면 저절로 꺼져 전체로 돌아간다 — 그사이 담은 것이 없다고 안내하지 않는다
   const isEmpty = items.length === 0 && !query.hasNextPage;
   const now = useKoreaCalendarDay();

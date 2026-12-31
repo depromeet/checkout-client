@@ -6,8 +6,6 @@
 // 마지막 북마크를 끄는 동안 위의 줄이 먼저 사라져 카드가 튀는 것, 끄다 실패했는데 "미확인만 보기"가 꺼져 있는 것,
 // 정리 중인 카드를 눌러도 알리지 않는 것, 담은 것이 없거나 북마크 목록인데 카테고리 선택이 보이는 것,
 // 동의를 철회해 정리가 멈췄는데 안내하지 않거나 그 카드가 눌리는 것, 다시 동의했는데 안내가 남는 것(#449)
-import { useState } from 'react';
-
 import { QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
@@ -22,8 +20,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { z } from 'zod';
 
 import { collectionQueries } from '@/features/collection/collection-queries';
-import { CollectionItemsView } from '@/features/collection/components/CollectionItemsView';
-import type { ListKind, ListView } from '@/features/collection/utils';
+import { CollectionItemsScreen } from '@/features/collection/components/CollectionItemsScreen';
+import {
+  type ListKind,
+  type ListView,
+  listViewHref,
+  toListView,
+} from '@/features/collection/utils';
 import { myInfoSchema } from '@/features/member/api/get-my-info.schema';
 import { memberQueries } from '@/features/member/member-queries';
 import { setAccessToken } from '@/lib/api/access-token';
@@ -36,7 +39,22 @@ import {
 import { syncOpenedCollectionItem } from '@/lib/query/collection-cache';
 import { makeQueryClient } from '@/lib/query/get-query-client';
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({}) }));
+// Next 라우터는 `history.replaceState` 로 바꾼 주소에 `useSearchParams` 를 맞춘다 — 주소가 바뀌면 다시 읽는 것만 흉내 낸다
+const ADDRESS_CHANGED = 'address-changed';
+vi.mock('next/navigation', async () => {
+  const { useSyncExternalStore } = await import('react');
+  const subscribe = (notify: () => void) => {
+    window.addEventListener(ADDRESS_CHANGED, notify);
+    return () => window.removeEventListener(ADDRESS_CHANGED, notify);
+  };
+  return {
+    useRouter: () => ({}),
+    useSearchParams: () =>
+      new URLSearchParams(
+        useSyncExternalStore(subscribe, () => window.location.search),
+      ),
+  };
+});
 
 const fetchMock = vi.fn<typeof fetch>();
 
@@ -48,6 +66,11 @@ beforeEach(() => {
   HTMLDialogElement.prototype.close = function () {
     this.open = false;
   };
+  const replaceState = window.history.replaceState.bind(window.history);
+  vi.spyOn(window.history, 'replaceState').mockImplementation((...args) => {
+    replaceState(...args);
+    window.dispatchEvent(new Event(ADDRESS_CHANGED));
+  });
   // 새 목록이 쓰는 서버 값은 아직 올라오지 않았다(C-35) — 받게 할 것만 `respondLists` 로 정한다. 그 밖의 요청은 답이 오지 않는다
   vi.stubGlobal('fetch', fetchMock);
   fetchMock.mockImplementation(() => new Promise(() => {}));
@@ -56,6 +79,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   fetchMock.mockReset();
 });
 
@@ -97,35 +121,24 @@ function seed(
   });
 }
 
-/** 주소 대신 상태로 쥔다. `onViewChange` 로 무엇을 주소에 담는지 본다 */
-function renderView(
+/** 고른 것을 담은 주소로 들어온다 */
+function renderScreen(
   client: Client,
   {
     kind = 'ALL',
     view = NOTHING_PICKED,
   }: { kind?: ListKind; view?: ListView } = {},
 ) {
-  const onViewChange = vi.fn<(view: ListView) => void>();
-  function Harness() {
-    const [current, setCurrent] = useState(view);
-    return (
-      <CollectionItemsView
-        kind={kind}
-        view={current}
-        onViewChange={(next) => {
-          onViewChange(next);
-          setCurrent(next);
-        }}
-      />
-    );
-  }
+  window.history.replaceState(null, '', listViewHref(kind, view));
   render(
     <QueryClientProvider client={client}>
-      <Harness />
+      <CollectionItemsScreen kind={kind} />
     </QueryClientProvider>,
   );
-  return onViewChange;
 }
+/** 지금 주소에 담긴 것 */
+const pickedView = () =>
+  toListView(new URLSearchParams(window.location.search));
 
 function clientWithSummary(total = 3, inProgressCount = 0) {
   const client = makeQueryClient();
@@ -187,7 +200,7 @@ describe('먼저 여는 탭', () => {
   }
 
   it('이미지만 있으면 이미지 탭을 먼저 연다', () => {
-    renderView(clientWithImagesOnly());
+    renderScreen(clientWithImagesOnly());
 
     expect(screen.getByRole('tab', { name: '이미지 2' })).toHaveAttribute(
       'aria-selected',
@@ -197,7 +210,7 @@ describe('먼저 여는 탭', () => {
   });
 
   it('링크 탭을 직접 누르면 비었어도 그 탭을 보이고, "N개"와 "미확인만 보기"는 숨긴다', async () => {
-    renderView(clientWithImagesOnly());
+    renderScreen(clientWithImagesOnly());
 
     await userEvent.click(screen.getByRole('tab', { name: '링크 0' }));
 
@@ -210,7 +223,7 @@ describe('먼저 여는 탭', () => {
 
   it('이미지만 있다가 링크를 담고 다시 들어오면 링크 탭부터 연다', async () => {
     const client = clientWithImagesOnly();
-    renderView(client);
+    renderScreen(client);
     cleanup();
     respondLists((params) =>
       params.get('itemType') === 'LINK'
@@ -221,7 +234,7 @@ describe('먼저 여는 탭', () => {
     await act(() =>
       client.invalidateQueries({ queryKey: collectionQueries.lists }),
     );
-    renderView(client);
+    renderScreen(client);
 
     expect(await screen.findByRole('tab', { name: '링크 1' })).toHaveAttribute(
       'aria-selected',
@@ -248,7 +261,7 @@ describe('미확인만 보기', () => {
   }
 
   it('켜면 미확인만 보이고 "N개"가 바뀌지만 탭 개수는 그대로다', async () => {
-    renderView(clientWithUnconfirmed());
+    renderScreen(clientWithUnconfirmed());
     expect(screen.getByText('3개')).toBeVisible();
 
     await userEvent.click(unconfirmedToggle());
@@ -260,7 +273,7 @@ describe('미확인만 보기', () => {
 
   it('켠 채로 마지막 미확인을 확인하면 저절로 꺼지고 켜기 전 목록을 보인다', async () => {
     const client = clientWithUnconfirmed();
-    const onViewChange = renderView(client, {
+    renderScreen(client, {
       view: { ...NOTHING_PICKED, isUnconfirmedOnly: true },
     });
     expect(titles()).toEqual(['정보 1']);
@@ -272,7 +285,7 @@ describe('미확인만 보기', () => {
       expect(titles()).toEqual(['정보 1', '정보 2', '정보 3']),
     );
     expect(unconfirmedToggle()).toBeDisabled();
-    expect(onViewChange).toHaveBeenLastCalledWith(NOTHING_PICKED);
+    expect(pickedView()).toEqual(NOTHING_PICKED);
   });
 });
 
@@ -294,7 +307,7 @@ describe('북마크 목록에서 마지막 하나를 끌 때', () => {
     const client = clientWithSummary(1);
     const counts = { link: 1, image: 0, unconfirmed: 1 };
     seed(client, 'BOOKMARKED', {}, { count: 1, counts, items: [bookmarked] });
-    renderView(client, { kind: 'BOOKMARKED' });
+    renderScreen(client, { kind: 'BOOKMARKED' });
     const answer = holdBookmark();
 
     await pressBookmark();
@@ -321,10 +334,8 @@ describe('북마크 목록에서 마지막 하나를 끌 때', () => {
       { confirmed: false },
       { count: 1, counts, items: [bookmarked] },
     );
-    const onViewChange = renderView(client, {
-      kind: 'BOOKMARKED',
-      view: { ...NOTHING_PICKED, isUnconfirmedOnly: true },
-    });
+    const view = { ...NOTHING_PICKED, isUnconfirmedOnly: true };
+    renderScreen(client, { kind: 'BOOKMARKED', view });
     const answer = holdBookmark();
 
     await pressBookmark();
@@ -333,7 +344,7 @@ describe('북마크 목록에서 마지막 하나를 끌 때', () => {
     expect(screen.getByText('북마크를 해제하지 못했어요.')).toBeVisible();
     expect(titles()).toEqual(['정보 1']);
     expect(unconfirmedToggle()).toHaveAttribute('aria-pressed', 'true');
-    expect(onViewChange).not.toHaveBeenCalled();
+    expect(pickedView()).toEqual(view);
   });
 });
 
@@ -351,7 +362,7 @@ it('다른 카테고리를 고르면 탭은 처음부터 정하고 "미확인만
     { category: 'PLACE', itemType: 'LINK', confirmed: false },
     page,
   );
-  const onViewChange = renderView(client, {
+  renderScreen(client, {
     view: { categoryCode: null, itemType: 'IMAGE', isUnconfirmedOnly: true },
   });
 
@@ -361,7 +372,7 @@ it('다른 카테고리를 고르면 탭은 처음부터 정하고 "미확인만
   await userEvent.click(screen.getByRole('button', { name: '맛집·장소' }));
 
   await waitFor(() =>
-    expect(onViewChange).toHaveBeenLastCalledWith({
+    expect(pickedView()).toEqual({
       categoryCode: 'PLACE',
       itemType: null,
       isUnconfirmedOnly: true,
@@ -391,7 +402,7 @@ describe('목록을 받지 못하면', () => {
 
   async function renderFailed(client: Client) {
     respondLists(() => null);
-    renderView(client);
+    renderScreen(client);
     expect(await failure()).toHaveTextContent('정보를 불러오지 못했어요.');
     respondLists(() => linkPage);
   }
@@ -418,7 +429,7 @@ describe('목록을 받지 못하면', () => {
     await renderFailed(client);
 
     cleanup();
-    renderView(client);
+    renderScreen(client);
 
     expect(await screen.findByText('정보 1')).toBeVisible();
   });
@@ -459,7 +470,7 @@ describe('목록을 받지 못하면', () => {
     const client = clientWithSummary();
     seed(client, 'ALL', { itemType: 'LINK' }, linkPage);
     respondLists(() => null);
-    renderView(client);
+    renderScreen(client);
 
     await userEvent.click(unconfirmedToggle());
 
@@ -483,7 +494,7 @@ it('정리 중인 카드를 누르면 정리가 끝나야 볼 수 있다고 알�
       items: [card(1, { processStatus: 'PENDING', confirmed: false })],
     },
   );
-  renderView(client);
+  renderScreen(client);
 
   await userEvent.click(screen.getByRole('button', { name: /정보 1/ }));
 
@@ -501,7 +512,7 @@ describe('카테고리 선택', () => {
   it('담은 것이 하나도 없으면 없다', () => {
     const client = clientWithSummary(0);
     seed(client, 'ALL', { itemType: 'LINK' }, page);
-    renderView(client);
+    renderScreen(client);
 
     expect(picker()).not.toBeInTheDocument();
   });
@@ -509,7 +520,7 @@ describe('카테고리 선택', () => {
   it('북마크 목록에는 탭과 함께 없다', () => {
     const client = clientWithSummary();
     seed(client, 'BOOKMARKED', {}, page);
-    renderView(client, { kind: 'BOOKMARKED' });
+    renderScreen(client, { kind: 'BOOKMARKED' });
 
     expect(picker()).not.toBeInTheDocument();
     expect(screen.queryByRole('tab')).not.toBeInTheDocument();
@@ -554,7 +565,7 @@ describe('동의를 철회해 정리가 멈춤', () => {
   }
 
   it('멈춘 카드는 누를 수 없고, 멈춘 것이 없는 탭에서도 안내한다', async () => {
-    renderView(stoppedClient());
+    renderScreen(stoppedClient());
 
     expect(screen.getByText('정리 멈춤')).toBeVisible();
     expect(
@@ -571,7 +582,7 @@ describe('동의를 철회해 정리가 멈춤', () => {
   });
 
   it('[다시 동의하기]를 누르면 이 화면에서 확인 창을 띄운다', async () => {
-    renderView(stoppedClient());
+    renderScreen(stoppedClient());
 
     await userEvent.click(
       screen.getByRole('button', { name: '다시 동의하기' }),
@@ -584,7 +595,7 @@ describe('동의를 철회해 정리가 멈춤', () => {
 
   it('다시 동의하면 안내가 사라지고 "정리 중"으로 바뀐다', async () => {
     const client = stoppedClient();
-    renderView(client);
+    renderScreen(client);
 
     act(() => void setAgreed(client, true));
 

@@ -460,6 +460,14 @@ export function hasListCard(data: ItemListData | undefined) {
   return data !== undefined && data.pages.some(({ items }) => items.length > 0);
 }
 
+/** 받아 둔 카드 가운데 정리 중인 것이 있나 */
+export function hasOrganizingCard(data: ItemListData | undefined) {
+  return (
+    data !== undefined &&
+    data.pages.some(({ items }) => items.some(isOrganizing))
+  );
+}
+
 /**
  * 받아 둔 것 없이 실패한 조회인가 — 실패 화면을 보일 때다. 받아 둔 것이 있으면 다시 받다 실패해도 그대로 보여 준다.
  * 로그인이 끝난 실패는 API 클라이언트가 로그인 화면으로 옮기는 중이라 그리지 않는다
