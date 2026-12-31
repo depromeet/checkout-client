@@ -124,6 +124,19 @@ describe('ListFilterBar', () => {
       screen.getByRole('button', { name: '미확인만 보기' }),
     ).toBeDisabled();
   });
+
+  it('켜져 있으면 미확인이 0개여도 끌 수 있다', () => {
+    render(
+      <ListFilterBar
+        count={0}
+        isUnconfirmedOnly
+        onUnconfirmedOnlyChange={vi.fn()}
+        unconfirmedCount={0}
+      />,
+    );
+
+    expect(screen.getByRole('button', { name: '미확인만 보기' })).toBeEnabled();
+  });
 });
 
 describe('CollectionListTitleBar', () => {

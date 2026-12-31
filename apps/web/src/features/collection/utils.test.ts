@@ -9,6 +9,7 @@
 // 인사이트 그림의 빈자리를 채우지 않거나 그림이 하나도 없는데 빨간 폴더로 넘기지 않는 것(#446),
 // 목록에서 고른 카테고리 · 탭 · "미확인만 보기"가 주소를 거치며 바뀌는 것, 이미지만 있는데 빈 링크 탭을 먼저 여는 것(#449),
 // 멈춘 것이 없는데 정리가 멈췄다고 안내하거나, 다른 탭 · 북마크에 멈춘 것이 있는데 안내하지 않는 것(#449),
+// 받아 둔 목록이 있는데 실패 화면으로 바꾸거나, 로그인 화면으로 옮기는 중에 실패 화면이 스치는 것(#449),
 // 정리 중인데 현황을 다시 받지 않거나 동의를 철회한 동안에도 계속 받는 것, 정리 결과가 바뀐 것을 놓치거나 상관없는 변화로 다시 받는 것(#446),
 // 진열대 + 가 다음에 채워질 칸이 아닌 곳에 붙는 것,
 // 상세 재분류 칸이 서버 상태와 다른 안내 · 버튼을 보이는 것,
@@ -42,6 +43,7 @@ import {
   firstItemType,
   hasOrganizingChange,
   hasStoppedNotice,
+  isLoadFailure,
   insightArt,
   isDetailInProgress,
   isFirstBookmarkPress,
@@ -64,7 +66,7 @@ import {
   toListView,
   unconfirmedThumbnail,
 } from '@/features/collection/utils';
-import { ApiError } from '@/lib/api/api-error';
+import { ApiError, SessionExpiredError } from '@/lib/api/api-error';
 import { itemCardSchema } from '@/lib/api/collection-item.schema';
 import {
   getItemSummarySchema,
@@ -1367,4 +1369,27 @@ describe('hasStoppedNotice', () => {
       ).toBe(expected);
     },
   );
+});
+
+describe('isLoadFailure', () => {
+  const error = ApiError.fromNetwork(new TypeError('연결 끊김'), '/items');
+
+  it.each([
+    { name: '받지 못했다', data: undefined, error, expected: true },
+    {
+      name: '받아 둔 것이 있는데 다시 받다 실패했다',
+      data: {},
+      error,
+      expected: false,
+    },
+    { name: '받는 중이다', data: undefined, error: null, expected: false },
+    {
+      name: '로그인이 끝나 로그인 화면으로 옮기는 중이다',
+      data: undefined,
+      error: new SessionExpiredError(error),
+      expected: false,
+    },
+  ])('$name → $expected', ({ data, error: failure, expected }) => {
+    expect(isLoadFailure({ data, error: failure })).toBe(expected);
+  });
 });

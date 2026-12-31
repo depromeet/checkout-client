@@ -1,6 +1,9 @@
 'use client';
 
-/** 새 목록의 카드 — 최근 저장순으로 이어 불러온다 (INSIGHT-04, 시안 5804:27937 · 빈 화면 5804:29297 · 5804:28035) */
+/**
+ * 새 목록의 카드 — 최근 저장순으로 이어 불러온다 (INSIGHT-04, 시안 5804:27937 · 빈 화면 5804:29297 · 5804:28035).
+ * 첫 쪽을 받은 뒤에만 그린다 — 받는 동안과 실패는 틀(`CollectionItemsView`)이 맡는다
+ */
 import { useState } from 'react';
 
 import { useSuspenseInfiniteQuery } from '@tanstack/react-query';
@@ -31,8 +34,6 @@ export function CollectionItems({
   isUnconfirmedOnly,
   isConsentWithdrawn,
 }: CollectionItemsProps) {
-  // 개수는 거르기 전 목록에서 읽는다(`CollectionItemsView`) — "미확인만 보기"를 켰어도 같이 받아 둔다
-  useSuspenseInfiniteQuery(collectionQueries.list(kind, conditions));
   const query = useSuspenseInfiniteQuery(
     collectionQueries.list(
       kind,

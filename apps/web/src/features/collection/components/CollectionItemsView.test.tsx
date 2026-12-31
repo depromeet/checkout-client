@@ -1,14 +1,24 @@
 // 잡으려는 실패: 이미지만 있는데 빈 링크 탭을 먼저 여는 것, 직접 고른 탭을 바꿔 버리는 것,
 // "미확인만 보기"를 켜면 탭 개수까지 바뀌거나, 미확인이 0개가 됐는데 켜진 채 빈 목록에 남는 것,
+// 이미지만 있다가 링크를 담고 다시 들어왔는데 이미지 탭을 먼저 여는 것,
 // 카테고리를 바꿨는데 앞에서 고른 탭이 남는 것, 한 탭을 받지 못한 실패가 다른 탭에 남거나 0개로 보이는 것,
+// 한 번 실패한 목록이 다시 들어오거나 다른 탭을 보고 오거나 정리가 끝나도 실패 화면으로 남는 것,
+// 마지막 북마크를 끄는 동안 위의 줄이 먼저 사라져 카드가 튀는 것, 끄다 실패했는데 "미확인만 보기"가 꺼져 있는 것,
 // 정리 중인 카드를 눌러도 알리지 않는 것, 담은 것이 없거나 북마크 목록인데 카테고리 선택이 보이는 것,
 // 동의를 철회해 정리가 멈췄는데 안내하지 않거나 그 카드가 눌리는 것, 다시 동의했는데 안내가 남는 것(#449)
 import { useState } from 'react';
 
 import { QueryClientProvider } from '@tanstack/react-query';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { z } from 'zod';
 
 import { collectionQueries } from '@/features/collection/collection-queries';
@@ -16,7 +26,7 @@ import { CollectionItemsView } from '@/features/collection/components/Collection
 import type { ListKind, ListView } from '@/features/collection/utils';
 import { myInfoSchema } from '@/features/member/api/get-my-info.schema';
 import { memberQueries } from '@/features/member/member-queries';
-import { ApiError } from '@/lib/api/api-error';
+import { setAccessToken } from '@/lib/api/access-token';
 import { getItemSummarySchema } from '@/lib/api/get-item-summary.schema';
 import {
   getItemsSchema,
@@ -28,14 +38,25 @@ import { makeQueryClient } from '@/lib/query/get-query-client';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({}) }));
 
-// jsdom 은 dialog 의 showModal · close 가 없다 — open 속성만 바꾸는 흉내로 채운다
+const fetchMock = vi.fn<typeof fetch>();
+
 beforeEach(() => {
+  // jsdom 은 dialog 의 showModal · close 가 없다 — open 속성만 바꾸는 흉내로 채운다
   HTMLDialogElement.prototype.showModal = function () {
     this.open = true;
   };
   HTMLDialogElement.prototype.close = function () {
     this.open = false;
   };
+  // 새 목록이 쓰는 서버 값은 아직 올라오지 않았다(C-35) — 받게 할 것만 `respondLists` 로 정한다. 그 밖의 요청은 답이 오지 않는다
+  vi.stubGlobal('fetch', fetchMock);
+  fetchMock.mockImplementation(() => new Promise(() => {}));
+  // 토큰이 없으면 요청 전에 재발급부터 한다
+  setAccessToken('test-token');
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  fetchMock.mockReset();
 });
 
 type Page = z.input<typeof getItemsSchema>;
@@ -125,6 +146,24 @@ function clientWithSummary(total = 3, inProgressCount = 0) {
   return client;
 }
 
+/** 목록 요청에 조건마다 답한다. null 이면 실패다 — 4xx 는 되풀이하지 않아 바로 끝난다 */
+function respondLists(
+  answer: (
+    params: URLSearchParams,
+  ) => Pick<Page, 'count' | 'counts' | 'items'> | null,
+) {
+  fetchMock.mockImplementation((input) => {
+    const { pathname, searchParams } = new URL(String(input), 'http://web');
+    if (!pathname.endsWith('/items')) return new Promise(() => {});
+    const page = answer(searchParams);
+    return Promise.resolve(
+      page === null
+        ? new Response(null, { status: 400 })
+        : Response.json({ data: { ...page, nextCursor: null } }),
+    );
+  });
+}
+
 const titles = () =>
   within(screen.getByRole('list'))
     .getAllByText(/^정보 \d+$/)
@@ -168,6 +207,28 @@ describe('먼저 여는 탭', () => {
       screen.queryByRole('button', { name: '미확인만 보기' }),
     ).not.toBeInTheDocument();
   });
+
+  it('이미지만 있다가 링크를 담고 다시 들어오면 링크 탭부터 연다', async () => {
+    const client = clientWithImagesOnly();
+    renderView(client);
+    cleanup();
+    respondLists((params) =>
+      params.get('itemType') === 'LINK'
+        ? { count: 1, counts: { ...counts, link: 1 }, items: [card(3)] }
+        : null,
+    );
+
+    await act(() =>
+      client.invalidateQueries({ queryKey: collectionQueries.lists }),
+    );
+    renderView(client);
+
+    expect(await screen.findByRole('tab', { name: '링크 1' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(titles()).toEqual(['정보 3']);
+  });
 });
 
 describe('미확인만 보기', () => {
@@ -203,9 +264,8 @@ describe('미확인만 보기', () => {
       view: { ...NOTHING_PICKED, isUnconfirmedOnly: true },
     });
     expect(titles()).toEqual(['정보 1']);
-    // 다시 받는 응답은 오지 않게 붙잡는다 — 받기 전에 바로 꺼지는지 본다
-    vi.stubGlobal('fetch', () => new Promise(() => {}));
 
+    // 다시 받는 응답이 오기 전에 바로 꺼지는지 본다
     await act(() => syncOpenedCollectionItem(client, 1));
 
     await waitFor(() =>
@@ -213,7 +273,67 @@ describe('미확인만 보기', () => {
     );
     expect(unconfirmedToggle()).toBeDisabled();
     expect(onViewChange).toHaveBeenLastCalledWith(NOTHING_PICKED);
-    vi.unstubAllGlobals();
+  });
+});
+
+describe('북마크 목록에서 마지막 하나를 끌 때', () => {
+  const bookmarked = card(1, { bookmarked: true, confirmed: false });
+
+  /** 북마크 요청의 답을 붙잡아 두었다가 돌려주는 함수로 끝낸다 */
+  function holdBookmark() {
+    let answer: (response: Response) => void = () => {};
+    fetchMock.mockImplementationOnce(
+      () => new Promise((resolve) => (answer = resolve)),
+    );
+    return (response: Response) => act(async () => answer(response));
+  }
+  const pressBookmark = () =>
+    userEvent.click(screen.getByRole('button', { name: '북마크' }));
+
+  it('응답이 오기 전에는 카드와 "0개"가 남고, 성공하면 빈 화면으로 바뀐다', async () => {
+    const client = clientWithSummary(1);
+    const counts = { link: 1, image: 0, unconfirmed: 1 };
+    seed(client, 'BOOKMARKED', {}, { count: 1, counts, items: [bookmarked] });
+    renderView(client, { kind: 'BOOKMARKED' });
+    const answer = holdBookmark();
+
+    await pressBookmark();
+
+    expect(screen.getByText('0개')).toBeVisible();
+    expect(titles()).toEqual(['정보 1']);
+
+    await answer(new Response(null, { status: 204 }));
+
+    expect(
+      await screen.findByText('아직 북마크한 정보가 없어요.'),
+    ).toBeVisible();
+    expect(screen.queryByText('0개')).not.toBeInTheDocument();
+  });
+
+  it('하나뿐인 미확인을 끄다 실패하면 "미확인만 보기"가 켜진 채 카드가 남는다', async () => {
+    const client = clientWithSummary(2);
+    const counts = { link: 2, image: 0, unconfirmed: 1 };
+    const items = [bookmarked, card(2, { bookmarked: true })];
+    seed(client, 'BOOKMARKED', {}, { count: 2, counts, items });
+    seed(
+      client,
+      'BOOKMARKED',
+      { confirmed: false },
+      { count: 1, counts, items: [bookmarked] },
+    );
+    const onViewChange = renderView(client, {
+      kind: 'BOOKMARKED',
+      view: { ...NOTHING_PICKED, isUnconfirmedOnly: true },
+    });
+    const answer = holdBookmark();
+
+    await pressBookmark();
+    await answer(new Response(null, { status: 400 }));
+
+    expect(screen.getByText('북마크를 해제하지 못했어요.')).toBeVisible();
+    expect(titles()).toEqual(['정보 1']);
+    expect(unconfirmedToggle()).toHaveAttribute('aria-pressed', 'true');
+    expect(onViewChange).not.toHaveBeenCalled();
   });
 });
 
@@ -256,42 +376,99 @@ it('다른 카테고리를 고르면 탭은 처음부터 정하고 "미확인만
   );
 });
 
-it('받지 못하면 제목과 탭 이름만 남기고, 다른 탭은 그대로 볼 수 있다', async () => {
-  // React 가 경계에서 잡은 오류를 console.error 로 찍는다(C-49)
-  const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
-  const client = clientWithSummary();
-  const counts = { link: 1, image: 1, unconfirmed: 0 };
-  client
-    .getQueryCache()
-    .build(client, {
-      queryKey: collectionQueries.list('ALL', { itemType: 'LINK' }).queryKey,
-    })
-    .setState({
-      status: 'error',
-      error: ApiError.fromNetwork(new TypeError('연결 끊김'), '/items'),
-    });
-  seed(
-    client,
-    'ALL',
-    { itemType: 'IMAGE' },
-    { count: 1, counts, items: [card(9)] },
-  );
-  renderView(client);
+describe('목록을 받지 못하면', () => {
+  const counts = { link: 1, image: 1, unconfirmed: 1 };
+  const linkPage = { count: 1, counts, items: [card(1, { confirmed: false })] };
 
-  expect(screen.getByRole('alert')).toHaveTextContent(
-    '정보를 불러오지 못했어요.',
-  );
-  expect(screen.getByRole('heading', { name: /전체/ })).toBeVisible();
-  expect(screen.getByRole('tab', { name: '링크' })).toBeVisible();
-  expect(
-    screen.queryByRole('button', { name: '미확인만 보기' }),
-  ).not.toBeInTheDocument();
+  const failure = () => screen.findByRole('alert');
+  const seedImages = (client: Client) =>
+    seed(
+      client,
+      'ALL',
+      { itemType: 'IMAGE' },
+      { count: 1, counts, items: [card(9)] },
+    );
 
-  await userEvent.click(screen.getByRole('tab', { name: '이미지' }));
+  async function renderFailed(client: Client) {
+    respondLists(() => null);
+    renderView(client);
+    expect(await failure()).toHaveTextContent('정보를 불러오지 못했어요.');
+    respondLists(() => linkPage);
+  }
 
-  expect(titles()).toEqual(['정보 9']);
-  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-  consoleError.mockRestore();
+  it('제목과 탭 이름만 남기고 "N개"와 "미확인만 보기"는 숨긴다', async () => {
+    await renderFailed(clientWithSummary());
+
+    expect(screen.getByRole('heading', { name: /전체/ })).toBeVisible();
+    expect(screen.getByRole('tab', { name: '링크' })).toBeVisible();
+    expect(screen.queryByText(/^\d+개$/)).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: '미확인만 보기' }),
+    ).not.toBeInTheDocument();
+
+    await userEvent.click(
+      screen.getByRole('button', { name: '다시 불러오기' }),
+    );
+
+    expect(await screen.findByText('정보 1')).toBeVisible();
+  });
+
+  it('다시 들어오면 새로 받는다', async () => {
+    const client = clientWithSummary();
+    await renderFailed(client);
+
+    cleanup();
+    renderView(client);
+
+    expect(await screen.findByText('정보 1')).toBeVisible();
+  });
+
+  it('다른 탭은 그대로 보이고, 그 탭을 보고 오면 새로 받는다', async () => {
+    const client = clientWithSummary();
+    seedImages(client);
+    await renderFailed(client);
+
+    await userEvent.click(screen.getByRole('tab', { name: '이미지' }));
+    expect(titles()).toEqual(['정보 9']);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('tab', { name: '링크 1' }));
+
+    expect(await screen.findByText('정보 1')).toBeVisible();
+  });
+
+  it('정리가 끝나 현황이 바뀌면 새로 받는다', async () => {
+    const client = clientWithSummary(1, 1);
+    await renderFailed(client);
+    const { queryKey } = collectionQueries.summary();
+    const before = client.getQueryData(queryKey);
+    if (before === undefined) throw new Error('현황을 심지 않았다');
+
+    // 서버에서 현황을 새로 받은 것처럼 바꾼다
+    await act(() =>
+      client.fetchQuery({
+        queryKey,
+        queryFn: () => ({ ...before, inProgressCount: 0 }),
+        staleTime: 0,
+      }),
+    );
+
+    expect(await screen.findByText('정보 1')).toBeVisible();
+  });
+
+  it('"미확인만 보기"를 켜다 실패해도 "N개"와 "미확인만 보기"를 숨긴다', async () => {
+    const client = clientWithSummary();
+    seed(client, 'ALL', { itemType: 'LINK' }, linkPage);
+    respondLists(() => null);
+    renderView(client);
+
+    await userEvent.click(unconfirmedToggle());
+
+    expect(await failure()).toBeVisible();
+    expect(screen.queryByText(/^\d+개$/)).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: '미확인만 보기' }),
+    ).not.toBeInTheDocument();
+  });
 });
 
 it('정리 중인 카드를 누르면 정리가 끝나야 볼 수 있다고 알린다', async () => {

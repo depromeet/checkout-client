@@ -7,7 +7,7 @@ interface ListFilterBarProps {
   count: number;
   isUnconfirmedOnly: boolean;
   onUnconfirmedOnlyChange: (isUnconfirmedOnly: boolean) => void;
-  /** 지금 보는 카테고리와 탭의 미확인 개수 — 0개면 누를 수 없다 (INSIGHT-02) */
+  /** 지금 보는 카테고리와 탭의 미확인 개수 — 0개면 켤 수 없다 (INSIGHT-02) */
   unconfirmedCount: number;
 }
 
@@ -28,7 +28,7 @@ export function ListFilterBar({
       <button
         type="button"
         aria-pressed={isUnconfirmedOnly}
-        disabled={unconfirmedCount === 0}
+        disabled={!isUnconfirmedOnly && unconfirmedCount === 0}
         onClick={() => onUnconfirmedOnlyChange(!isUnconfirmedOnly)}
         className={cn(
           '-m-10 flex items-center gap-6 rounded-8 p-10 typo-label-2-medium focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gray-900 disabled:opacity-50',

@@ -1,5 +1,5 @@
 import type { ViewEntryPath } from '@/features/collection/api/view-item.schema';
-import { ApiError } from '@/lib/api/api-error';
+import { ApiError, SessionExpiredError } from '@/lib/api/api-error';
 import type { ItemCard } from '@/lib/api/collection-item.schema';
 import type {
   ItemSummary,
@@ -451,6 +451,29 @@ export function listTotals(pages: ItemPage[]) {
   return first === undefined || first.count === null || first.counts === null
     ? null
     : { count: first.count, counts: first.counts };
+}
+
+/** 받아 둔 카드가 하나라도 있나 */
+export function hasListCard(data: ItemListData | undefined) {
+  return data !== undefined && data.pages.some(({ items }) => items.length > 0);
+}
+
+/**
+ * 받아 둔 것 없이 실패한 조회인가 — 실패 화면을 보일 때다. 받아 둔 것이 있으면 다시 받다 실패해도 그대로 보여 준다.
+ * 로그인이 끝난 실패는 API 클라이언트가 로그인 화면으로 옮기는 중이라 그리지 않는다
+ */
+export function isLoadFailure({
+  data,
+  error,
+}: {
+  data: unknown;
+  error: Error | null;
+}) {
+  return (
+    data === undefined &&
+    error !== null &&
+    !(error instanceof SessionExpiredError)
+  );
 }
 
 // ── 목록 카드 ────────────────────────────────────────────────

@@ -2,8 +2,9 @@
 
 /**
  * 새 목록의 틀 — 제목 · 탭 · "N개"와 "미확인만 보기" · 카테고리 선택 시트 (INSIGHT-02 · INSIGHT-04, 시안 5804:27937 · 5804:28017).
- * 카드는 경계 안의 `CollectionItems` 가 받는다. 틀은 경계 밖이라 그 캐시를 읽기만 한다(C-17 예외) —
- * 받기 전이나 실패하면 탭은 이름만 보이고 "N개"와 "미확인만 보기"는 숨긴다 (PRD 4-3 화면 상태).
+ * ⚠️ C-17 예외: 목록을 경계에 맡기지 않고 여기서 받는다. 경계에 맡기면 실패한 동안 이 조회를 보는 곳이 없어,
+ * 나갔다 들어오거나 다른 탭을 보고 오거나 정리가 끝나도 다시 받지 않고 실패 화면이 남는다(#469 의 인사이트와 같다).
+ * 틀이 상태를 알아야 하기도 하다 — 받기 전이나 실패하면 탭은 이름만 보이고 "N개"와 "미확인만 보기"는 숨긴다 (PRD 4-3 화면 상태).
  * 개수는 늘 "미확인만 보기"를 끈 목록의 것이다. 켜도 탭 개수가 바뀌지 않고, 미확인이 0개가 됐는지도 여기서 안다.
  */
 import { useEffect, useEffectEvent, useState } from 'react';
@@ -18,12 +19,14 @@ import {
 import { CategoryPickerSheet } from '@/features/collection/components/CategoryPickerSheet';
 import { CollectionItems } from '@/features/collection/components/CollectionItems';
 import { CollectionListTitleBar } from '@/features/collection/components/CollectionListTitleBar';
-import { CollectionQueryBoundary } from '@/features/collection/components/CollectionQueryBoundary';
+import { CollectionLoadError } from '@/features/collection/components/CollectionLoadError';
 import { ItemTypeTab } from '@/features/collection/components/ItemTypeTab';
 import { ListFilterBar } from '@/features/collection/components/ListFilterBar';
 import {
   firstItemType,
+  hasListCard,
   hasStoppedNotice,
+  isLoadFailure,
   isOrganizing,
   type ListKind,
   type ListView,
@@ -74,9 +77,11 @@ export function CollectionItemsView({
   });
   useSyncOrganizedItems();
 
+  // 탭을 고르지 않았으면 링크 목록의 개수로 먼저 열 탭을 정한다. 이미지 탭을 열었어도 계속 본다 —
+  // 이미지만 있다가 링크를 담고 다시 들어오면 링크 탭부터 연다 (INSIGHT-04)
   const { data: linkTotals = null } = useInfiniteQuery({
     ...collectionQueries.list(kind, toListConditions(categoryCode, 'LINK')),
-    enabled: false,
+    enabled: kind === 'ALL' && view.itemType === null,
     select: ({ pages }) => listTotals(pages),
   });
   const itemType =
@@ -85,12 +90,14 @@ export function CollectionItemsView({
       : (view.itemType ??
         firstItemType(linkTotals === null ? null : linkTotals.counts));
   const conditions = toListConditions(categoryCode, itemType);
-  const { data: listed, isPlaceholderData } = useInfiniteQuery({
+  const list = useInfiniteQuery({
     ...collectionQueries.list(kind, conditions),
-    enabled: false,
-    select: ({ pages }) => ({
-      totals: listTotals(pages),
-      hasOrganizingCard: pages.some(({ items }) => items.some(isOrganizing)),
+    select: (data) => ({
+      totals: listTotals(data.pages),
+      hasCard: hasListCard(data),
+      hasOrganizingCard: data.pages.some(({ items }) =>
+        items.some(isOrganizing),
+      ),
     }),
     // 같은 카테고리에서 탭만 바꾸면 새 탭을 받는 동안에도 두 탭의 개수를 그대로 보인다
     placeholderData: (previous, query) =>
@@ -98,31 +105,55 @@ export function CollectionItemsView({
         ? previous
         : undefined,
   });
+  const totals = list.data === undefined ? null : list.data.totals;
+  const isAllConfirmed =
+    totals !== null &&
+    !list.isPlaceholderData &&
+    totals.counts.unconfirmed === 0;
 
-  const totals = listed === undefined ? null : listed.totals;
+  // 이 조회를 켜 둔 동안이 곧 "미확인만 보기"가 켜진 상태다. 켠 채로 미확인이 0개가 되면 꺼진다 (INSIGHT-02) —
+  // 북마크를 끄는 중인 마지막 카드는 성공할 때까지 남으므로 그때까지는 켜 둔다 (INSIGHT-06)
+  const unconfirmedList = useInfiniteQuery({
+    ...collectionQueries.list(kind, { ...conditions, confirmed: false }),
+    enabled: ({ state }) =>
+      view.isUnconfirmedOnly && (!isAllConfirmed || hasListCard(state.data)),
+  });
+  const isUnconfirmedOnly = unconfirmedList.isEnabled;
+
+  // "미확인만 보기"를 켰어도 개수는 거르기 전 목록에서 읽으므로 둘 다 받아야 그린다
+  const queries = isUnconfirmedOnly ? [list, unconfirmedList] : [list];
+  const isFailed = queries.some(isLoadFailure);
+  const isReady = queries.every(
+    ({ data, isPlaceholderData }) => data !== undefined && !isPlaceholderData,
+  );
+
+  // 마지막 북마크를 끄면 개수가 먼저 0 이 된다 — 카드가 빠질 때까지 줄을 남겨 카드가 위로 튀지 않게 한다 (INSIGHT-06)
   const hasFilterBar =
-    totals !== null && !isPlaceholderData && totals.count > 0;
+    totals !== null &&
+    !list.isPlaceholderData &&
+    !isFailed &&
+    (totals.count > 0 || (list.data !== undefined && list.data.hasCard));
   const isStopped =
     isConsentWithdrawn &&
     hasStoppedNotice(
       kind,
       categoryCode,
       summary === undefined ? 0 : summary.inProgressCount,
-      listed !== undefined && listed.hasOrganizingCard,
+      list.data !== undefined && list.data.hasOrganizingCard,
     );
 
-  const isAllConfirmed =
-    totals !== null && !isPlaceholderData && totals.counts.unconfirmed === 0;
-  const isUnconfirmedOnly = view.isUnconfirmedOnly && !isAllConfirmed;
-
-  // 켠 채로 미확인이 0개가 되면 꺼진다 (INSIGHT-02). 주소에 남겨 두면 새로 담았을 때 저절로 다시 켜진다
-  const isEmptied = view.isUnconfirmedOnly && isAllConfirmed;
+  // 주소에 남겨 두면 새로 담았을 때 저절로 다시 켜진다
+  const isEmptied = view.isUnconfirmedOnly && !isUnconfirmedOnly;
   const turnOffUnconfirmedOnly = useEffectEvent(() =>
     onViewChange({ ...view, isUnconfirmedOnly: false }),
   );
   useEffect(() => {
     if (isEmptied) turnOffUnconfirmedOnly();
   }, [isEmptied]);
+
+  const handleRetry = () => {
+    for (const { refetch } of queries.filter(isLoadFailure)) void refetch();
+  };
 
   return (
     <>
@@ -155,7 +186,7 @@ export function CollectionItemsView({
           unconfirmedCount={totals.counts.unconfirmed}
         />
       )}
-      {/* 경계 밖이라 탭을 바꾸거나 목록을 받지 못해도 남는다. 목록과 함께 스크롤된다 */}
+      {/* 탭을 바꾸거나 목록을 받지 못해도 남는다. 목록과 함께 스크롤된다 */}
       {isStopped && (
         <div className={cn('px-20 pb-8', hasFilterBar ? 'pt-8' : 'pt-16')}>
           <ConsentWithdrawnNotice onReagree={() => setIsReagreeOpen(true)}>
@@ -163,19 +194,20 @@ export function CollectionItemsView({
           </ConsentWithdrawnNotice>
         </div>
       )}
-      {/* 보기마다 경계를 새로 둔다 — 한 탭을 받지 못한 실패 화면이 다른 탭에 남지 않게 */}
-      <CollectionQueryBoundary
-        key={`${categoryCode} ${itemType} ${isUnconfirmedOnly}`}
-        errorLayout="centered"
-        fallback={<LoadingStatus />}
-      >
+      {isFailed && (
+        <div className="flex flex-1 flex-col justify-center">
+          <CollectionLoadError onRetry={handleRetry} />
+        </div>
+      )}
+      {!isFailed && !isReady && <LoadingStatus />}
+      {!isFailed && isReady && (
         <CollectionItems
           kind={kind}
           conditions={conditions}
           isUnconfirmedOnly={isUnconfirmedOnly}
           isConsentWithdrawn={isConsentWithdrawn}
         />
-      </CollectionQueryBoundary>
+      )}
       {summary !== undefined && (
         <CategoryPickerSheet
           open={isPickerOpen}

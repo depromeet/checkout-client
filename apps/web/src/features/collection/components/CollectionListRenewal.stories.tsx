@@ -88,6 +88,9 @@ const ORGANIZING = { processStatus: 'PENDING', category: null } as const;
 /** 시트에서 고르거나 탭을 눌러도 서버를 부르지 않게, 볼 수 있는 목록을 모두 방금 받은 것처럼 심는다 */
 function seededClient(args: ListStoryArgs) {
   const client = makeQueryClient();
+  // 심어 둔 실패를 열자마자 다시 받지 않고 그대로 보인다
+  const { queries } = client.getDefaultOptions();
+  client.setDefaultOptions({ queries: { ...queries, retryOnMount: false } });
   client.setQueryData(
     memberQueries.me().queryKey,
     myInfoSchema.parse({
