@@ -5,7 +5,8 @@
 // 한도를 다 썼거나 동의를 철회했는데 사진첩이 열리는 것, 빼거나 닫은 이미지가 끝까지 올라가는 것,
 // 실패한 올리기를 쥐고 있어 [담기]를 눌러도 계속 실패하는 것,
 // 여러 장을 골랐는데 한 장만 담거나 담을 수 없는 이미지 때문에 나머지까지 못 담는 것, 시트에서 다시 고를 때 여러 장이 골라지는 것,
-// 남은 개수보다 많이 골랐는데 그대로 넘어가는 것, 같은 이미지를 따로 세어 담을 수 있는데도 빼라고 하거나 뺀 중복을 알리지 못하는 것
+// 남은 개수보다 많이 골랐는데 그대로 넘어가는 것, 같은 이미지를 따로 세어 담을 수 있는데도 빼라고 하거나 뺀 중복을 알리지 못하는 것,
+// 제외 화면을 닫은 뒤 방문 기록이 남아 다음 뒤로 가기가 헛눌리는 것
 import { Activity, createRef } from 'react';
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -315,6 +316,20 @@ describe('SaveImage — 여러 장', () => {
       PNG.size,
       PNG.size,
     ]);
+  });
+
+  it('제외 화면을 닫으면 쌓은 방문 기록도 걷는다', async () => {
+    renderSaveImage({ used: 19 });
+    await pick(PNG, OTHER_PNG);
+    press('1번째 이미지 제외');
+    expect(window.history.state).toMatchObject({ modalDialog: true });
+    press('뒤로 가기');
+    press('나가기');
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    expect(window.history.state).not.toMatchObject({ modalDialog: true });
+    expect(onPickMany).not.toHaveBeenCalled();
   });
 
   it('준비하는 중에 화면을 떠나면 담지 않는다', async () => {

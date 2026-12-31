@@ -70,6 +70,7 @@ export function ImageExclusionScreen({
 
   const leave = () => {
     setIsLeaveDialogOpen(false);
+    // 부모가 방문 기록을 걷으면 뒤로 가기로 와서, 표시가 남아 있으면 나갈지 또 묻는다
     setExcluded(NONE);
     onClose();
   };

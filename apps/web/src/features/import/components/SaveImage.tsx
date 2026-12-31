@@ -452,15 +452,18 @@ export function SaveImage({
           </div>
         </BottomSheet>
       )}
-      <ImageExclusionScreen
-        open={overLimit !== null}
-        images={overLimit === null ? [] : overLimit.images}
-        limit={overLimit === null ? 0 : overLimit.limit}
-        rejectedCount={overLimit === null ? 0 : overLimit.rejectedCount}
-        onRejectedNoticeDone={clearRejectedNotice}
-        onSave={handleSaveKept}
-        onClose={closeOverLimit}
-      />
+      {overLimit !== null && (
+        <ImageExclusionScreen
+          open
+          images={overLimit.images}
+          limit={overLimit.limit}
+          rejectedCount={overLimit.rejectedCount}
+          onRejectedNoticeDone={clearRejectedNotice}
+          onSave={handleSaveKept}
+          // 닫으면 화면째 없어져 쌓은 방문 기록이 저절로 걷히지 않는다 — 먼저 걷고 닫는다
+          onClose={() => leaveModalHistory(closeOverLimit)}
+        />
+      )}
       <ImageLimitDialog
         open={isLimitDialogOpen}
         onOpenChange={setIsLimitDialogOpen}
