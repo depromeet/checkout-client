@@ -186,6 +186,9 @@ export function SaveImage({
     // 다른 화면에 갔다 돌아오면 떠 있던 실패 토스트는 닫혀 있다(#170)
     setToast(null);
     clearRejectedNotice();
+    // 여러 장을 준비하는 중에 떠나면 담지 않는다 — 담기 전에 나가면 담지 않는 링크 찾기와 같다(PRD IMPORT-08 예외).
+    // 버리지 않으면 준비가 끝날 때 보고 있던 다른 화면에서 담는 중 화면으로 끌려간다
+    if (!open) cancelPick();
   });
 
   const abortUpload = () => {
