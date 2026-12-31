@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { QueryClientProvider } from '@tanstack/react-query';
+import { userEvent, within } from 'storybook/test';
 import type { z } from 'zod';
 
 import { collectionQueries } from '@/features/collection/collection-queries';
@@ -135,8 +136,14 @@ type Story = StoryObj<typeof meta>;
 /** 시안 "확인이 필요한 정보 · 기본" 5804:26956 */
 export const Default: Story = {};
 
-/** 시안 "메모 쓰는 중" 5804:27029 — 칸에 쓰면 [취소] · [저장]이 나온다 */
-export const MemoOnly: Story = { args: { retryItems: [] } };
+/** 시안 "메모 쓰는 중" 5804:27029 — 칸을 누르면 [취소] · [저장]이 나온다 */
+export const MemoWriting: Story = {
+  args: { retryItems: [] },
+  play: async ({ canvasElement }) => {
+    const [field] = within(canvasElement).getAllByRole('textbox');
+    await userEvent.type(field, '메모 입력 중..');
+  },
+};
 
 /** 시안 "다시 정리 한도 소진" 5804:26892 */
 export const RetryLimitUsedUp: Story = {

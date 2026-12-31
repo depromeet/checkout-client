@@ -1,15 +1,17 @@
 // 잡으려는 실패: 오늘 다시 정리 횟수를 다 썼거나 하루 한도로 실패한 날인데 [다시 정리하기]가 보이는 것,
 // 남은 횟수를 받지 못했다고 다시 정리까지 막히는 것, 쓴 메모가 저장 실패나 [취소] 없이 사라지는 것,
-// 빈칸뿐인 메모를 보내는 것, 동의를 철회했는데 안내 창 없이 요청을 보내거나 아무 반응이 없는 것(#453),
+// 메모 칸을 눌렀는데 [취소] · [저장]이 없거나 [취소] 뒤에 키보드가 남는 것, 200자 안내가 키보드에 가리는 것, 빈칸뿐인 메모를 보내는 것,
+// 동의를 철회했는데 안내 창 없이 요청을 보내거나 아무 반응이 없는 것(#453),
 // 다시 정리 요청이 실패했는데 알리지 않는 것(#368)
 import { QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { z } from 'zod';
 
 import { AttentionMemoGroup } from '@/features/collection/components/AttentionMemoGroup';
 import { AttentionRetryGroup } from '@/features/collection/components/AttentionRetryGroup';
+import { MEMO_LIMIT_ERROR } from '@/features/collection/utils';
 import { ApiError } from '@/lib/api/api-error';
 import { attentionItemSchema } from '@/lib/api/get-attention-items.schema';
 import { getImportLimitsSchema } from '@/lib/api/get-import-limits.schema';
@@ -243,35 +245,72 @@ function renderMemo(isConsentWithdrawn = false) {
 }
 
 describe('AttentionMemoGroup', () => {
-  it('쓰면 [취소] · [저장]이 나오고, 저장하면 결과를 알린다', async () => {
+  const saveButton = () => screen.queryByRole('button', { name: '저장' });
+  /** 누르기만 한다 — 버튼을 눌러도 포커스가 칸에 남는 휴대폰에서는 키보드가 저절로 내려가지 않는다 */
+  const press = (name: string) =>
+    fireEvent.click(screen.getByRole('button', { name }));
+
+  it('칸을 누르면 [취소] · [저장]이 나오고, 쓴 것 없이 벗어나면 도로 들어간다', async () => {
+    const field = renderMemo();
+    expect(saveButton()).not.toBeInTheDocument();
+
+    await userEvent.click(field);
+    expect(screen.getByRole('button', { name: '취소' })).toBeEnabled();
+    expect(saveButton()).toBeDisabled();
+
+    await userEvent.click(document.body);
+    expect(saveButton()).not.toBeInTheDocument();
+  });
+
+  it('저장하면 키보드를 내리고 결과를 알린다', async () => {
     const result = { memo: '거실', classification: 'STARTED' };
     updateMemo.mockResolvedValue(result);
     const field = renderMemo();
-    expect(
-      screen.queryByRole('button', { name: '저장' }),
-    ).not.toBeInTheDocument();
 
     await userEvent.type(field, '거실');
-    await userEvent.click(screen.getByRole('button', { name: '저장' }));
+    press('저장');
 
+    await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
     expect(updateMemo).toHaveBeenCalledExactlyOnceWith('거실');
     expect(onSaved).toHaveBeenCalledExactlyOnceWith(result);
+    expect(field).not.toHaveFocus();
   });
 
-  it('[취소]를 누르면 쓴 글을 비운다', async () => {
+  it('[취소]를 누르면 쓴 글을 비우고 쓰기를 끝낸다', async () => {
     const field = renderMemo();
 
     await userEvent.type(field, '거실');
-    await userEvent.click(screen.getByRole('button', { name: '취소' }));
+    press('취소');
 
     expect(field).toHaveValue('');
+    expect(field).not.toHaveFocus();
+    expect(saveButton()).not.toBeInTheDocument();
     expect(updateMemo).not.toHaveBeenCalled();
   });
 
-  it('빈칸뿐이면 저장할 수 없다', async () => {
-    await userEvent.type(renderMemo(), '  ');
+  it('빈칸뿐이면 저장할 수 없고, 칸을 벗어나도 쓴 것이 남는다', async () => {
+    const field = renderMemo();
 
-    expect(screen.getByRole('button', { name: '저장' })).toBeDisabled();
+    await userEvent.type(field, '  ');
+    await userEvent.click(document.body);
+
+    expect(saveButton()).toBeDisabled();
+    expect(field).toHaveValue('  ');
+  });
+
+  it('200자에 닿으면 알리고, 그 안내까지 보이게 올린다', () => {
+    // jsdom 에는 scrollIntoView 가 없다
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    const field = renderMemo();
+    field.focus();
+
+    fireEvent.change(field, { target: { value: '가'.repeat(200) } });
+
+    expect(scrollIntoView).toHaveBeenCalledOnce();
+    expect(scrollIntoView.mock.contexts[0]).toContainElement(
+      screen.getByText(MEMO_LIMIT_ERROR),
+    );
   });
 
   it('저장하지 못하면 쓴 글을 그대로 두고 알린다', async () => {
@@ -293,5 +332,6 @@ describe('AttentionMemoGroup', () => {
     expect(onConsentRequired).toHaveBeenCalledOnce();
     expect(field).toHaveAttribute('readonly');
     expect(field).not.toHaveFocus();
+    expect(saveButton()).not.toBeInTheDocument();
   });
 });
