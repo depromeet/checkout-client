@@ -36,11 +36,12 @@ jobs:
           HEAD_REF: ${{ github.head_ref }}
         run: sh scripts/check-branch-name.sh "$HEAD_REF"
 
-      # 기본 브랜치가 main 이라 새 PR 의 대상이 main 으로 잡히기 쉽다 — 기능 PR 은 dev 로
-      - name: main 대상 PR 은 dev 에서만
-        if: github.base_ref == 'main' && github.head_ref != 'dev'
+      # 기본 브랜치가 main 이라 새 PR 의 대상이 main 으로 잡히기 쉽다 — 기능 PR 은 dev 로.
+      # 급한 수정은 main 에서 딴 hotfix/ 브랜치로 바로 올린다 (결정 기록 0036)
+      - name: main 대상 PR 은 dev · hotfix 에서만
+        if: github.base_ref == 'main' && github.head_ref != 'dev' && !startsWith(github.head_ref, 'hotfix/')
         run: |
-          echo "⛔ main 으로는 dev 에서만 PR 을 올립니다. 이 PR 의 대상 브랜치를 dev 로 바꿔 주세요."
+          echo "⛔ main 으로는 dev 나 hotfix/ 브랜치에서만 PR 을 올립니다. 이 PR 의 대상 브랜치를 dev 로 바꿔 주세요."
           exit 1
 
   verify:
