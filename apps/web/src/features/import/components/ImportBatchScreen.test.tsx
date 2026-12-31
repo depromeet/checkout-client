@@ -211,8 +211,9 @@ describe('ImportBatchScreen', () => {
     await renderScreen({
       current: { ...batch, status: 'DONE', finishedCount: 214 },
     });
-    fireEvent.click(screen.getByRole('button', { name: '담은 이미지 보기' }));
-    expect(replace).toHaveBeenCalledExactlyOnceWith('/collection/all');
+    expect(
+      screen.getByRole('link', { name: '담은 이미지 보기' }),
+    ).toHaveAttribute('href', '/collection/all');
   });
 
   it('보고 있는 동안 끝나면 결과로 바뀐다', async () => {

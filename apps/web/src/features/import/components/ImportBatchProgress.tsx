@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 
@@ -16,6 +17,11 @@ import {
 } from '@/features/import/import-queries';
 import { BATCH_TYPE_NAME, batchPercent } from '@/features/import/utils';
 import { ROUTES } from '@/lib/routes';
+
+// 이동이라 `Button` 대신 링크로 그린다(C-42) — 모양은 `Button` Primary · Large 와 같다
+// ⚠️ C-56 예외: 그라데이션 값은 토큰이 없다(`Button` 과 같은 값)
+const VIEW_LINK_CLASS =
+  'inline-flex h-dimension-56 items-center justify-center rounded-16 bg-primary-500 bg-[radial-gradient(60%_160%_at_0%_100%,rgb(255_138_102/0.8)_0%,rgb(255_106_69/0.8)_35%,rgb(255_69_36/0)_90%)] px-20 typo-body-1-normal-bold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900 active:bg-primary-600';
 
 interface ImportBatchProgressProps {
   /** 이 기기에서 담은 것 — 뺀 중복 수는 담을 때만 알 수 있다 */
@@ -66,9 +72,9 @@ export function ImportBatchProgress({
           닫기
         </Button>
         {/* 뒤로 가면 이미 확인한 결과로 돌아오지 않게 바꿔 끼운다 */}
-        <Button onClick={() => router.replace(ROUTES.collectionAll)}>
+        <Link href={ROUTES.collectionAll} replace className={VIEW_LINK_CLASS}>
           담은 {typeName} 보기
-        </Button>
+        </Link>
       </ImportBatchResult>
     );
   const isSavedHere =

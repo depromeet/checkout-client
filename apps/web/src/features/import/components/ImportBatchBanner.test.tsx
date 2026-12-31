@@ -2,7 +2,7 @@
 // 보여 줄 담기가 없는데 배너가 남는 것, 이미 본 실패 · 결과를 배너가 다시 알리는 것, 정리가 더 끝났는데 현황 · 목록이 옛 값인 것,
 // 동의를 철회했거나 다 끝났는데 5초마다 계속 부르는 것
 import { QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CollectionAddMenu } from '@/features/collection/components/CollectionAddMenu';
@@ -20,15 +20,13 @@ import { makeQueryClient } from '@/lib/query/get-query-client';
 import { collectionKeys, importKeys } from '@/lib/query/item-cache-keys';
 import { itemQueries } from '@/lib/query/item-queries';
 
-const { push } = vi.hoisted(() => ({ push: vi.fn() }));
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push, replace: vi.fn(), back: vi.fn() }),
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
   useSearchParams: () => new URLSearchParams(),
 }));
 
 beforeEach(() => {
   vi.useFakeTimers();
-  push.mockReset();
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -141,8 +139,10 @@ describe('ImportBatchBanner', () => {
     await setup({ current: batchOf(4, 'DONE') });
     expect(screen.getByText('이미지 담기 완료')).toBeInTheDocument();
     expect(screen.getByText('4개 완료')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: '결과 보기' }));
-    expect(push).toHaveBeenCalledExactlyOnceWith('/collection/saving');
+    expect(screen.getByRole('link', { name: '결과 보기' })).toHaveAttribute(
+      'href',
+      '/collection/saving',
+    );
   });
 
   it('담지 못하면 알리고, 그 화면을 보고 오면 다시 알리지 않는다', async () => {

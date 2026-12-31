@@ -8,11 +8,9 @@
  * 놓는 자리는 부르는 쪽이 정한다.
  */
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 
 import { useQuery } from '@tanstack/react-query';
 
-import { Button } from '@/components/button/Button';
 import { ImportBatchBannerContent } from '@/features/import/components/ImportBatchBannerContent';
 import {
   importQueries,
@@ -26,8 +24,11 @@ import { ROUTES } from '@/lib/routes';
 const BANNER_CLASS =
   'flex w-full items-center gap-16 rounded-full bg-white py-14 pr-24 pl-16 shadow-spread-small';
 
+// 이동이라 `Button` 대신 링크로 그린다(C-42) — 모양은 `Button` Primary · Small 과 같다
+const RESULT_LINK_CLASS =
+  'inline-flex h-dimension-32 shrink-0 items-center justify-center rounded-8 bg-primary-500 px-12 typo-label-1-normal-bold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900 active:bg-primary-600';
+
 export function ImportBatchBanner() {
-  const router = useRouter();
   const saving = useImagesSaving();
   const { data } = useQuery(importQueries.currentBatch());
 
@@ -50,9 +51,9 @@ export function ImportBatchBanner() {
   const renderResult = (title: string, description: string) => (
     <div data-import-banner className={BANNER_CLASS}>
       <ImportBatchBannerContent title={title} description={description} />
-      <Button size="small" onClick={() => router.push(ROUTES.collectionSaving)}>
+      <Link href={ROUTES.collectionSaving} className={RESULT_LINK_CLASS}>
         결과 보기
-      </Button>
+      </Link>
     </div>
   );
 
