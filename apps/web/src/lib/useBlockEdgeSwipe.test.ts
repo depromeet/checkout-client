@@ -31,7 +31,9 @@ describe('useBlockEdgeSwipe', () => {
     renderHook(() => useBlockEdgeSwipe(true));
 
     expect(touchAt(0)).toBe(true);
-    expect(touchAt(22)).toBe(false);
+    // iOS 가 뒤로 가기로 받은 자리(실측)
+    expect(touchAt(24)).toBe(true);
+    expect(touchAt(28)).toBe(false);
   });
 
   it('막지 않는 화면으로 옮기면 풀린다', () => {
