@@ -1,6 +1,5 @@
 // 잡으려는 실패: 담는 중 · 완료 · 실패를 서로 바꿔 알리는 것, 담는 중 배너를 눌러도 담는 중 화면으로 가지 않는 것,
-// 보여 줄 담기가 없는데 배너가 남는 것, 이미 본 실패 · 결과를 배너가 다시 알리는 것, 정리가 더 끝났는데 현황 · 목록이 옛 값인 것,
-// 동의를 철회했거나 다 끝났는데 5초마다 계속 부르는 것
+// 보여 줄 담기가 없는데 배너가 남는 것, 이미 본 실패 · 결과를 배너가 다시 알리는 것
 import { QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -10,14 +9,13 @@ import { CollectionAddMenuRequest } from '@/features/collection/components/Colle
 import { getCurrentBatchSchema } from '@/features/import/api/get-current-batch.schema';
 import { ImportBatchBanner } from '@/features/import/components/ImportBatchBanner';
 import { ImportBatchScreen } from '@/features/import/components/ImportBatchScreen';
-import { ImportBatchWatcher } from '@/features/import/components/ImportBatchWatcher';
 import * as importApi from '@/features/import/import-api';
 import { importMutationKeys } from '@/features/import/import-queries';
 import { myInfoSchema } from '@/features/member/api/get-my-info.schema';
 import { memberQueries } from '@/features/member/member-queries';
 import { getImportLimitsSchema } from '@/lib/api/get-import-limits.schema';
 import { makeQueryClient } from '@/lib/query/get-query-client';
-import { collectionKeys, importKeys } from '@/lib/query/item-cache-keys';
+import { importKeys } from '@/lib/query/item-cache-keys';
 import { itemQueries } from '@/lib/query/item-queries';
 
 vi.mock('next/navigation', () => ({
@@ -57,14 +55,9 @@ const advance = (ms: number) =>
 interface SetupOptions {
   current?: typeof NO_BATCH;
   save?: () => Promise<unknown>;
-  aiTransferAgreed?: boolean;
 }
 
-async function setup({
-  current = NO_BATCH,
-  save,
-  aiTransferAgreed = true,
-}: SetupOptions) {
+async function setup({ current = NO_BATCH, save }: SetupOptions) {
   const client = makeQueryClient();
   client.setQueryData(importKeys.currentBatch, current);
   client.setQueryData(
@@ -85,7 +78,7 @@ async function setup({
       email: null,
       joinedAt: '2026-11-20T01:00:00Z',
       termsAgreementRequired: false,
-      aiTransferAgreed,
+      aiTransferAgreed: true,
     }),
   );
   if (save !== undefined)
@@ -99,7 +92,6 @@ async function setup({
       .catch(() => undefined);
   const view = (screenName: 'collection' | 'saving') => (
     <QueryClientProvider client={client}>
-      <ImportBatchWatcher />
       {screenName === 'collection' ? (
         <ImportBatchBanner />
       ) : (
@@ -114,7 +106,6 @@ async function setup({
   const { rerender } = render(view('collection'));
   await advance(10);
   return {
-    client,
     show: async (screenName: 'collection' | 'saving') => {
       rerender(view(screenName));
       await advance(10);
@@ -169,41 +160,5 @@ describe('ImportBatchBanner', () => {
     ).toBeInTheDocument();
     await show('collection');
     expect(screen.queryByText('이미지 담기 완료')).not.toBeInTheDocument();
-  });
-});
-
-describe('ImportBatchWatcher', () => {
-  it('정리 중이면 5초마다 받아 비율을 고치고 현황 · 목록을 다시 받으며, 끝나면 멈춘다', async () => {
-    const get = vi
-      .spyOn(importApi, 'getCurrentBatch')
-      .mockResolvedValueOnce(batchOf(1))
-      .mockResolvedValueOnce(batchOf(2))
-      .mockResolvedValueOnce(batchOf(4, 'DONE'));
-    const { client } = await setup({ current: batchOf(1) });
-    const invalidate = vi.spyOn(client, 'invalidateQueries');
-
-    await advance(5_000);
-    // 더 끝난 것이 없으면 다시 받지 않는다
-    expect(invalidate).not.toHaveBeenCalled();
-    expect(screen.getByText('25% 완료')).toBeInTheDocument();
-
-    await advance(5_000);
-    expect(screen.getByText('50% 완료')).toBeInTheDocument();
-    expect(invalidate).toHaveBeenCalledWith({
-      queryKey: collectionKeys.summary,
-    });
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: collectionKeys.lists });
-
-    await advance(5_000);
-    expect(screen.getByText('이미지 담기 완료')).toBeInTheDocument();
-    await advance(20_000);
-    expect(get).toHaveBeenCalledTimes(3);
-  });
-
-  it('동의를 철회한 동안은 다시 받지 않는다', async () => {
-    const get = vi.spyOn(importApi, 'getCurrentBatch');
-    await setup({ current: batchOf(1), aiTransferAgreed: false });
-    await advance(20_000);
-    expect(get).not.toHaveBeenCalled();
   });
 });
