@@ -1,4 +1,5 @@
 import type { ImportStatus } from '@/features/import/api/get-import-status.schema';
+import type { ImageRejectReason } from '@/features/import/import-image';
 import { ApiError } from '@/lib/api/api-error';
 import type { ImportItemsPage } from '@/lib/api/get-import-items.schema';
 import type {
@@ -276,6 +277,9 @@ function remainingSaves(save: ItemDailyLimit): number {
 /** 메모 최대 글자 수 (스펙 I-1 `memo`) */
 export const MEMO_MAX_LENGTH = 200;
 
+/** 메모가 200자에 닿았을 때 칸 아래 안내 (PRD 4-1 화면 상태) */
+export const MEMO_LIMIT_MESSAGE = `메모는 ${MEMO_MAX_LENGTH}자까지 입력할 수 있어요.`;
+
 /** 메모 글자 수 — 서버와 같이 앞뒤 공백을 뺀 JS `length` (스펙 컬렉션 S-6 세는 법) */
 export function memoLength(memo: string): number {
   return memo.trim().length;
@@ -324,4 +328,22 @@ export function isSaveDisabled(
   exhausted: boolean,
 ): boolean {
   return url.trim() === '' || isMemoTooLong(memo) || exhausted;
+}
+
+/** 이미지 담기 실패 — 시안 IMPORT-09 토스트 */
+export const IMAGE_SAVE_FAILED_MESSAGE =
+  '이미지를 저장하지 못했어요. 다시 시도해주세요.';
+
+/** 담을 수 없는 이미지를 골랐을 때의 토스트 (PRD IMPORT-09). 지원하지 않는 형식 · 깨진 파일의 문구는 디자인 답변(#441)이다 */
+export const IMAGE_REJECT_MESSAGE: Record<ImageRejectReason, string> = {
+  gif: 'GIF는 담을 수 없어요.',
+  tooLong: '너무 긴 이미지는 담을 수 없어요.',
+  tooLarge: '10MB가 넘는 이미지는 담을 수 없어요.',
+  unsupported: '지원하지 않는 파일 형식이에요.',
+  broken: '파일이 손상되어 열 수 없어요.',
+};
+
+/** 올린 이미지를 더 쓸 수 없는지 — 올린 지 24시간이 지났거나 담은 뒤 지웠다 (스펙 I-11). 다시 올리면 담을 수 있다 */
+export function isUploadedImageGone(error: unknown) {
+  return error instanceof ApiError && error.code === 'ITEM_IMAGE_NOT_FOUND';
 }

@@ -822,6 +822,10 @@ describe('collectionItemNavigation', () => {
       backHref: ROUTES.collection,
       entryPath: 'DASHBOARD',
     });
+    expect(collectionItemNavigation('duplicate')).toEqual({
+      backHref: ROUTES.collection,
+      entryPath: 'DUPLICATE',
+    });
   });
 
   it.each([

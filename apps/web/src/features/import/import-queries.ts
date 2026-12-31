@@ -8,16 +8,22 @@ import {
   type QueryKey,
   queryOptions,
   skipToken,
+  useMutation,
   useQueryClient,
 } from '@tanstack/react-query';
 
 import type { ImportStatus } from '@/features/import/api/get-import-status.schema';
+import type { UploadImageResult } from '@/features/import/api/upload-image.schema';
 import {
   getImportItems,
   getImportStatus,
+  saveImage,
   saveItem,
+  uploadImage,
 } from '@/features/import/import-api';
+import type { PreparedImage } from '@/features/import/import-image';
 import {
+  isUploadedImageGone,
   prependToPages,
   STATUS_POLL_INTERVAL_MS,
   statusChanges,
@@ -27,16 +33,21 @@ import {
   withSavedCardCount,
 } from '@/features/import/utils';
 import type { ImportFilter } from '@/lib/api/get-import-items.schema';
-import type { ImportCard } from '@/lib/api/import-card.schema';
+import type { ImportCard, ItemDailyLimit } from '@/lib/api/import-card.schema';
 import {
   IMPORT_FILTERS,
+  invalidateImportLists,
   removeImportCards,
   replaceImportCards,
   updateImportPages,
 } from '@/lib/query/import-cache';
 import { syncSavedItemToChat } from '@/lib/query/item-cache';
 import { collectionKeys, importKeys } from '@/lib/query/item-cache-keys';
-import { invalidateItemLimits, setItemLimit } from '@/lib/query/item-queries';
+import {
+  invalidateItemLimits,
+  setImageLimit,
+  setItemLimit,
+} from '@/lib/query/item-queries';
 import { useSingleFlightMutation } from '@/lib/query/useSingleFlightMutation';
 
 // 가져오기 조회 팩토리 · 뮤테이션 훅 — 서버 호출은 import-api.ts, 판단 · 캐시 바꾸기 계산은 utils.ts 에 있다.
@@ -225,6 +236,8 @@ export function useApplyImportStatus(onCompleted: (itemIds: number[]) => void) {
  */
 export const importMutationKeys = {
   save: ['import', 'save'] as const,
+  uploadImage: ['import', 'upload-image'] as const,
+  saveImage: ['import', 'save-image'] as const,
 };
 
 /**
@@ -249,6 +262,83 @@ export function useSaveItem() {
       setItemLimit(queryClient, 'save', result.saveLimit);
     },
     // 한도 초과는 화면의 한도가 서버와 어긋났다는 뜻이다 — 다시 받아 입력을 끈다
+    onError: (error) => {
+      if (toSaveErrorKind(error) === 'limitExceeded')
+        invalidateItemLimits(queryClient);
+    },
+  });
+}
+
+interface UploadImageInput {
+  prepared: PreparedImage;
+  /** 담지 않기로 한 이미지의 올리기를 멈춘다 */
+  signal: AbortSignal;
+}
+
+/** I-10 이미지 올리기 — 저장물은 만들지 않아 고칠 캐시가 없다 */
+export function useUploadImage() {
+  return useMutation({
+    mutationKey: importMutationKeys.uploadImage,
+    mutationFn: ({ prepared, signal }: UploadImageInput) =>
+      uploadImage(prepared, signal),
+  });
+}
+
+export interface SavePickedImageInput {
+  prepared: PreparedImage;
+  /** 고르자마자 시작한 올리기. 이미 실패했으면 null — 담을 때 새로 올린다 */
+  uploading: Promise<UploadImageResult> | null;
+  memo: string;
+}
+
+/** 담기 결과. `duplicate` 는 이미 담은 이미지라 새로 담지 않은 것이다 */
+export type SavePickedImageResult =
+  | { kind: 'saved'; imageLimit: ItemDailyLimit }
+  | { kind: 'duplicate'; itemId: number };
+
+async function saveUploadedImage(
+  uploaded: UploadImageResult,
+  memo: string,
+): Promise<SavePickedImageResult> {
+  if (uploaded.alreadySaved)
+    return { kind: 'duplicate', itemId: uploaded.savedItemId };
+  const saved = await saveImage({ imageId: uploaded.imageId, memo });
+  return saved.alreadySaved
+    ? { kind: 'duplicate', itemId: saved.item.itemId }
+    : { kind: 'saved', imageLimit: saved.imageLimit };
+}
+
+/**
+ * 고른 이미지 담기 — 올리기(I-10)가 끝나기를 기다려 담는다(I-11). 이미 실패했거나 올린 지 24시간이 지났으면 다시 올린다.
+ * 기다리는 도중에 실패하면 다시 올리지 않고 바로 알린다 — 통신이 멈췄을 때 기다리는 시간이 두 배가 되지 않게 한다.
+ * 메모가 있으면 정리 전으로, 없으면 정리가 끝난 채로 담겨 가져오기 · 컬렉션 목록을 모두 다시 받는다.
+ * I-11 은 컬렉션 카드를 줘서 링크처럼 가져오기 목록에 바로 붙일 수 없다
+ */
+export function useSavePickedImage() {
+  const queryClient = useQueryClient();
+  return useSingleFlightMutation({
+    mutationKey: importMutationKeys.saveImage,
+    mutationFn: async ({
+      prepared,
+      uploading,
+      memo,
+    }: SavePickedImageInput): Promise<SavePickedImageResult> => {
+      const uploaded = await (uploading ?? uploadImage(prepared));
+      try {
+        return await saveUploadedImage(uploaded, memo);
+      } catch (error) {
+        if (!isUploadedImageGone(error)) throw error;
+        return saveUploadedImage(await uploadImage(prepared), memo);
+      }
+    },
+    onSuccess: (result) => {
+      if (result.kind !== 'saved') return;
+      setImageLimit(queryClient, result.imageLimit);
+      invalidateImportLists(queryClient);
+      void queryClient.invalidateQueries({ queryKey: collectionKeys.lists });
+      void queryClient.invalidateQueries({ queryKey: collectionKeys.summary });
+      void syncSavedItemToChat(queryClient);
+    },
     onError: (error) => {
       if (toSaveErrorKind(error) === 'limitExceeded')
         invalidateItemLimits(queryClient);

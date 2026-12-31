@@ -3,6 +3,7 @@
 // 가져오기 탭에 다시 들어와도 전에 받은 목록을 그대로 써 정리 상태 칩이 옛 값으로 남는 것도 본다(#348).
 // 정리 완료 뒤 컬렉션이, 새 링크 저장 뒤 채팅이 기존 캐시를 계속 쓰는 것도 확인한다.
 // 목록을 받는 중에 저장하면 저장 전 응답이 새 카드를 덮어 상태 확인이 시작되지 않는 것도 본다(#408).
+// 고를 때 올리지 못한 이미지를 다시 올리지 않아 [담기]가 계속 실패하는 것, 이미 담은 이미지를 새로 담았다고 알리는 것도 본다(#438).
 import type { ReactNode } from 'react';
 
 import {
@@ -17,6 +18,7 @@ import {
   importQueries,
   useApplyImportStatus,
   useSaveItem,
+  useSavePickedImage,
 } from '@/features/import/import-queries';
 import { countsOf, STATUS_POLL_INTERVAL_MS } from '@/features/import/utils';
 import { setAccessToken } from '@/lib/api/access-token';
@@ -393,5 +395,112 @@ describe('가져오기 결과를 다른 탭에 반영', () => {
 
       expect(countsIn(client, 'ALL')).toEqual({ all: 0, unclassified: 0 });
     });
+  });
+});
+
+describe('고른 이미지 담기', () => {
+  const prepared = { image: new Blob(['a']), originalHash: 'hash' };
+  const imageCard = {
+    itemId: 7,
+    cardType: 'A',
+    title: null,
+    thumbnailUrl: null,
+    platform: 'OTHER',
+    platformName: null,
+    savedAt: '2026-12-24T03:00:00Z',
+    memo: '메모',
+    confirmed: false,
+    bookmarked: false,
+  };
+  const imageLimit = {
+    used: 1,
+    limit: 20,
+    resetAt: '2026-12-28T00:00:00+09:00',
+  };
+  const respond = (data: unknown) => new Response(JSON.stringify({ data }));
+
+  it('고를 때 올리지 못했으면 다시 올린 뒤 담는다', async () => {
+    fetchMock
+      .mockResolvedValueOnce(respond({ alreadySaved: false, imageId: 'img' }))
+      .mockResolvedValueOnce(
+        respond({
+          alreadySaved: false,
+          item: imageCard,
+          imageLimit,
+        }),
+      );
+    const { result } = renderWithClient(() => useSavePickedImage());
+    let saved: unknown;
+    await act(async () => {
+      saved = await result.current.mutateAsync({
+        prepared,
+        uploading: null,
+        memo: '메모',
+      });
+    });
+    expect(saved).toEqual({ kind: 'saved', imageLimit });
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([
+      expect.stringContaining('/import/images'),
+      expect.stringContaining('/items/images'),
+    ]);
+    const saveInit = fetchMock.mock.calls[1][1];
+    expect(saveInit).toMatchObject({
+      body: JSON.stringify({ imageId: 'img', memo: '메모' }),
+    });
+  });
+
+  it('기다리던 올리기가 실패하면 다시 올리지 않고 바로 알린다', async () => {
+    const { result } = renderWithClient(() => useSavePickedImage());
+    await act(async () => {
+      await expect(
+        result.current.mutateAsync({
+          prepared,
+          uploading: Promise.reject(new Error('시간 초과')),
+          memo: '',
+        }),
+      ).rejects.toThrow('시간 초과');
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('올린 이미지가 만료됐으면 다시 올려 새 값으로 담는다', async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ code: 'ITEM_IMAGE_NOT_FOUND', message: '만료' }),
+          { status: 400 },
+        ),
+      )
+      .mockResolvedValueOnce(respond({ alreadySaved: false, imageId: 'new' }))
+      .mockResolvedValueOnce(
+        respond({ alreadySaved: false, item: imageCard, imageLimit }),
+      );
+    const { result } = renderWithClient(() => useSavePickedImage());
+    let saved: unknown;
+    await act(async () => {
+      saved = await result.current.mutateAsync({
+        prepared,
+        uploading: Promise.resolve({ alreadySaved: false, imageId: 'old' }),
+        memo: '메모',
+      });
+    });
+    expect(saved).toEqual({ kind: 'saved', imageLimit });
+    expect(fetchMock.mock.calls[2][1]).toMatchObject({
+      body: JSON.stringify({ imageId: 'new', memo: '메모' }),
+    });
+  });
+
+  it('이미 담은 이미지면 담지 않고 기존 저장물을 알려 준다', async () => {
+    const { result } = renderWithClient(() => useSavePickedImage());
+    let saved: unknown;
+    await act(async () => {
+      saved = await result.current.mutateAsync({
+        prepared,
+        uploading: Promise.resolve({ alreadySaved: true, savedItemId: 7 }),
+        memo: '',
+      });
+    });
+    expect(saved).toEqual({ kind: 'duplicate', itemId: 7 });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

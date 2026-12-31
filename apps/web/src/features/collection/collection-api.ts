@@ -9,6 +9,10 @@ import {
   getCategoriesSchema,
 } from '@/features/collection/api/get-categories.schema';
 import {
+  getItemStatusesSchema,
+  type ItemStatuses,
+} from '@/features/collection/api/get-item-statuses.schema';
+import {
   reclassifyItemSchema,
   type ReclassifyItemResult,
 } from '@/features/collection/api/reclassify-item.schema';
@@ -36,10 +40,11 @@ import {
 // 컬렉션이 부르는 서버 API — 주소를 정하고 부른 뒤 응답 스키마로 검사한 값을 돌려준다.
 // 캐시는 쿼리 훅(collection-queries.ts)이, 판단 · 계산은 utils.ts 가 한다.
 
-// 서버 `be/api-collection.md` S-1 ~ S-11. S-4 원문 열기는 채팅과 같이 쓰는 `@/lib/api/open-item` 에 있다
+// 서버 `be/api-collection.md` S-1 ~ S-12. S-4 원문 열기는 채팅과 같이 쓰는 `@/lib/api/open-item` 에 있다
 export const COLLECTION_API = {
   summary: '/items/summary',
   items: '/items',
+  statuses: '/items/status',
   item: (itemId: number) => `/items/${itemId}`,
   bookmark: (itemId: number) => `/items/${itemId}/bookmark`,
   memo: (itemId: number) => `/items/${itemId}/memo`,
@@ -82,6 +87,17 @@ export function getItem(
   signal: AbortSignal,
 ): Promise<ItemDetail> {
   return api.get(COLLECTION_API.item(itemId), getItemSchema, { signal });
+}
+
+/** S-12 정리 상태 확인. 스펙은 ID 를 쉼표로 잇는다 (예: 41,42,43) */
+export function getItemStatuses(
+  itemIds: readonly number[],
+  signal: AbortSignal,
+): Promise<ItemStatuses> {
+  return api.get(COLLECTION_API.statuses, getItemStatusesSchema, {
+    query: { ids: itemIds.join(',') },
+    signal,
+  });
 }
 
 /** S-8 고를 수 있는 카테고리 */
