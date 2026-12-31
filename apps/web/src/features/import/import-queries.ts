@@ -275,6 +275,7 @@ export function clearImagesSaving(queryClient: QueryClient) {
 export function useClearImagesSavingOnLeave() {
   const queryClient = useQueryClient();
   const clearTimerRef = useRef<number | undefined>(undefined);
+  // ⚠️ C-18 예외: 기기 뒤로 가기로 떠나는 것은 받을 핸들러가 없다. 끝난 결과만 지워 두 번 돌아도 결과가 같다
   useEffect(() => {
     window.clearTimeout(clearTimerRef.current);
     return () => {
