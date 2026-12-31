@@ -891,6 +891,14 @@ export function detailTitle(item: Pick<ItemDetail, 'title' | 'originalUrl'>) {
 
 // ── 상세 메모 · 카테고리 ───────────────────────────────────
 
+/** 카테고리를 정하지 못한 저장물은 기타다. "미분류"는 쓰지 않는다 (PROCESS-02) */
+const FALLBACK_CATEGORY = { code: LAST_CATEGORY_CODE, name: '기타' } as const;
+
+/** 상세에 보일 카테고리 */
+export function detailCategory({ category }: Pick<ItemDetail, 'category'>) {
+  return category ?? FALLBACK_CATEGORY;
+}
+
 /**
  * 메모 · 카테고리를 고칠 수 있나 — 정리 완료 · 정리 실패만. 정리 전 · 정리 중은 서버가 409 로 막는다 (spec S-6 · S-7, PRD 4-1 (12/9)).
  * 동의 철회는 따로 본다 — 막아도 버튼은 숨기지 않고 안내 창을 띄운다 (COMMON-03)
