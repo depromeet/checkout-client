@@ -37,7 +37,6 @@ import { useRetryJobs } from '@/features/collection/useRetryJobs';
 import {
   attentionItems,
   type DetailToast,
-  hasRetryingItem,
   RETRY_FAILED_TOAST,
   retryOutcomeToast,
   retryPollInterval,
@@ -112,11 +111,12 @@ export function CollectionAttention() {
   const retryList = useSuspenseInfiniteQuery({
     ...collectionQueries.attention('RETRY'),
     refetchInterval: ({ state }) =>
-      retryPollInterval(
+      retryPollInterval(state.data, {
         isSummaryPolled,
-        jobs.length > 0 ||
-          (state.data !== undefined && hasRetryingItem(state.data)),
-      ),
+        isWatching: jobs.length > 0,
+        receivedAt: state.dataUpdatedAt,
+        now: Date.now(),
+      }),
   });
   const memoList = useSuspenseInfiniteQuery(
     collectionQueries.attention('MEMO'),

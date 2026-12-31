@@ -24,12 +24,14 @@ import type { FailReason } from '@/lib/api/item.schema';
 import {
   formatKoreaDate,
   koreaCalendarDaysBetween,
+  startOfNextKoreaDay,
   toKoreaDay,
 } from '@/lib/korea-date';
 import {
   attentionGroupCount,
   type ItemListData,
 } from '@/lib/query/collection-cache';
+import { LIMIT_RESET_DELAY_MS } from '@/lib/query/item-queries';
 import { type CollectionItemSource, ROUTES } from '@/lib/routes';
 import { isSafeUrl } from '@/lib/safe-url';
 
@@ -243,15 +245,42 @@ export function summaryPollInterval(
 }
 
 /**
+ * 오늘은 다시 정리할 수 없다고 받은 것을 다시 받을 때까지 남은 시간(ms) — 받은 날이 지나 하루 한도를 새로 센 뒤다 (PRD 4-1).
+ * 지금이 아니라 받은 때로 센다 — 자정을 막 넘겨 다시 그려도 다음 날 자정으로 밀리지 않게
+ */
+export function msUntilNextDay(receivedAt: number, now: number) {
+  const nextDay = startOfNextKoreaDay(new Date(receivedAt));
+  return Math.max(nextDay - now, 0) + LIMIT_RESET_DELAY_MS;
+}
+
+interface RetryPollConditions {
+  /** 현황을 5초마다 확인하는 중인가 */
+  isSummaryPolled: boolean;
+  /** 이 화면에서 누른 다시 정리가 끝나기를 기다리는가 */
+  isWatching: boolean;
+  /** 목록을 받은 때 (ms) */
+  receivedAt: number;
+  now: number;
+}
+
+/**
  * "정리하지 못했어요" 목록을 직접 다시 받을 간격. 정리가 끝난 것은 보통 현황의 개수가 바뀌어 안다(`useSyncOrganizedItems`).
- * 현황을 확인하지 않는데(정리 중인 것이 0개이거나 받지 못했다) 기다리는 것이 남아 있으면 목록이 뒤처진 것이다 —
- * 바뀔 개수가 없어 "정리 중"에 멈추지 않게 그동안만 목록을 직접 본다 (PRD 4-1)
+ * - 현황을 확인하지 않는데(정리 중인 것이 0개이거나 받지 못했다) 기다리는 것이 남아 있으면 목록이 뒤처진 것이다 —
+ *   바뀔 개수가 없어 "정리 중"에 멈추지 않게 그동안만 목록을 직접 본다 (PRD 4-1)
+ * - 오늘은 다시 정리할 수 없는 것이 있으면 자정에 한 번 받는다 — 횟수가 새로 채워졌는데 버튼이 숨은 채 남지 않게 (PRD 4-1 하루 한도)
  */
 export function retryPollInterval(
-  isSummaryPolled: boolean,
-  isRetrying: boolean,
+  data: AttentionPages | undefined,
+  { isSummaryPolled, isWatching, receivedAt, now }: RetryPollConditions,
 ): number | false {
-  return isRetrying && !isSummaryPolled ? SUMMARY_POLL_INTERVAL_MS : false;
+  const items = data === undefined ? [] : attentionItems(data);
+  const has = (...states: RetryState[]) =>
+    items.some(({ retry }) => states.includes(retry));
+  if (isWatching || has('IN_PROGRESS'))
+    return isSummaryPolled ? false : SUMMARY_POLL_INTERVAL_MS;
+  return has('WAIT_NEXT_DAY', 'LIMIT_REACHED')
+    ? msUntilNextDay(receivedAt, now)
+    : false;
 }
 
 /**
@@ -626,11 +655,6 @@ export interface AttentionPages {
 /** 이어 받은 쪽을 한 목록으로 잇는다 */
 export function attentionItems({ pages }: AttentionPages) {
   return pages.flatMap(({ items }) => items);
-}
-
-/** 다시 정리하는 중인 것이 있나 */
-export function hasRetryingItem(data: AttentionPages) {
-  return attentionItems(data).some(({ retry }) => retry === 'IN_PROGRESS');
 }
 
 /** 목록에서 빠진 카드가 접히는 단위 — 한 장씩(card), 묶음이 비면 제목까지 묶음째(group) (시안 모션 6889:12970) */

@@ -15,6 +15,7 @@
 // 다시 정리 요청이 실패했는데 알리지 않거나, 화면이 바뀌어 아는 실패까지 알리는 것(#368),
 // 접히는 카드가 다른 자리로 튀거나 다시 들어온 카드까지 접는 것, 접던 카드가 묶음이 비면서 도로 펴지는 것(#453),
 // 다시 정리한 결과의 개수를 잘못 세거나 상세에서 지운 것까지 정리했다고 세는 것, 현황이 지켜보지 않아 "정리 중"에 멈추는 것(#453),
+// 자정이 지나 횟수가 새로 채워졌는데 [다시 정리하기]가 숨은 채 남는 것(#453),
 // 상세 재분류 칸이 서버 상태와 다른 안내 · 버튼을 보이는 것,
 // 정리 실패 저장물의 메모 자동 분류 중에 실패 안내 · [다시 정리하기]가 남거나 재분류 칸과 분류 중 안내가 두 번 보이는 것(#266),
 // 카테고리가 있는 정리 실패 저장물에 실패 원인이 보이지 않는 것(#424),
@@ -1111,21 +1112,49 @@ describe('지켜보는 다시 정리', () => {
     },
   );
 
+  // 한국 자정 10초 전
+  const now = Date.parse('2026-12-31T14:59:50Z');
+  const listOf = (retry: AttentionItem['retry']) =>
+    list(1, attentionItem(1, retry));
+  const conditions = {
+    isSummaryPolled: false,
+    isWatching: false,
+    receivedAt: now,
+    now,
+  };
+
   it.each([
-    { name: '기다리는 것이 없다', polled: false, retrying: false, ms: false },
-    { name: '현황이 지켜본다', polled: true, retrying: true, ms: false },
+    { name: '기다리는 것이 없다', retry: 'AVAILABLE', ms: false },
     {
       name: '기다리는데 현황이 지켜보지 않는다',
-      polled: false,
-      retrying: true,
+      retry: 'IN_PROGRESS',
       ms: 5_000,
     },
-  ])(
-    '$name → 목록을 직접 다시 받는 간격 $ms',
-    ({ polled, retrying: isRetrying, ms }) => {
-      expect(retryPollInterval(polled, isRetrying)).toBe(ms);
-    },
-  );
+    { name: '하루 한도로 실패했다', retry: 'WAIT_NEXT_DAY', ms: 11_000 },
+    { name: '오늘 횟수를 다 썼다', retry: 'LIMIT_REACHED', ms: 11_000 },
+  ] as const)('$name → 목록을 직접 다시 받는 간격 $ms', ({ retry, ms }) => {
+    expect(retryPollInterval(listOf(retry), conditions)).toBe(ms);
+  });
+
+  it('어제 받은 것이면 자정을 넘겨 다시 그려도 바로 다시 받는다', () => {
+    expect(
+      retryPollInterval(listOf('LIMIT_REACHED'), {
+        ...conditions,
+        now: now + 10_500,
+      }),
+    ).toBe(1_000);
+  });
+
+  it('누른 것이 끝나기를 기다리면 목록이 옛 값이어도 다시 받고, 현황이 지켜보면 맡긴다', () => {
+    const watching = { ...conditions, isWatching: true };
+    expect(retryPollInterval(listOf('AVAILABLE'), watching)).toBe(5_000);
+    expect(
+      retryPollInterval(listOf('AVAILABLE'), {
+        ...watching,
+        isSummaryPolled: true,
+      }),
+    ).toBe(false);
+  });
 });
 
 describe('retryRemainingLabel', () => {
