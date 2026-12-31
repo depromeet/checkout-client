@@ -14,6 +14,8 @@ C-13 두 곳은 #340 에서 고쳤다.
 
 - `apps/web/src/features/collection/components/CollectionItemsScreen.tsx` — 목록.
 - `apps/web/src/features/collection/components/CollectionAttentionScreen.tsx` — 두 묶음.
+- `apps/web/src/features/collection/components/CollectionItemDetailScreen.tsx` — 상세.
+- `apps/web/src/features/collection/components/CollectionItemCategory.tsx` — 고를 카테고리. 되돌릴 때 경계는 시트가 열렸을 때만 그린다. 닫힌 시트도 안을 그려 두어, 늘 그리면 다시 열어도 실패로 남는다.
 
 ## M-14 앱 시험은 Jest(`jest-expo` + React Native Testing Library)로
 
