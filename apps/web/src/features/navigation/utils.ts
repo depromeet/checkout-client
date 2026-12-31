@@ -69,9 +69,10 @@ interface TabMoveInput {
 
 /**
  * 앱의 탭 이동 — 지나온 탭을 기록에 쌓지 않는다. 쌓으면 Android 뒤로 가기가 지나온 탭을 하나씩 거슬러 간다.
- * 채팅만 밑에 남겨, 채팅에서 연 탭에서 뒤로 가면 채팅이고 채팅에서 뒤로 가면 앱이 닫힌다.
+ * 처음 열린 탭(채팅 또는 컬렉션, `toFirstScreen`)만 밑에 남겨, 다른 탭에서 뒤로 가면 그 탭이고 거기서 뒤로 가면 앱이 닫힌다(#478).
  * 가려는 탭이 이미 밑에 있으면(챗봇, 컬렉션에서 연 마이페이지 · 가져오기) 거기로 돌아간다 — 새로 열면 뒤로 갔을 때 같은 탭이 또 나온다.
- * 마지막 로그인 화면보다 앞의 기록으로는 돌아가지 않는다 — 다른 계정으로 로그인했으면 앞 계정이 보던 화면이 저장된 채 되살아날 수 있다
+ * 마지막 로그인 화면보다 앞의 기록으로는 돌아가지 않는다 — 다른 계정으로 로그인했으면 앞 계정이 보던 화면이 저장된 채 되살아날 수 있다.
+ * 기록을 모르면 처음 열린 탭도 알 수 없어 채팅에서만 쌓는다 — 모든 탭을 처음으로 보면 옮길 때마다 쌓인다
  */
 export function toTabMove({
   history,
@@ -81,10 +82,18 @@ export function toTabMove({
 }: TabMoveInput): TabMove {
   if (pathname === target) return { type: 'replace' };
   const visited = history.slice(0, currentIndex);
+  const loginIndex = visited.lastIndexOf(ROUTES.login);
   const targetIndex = visited.lastIndexOf(target);
-  if (targetIndex > visited.lastIndexOf(ROUTES.login))
+  if (targetIndex > loginIndex)
     return { type: 'back', steps: currentIndex - targetIndex };
-  return pathname === ROUTES.chat ? { type: 'push' } : { type: 'replace' };
+  const hasTabBelow = visited
+    .slice(loginIndex + 1)
+    .some((path) => toActiveTab(path) !== null);
+  const isFirstTab =
+    history.length === 0
+      ? pathname === ROUTES.chat
+      : toActiveTab(pathname) !== null && !hasTabBelow;
+  return isFirstTab ? { type: 'push' } : { type: 'replace' };
 }
 
 /**
