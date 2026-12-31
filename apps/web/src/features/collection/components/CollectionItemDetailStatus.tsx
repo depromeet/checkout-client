@@ -1,6 +1,7 @@
 'use client';
 
 import { Button } from '@/components/button/Button';
+import { ButtonSpinner } from '@/features/collection/components/ButtonSpinner';
 import {
   detailStatus,
   type DetailToast,
@@ -10,6 +11,7 @@ import {
 import { useRefetchMeOnConsentBlock } from '@/features/member/member-queries';
 import { isConsentRequiredError } from '@/features/member/utils';
 import type { ItemDetail } from '@/lib/api/get-item.schema';
+import { cn } from '@/lib/cn';
 import { useRetryItem } from '@/lib/query/item-queries';
 
 interface CollectionItemDetailStatusProps {
@@ -37,18 +39,21 @@ export function CollectionItemDetailStatus({
   const status = retryItem.isPending ? 'RETRYING' : detailStatus(item);
   if (status === null) return null;
 
-  const handleRetry = () => {
+  // 누르고 바로 나갔다 와도 실패를 알리도록 `mutate` 콜백 대신 프로미스로 받는다(C-25)
+  const handleRetry = async () => {
     if (consentWithdrawn) {
       onConsentRequired();
       return;
     }
-    retryItem.mutate(item.itemId, {
-      onError: (error) => {
-        refetchMeOnConsentBlock(error);
-        if (isConsentRequiredError(error)) onConsentRequired();
-        else if (shouldNotifyRetryFailure(error)) onNotify(RETRY_FAILED_TOAST);
-      },
-    });
+    const retrying = retryItem.mutateAsyncOnce(item.itemId);
+    if (retrying === undefined) return;
+    try {
+      await retrying;
+    } catch (error) {
+      if (error instanceof Error) refetchMeOnConsentBlock(error);
+      if (isConsentRequiredError(error)) onConsentRequired();
+      else if (shouldNotifyRetryFailure(error)) onNotify(RETRY_FAILED_TOAST);
+    }
   };
 
   if (status === 'RETRYABLE' || status === 'RETRYING') {
@@ -56,26 +61,24 @@ export function CollectionItemDetailStatus({
     return (
       <div
         role="status"
-        className="flex items-center justify-between gap-12 rounded-12 bg-gray-0 px-16 py-14 typo-label-1-normal-medium text-gray-700"
+        className="flex items-center justify-between gap-8 rounded-12 bg-gray-0 px-16 py-14 typo-label-1-normal-medium text-gray-700"
       >
         {isRetrying ? '정보를 정리하고 있어요.' : '정보를 정리하지 못했어요.'}
         <Button
           variant="outlined"
           size="small"
           disabled={isRetrying}
+          aria-busy={isRetrying}
           aria-label={isRetrying ? '정리 중' : undefined}
           onClick={handleRetry}
-          // ⚠️ C-56 예외: 로딩으로 바뀌어도 버튼 폭이 그대로이게 시안 폭 104px 로 둔다. 바탕은 꺼져도 흰색이다
-          className="w-[104px] disabled:bg-white"
+          // 기다리는 동안에는 꺼진 색으로 바꾸지 않는다 — 글자만 로딩 표시로 바뀐다 (시안 Button State=Loading)
+          className="disabled:bg-white disabled:text-gray-700"
         >
-          {isRetrying ? (
-            <span
-              aria-hidden="true"
-              className="size-dimension-16 animate-spin rounded-full border-2 border-gray-700 border-l-transparent motion-reduce:animate-none"
-            />
-          ) : (
-            '다시 정리하기'
-          )}
+          {/* 로딩으로 바뀌어도 버튼 폭이 그대로이게 글자 자리를 남긴다 */}
+          <span className="grid place-items-center *:col-start-1 *:row-start-1">
+            <span className={cn(isRetrying && 'invisible')}>다시 정리하기</span>
+            {isRetrying && <ButtonSpinner size={16} />}
+          </span>
         </Button>
       </div>
     );
@@ -88,10 +91,22 @@ export function CollectionItemDetailStatus({
     >
       {status === 'CLASSIFYING' && (
         <>
-          <span
+          {/* 시안 `Spinner` 14 (5804:27678) — 그림은 공용 `LoadingIndicator` 와 같고 색이 다르다 */}
+          <svg
             aria-hidden="true"
-            className="size-dimension-14 shrink-0 animate-spin rounded-full border-2 border-gray-200 border-b-secondary-500 motion-reduce:animate-none"
-          />
+            focusable="false"
+            viewBox="0 0 14 14"
+            fill="none"
+            strokeWidth="2"
+            className="size-dimension-14 shrink-0 animate-spin motion-reduce:animate-none"
+          >
+            <circle cx="7" cy="7" r="6" className="stroke-gray-200" />
+            <path
+              d="M8.04189 12.9088C6.79406 13.1289 5.50861 12.9482 4.36977 12.3928C3.23093 11.8373 2.29717 10.9356 1.70231 9.81683"
+              strokeLinecap="round"
+              className="stroke-secondary-500"
+            />
+          </svg>
           메모로 카테고리를 분류하고 있어요.
         </>
       )}
