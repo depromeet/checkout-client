@@ -8,21 +8,27 @@
  * 탭 이름 옆 개수("전체 7")는 I-2 의 `counts` 로 그리고, 5초 확인(I-5)을 받을 때마다 그 값으로 바꾼다(스펙 6절 정리 상태 목록 3번).
  * 토스트 아이콘은 시안대로 바꿔 끼운다 — 저장 실패 `Icon/warning-circle`, 정리 완료 `Icon/check-circle`(3901:21792 · 2787:18052).
  * 정리 완료 토스트의 [컬렉션에서 보기]는 이번에 끝난 저장물의 상세로 간다(시안 2912:21735). 여럿이 함께 끝나면 첫 번째로.
+ * 끝난 저장물은 상세(S-3)를 받아 본 뒤 알린다 — 정리에 실패해 기타로 들어간 것도 끝난 것으로 오기 때문이다(#489). 상세를 받지 못하면 알리지 않는다.
  * 토스트는 저장 실패 3초 · 정리 완료 8초 떠 있고, 마우스를 올려 두거나 키보드 초점이 안에 있는 동안은 사라지지 않는다 — [컬렉션에서 보기]를 누를 틈을 준다.
  * 외부 AI 전송 동의를 철회한 동안(PRD COMMON-03, 시안 `IMPORT-04 · 정리 목록 - 동의 철회`)은 목록 맨 위에 안내 줄과 [다시 동의하기]를 두고,
  * [링크 담기] · [다시 정리]는 숨기지 않은 채 누르면 API 를 부르지 않고 안내 창을 띄운다(스펙 6절 동의를 철회한 동안).
  * [다시 동의하기]는 이 화면에서 다시 동의 확인 창을 띄운다 — 동의하면 내 정보가 바뀌어 5초 확인이 다시 돌고 멈춘 정리가 이어진다.
  */
 import Link from 'next/link';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import {
+  useInfiniteQuery,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 
 import { ABOVE_BOTTOM_NAV } from '@/components/bottom-navigation/utils';
 import { QueryBoundary } from '@/components/query-boundary/QueryBoundary';
 import { Tab } from '@/components/tab/Tab';
 import { TabItem } from '@/components/tab/TabItem';
 import { Toast } from '@/components/toast/Toast';
+import { collectionQueries } from '@/features/collection/collection-queries';
 import { AiReagreeDialog } from '@/features/consent/components/AiReagreeDialog';
 import { ConsentRequiredDialog } from '@/features/consent/components/ConsentRequiredDialog';
 import { ConsentWithdrawnNotice } from '@/features/consent/components/ConsentWithdrawnNotice';
@@ -32,7 +38,7 @@ import { ImportLoadError } from '@/features/import/components/ImportLoadError';
 import { ImportStatusWatcher } from '@/features/import/components/ImportStatusWatcher';
 import { SavePanel } from '@/features/import/components/SavePanel';
 import { importQueries } from '@/features/import/import-queries';
-import { countsOf } from '@/features/import/utils';
+import { announcesCompletion, countsOf } from '@/features/import/utils';
 import { memberQueries } from '@/features/member/member-queries';
 import { isAiConsentWithdrawn } from '@/features/member/utils';
 import {
@@ -74,8 +80,14 @@ export function ImportScreen() {
   const [toast, setToast] = useState<ImportToast | null>(null);
   // 정리 완료 토스트가 가리키는 저장물 — [컬렉션에서 보기]가 그 상세로 간다
   const [completedItemId, setCompletedItemId] = useState<number | null>(null);
+  const queryClient = useQueryClient();
+  // 화면이 숨겨진 횟수 — 상세를 받는 사이 다른 탭에 갔으면 늦게 온 결과로 토스트를 띄우지 않는다
+  const hideCountRef = useRef(0);
   // 다른 탭에 갔다 돌아오면 떠 있던 토스트는 닫혀 있다(#170)
-  useCloseOnHide(() => setToast(null));
+  useCloseOnHide(() => {
+    hideCountRef.current += 1;
+    setToast(null);
+  });
   const [consentDialog, setConsentDialog] = useState<ConsentDialog | null>(
     null,
   );
@@ -130,6 +142,27 @@ export function ImportScreen() {
     };
   }, []);
 
+  const handleCompleted = async (itemIds: readonly number[]) => {
+    const hideCount = hideCountRef.current;
+    // 캐시에 남은 정리 전 상세로 판단하지 않게 늘 새로 받는다
+    const results = await Promise.allSettled(
+      itemIds.map((itemId) =>
+        queryClient.fetchQuery({
+          ...collectionQueries.detail(itemId),
+          staleTime: 0,
+        }),
+      ),
+    );
+    if (hideCountRef.current !== hideCount) return;
+    const announced = results.find(
+      (result) =>
+        result.status === 'fulfilled' && announcesCompletion(result.value),
+    );
+    if (announced === undefined || announced.status === 'rejected') return;
+    setCompletedItemId(announced.value.itemId);
+    setToast('completed');
+  };
+
   const handleFilterChange = (value: string) => {
     setFilter(importFilterSchema.parse(value));
   };
@@ -145,11 +178,7 @@ export function ImportScreen() {
       <QueryBoundary fallback={null}>
         <ImportStatusWatcher
           source="import"
-          onCompleted={([itemId]) => {
-            if (itemId === undefined) return;
-            setCompletedItemId(itemId);
-            setToast('completed');
-          }}
+          onCompleted={(itemIds) => void handleCompleted(itemIds)}
         />
       </QueryBoundary>
       {/* 제목과 탭은 목록을 내려도 위에 남긴다. 목록 카드(`relative`)가 뒤에 그려져 덮지 않게 위로 올린다.
