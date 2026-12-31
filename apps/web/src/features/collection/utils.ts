@@ -219,13 +219,17 @@ const SUMMARY_POLL_INTERVAL_MS = 5_000;
 
 /**
  * 현황(S-1)을 다시 받을 간격. 정리 · 분류 중인 저장물이 있을 때만 확인한다 (INSIGHT-01).
+ * 목록에 정리 중 카드가 있으면 정리 중인 개수가 0이어도 확인한다 — 30분 뒤 자동으로 다시 정리하기를 기다리는 것은
+ * 카드는 "정리 중"인데 개수에서는 빠져(spec be/api-collection.md 7절 '정리 중인 개수'), 다시 시작해 끝나는 것을 놓친다.
  * 외부 AI 전송 동의를 철회한 동안에는 정리가 멈춰 개수가 줄지 않으므로 확인하지 않는다 (COMMON-03)
  */
 export function summaryPollInterval(
   summary: ItemSummary | undefined,
   consentWithdrawn: boolean,
+  hasOrganizingCard = false,
 ): number | false {
-  const isOrganizing = summary !== undefined && summary.inProgressCount > 0;
+  const isOrganizing =
+    hasOrganizingCard || (summary !== undefined && summary.inProgressCount > 0);
   return isOrganizing && !consentWithdrawn ? SUMMARY_POLL_INTERVAL_MS : false;
 }
 

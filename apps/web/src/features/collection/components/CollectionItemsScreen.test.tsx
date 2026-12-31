@@ -4,7 +4,7 @@
 // 카테고리를 바꿨는데 앞에서 고른 탭이 남는 것, 한 탭을 받지 못한 실패가 다른 탭에 남거나 0개로 보이는 것,
 // 한 번 실패한 목록이 다시 들어오거나 다른 탭을 보고 오거나 정리가 끝나도 실패 화면으로 남는 것,
 // 마지막 북마크를 끄는 동안 위의 줄이 먼저 사라져 카드가 튀는 것, 끄다 실패했는데 "미확인만 보기"가 꺼져 있는 것,
-// 정리 중인 카드를 눌러도 알리지 않는 것, 담은 것이 없거나 북마크 목록인데 카테고리 선택이 보이는 것,
+// 자동으로 다시 정리하기를 기다리는 카드가 있는데 확인을 멈춰 끝나도 "정리 중"에 남는 것, 정리 중인 카드를 눌러도 알리지 않는 것, 담은 것이 없거나 북마크 목록인데 카테고리 선택이 보이는 것,
 // 동의를 철회해 정리가 멈췄는데 안내하지 않거나 그 카드가 눌리는 것, 다시 동의했는데 안내가 남는 것(#449)
 import { QueryClientProvider } from '@tanstack/react-query';
 import {
@@ -480,6 +480,35 @@ describe('목록을 받지 못하면', () => {
       screen.queryByRole('button', { name: '미확인만 보기' }),
     ).not.toBeInTheDocument();
   });
+});
+
+it('자동으로 다시 정리하기를 기다리는 카드가 있으면 정리 중인 개수가 0이어도 현황을 이어서 확인한다', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    const client = clientWithSummary(1, 0);
+    seed(
+      client,
+      'ALL',
+      { itemType: 'LINK' },
+      {
+        count: 1,
+        counts: { link: 1, image: 0, unconfirmed: 0 },
+        items: [card(1, { processStatus: 'PENDING' })],
+      },
+    );
+    renderScreen(client);
+    const summaryRequests = () =>
+      fetchMock.mock.calls.filter(([input]) =>
+        String(input).endsWith('/items/summary'),
+      );
+    expect(summaryRequests()).toHaveLength(0);
+
+    await act(() => vi.advanceTimersByTimeAsync(5_000));
+
+    expect(summaryRequests()).toHaveLength(1);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it('정리 중인 카드를 누르면 정리가 끝나야 볼 수 있다고 알린다', async () => {

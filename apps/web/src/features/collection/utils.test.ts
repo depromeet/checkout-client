@@ -1217,10 +1217,20 @@ describe('대시보드 다시 받기', () => {
     );
   });
 
+  it('정리 중인 개수에서 빠지는 카드(자동 재시도를 기다림)가 목록에 있으면 개수가 0이거나 현황을 받지 못했어도 받는다', () => {
+    expect(
+      summaryPollInterval(summary({ inProgressCount: 0 }), false, true),
+    ).toBe(5_000);
+    expect(summaryPollInterval(undefined, false, true)).toBe(5_000);
+  });
+
   it('외부 AI 전송 동의를 철회한 동안에는 정리 중인 것이 있어도 받지 않는다', () => {
     expect(summaryPollInterval(summary({ inProgressCount: 1 }), true)).toBe(
       false,
     );
+    expect(
+      summaryPollInterval(summary({ inProgressCount: 0 }), true, true),
+    ).toBe(false);
   });
 
   it.each([

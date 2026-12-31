@@ -119,7 +119,11 @@ export function CollectionItemsScreen({ kind }: CollectionItemsScreenProps) {
   const { data: summary } = useQuery({
     ...collectionQueries.summary(),
     refetchInterval: ({ state }) =>
-      summaryPollInterval(state.data, isConsentWithdrawn),
+      summaryPollInterval(
+        state.data,
+        isConsentWithdrawn,
+        queries.some(({ data }) => hasOrganizingCard(data)),
+      ),
   });
   useSyncOrganizedItems();
 
