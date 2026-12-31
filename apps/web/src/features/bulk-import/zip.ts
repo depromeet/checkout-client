@@ -116,6 +116,11 @@ async function readEntry(
   return bytes;
 }
 
+/** zip 에 든 파일의 이름 — 내용은 풀지 않는다. 깨진 zip 이면 던진다 */
+export async function readZipNames(file: Blob): Promise<string[]> {
+  return readEntries(await readDirectory(file)).map(({ name }) => name);
+}
+
 /**
  * zip 에서 고른 파일만 읽는다. 끝에 있는 목록으로 자리를 찾아 그 부분만 읽으므로, 함께 든 사진 · 동영상은 메모리에 올리지 않는다.
  * 목록에 적힌 크기로 재서 상한을 넘으면 풀기 전에 그만둔다. 깨졌거나 읽을 수 없는 zip 이면 던진다.
