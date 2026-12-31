@@ -114,7 +114,7 @@ export function ImportList({ filter, onConsentRequired }: ImportListProps) {
         </div>
       )}
       {isEmpty ? (
-        // 시안 `Empty State/Collection`(2912:19754 · 2912:19829). 설명 글자는 시안 gray/500 이 대비가 모자라 디자인 파트 답변으로 gray/600(C-43)
+        // 시안 `Empty State/Collection`(2912:19754 · 2912:19829). 설명 글자는 시안 gray/500 이 대비가 모자라 디자인 파트 답변으로 gray/600
         <div className="flex flex-col items-center gap-12 px-20 py-48 text-center">
           <CheckCircleIcon className="size-dimension-28 text-gray-900" />
           <div className="flex flex-col gap-8">

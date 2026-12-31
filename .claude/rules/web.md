@@ -91,7 +91,7 @@ TanStack Query v5 에서 헷갈리는 것 — 장부 기준이 아니라 라이�
 ## 접근성
 
 - 누르는 것은 `<button type="button">` · `<Link>`. `<div onClick>` 금지, 아이콘만 있는 버튼은 `aria-label`. 이동은 `<Link>`, 동작만 `<button>` (C-42, 앞부분은 린트가 막음).
-- `outline-none` 을 쓰면 `focus-visible:` 표시를 대신 준다. 글자 대비 4.5:1 이상 — 시안 색이 못 미치면 색을 바꾸지 않고 디자인 파트에 알림. 입력 칸은 `<label>` 과 연결, 바뀌는 안내는 `aria-live` (C-43).
+- `outline-none` 을 쓰면 `focus-visible:` 표시를 대신 준다. 입력 칸은 `<label>` 과 연결, 바뀌는 안내는 `aria-live` (C-43).
 
 ## 테스트
 
