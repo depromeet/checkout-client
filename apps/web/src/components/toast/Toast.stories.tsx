@@ -42,7 +42,7 @@ export const ToastNegative: Story = {
 
 /** INSIGHT-06 북마크 변경 실패 */
 export const ToastText: Story = {
-  args: { variant: 'text', children: '북마크하지 못했어요.' },
+  args: { variant: 'text', children: '정보를 찾을 수 없어요.' },
 };
 
 const SNACKBAR_ARGS = {

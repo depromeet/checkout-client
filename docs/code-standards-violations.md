@@ -8,6 +8,12 @@
 
 C-13 두 곳은 #340 에서 고쳤다.
 
+## C-17 조회 컴포넌트는 성공 화면만 그린다
+
+공용 `QueryBoundary` 는 한 번 실패하면 다시 들어와도 실패 화면에 남는다. 그래서 아래는 경계에 맡기지 않고 화면에서 받아 로딩 · 실패를 직접 가른다. #484 에서 경계를 고치면 되돌린다.
+
+- `apps/web/src/features/collection/components/CollectionItemsScreen.tsx` — 목록.
+
 ## M-14 앱 시험은 Jest(`jest-expo` + React Native Testing Library)로
 
 - `apps/mobile` 의 시험 러너가 Vitest(node 환경)다 — `apps/mobile/vitest.config.ts` · `src/features/shell/utils.test.ts`. 러너를 바꾸는 일은 의존성을 들이는 일이라 결정 기록(C-41)과 함께 따로 한다. 그 전까지 새 시험도 지금 러너로 쓴다.

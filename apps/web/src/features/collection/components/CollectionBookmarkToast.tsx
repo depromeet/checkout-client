@@ -71,7 +71,7 @@ export function CollectionBookmarkToast({
   if (failure === null) return null;
   return (
     <FloatingToast key={failure.turn} onDone={() => setFailure(null)}>
-      <Toast variant="text">{failure.message}</Toast>
+      <Toast status="negative">{failure.message}</Toast>
     </FloatingToast>
   );
 }

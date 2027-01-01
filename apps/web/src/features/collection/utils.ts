@@ -1,15 +1,22 @@
 import type { ViewEntryPath } from '@/features/collection/api/view-item.schema';
-import { ApiError } from '@/lib/api/api-error';
+import { ApiError, SessionExpiredError } from '@/lib/api/api-error';
 import type { ItemCard } from '@/lib/api/collection-item.schema';
 import type {
   ItemSummary,
   SummaryCategory,
 } from '@/lib/api/get-item-summary.schema';
 import type { ItemDetail } from '@/lib/api/get-item.schema';
+import type {
+  ItemPage,
+  ItemTypeFilter,
+  ListCard,
+  ListConditions,
+  ListCounts,
+} from '@/lib/api/get-items.schema';
 import type { ItemDailyLimit } from '@/lib/api/import-card.schema';
 import type { FailReason } from '@/lib/api/item.schema';
 import {
-  type KoreaDay,
+  formatKoreaDate,
   koreaCalendarDaysBetween,
   toKoreaDay,
 } from '@/lib/korea-date';
@@ -161,16 +168,32 @@ export function shelfCategories(
 ): ShelfCategory[] {
   const visible = categories
     .filter((category) => category.count > 0)
-    .sort((a, b) => {
-      const lastDiff =
-        Number(a.code === LAST_CATEGORY_CODE) -
-        Number(b.code === LAST_CATEGORY_CODE);
-      return lastDiff === 0 ? b.count - a.count : lastDiff;
-    });
+    .sort(compareShelfOrder);
   return visible.map((category, index) => ({
     ...category,
     isPick: index === 0 && visible.length > 1,
   }));
+}
+
+/** 많이 담은 순서, 기타는 맨 뒤. 개수가 같으면 0 이라 받은 순서가 남는다 */
+function compareShelfOrder(a: SummaryCategory, b: SummaryCategory) {
+  const lastDiff =
+    Number(a.code === LAST_CATEGORY_CODE) -
+    Number(b.code === LAST_CATEGORY_CODE);
+  return lastDiff === 0 ? b.count - a.count : lastDiff;
+}
+
+/**
+ * "카테고리 선택" 시트에 보일 카테고리 — 저장물이 있는 것만 진열대와 같은 순서로 (INSIGHT-04).
+ * 지금 보는 카테고리는 0개가 돼도 남긴다. 다른 카테고리를 고른 뒤에 숨는다 (PRD 4-3 화면 상태)
+ */
+export function pickableCategories(
+  categories: SummaryCategory[],
+  selectedCode: string | null,
+) {
+  return categories
+    .filter(({ code, count }) => count > 0 || code === selectedCode)
+    .sort(compareShelfOrder);
 }
 
 /** 인사이트 문장 옆 그림 자리 수 (INSIGHT-07) */
@@ -196,13 +219,17 @@ const SUMMARY_POLL_INTERVAL_MS = 5_000;
 
 /**
  * 현황(S-1)을 다시 받을 간격. 정리 · 분류 중인 저장물이 있을 때만 확인한다 (INSIGHT-01).
+ * 목록에 정리 중 카드가 있으면 정리 중인 개수가 0이어도 확인한다 — 30분 뒤 자동으로 다시 정리하기를 기다리는 것은
+ * 카드는 "정리 중"인데 개수에서는 빠져(spec be/api-collection.md 7절 '정리 중인 개수'), 다시 시작해 끝나는 것을 놓친다.
  * 외부 AI 전송 동의를 철회한 동안에는 정리가 멈춰 개수가 줄지 않으므로 확인하지 않는다 (COMMON-03)
  */
 export function summaryPollInterval(
   summary: ItemSummary | undefined,
   consentWithdrawn: boolean,
+  hasOrganizingCard = false,
 ): number | false {
-  const isOrganizing = summary !== undefined && summary.inProgressCount > 0;
+  const isOrganizing =
+    hasOrganizingCard || (summary !== undefined && summary.inProgressCount > 0);
   return isOrganizing && !consentWithdrawn ? SUMMARY_POLL_INTERVAL_MS : false;
 }
 
@@ -308,31 +335,201 @@ export function thumbnailFit(width: number, height: number): ThumbnailFit {
   return width > height ? 'blur' : 'crop';
 }
 
-const DAYS_PER_WEEK = 7;
-const MONTHS_PER_YEAR = 12;
+const RECENT_DAYS = 7;
 
-/** 한국 날짜로 센 지난 달 수. 저장일의 일자가 더 짧은 달에 없으면 그 달의 마지막 날에 한 달이 찬다. */
-function completedCalendarMonths(from: KoreaDay, to: KoreaDay) {
-  const months =
-    (to.year - from.year) * MONTHS_PER_YEAR + to.month - from.month;
-  // `to.month` 는 1~12 라 0부터 세는 Date.UTC 에는 다음 달이다 — 그 달의 0일 = 이번 달 마지막 날
-  const lastDayOfMonth = new Date(Date.UTC(to.year, to.month, 0)).getUTCDate();
-  const anniversaryDay = Math.min(from.day, lastDayOfMonth);
-  return months - (to.day < anniversaryDay ? 1 : 0);
-}
-
-/** 한국 자정 기준(결정 기록 0017)으로 7일까지는 일, 그 뒤는 주·월·년 단위로 표시한다. */
+/**
+ * 저장 시점 (PRD 4-3 저장물 카드 유형). 한국 자정 기준(결정 기록 0017)으로 7일까지는 며칠 전인지, 그 뒤는 날짜다.
+ * 해가 다르면 두 자리 해를 앞에 붙인다
+ */
 export function savedAgoLabel(savedAt: string, now: Date) {
   const days = koreaCalendarDaysBetween(savedAt, now);
   if (days <= 0) return '오늘 저장';
-  if (days <= DAYS_PER_WEEK) return `${days}일 전 저장`;
+  if (days <= RECENT_DAYS) return `${days}일 전 저장`;
 
-  const months = completedCalendarMonths(toKoreaDay(savedAt), toKoreaDay(now));
-  if (months >= MONTHS_PER_YEAR) {
-    return `${Math.floor(months / MONTHS_PER_YEAR)}년 전 저장`;
-  }
-  if (months >= 1) return `${months}개월 전 저장`;
-  return `${Math.floor(days / DAYS_PER_WEEK)}주 전 저장`;
+  // `2026.11.30` 에서 앞의 `20` 또는 `2026.` 을 뗀다
+  const isSameYear = toKoreaDay(savedAt).year === toKoreaDay(now).year;
+  return `${formatKoreaDate(savedAt).slice(isSameYear ? 5 : 2)} 저장`;
+}
+
+// ── 목록에서 보는 것 ─────────────────────────────────────────
+
+/** 새 목록 두 가지 — 전체(카테고리를 고른 것 포함)와 북마크 (INSIGHT-04) */
+export type ListKind = 'ALL' | 'BOOKMARKED';
+
+/**
+ * 목록에서 고른 것. 주소에 담는다 — 상세에 다녀와도 남고, 대시보드에서 새로 들어오면 처음부터다
+ * ("미확인만 보기"는 목록에 들어오면 꺼져 있다, INSIGHT-02)
+ */
+export interface ListView {
+  /** 전체면 null */
+  categoryCode: string | null;
+  /** 탭을 고르지 않았으면 null — `firstItemType` 이 먼저 열 탭을 정한다 */
+  itemType: ItemTypeFilter | null;
+  isUnconfirmedOnly: boolean;
+}
+
+const LIST_PATH: Record<ListKind, string> = {
+  ALL: ROUTES.collectionAll,
+  BOOKMARKED: ROUTES.collectionBookmarked,
+};
+
+/** 주소의 쿼리에서 고른 것을 읽는다. 모르는 값은 고르지 않은 것으로 본다 */
+export function toListView(params: Pick<URLSearchParams, 'get'>): ListView {
+  const itemType = params.get('type');
+  return {
+    categoryCode: params.get('category'),
+    itemType: itemType === 'LINK' || itemType === 'IMAGE' ? itemType : null,
+    isUnconfirmedOnly: params.get('unconfirmed') === 'true',
+  };
+}
+
+/** 고른 것을 담은 목록 주소 — `toListView` 가 다시 읽는다 */
+export function listViewHref(
+  kind: ListKind,
+  { categoryCode, itemType, isUnconfirmedOnly }: ListView,
+) {
+  const params = new URLSearchParams();
+  if (categoryCode !== null) params.set('category', categoryCode);
+  if (itemType !== null) params.set('type', itemType);
+  if (isUnconfirmedOnly) params.set('unconfirmed', 'true');
+  // 개수(`size`)는 iOS 17 부터 있어, 앱의 iOS 16.4 웹뷰에서도 되게 글자로 본다
+  const query = params.toString();
+  return query === '' ? LIST_PATH[kind] : `${LIST_PATH[kind]}?${query}`;
+}
+
+/** 탭을 고르지 않았을 때 먼저 열 탭 — 링크다. 지금 보는 목록에 이미지만 있으면 이미지다 (INSIGHT-04) */
+export function firstItemType(counts: ListCounts | null): ItemTypeFilter {
+  return counts !== null && counts.link === 0 && counts.image > 0
+    ? 'IMAGE'
+    : 'LINK';
+}
+
+/** 고른 카테고리와 탭으로 거르는 조건. 북마크 목록은 둘 다 없다 */
+export function toListConditions(
+  categoryCode: string | null,
+  itemType: ItemTypeFilter | null,
+): ListConditions {
+  return {
+    ...(categoryCode === null ? {} : { category: categoryCode }),
+    ...(itemType === null ? {} : { itemType }),
+  };
+}
+
+/** 목록 카드가 상세에 넘기는 들어온 곳 */
+export function listItemSource(
+  kind: ListKind,
+  conditions: ListConditions,
+): CollectionItemSource {
+  if (kind === 'BOOKMARKED') return 'bookmarked';
+  return conditions.category === undefined ? 'all' : 'category';
+}
+
+/** 목록 제목 — 전체 · 카테고리 이름 · 북마크. 이름은 현황(S-1)에서 찾고, 아직 모르면 비운다 */
+export function listTitle(
+  kind: ListKind,
+  categoryCode: string | null,
+  categories: SummaryCategory[],
+) {
+  if (kind === 'BOOKMARKED') return '북마크';
+  if (categoryCode === null) return '전체';
+  const category = categories.find(({ code }) => code === categoryCode);
+  return category === undefined ? '' : category.name;
+}
+
+/**
+ * 동의를 철회한 동안 "정리가 멈췄어요" 안내를 둘 목록인가 (COMMON-03, 시안 6641:26872). 멈춘 것이 하나라도 있을 때만 둔다.
+ * 전체 목록은 다른 탭에만 있어도 두므로 현황의 정리 중인 개수(`inProgressCount`)로 보고, 북마크 목록은 그 안에 있을 때만 둔다.
+ * 카테고리 목록에는 정리 중인 카드가 없다
+ */
+export function hasStoppedNotice(
+  kind: ListKind,
+  categoryCode: string | null,
+  inProgressCount: number,
+  hasOrganizingCard: boolean,
+) {
+  if (categoryCode !== null) return false;
+  return hasOrganizingCard || (kind === 'ALL' && inProgressCount > 0);
+}
+
+/** 목록 위에 보일 개수 — 첫 쪽에만 온다. 아직 받지 않았으면 null */
+export function listTotals(pages: ItemPage[]) {
+  const [first] = pages;
+  return first === undefined || first.count === null || first.counts === null
+    ? null
+    : { count: first.count, counts: first.counts };
+}
+
+/** 받아 둔 카드가 하나라도 있나 */
+export function hasListCard(data: ItemListData | undefined) {
+  return data !== undefined && data.pages.some(({ items }) => items.length > 0);
+}
+
+/** 받아 둔 카드 가운데 정리 중인 것이 있나 */
+export function hasOrganizingCard(data: ItemListData | undefined) {
+  return (
+    data !== undefined &&
+    data.pages.some(({ items }) => items.some(isOrganizing))
+  );
+}
+
+/**
+ * 받아 둔 것 없이 실패한 조회인가 — 실패 화면을 보일 때다. 받아 둔 것이 있으면 다시 받다 실패해도 그대로 보여 준다.
+ * 로그인이 끝난 실패는 API 클라이언트가 로그인 화면으로 옮기는 중이라 그리지 않는다
+ */
+export function isLoadFailure({
+  data,
+  error,
+}: {
+  data: unknown;
+  error: Error | null;
+}) {
+  return (
+    data === undefined &&
+    error !== null &&
+    !(error instanceof SessionExpiredError)
+  );
+}
+
+// ── 목록 카드 ────────────────────────────────────────────────
+
+/** 목록 카드의 정리 상태. `READY` 만 상세로 간다 */
+export type ListCardStatus = 'READY' | 'ORGANIZING' | 'STOPPED';
+
+/**
+ * 정리 전 · 정리 중은 모두 "정리 중"으로 보인다 (IMPORT-04). 외부 AI 전송 동의를 철회한 동안에는 정리가 멈춘 것이다 (COMMON-03).
+ * 메모로 분류 중 · 다시 정리 중은 이미 볼 수 있는 저장물이라 보통 카드다
+ */
+export function listCardStatus(
+  item: Pick<ListCard, 'processStatus'>,
+  isConsentWithdrawn: boolean,
+): ListCardStatus {
+  if (!isOrganizing(item)) return 'READY';
+  return isConsentWithdrawn ? 'STOPPED' : 'ORGANIZING';
+}
+
+/**
+ * 목록 카드의 제목 줄 (PRD 4-3 저장물 카드 유형). A · B 는 제목, C 는 메모다.
+ * 메모가 없으면 "{플랫폼 이름}에서 담은 링크", 플랫폼 이름도 없으면 원문 주소다
+ */
+export function listCardTitle(
+  item: Pick<
+    ListCard,
+    'cardType' | 'title' | 'memo' | 'platformName' | 'originalUrl'
+  >,
+) {
+  if (item.cardType !== 'C' && item.title !== null) return item.title;
+  if (hasMemo(item)) return item.memo;
+  const platformName = (item.platformName ?? '').trim();
+  return platformName === ''
+    ? item.originalUrl
+    : `${platformName}에서 담은 링크`;
+}
+
+/** 빈칸뿐인 메모는 없는 것으로 본다 */
+export function hasMemo<T extends Pick<ListCard, 'memo'>>(
+  item: T,
+): item is T & { memo: string } {
+  return item.memo !== null && item.memo.trim() !== '';
 }
 
 // ── 상세 정리 상태 안내 ───────────────────────────────────────
@@ -665,6 +862,8 @@ export function parseItemId(segment: string) {
 const COLLECTION_ITEM_NAVIGATION = {
   dashboard: { backHref: ROUTES.collection, entryPath: 'DASHBOARD' },
   all: { backHref: ROUTES.collectionAll, entryPath: 'COLLECTION' },
+  // 앞 기록이 있으면 보던 카테고리로 돌아간다. 주소로 바로 들어왔을 때만 전체 목록이다
+  category: { backHref: ROUTES.collectionAll, entryPath: 'CATEGORY' },
   unconfirmed: {
     backHref: ROUTES.collectionUnconfirmed,
     entryPath: 'COLLECTION',

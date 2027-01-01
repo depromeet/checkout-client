@@ -1,10 +1,15 @@
 // 잡으려는 실패: 북마크를 연달아 누르다 실패하면 화면이 서버와 다른 상태로 남거나, 북마크 개수가 틀어짐
-// 최근 담아둔 정보의 칸 수·순서와 한국 자정 기준 저장 시점을 확인한다.
+// 최근 담아둔 정보의 칸 수·순서와 한국 자정 기준 저장 시점(7일 뒤 날짜 · 다른 해)을 확인한다.
+// 카테고리 선택 시트가 0개인 카테고리를 보이거나 지금 보는 카테고리를 빼는 것(#449),
+// 목록 카드가 정리 중 · 정리 멈춤을 잘못 가르거나 제목 줄이 비는 것(#449),
 // 썸네일 비율에 따라 흐린 배경(blur)과 자르기(crop)를 잘못 고르는 것, 메모 없는 C 카드의 제목 줄이 비는 것,
 // 지운 저장물이 최근 저장한 정보에 남거나 다른 저장물이 빠지는 것,
 // 미확인 카드 폴더에 썸네일 없는 자리나 쓸 수 없는 주소를 넣는 것,
 // 카테고리 진열대가 0개인 카테고리를 보이거나, 순서가 틀리거나, 기타나 하나뿐인 카테고리에 PICK 을 붙이는 것(#446),
 // 인사이트 그림의 빈자리를 채우지 않거나 그림이 하나도 없는데 빨간 폴더로 넘기지 않는 것(#446),
+// 목록에서 고른 카테고리 · 탭 · "미확인만 보기"가 주소를 거치며 바뀌는 것, 이미지만 있는데 빈 링크 탭을 먼저 여는 것(#449),
+// 멈춘 것이 없는데 정리가 멈췄다고 안내하거나, 다른 탭 · 북마크에 멈춘 것이 있는데 안내하지 않는 것(#449),
+// 받아 둔 목록이 있는데 실패 화면으로 바꾸거나, 로그인 화면으로 옮기는 중에 실패 화면이 스치는 것(#449),
 // 정리 중인데 현황을 다시 받지 않거나 동의를 철회한 동안에도 계속 받는 것, 정리 결과가 바뀐 것을 놓치거나 상관없는 변화로 다시 받는 것(#446),
 // 진열대 + 가 다음에 채워질 칸이 아닌 곳에 붙는 것,
 // 상세 재분류 칸이 서버 상태와 다른 안내 · 버튼을 보이는 것,
@@ -17,7 +22,7 @@
 // 동의를 철회해 정리가 멈춘 저장물(정리 전 · 서버가 정리 중으로 주는 것 포함)의 상세를 보여 주는 것,
 // 정리 전 · 정리 중 상세가 시안(4056:22757 · 4056:22833)과 다른 배지 · 안내를 보이거나 메모 아래 재분류 칸을 남기는 것(#269),
 // 정리 전 · 정리 중 상세에 머무는 동안 다시 받지 않아 정리가 끝나도 화면이 그대로인 것(#269)
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { z } from 'zod';
 
 import {
@@ -35,14 +40,21 @@ import {
   embedTarget,
   fillShelfSlots,
   findBookmarked,
+  firstItemType,
   hasOrganizingChange,
+  hasStoppedNotice,
+  isLoadFailure,
   insightArt,
   isDetailInProgress,
   isFirstBookmarkPress,
   isStoppedByConsent,
+  listCardStatus,
+  listCardTitle,
+  listViewHref,
   memoChange,
   nextBookmarkAction,
   parseItemId,
+  pickableCategories,
   isMemoAutoClassifying,
   reclassifyNotice,
   retryRemainingLabel,
@@ -51,9 +63,10 @@ import {
   shelfItemTitle,
   summaryPollInterval,
   thumbnailFit,
+  toListView,
   unconfirmedThumbnail,
 } from '@/features/collection/utils';
-import { ApiError } from '@/lib/api/api-error';
+import { ApiError, SessionExpiredError } from '@/lib/api/api-error';
 import { itemCardSchema } from '@/lib/api/collection-item.schema';
 import {
   getItemSummarySchema,
@@ -228,15 +241,15 @@ describe('shiftListCount', () => {
       { count: 3, items: [cardInput], nextCursor: 'c1' },
       { count: null, items: [], nextCursor: null },
     ]);
-    const shifted = shiftListCount(data, -1);
+    const shifted = shiftListCount(data, -1, null);
     expect(shifted.pages.map((page) => page.count)).toEqual([2, null]);
   });
 
   it('비어 있거나 첫 쪽에 개수가 없으면 그대로 둔다', () => {
     const empty = listData([]);
-    expect(shiftListCount(empty, 1)).toBe(empty);
+    expect(shiftListCount(empty, 1, null)).toBe(empty);
     const noCount = listData([{ count: null, items: [], nextCursor: null }]);
-    expect(shiftListCount(noCount, 1)).toBe(noCount);
+    expect(shiftListCount(noCount, 1, null)).toBe(noCount);
   });
 });
 
@@ -345,6 +358,25 @@ describe('shelfCategories', () => {
 
   it.each(['PLACE', 'ETC'])('%s 하나만 보이면 PICK 이 없다', (code) => {
     expect(shelf([[code, 3]])).toEqual([code]);
+  });
+});
+
+describe('pickableCategories', () => {
+  const categories = [
+    { code: 'PLACE', name: '맛집·장소', count: 0, thumbnailUrl: null },
+    { code: 'DESIGN', name: '디자인·아이디어', count: 2, thumbnailUrl: null },
+    { code: 'BENEFIT', name: '쿠폰·티켓', count: 5, thumbnailUrl: null },
+    { code: 'ETC', name: '기타', count: 9, thumbnailUrl: null },
+  ];
+  const codes = (selected: string | null) =>
+    pickableCategories(categories, selected).map(({ code }) => code);
+
+  it('저장물이 있는 카테고리만 진열대와 같은 순서로 고른다', () => {
+    expect(codes(null)).toEqual(['BENEFIT', 'DESIGN', 'ETC']);
+  });
+
+  it('지금 보는 카테고리는 0개가 돼도 남긴다', () => {
+    expect(codes('PLACE')).toEqual(['BENEFIT', 'DESIGN', 'PLACE', 'ETC']);
   });
 });
 
@@ -502,40 +534,69 @@ describe('savedAgoLabel', () => {
     expect(savedAgoLabel('2026-12-06T23:00:00Z', now)).toBe('오늘 저장');
   });
 
-  it('7일까지는 일, 8일부터는 완료한 주를 센다', () => {
+  it('7일까지는 며칠 전, 8일부터는 날짜로 보인다', () => {
     expect(savedAgoLabel('2026-11-30T12:00:00+09:00', now)).toBe('7일 전 저장');
-    expect(savedAgoLabel('2026-11-29T12:00:00+09:00', now)).toBe('1주 전 저장');
-    expect(savedAgoLabel('2026-11-23T12:00:00+09:00', now)).toBe('2주 전 저장');
+    expect(savedAgoLabel('2026-11-29T12:00:00+09:00', now)).toBe('11.29 저장');
+    expect(savedAgoLabel('2026-02-03T12:00:00+09:00', now)).toBe('02.03 저장');
   });
 
-  it('저장일에 해당하는 날짜의 한국 자정부터 달 수를 센다', () => {
-    const saved = '2026-01-31T15:00:00+09:00';
-    expect(savedAgoLabel(saved, new Date('2026-02-27T23:59:00+09:00'))).toBe(
-      '3주 전 저장',
-    );
-    expect(savedAgoLabel(saved, new Date('2026-02-28T00:00:00+09:00'))).toBe(
-      '1개월 전 저장',
-    );
-    expect(savedAgoLabel(saved, new Date('2026-03-31T00:00:00+09:00'))).toBe(
-      '2개월 전 저장',
+  it('해가 다르면 두 자리 해를 붙인다', () => {
+    expect(savedAgoLabel('2025-11-30T12:00:00+09:00', now)).toBe(
+      '25.11.30 저장',
     );
   });
 
-  it('12개월부터 년을 세며 윤일은 2월 말에 1년이 된다', () => {
-    const saved = '2024-02-29T15:00:00+09:00';
-    expect(savedAgoLabel(saved, new Date('2025-02-27T23:59:00+09:00'))).toBe(
-      '11개월 전 저장',
+  it('해가 바뀌어도 7일까지는 며칠 전이고, 해는 한국 날짜로 가른다', () => {
+    const newYear = new Date('2027-01-05T09:00:00+09:00');
+    expect(savedAgoLabel('2026-12-30T12:00:00+09:00', newYear)).toBe(
+      '6일 전 저장',
     );
-    expect(savedAgoLabel(saved, new Date('2025-02-28T00:00:00+09:00'))).toBe(
-      '1년 전 저장',
-    );
-    expect(savedAgoLabel(saved, new Date('2026-02-28T00:00:00+09:00'))).toBe(
-      '2년 전 저장',
-    );
+    // UTC 로는 2026-12-31 이지만 한국은 2027-01-01 이다
+    expect(
+      savedAgoLabel(
+        '2026-12-31T15:30:00Z',
+        new Date('2027-02-01T09:00:00+09:00'),
+      ),
+    ).toBe('01.01 저장');
+  });
+});
+
+describe('listCardStatus', () => {
+  it.each([
+    { processStatus: 'PENDING', withdrawn: false, status: 'ORGANIZING' },
+    { processStatus: 'PROCESSING', withdrawn: false, status: 'ORGANIZING' },
+    { processStatus: 'PROCESSING', withdrawn: true, status: 'STOPPED' },
+    { processStatus: 'FAILED', withdrawn: false, status: 'READY' },
+    { processStatus: 'DONE', withdrawn: true, status: 'READY' },
+  ] as const)(
+    '$processStatus · 동의 철회 $withdrawn 이면 $status',
+    ({ processStatus, withdrawn, status }) => {
+      expect(listCardStatus({ processStatus }, withdrawn)).toBe(status);
+    },
+  );
+});
+
+describe('listCardTitle', () => {
+  const base = {
+    cardType: 'C',
+    title: null,
+    memo: null,
+    platformName: null,
+    originalUrl: 'https://10.0.0.1/a',
+  } as const;
+
+  it.each([
+    { name: '제목', item: { ...base, cardType: 'B', title: 'UX 요약' } },
+    { name: '메모', item: { ...base, memo: 'UX 요약', platformName: '쿠팡' } },
+  ] as const)('$name 이 있으면 그대로 보인다', ({ item }) => {
+    expect(listCardTitle(item)).toBe('UX 요약');
   });
 
-  it('지금보다 뒤인 시각은 오늘로 본다', () => {
-    expect(savedAgoLabel('2026-12-08T01:00:00+09:00', now)).toBe('오늘 저장');
+  it('메모가 비면 플랫폼 이름, 그것도 없으면 원문 주소다', () => {
+    expect(listCardTitle({ ...base, memo: ' ', platformName: '쿠팡' })).toBe(
+      '쿠팡에서 담은 링크',
+    );
+    expect(listCardTitle(base)).toBe('https://10.0.0.1/a');
   });
 });
 
@@ -1156,10 +1217,20 @@ describe('대시보드 다시 받기', () => {
     );
   });
 
+  it('정리 중인 개수에서 빠지는 카드(자동 재시도를 기다림)가 목록에 있으면 개수가 0이거나 현황을 받지 못했어도 받는다', () => {
+    expect(
+      summaryPollInterval(summary({ inProgressCount: 0 }), false, true),
+    ).toBe(5_000);
+    expect(summaryPollInterval(undefined, false, true)).toBe(5_000);
+  });
+
   it('외부 AI 전송 동의를 철회한 동안에는 정리 중인 것이 있어도 받지 않는다', () => {
     expect(summaryPollInterval(summary({ inProgressCount: 1 }), true)).toBe(
       false,
     );
+    expect(
+      summaryPollInterval(summary({ inProgressCount: 0 }), true, true),
+    ).toBe(false);
   });
 
   it.each([
@@ -1196,5 +1267,155 @@ describe('대시보드 다시 받기', () => {
 
   it('처음 받은 현황은 견줄 것이 없어 달라진 것으로 보지 않는다', () => {
     expect(hasOrganizingChange(undefined, summary({}))).toBe(false);
+  });
+});
+
+describe('목록에서 고른 것을 주소에 담기', () => {
+  it.each([
+    {
+      name: '아무것도 고르지 않음',
+      view: { categoryCode: null, itemType: null, isUnconfirmedOnly: false },
+      href: '/collection/all',
+    },
+    {
+      name: '모두 고름',
+      view: {
+        categoryCode: 'WORK_STUDY',
+        itemType: 'IMAGE',
+        isUnconfirmedOnly: true,
+      },
+      href: '/collection/all?category=WORK_STUDY&type=IMAGE&unconfirmed=true',
+    },
+  ] as const)('$name — 담은 주소를 다시 읽으면 그대로다', ({ view, href }) => {
+    expect(listViewHref('ALL', view)).toBe(href);
+    expect(
+      toListView(new URL(href, 'https://example.com').searchParams),
+    ).toEqual(view);
+  });
+
+  it('쿼리 개수를 세지 못하는 iOS 16 에서도 고른 것이 없으면 물음표를 붙이지 않는다', () => {
+    vi.spyOn(URLSearchParams.prototype, 'size', 'get').mockReturnValue(
+      // @ts-expect-error -- iOS 17 전에는 이 값이 없다
+      undefined,
+    );
+
+    const href = listViewHref('ALL', {
+      categoryCode: null,
+      itemType: null,
+      isUnconfirmedOnly: false,
+    });
+    vi.restoreAllMocks();
+
+    expect(href).toBe('/collection/all');
+  });
+
+  it('북마크 목록은 북마크 주소에 담는다', () => {
+    expect(
+      listViewHref('BOOKMARKED', {
+        categoryCode: null,
+        itemType: null,
+        isUnconfirmedOnly: true,
+      }),
+    ).toBe('/collection/bookmarked?unconfirmed=true');
+  });
+
+  it('모르는 탭 값은 고르지 않은 것으로 본다', () => {
+    expect(toListView(new URLSearchParams('type=VIDEO'))).toMatchObject({
+      itemType: null,
+    });
+  });
+});
+
+describe('firstItemType', () => {
+  it.each([
+    { name: '둘 다 있음', link: 3, image: 2, first: 'LINK' },
+    { name: '이미지만 있음', link: 0, image: 2, first: 'IMAGE' },
+    { name: '둘 다 없음', link: 0, image: 0, first: 'LINK' },
+  ])('$name — $first 를 먼저 연다', ({ link, image, first }) => {
+    expect(firstItemType({ link, image, unconfirmed: 0 })).toBe(first);
+  });
+
+  it('아직 개수를 모르면 링크다', () => {
+    expect(firstItemType(null)).toBe('LINK');
+  });
+});
+
+describe('hasStoppedNotice', () => {
+  it.each([
+    {
+      name: '전체 목록은 멈춘 것이 다른 탭에만 있어도 안내한다',
+      kind: 'ALL',
+      categoryCode: null,
+      inProgressCount: 1,
+      hasOrganizingCard: false,
+      expected: true,
+    },
+    {
+      name: '전체 목록에 멈춘 것이 하나도 없으면 안내하지 않는다',
+      kind: 'ALL',
+      categoryCode: null,
+      inProgressCount: 0,
+      hasOrganizingCard: false,
+      expected: false,
+    },
+    {
+      name: '북마크 목록은 그 안에 멈춘 것이 있으면 안내한다',
+      kind: 'BOOKMARKED',
+      categoryCode: null,
+      inProgressCount: 1,
+      hasOrganizingCard: true,
+      expected: true,
+    },
+    {
+      name: '북마크하지 않은 것만 멈췄으면 북마크 목록에는 안내하지 않는다',
+      kind: 'BOOKMARKED',
+      categoryCode: null,
+      inProgressCount: 1,
+      hasOrganizingCard: false,
+      expected: false,
+    },
+    {
+      name: '카테고리 목록에는 안내하지 않는다',
+      kind: 'ALL',
+      categoryCode: 'PLACE',
+      inProgressCount: 1,
+      hasOrganizingCard: false,
+      expected: false,
+    },
+  ] as const)(
+    '$name',
+    ({ kind, categoryCode, inProgressCount, hasOrganizingCard, expected }) => {
+      expect(
+        hasStoppedNotice(
+          kind,
+          categoryCode,
+          inProgressCount,
+          hasOrganizingCard,
+        ),
+      ).toBe(expected);
+    },
+  );
+});
+
+describe('isLoadFailure', () => {
+  const error = ApiError.fromNetwork(new TypeError('연결 끊김'), '/items');
+
+  it.each([
+    { name: '받지 못했다', data: undefined, error, expected: true },
+    {
+      name: '받아 둔 것이 있는데 다시 받다 실패했다',
+      data: {},
+      error,
+      expected: false,
+    },
+    { name: '받는 중이다', data: undefined, error: null, expected: false },
+    {
+      name: '로그인이 끝나 로그인 화면으로 옮기는 중이다',
+      data: undefined,
+      error: new SessionExpiredError(error),
+      expected: false,
+    },
+  ])('$name → $expected', ({ data, error: failure, expected }) => {
+    expect(isLoadFailure({ data, error: failure })).toBe(expected);
   });
 });
