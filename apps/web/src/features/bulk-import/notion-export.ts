@@ -62,8 +62,8 @@ function readLinks(markdown: string): NotionLink[] {
       return;
     }
     if (token.type !== 'link') return;
-    // 글에 그냥 적힌 주소 — 뒤에 붙은 한글 · 문장부호를 뗀다
-    if (/^https?:/i.test(token.raw)) {
+    // `[제목](주소)` · `<주소>` 가 아니면 글에 그냥 적힌 주소다 — 뒤에 붙은 한글 · 문장부호를 떼고, `http(s)://` 없이 적은 `www.` 주소는 카톡처럼 뺀다
+    if (!/^[[<]/.test(token.raw)) {
       links.push(
         ...extractUrls(token.raw).map((url) => ({ url, title: null })),
       );

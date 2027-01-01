@@ -1,6 +1,7 @@
 // @vitest-environment node
 // 잡으려는 실패: 제목에 대괄호가 있거나 콜아웃 · 들여 쓴 블록에 든 링크를 놓치는 것, 노션 안의 페이지 링크를 담는 것, 제목 자리의 주소를 제목으로 쓰는 것,
-// 붙은 글을 주소로 넣는 것, `javascript:` 주소를 담는 것, 표만 든 파일을 링크가 없는 파일로 알리는 것, 너무 긴 링크를 말없이 빼는 것, 50MB 를 글이 아니라 zip 전체로 재는 것
+// 붙은 글을 주소로 넣는 것, `javascript:` 주소를 담는 것, 표만 든 파일을 링크가 없는 파일로 알리는 것, 너무 긴 링크를 말없이 빼는 것, 50MB 를 글이 아니라 zip 전체로 재는 것,
+// `http` 없이 적은 주소에 한글까지 붙여 담는 것
 // jsdom 의 Blob 에는 arrayBuffer 가 없어 node 로 돌린다
 import { strToU8, type Zippable, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
@@ -50,6 +51,12 @@ describe('parseNotionExport', () => {
         ].join('\n\n'),
       ),
     ).toMatchObject({ links: [{ url: 'https://team.notion.site/abc' }] });
+  });
+
+  it('`http(s)://` 없이 적은 주소는 빼고, 같은 줄의 링크는 남긴다', async () => {
+    expect(await parse(`www.example.com입니다 ${A}`)).toMatchObject({
+      links: [{ url: A }],
+    });
   });
 
   it('글이 여럿이면 zip 에 든 순서대로, 글에 나온 순서대로 준다', async () => {
