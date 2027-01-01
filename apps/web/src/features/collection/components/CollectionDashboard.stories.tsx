@@ -20,7 +20,7 @@ import {
 import { makeQueryClient } from '@/lib/query/get-query-client';
 
 // 시안 "① 대시보드 (INSIGHT-01 · 03)" 프레임과 나란히 보려고 둔다 — 문구 · 개수는 시안 값.
-// 서버 값이 올라오면 이 컴포넌트를 컬렉션 첫 화면에 붙인다(#455)
+// "확인이 필요한 정보" 배너는 누르면 갈 화면이 생길 때 보인다(#455)
 const THUMBNAIL = new URL('/collection-thumbnail.svg', window.location.origin)
   .href;
 

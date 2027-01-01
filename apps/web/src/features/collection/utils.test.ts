@@ -1,17 +1,14 @@
 // 잡으려는 실패: 북마크를 연달아 누르다 실패하면 화면이 서버와 다른 상태로 남거나, 북마크 개수가 틀어짐
-// 최근 담아둔 정보의 칸 수·순서와 한국 자정 기준 저장 시점(7일 뒤 날짜 · 다른 해)을 확인한다.
+// 한국 자정 기준 저장 시점(7일 뒤 날짜 · 다른 해)이 틀리는 것,
 // 카테고리 선택 시트가 0개인 카테고리를 보이거나 지금 보는 카테고리를 빼는 것(#449),
 // 목록 카드가 정리 중 · 정리 멈춤을 잘못 가르거나 제목 줄이 비는 것(#449),
-// 썸네일 비율에 따라 흐린 배경(blur)과 자르기(crop)를 잘못 고르는 것, 메모 없는 C 카드의 제목 줄이 비는 것,
 // 지운 저장물이 최근 저장한 정보에 남거나 다른 저장물이 빠지는 것,
-// 미확인 카드 폴더에 썸네일 없는 자리나 쓸 수 없는 주소를 넣는 것,
 // 카테고리 진열대가 0개인 카테고리를 보이거나, 순서가 틀리거나, 기타나 하나뿐인 카테고리에 PICK 을 붙이는 것(#446),
 // 인사이트 그림의 빈자리를 채우지 않거나 그림이 하나도 없는데 빨간 폴더로 넘기지 않는 것(#446),
 // 목록에서 고른 카테고리 · 탭 · "미확인만 보기"가 주소를 거치며 바뀌는 것, 이미지만 있는데 빈 링크 탭을 먼저 여는 것(#449),
 // 멈춘 것이 없는데 정리가 멈췄다고 안내하거나, 다른 탭 · 북마크에 멈춘 것이 있는데 안내하지 않는 것(#449),
 // 받아 둔 목록이 있는데 실패 화면으로 바꾸거나, 로그인 화면으로 옮기는 중에 실패 화면이 스치는 것(#449),
 // 정리 중인데 현황을 다시 받지 않거나 동의를 철회한 동안에도 계속 받는 것, 정리 결과가 바뀐 것을 놓치거나 상관없는 변화로 다시 받는 것(#446),
-// 진열대 + 가 다음에 채워질 칸이 아닌 곳에 붙는 것,
 // 긴 캡처가 화면에 맞춰 줄어 글자를 읽을 수 없거나 보통 사진이 잘리는 것, 떨어진 두 곳을 누르거나 천천히 눌렀는데 확대되는 것(#454),
 // 다시 정리 요청이 실패했는데 알리지 않거나, 화면이 바뀌어 아는 실패까지 알리는 것(#368),
 // 접히는 카드가 다른 자리로 튀거나 다시 들어온 카드까지 접는 것, 접던 카드가 묶음이 비면서 도로 펴지는 것(#453),
@@ -38,7 +35,6 @@ import {
   detailPollInterval,
   detailStatus,
   detailTitle,
-  fillShelfSlots,
   findBookmarked,
   firstItemType,
   hasOrganizingChange,
@@ -63,19 +59,14 @@ import {
   retryRemainingLabel,
   savedAgoLabel,
   shelfCategories,
-  shelfItemTitle,
-  type ShelfSlot,
   shouldNotifyRetryFailure,
   summaryPollInterval,
-  thumbnailFit,
   toggleImageZoom,
   toListView,
-  unconfirmedThumbnail,
   viewerImageWidth,
   withLeavingCards,
 } from '@/features/collection/utils';
 import { ApiError, SessionExpiredError } from '@/lib/api/api-error';
-import { itemCardSchema } from '@/lib/api/collection-item.schema';
 import {
   type AttentionItem,
   attentionItemSchema,
@@ -85,7 +76,7 @@ import {
   summaryCategorySchema,
 } from '@/lib/api/get-item-summary.schema';
 import { getItemSchema, type RetryState } from '@/lib/api/get-item.schema';
-import { getItemsSchema } from '@/lib/api/get-items.schema';
+import { getItemsSchema, listCardSchema } from '@/lib/api/get-items.schema';
 import {
   type ItemListData,
   removeSummaryItem,
@@ -218,7 +209,7 @@ describe('nextBookmarkAction', () => {
 
 // ── 캐시 고치기 ───────────────────────────────────────
 
-const cardInput: z.input<typeof itemCardSchema> = {
+const cardInput: z.input<typeof listCardSchema> = {
   itemId: 1,
   cardType: 'A',
   title: '주말 브런치 맛집 정리',
@@ -229,6 +220,10 @@ const cardInput: z.input<typeof itemCardSchema> = {
   memo: null,
   confirmed: false,
   bookmarked: false,
+  itemType: 'LINK',
+  originalUrl: 'https://www.youtube.com/watch?v=abc123',
+  category: null,
+  processStatus: 'DONE',
 };
 
 function listData(pages: z.input<typeof getItemsSchema>[]): ItemListData {
@@ -250,8 +245,8 @@ describe('bookmarkCountDelta', () => {
 describe('shiftListCount', () => {
   it('전체 개수가 있는 첫 쪽만 움직인다', () => {
     const data = listData([
-      { count: 3, items: [cardInput], nextCursor: 'c1' },
-      { count: null, items: [], nextCursor: null },
+      { count: 3, counts: null, items: [cardInput], nextCursor: 'c1' },
+      { count: null, counts: null, items: [], nextCursor: null },
     ]);
     const shifted = shiftListCount(data, -1, null);
     expect(shifted.pages.map((page) => page.count)).toEqual([2, null]);
@@ -260,7 +255,9 @@ describe('shiftListCount', () => {
   it('비어 있거나 첫 쪽에 개수가 없으면 그대로 둔다', () => {
     const empty = listData([]);
     expect(shiftListCount(empty, 1, null)).toBe(empty);
-    const noCount = listData([{ count: null, items: [], nextCursor: null }]);
+    const noCount = listData([
+      { count: null, counts: null, items: [], nextCursor: null },
+    ]);
     expect(shiftListCount(noCount, 1, null)).toBe(noCount);
   });
 });
@@ -271,9 +268,14 @@ describe('findBookmarked', () => {
     total: { count: 1 },
     bookmarked: { count: 1 },
     recent: [{ ...cardInput, bookmarked: true }],
+    categories: [],
+    attentionCount: 0,
+    inProgressCount: 0,
   } satisfies z.input<typeof getItemSummarySchema>);
 
-  const list = listData([{ count: 1, items: [cardInput], nextCursor: null }]);
+  const list = listData([
+    { count: 1, counts: null, items: [cardInput], nextCursor: null },
+  ]);
 
   it('상세가 있으면 카드보다 상세를 믿는다', () => {
     const detail = getItemSchema.parse({
@@ -314,6 +316,9 @@ describe('removeSummaryItem', () => {
       total: { count: 2 },
       bookmarked: { count: 0 },
       recent: [cardInput, { ...cardInput, itemId: 2 }],
+      categories: [],
+      attentionCount: 0,
+      inProgressCount: 0,
     } satisfies z.input<typeof getItemSummarySchema>);
 
     expect(
@@ -405,127 +410,6 @@ describe('insightArt', () => {
 
   it('쓸 수 없는 주소만 있으면 빨간 폴더다', () => {
     expect(insightArt(['javascript:alert(1)'])).toEqual([]);
-  });
-});
-
-describe('fillShelfSlots', () => {
-  const card = (itemId: number) =>
-    itemCardSchema.parse({ ...cardInput, itemId });
-
-  it('저장물이 4개면 받은 순서대로 4칸을 채운다', () => {
-    const slots = fillShelfSlots([card(4), card(3), card(2), card(1)]);
-
-    expect(
-      slots.map((slot) => (slot.kind === 'item' ? slot.item.itemId : null)),
-    ).toEqual([4, 3, 2, 1]);
-  });
-
-  it('저장물이 모자라면 남는 칸을 대체 그래픽으로 채워 4칸을 지킨다', () => {
-    const slots = fillShelfSlots([card(7), card(6)]);
-
-    expect(slots.map((slot) => slot.kind)).toEqual([
-      'item',
-      'item',
-      'filler',
-      'filler',
-    ]);
-  });
-
-  it('저장물이 0개면 4칸 모두 대체 그래픽이다', () => {
-    expect(fillShelfSlots([]).map((slot) => slot.kind)).toEqual([
-      'filler',
-      'filler',
-      'filler',
-      'filler',
-    ]);
-  });
-  it('저장물이 0개면 4칸 모두 + 를 붙이고, 화면 낭독기로 닿는 버튼은 첫 칸 하나다', () => {
-    expect(fillShelfSlots([]).map(addButton)).toEqual([
-      'button',
-      'pointerOnly',
-      'pointerOnly',
-      'pointerOnly',
-    ]);
-  });
-
-  it('저장물이 있으면 다음에 채워질 빈 칸 하나에만 + 를 붙인다', () => {
-    expect(fillShelfSlots([card(7), card(6)]).map(addButton)).toEqual([
-      'none',
-      'none',
-      'button',
-      'none',
-    ]);
-  });
-
-  it('저장물이 4개면 + 를 붙일 칸이 없다', () => {
-    expect(
-      fillShelfSlots([card(4), card(3), card(2), card(1)]).map(addButton),
-    ).toEqual(['none', 'none', 'none', 'none']);
-  });
-});
-
-const addButton = (slot: ShelfSlot) =>
-  slot.kind === 'filler' ? slot.addButton : 'none';
-
-describe('unconfirmedThumbnail', () => {
-  it('서버가 고른 썸네일 주소를 그대로 쓴다', () => {
-    expect(unconfirmedThumbnail('https://img.example.com/1.png')).toBe(
-      'https://img.example.com/1.png',
-    );
-  });
-
-  it('썸네일이 없거나 안전하지 않은 주소면 빈 폴더를 그리도록 null 이다', () => {
-    expect(unconfirmedThumbnail(null)).toBeNull();
-    expect(unconfirmedThumbnail('javascript:alert(1)')).toBeNull();
-  });
-});
-
-describe('shelfItemTitle', () => {
-  const item = (input: Partial<z.input<typeof itemCardSchema>>) =>
-    itemCardSchema.parse({ ...cardInput, ...input });
-
-  it('A · B 는 제목을 그대로 보여 준다', () => {
-    expect(shelfItemTitle(item({ cardType: 'B', title: 'UX 요약' }))).toEqual({
-      text: 'UX 요약',
-      isPlaceholder: false,
-    });
-  });
-
-  it('C 는 메모를 따옴표로 감싸 보여 준다', () => {
-    expect(
-      shelfItemTitle(
-        item({ cardType: 'C', title: null, memo: '성수 베이커리' }),
-      ),
-    ).toEqual({ text: '“성수 베이커리”', isPlaceholder: false });
-  });
-
-  it('메모 없는 C 는 플랫폼 이름으로 기본 문구를 만들고, 플랫폼 이름도 없으면 비운다', () => {
-    expect(
-      shelfItemTitle(
-        item({
-          cardType: 'C',
-          title: null,
-          memo: null,
-          platformName: '인스타그램',
-        }),
-      ),
-    ).toEqual({ text: '인스타그램에서 담은 링크', isPlaceholder: true });
-    expect(
-      shelfItemTitle(
-        item({ cardType: 'C', title: null, memo: null, platformName: null }),
-      ),
-    ).toBeNull();
-  });
-});
-
-describe('thumbnailFit', () => {
-  it('가로로 넓은 썸네일은 흐린 배경 위에 잘리지 않게 놓는다', () => {
-    expect(thumbnailFit(400, 300)).toBe('blur');
-  });
-
-  it('세로로 긴 썸네일과 정사각형은 칸에 맞게 자른다', () => {
-    expect(thumbnailFit(1080, 1920)).toBe('crop');
-    expect(thumbnailFit(500, 500)).toBe('crop');
   });
 });
 
@@ -730,6 +614,10 @@ const attentionItem = (itemId: number, retry: RetryState = 'AVAILABLE') =>
       memo: null,
       confirmed: false,
       bookmarked: false,
+      itemType: 'LINK',
+      originalUrl: `https://example.com/${itemId}`,
+      category: { code: 'ETC', name: '기타' },
+      processStatus: 'FAILED',
     },
     failReason: 'TEMPORARY',
     retry,
@@ -951,14 +839,9 @@ describe('retryRemainingLabel', () => {
 
 describe('collectionItemNavigation', () => {
   it('진입한 목록의 주소와 조회 기록 값을 반환한다', () => {
-    expect(collectionItemNavigation('unconfirmed', null)).toEqual({
-      backHref: ROUTES.collectionUnconfirmed,
-      entryPath: 'COLLECTION',
-      messageId: null,
-    });
-    expect(collectionItemNavigation('dashboard', null)).toEqual({
-      backHref: ROUTES.collection,
-      entryPath: 'DASHBOARD',
+    expect(collectionItemNavigation('bookmarked', null)).toEqual({
+      backHref: ROUTES.collectionBookmarked,
+      entryPath: 'BOOKMARK',
       messageId: null,
     });
     expect(collectionItemNavigation('duplicate', null)).toEqual({
@@ -984,7 +867,7 @@ describe('collectionItemNavigation', () => {
 
   it.each([
     { from: 'https://example.com' },
-    { from: ['dashboard', 'all'] },
+    { from: ['bookmarked', 'all'] },
     { from: undefined },
   ])(
     '알 수 없거나 모호한 진입 값 대신 전체 목록으로 돌아간다 ($from)',

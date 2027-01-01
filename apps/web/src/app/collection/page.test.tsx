@@ -1,4 +1,4 @@
-// 잡으려는 실패: 컬렉션 현황을 받는 동안 머리줄 아래가 로딩 없이 빈 화면인 것(#272),
+// 잡으려는 실패: 컬렉션 현황을 받는 동안 머리줄 아래가 틀 없이 빈 화면이거나 이미 아는 이름까지 비는 것(#272 · INSIGHT-01),
 // 눌러도 반응이 없는 담기 버튼이 운영에 나가거나, 링크로 담기까지 숨는 것(#409)
 import { QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
@@ -8,6 +8,7 @@ import CollectionPage from '@/app/collection/page';
 import { collectionQueries } from '@/features/collection/collection-queries';
 import { CollectionAddMenuRequest } from '@/features/collection/components/CollectionAddMenuRequest';
 import { makeQueryClient } from '@/lib/query/get-query-client';
+import { ROUTES } from '@/lib/routes';
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -30,11 +31,16 @@ function renderPage() {
 }
 
 describe('CollectionPage', () => {
-  it('현황을 받는 동안 머리줄과 로딩을 보인다', () => {
+  it('현황을 받는 동안 머리줄과, 값만 빈 틀을 보이고 현황 카드는 누를 수 있다', () => {
     renderPage();
 
+    expect(screen.getByRole('heading', { name: 'Collection' })).toBeVisible();
     expect(screen.getByRole('status')).toHaveTextContent('불러오는 중');
-    expect(screen.getByRole('link', { name: '마이페이지' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: '카테고리' })).toBeVisible();
+    expect(screen.getByRole('link', { name: '전체' })).toHaveAttribute(
+      'href',
+      ROUTES.collectionAll,
+    );
   });
 
   it.each([

@@ -9,7 +9,10 @@ interface AttentionBannerProps {
   count: number;
 }
 
-/** "확인이 필요한 정보" 배너 — 누르면 그 목록으로 간다 (PRD 4-1, 시안 5804:26594) */
+/**
+ * "확인이 필요한 정보" 배너 — 누르면 그 목록으로 간다 (PRD 4-1, 시안 5804:26594).
+ * ⚠️ 아직 화면에 붙이지 않았다. 그 목록 화면이 생기면 대시보드의 현황 아래에 둔다(#455)
+ */
 export function AttentionBanner({ count }: AttentionBannerProps) {
   return (
     <Link

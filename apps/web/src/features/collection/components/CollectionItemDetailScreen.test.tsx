@@ -91,7 +91,7 @@ function Screen({ client, mode }: ScreenProps) {
         <Activity mode={mode}>
           <CollectionItemDetailScreen
             itemId={7}
-            navigation={collectionItemNavigation('dashboard', null)}
+            navigation={collectionItemNavigation('all', null)}
           />
         </Activity>
       </CollectionReturnToast>

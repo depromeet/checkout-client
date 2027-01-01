@@ -5,7 +5,6 @@ export const ROUTES = {
   chat: '/chat',
   collection: '/collection',
   collectionAll: '/collection/all',
-  collectionUnconfirmed: '/collection/unconfirmed',
   collectionBookmarked: '/collection/bookmarked',
   // "확인이 필요한 정보" 목록 — 화면은 아직 없다. 화면이 생기기 전에는 배너를 그리지 않는다(#455)
   collectionAttention: '/collection/attention',
@@ -43,10 +42,8 @@ export function collectionCategoryRoute(categoryCode: string) {
 
 /** 저장물 상세에 들어온 화면 — 상세 주소의 `from` 값. 돌아갈 곳 · 조회 기록 값은 `features/collection/utils.ts` */
 export type CollectionItemSource =
-  | 'dashboard'
   | 'all'
   | 'category'
-  | 'unconfirmed'
   | 'bookmarked'
   | 'attention'
   | 'import'

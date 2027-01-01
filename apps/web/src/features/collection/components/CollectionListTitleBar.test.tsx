@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { CollectionListHeader } from '@/features/collection/components/CollectionListHeader';
+import { CollectionListTitleBar } from '@/features/collection/components/CollectionListTitleBar';
 
 const back = vi.fn();
 const replace = vi.fn();
@@ -17,7 +17,7 @@ afterEach(() => {
   Reflect.deleteProperty(window, 'navigation');
 });
 
-describe('CollectionListHeader', () => {
+describe('CollectionListTitleBar', () => {
   it.each([
     { canGoBack: true, back: 1, replace: 0 },
     { canGoBack: false, back: 0, replace: 1 },
@@ -29,7 +29,7 @@ describe('CollectionListHeader', () => {
         configurable: true,
       });
       const user = userEvent.setup();
-      render(<CollectionListHeader filter="ALL" />);
+      render(<CollectionListTitleBar title="전체" onPickCategory={null} />);
 
       await user.click(
         screen.getByRole('button', { name: '컬렉션으로 돌아가기' }),

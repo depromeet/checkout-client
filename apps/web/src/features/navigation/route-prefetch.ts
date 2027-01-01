@@ -112,10 +112,13 @@ export const ROUTE_PREFETCH: Record<StaticRoute, readonly RoutePrefetch[]> = {
   // 저장물이 있는지 보고 채팅 · 컬렉션으로 보낸다(`FirstScreenRedirect`)
   [ROUTES.home]: [routeInfiniteQuery(chatQueries.current())],
   [ROUTES.chat]: [routeInfiniteQuery(chatQueries.current())],
-  [ROUTES.collection]: [routeQuery(collectionQueries.summary())],
-  [ROUTES.collectionAll]: [routeInfiniteQuery(collectionQueries.list('ALL'))],
-  [ROUTES.collectionUnconfirmed]: [
-    routeInfiniteQuery(collectionQueries.list('UNCONFIRMED')),
+  [ROUTES.collection]: [
+    routeQuery(collectionQueries.summary()),
+    routeQuery(collectionQueries.insight()),
+  ],
+  // 처음 여는 링크 탭의 목록. 카테고리를 고른 목록은 주소의 값에 따라 달라져 적지 않는다(C-68)
+  [ROUTES.collectionAll]: [
+    routeInfiniteQuery(collectionQueries.list('ALL', { itemType: 'LINK' })),
   ],
   [ROUTES.collectionBookmarked]: [
     routeInfiniteQuery(collectionQueries.list('BOOKMARKED')),

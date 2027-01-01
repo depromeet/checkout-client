@@ -172,7 +172,6 @@ function subtractUnconfirmed(data: ItemListData, itemId: number): ItemListData {
 
 /** 미확인만 보는 목록 — 확인하면 여기서만 빠진다 (INSIGHT-02) */
 const UNCONFIRMED_LIST_KEYS = [
-  collectionKeys.list('UNCONFIRMED'),
   collectionKeys.list('ALL', { confirmed: false }),
   collectionKeys.list('BOOKMARKED', { confirmed: false }),
 ];
@@ -230,7 +229,7 @@ function shiftSummaryCounts(
 
 /**
  * 현황 개수에 든 저장물의 확인 · 북마크 상태. 상태는 상세가 있으면 상세, 없으면 카드에서 읽는다.
- * 컬렉션 카드(최근 저장한 정보 · 세 목록)에 없으면 null — 정리 중처럼 개수에 들지 않은 저장물일 수 있어 개수를 건드리지 않는다
+ * 컬렉션 카드(최근 저장한 정보 · 목록)에 없으면 null — 정리 중처럼 개수에 들지 않은 저장물일 수 있어 개수를 건드리지 않는다
  */
 function findCountedItem(
   queryClient: QueryClient,
@@ -263,7 +262,7 @@ function shiftSummary(queryClient: QueryClient, shift: SummaryShift) {
   );
 }
 
-/** 이 저장물이 보이는 모든 캐시(상세 · 최근 저장한 정보 · 세 목록)를 같은 값으로 고친다 */
+/** 이 저장물이 보이는 모든 캐시(상세 · 최근 저장한 정보 · 목록)를 같은 값으로 고친다 */
 export function patchCollectionItem(
   queryClient: QueryClient,
   itemId: number,
@@ -413,7 +412,7 @@ export async function syncOpenedCollectionItem(
 }
 
 /**
- * 없어진 저장물을 컬렉션 캐시에서 뺀다 — 세 목록과 개수, 최근 저장한 정보, 현황 · 카테고리 개수(#305). 현황은 다시 받아 서버 값으로 맞춘다.
+ * 없어진 저장물을 컬렉션 캐시에서 뺀다 — 목록과 개수, 최근 저장한 정보, 현황 · 카테고리 개수(#305). 현황은 다시 받아 서버 값으로 맞춘다.
  * 상세 조회 404(S-3)와 삭제(S-10)가 같이 쓴다. 두 번 불러도 결과가 같다 — 두 번째는 카드가 없어 개수를 건드리지 않는다
  */
 export function removeCollectionItem(queryClient: QueryClient, itemId: number) {
