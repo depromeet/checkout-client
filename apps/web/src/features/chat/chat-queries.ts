@@ -81,7 +81,7 @@ export const chatQueries = {
         const [oldest] = page.messages;
         return page.hasMore && oldest !== undefined ? oldest.id : null;
       },
-      // 링크 저장은 syncSavedItemToChat 에서 갱신한다. 가져오기 화면을 떠난 뒤에도 서버에서 정리가 끝날 수 있어,
+      // 링크 저장은 syncSavedItemToChat 에서 갱신한다. 담은 뒤에도 서버에서 정리가 끝날 수 있어,
       // 탭에 들어올 때 hasProcessingItems 를 다시 확인한다. 받는 동안은 받아 둔 대화를 그대로 보인다.
       staleTime: 0,
     }),

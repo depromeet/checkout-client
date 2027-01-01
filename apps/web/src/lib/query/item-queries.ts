@@ -9,11 +9,6 @@ import type { ImportLimits } from '@/lib/api/get-import-limits.schema';
 import type { ItemDetail } from '@/lib/api/get-item.schema';
 import type { ItemDailyLimit } from '@/lib/api/import-card.schema';
 import { getImportLimits, retryItem } from '@/lib/api/item-api';
-import {
-  blockImportRetries,
-  invalidateImportLists,
-  replaceImportCards,
-} from '@/lib/query/import-cache';
 import { collectionKeys, importKeys } from '@/lib/query/item-cache-keys';
 import { useSingleFlightMutation } from '@/lib/query/useSingleFlightMutation';
 import { isLimitUsedUp } from '@/lib/query/utils';
@@ -84,8 +79,7 @@ export function invalidateItemLimits(queryClient: QueryClient) {
 /**
  * I-3 다시 정리하기. 받아들이면 카드가 정리 전으로 돌아간다.
  * 상세는 바로 "정리 중"으로 바꾸고 다시 받는다 — 다시 받지 못해도 5초마다 확인이 이어져 결과를 놓치지 않는다.
- * 이번으로 한도를 다 썼으면 다른 카드 · 상세의 [다시 정리하기]도 옛 값(`retryable` · `retry`)이라 켜진 채 남는다 — 목록 카드는 바로 끄고,
- * 목록과 다른 상세는 다시 받아 서버 값과 맞춘다(#268)
+ * 이번으로 한도를 다 썼으면 다른 상세의 [다시 정리하기]도 옛 값(`retry`)이라 켜진 채 남는다 — 다시 받아 서버 값과 맞춘다(#268)
  */
 export function useRetryItem() {
   const queryClient = useQueryClient();
@@ -93,7 +87,6 @@ export function useRetryItem() {
     mutationKey: [...importKeys.all, 'retry'],
     mutationFn: retryItem,
     onSuccess: (result, itemId) => {
-      replaceImportCards(queryClient, [result.item]);
       setItemLimit(queryClient, 'retry', result.retryLimit);
       // 정리 중인 개수가 늘어 결과를 확인하기 시작한다 (S-1 `inProgressCount`)
       void queryClient.invalidateQueries({ queryKey: collectionKeys.summary });
@@ -113,7 +106,6 @@ export function useRetryItem() {
     },
     // 409(다시 정리할 수 없음) · 429(한도 소진)는 화면이 옛 상태를 보고 있다는 뜻이다 — 다시 받아 맞춘다
     onError: (_error, itemId) => {
-      invalidateImportLists(queryClient);
       invalidateItemLimits(queryClient);
       void invalidateCollectionDetail(queryClient, itemId);
       void queryClient.invalidateQueries({
@@ -131,8 +123,6 @@ function invalidateCollectionDetail(queryClient: QueryClient, itemId: number) {
 
 /** 누른 저장물의 상세는 위에서 따로 다시 받는다 */
 function syncRetryLimitUsedUp(queryClient: QueryClient, itemId: number) {
-  blockImportRetries(queryClient);
-  invalidateImportLists(queryClient);
   const pressedHash = hashKey(collectionKeys.detail(itemId));
   void queryClient.invalidateQueries({
     queryKey: collectionKeys.details,

@@ -20,3 +20,12 @@ test('로그인하지 않은 채 회원 화면을 열면 로그인 화면으로 
     page.getByRole('navigation', { name: '하단 탭' }),
   ).not.toBeVisible();
 });
+
+// 이미 설치된 앱의 공유 시트가 정리 중인 저장물의 [보러가기]로 여는 주소다 — 화면은 지웠어도 없는 페이지가 되면 안 된다
+test('지운 가져오기 화면 주소는 컬렉션 전체 목록으로 넘긴다', async ({
+  page,
+}) => {
+  await page.goto('/import');
+
+  await expect(page).toHaveURL(/\/login\?next=%2Fcollection%2Fall$/);
+});

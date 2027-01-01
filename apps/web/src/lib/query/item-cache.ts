@@ -2,10 +2,6 @@ import type { InfiniteData, QueryClient } from '@tanstack/react-query';
 
 import type { CurrentChatPage } from '@/lib/api/get-current-chat.schema';
 import { removeCollectionItem } from '@/lib/query/collection-cache';
-import {
-  invalidateImportLists,
-  removeImportCards,
-} from '@/lib/query/import-cache';
 import { chatKeys, collectionKeys } from '@/lib/query/item-cache-keys';
 
 /**
@@ -51,9 +47,6 @@ export async function syncDeletedItem(
     queryClient.cancelQueries({ queryKey: collectionKeys.summary }),
   ]);
   removeCollectionItem(queryClient, itemId);
-  removeImportCards(queryClient, [itemId]);
-  // 가져오기 탭 개수(I-2 첫 쪽 counts)는 서버만 안다 — 카드는 바로 빼고 개수는 다시 받는다
-  invalidateImportLists(queryClient);
   // 상세 화면에서 빠져나가기 전에는 404 를 받지 않도록 낡았다고만 표시한다
   void queryClient.invalidateQueries({
     queryKey: collectionKeys.detail(itemId),

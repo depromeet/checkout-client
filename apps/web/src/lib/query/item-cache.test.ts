@@ -1,17 +1,12 @@
-// 잡으려는 실패: 저장물을 지운 뒤 컬렉션이나 가져오기 목록에 카드가 남거나, 화면을 떠나기 전에 상세가 다시 조회된다.
+// 잡으려는 실패: 저장물을 지운 뒤 컬렉션 목록에 카드가 남거나, 화면을 떠나기 전에 상세가 다시 조회된다.
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { expect, it, vi } from 'vitest';
 
-import { getImportItemsSchema } from '@/lib/api/get-import-items.schema';
 import { getItemSummarySchema } from '@/lib/api/get-item-summary.schema';
 import { getItemSchema } from '@/lib/api/get-item.schema';
 import { getItemsSchema } from '@/lib/api/get-items.schema';
 import { syncDeletedItem } from '@/lib/query/item-cache';
-import {
-  chatKeys,
-  collectionKeys,
-  importKeys,
-} from '@/lib/query/item-cache-keys';
+import { chatKeys, collectionKeys } from '@/lib/query/item-cache-keys';
 
 it('삭제한 저장물은 목록에서 빼고, 열린 상세는 다시 받지 않는다', async () => {
   const client = new QueryClient();
@@ -54,21 +49,6 @@ it('삭제한 저장물은 목록에서 빼고, 열린 상세는 다시 받지 �
     counts: null,
     nextCursor: null,
   });
-  const importList = getImportItemsSchema.parse({
-    items: [
-      {
-        ...detail,
-        chip: 'FAILED',
-        retryable: true,
-        requestedAt: savedAt,
-        memoNeeded: false,
-        reclassifying: false,
-        inCollection: false,
-      },
-    ],
-    counts: { all: 1, unclassified: 1 },
-    nextCursor: null,
-  });
   const summary = getItemSummarySchema.parse({
     unconfirmed: { count: 1, lastSavedAt: savedAt, thumbnailUrl: null },
     total: { count: 1 },
@@ -81,18 +61,11 @@ it('삭제한 저장물은 목록에서 빼고, 열린 상세는 다시 받지 �
 
   const detailKey = collectionKeys.detail(itemId);
   const collectionKey = collectionKeys.list('ALL');
-  const importListKeys = [
-    importKeys.items('ALL'),
-    importKeys.items('UNCLASSIFIED'),
-  ];
   client.setQueryData(detailKey, detail);
   client.setQueryData(collectionKey, {
     pages: [collectionList],
     pageParams: [null],
   });
-  for (const key of importListKeys) {
-    client.setQueryData(key, { pages: [importList], pageParams: [null] });
-  }
   client.setQueryData(collectionKeys.summary, summary);
   client.setQueryData(chatKeys.current, { pages: [], pageParams: [] });
   const fetchDetail = vi.fn(() => Promise.resolve(detail));
@@ -114,12 +87,6 @@ it('삭제한 저장물은 목록에서 빼고, 열린 상세는 다시 받지 �
       bookmarked: { count: 0 },
       recent: [],
     });
-    for (const key of importListKeys) {
-      expect(client.getQueryData(key)).toMatchObject({
-        pages: [{ items: [] }],
-      });
-      expect(client.getQueryState(key)).toMatchObject({ isInvalidated: true });
-    }
     expect(client.getQueryState(chatKeys.current)).toMatchObject({
       isInvalidated: true,
     });

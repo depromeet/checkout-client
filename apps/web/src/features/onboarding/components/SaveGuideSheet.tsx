@@ -18,7 +18,7 @@ import { Cta } from '@/components/cta/Cta';
 import { ArrowUpIcon } from '@/components/icons/ArrowUpIcon';
 import { CaretRightIcon } from '@/components/icons/CaretRightIcon';
 import { memberQueries } from '@/features/member/member-queries';
-import { hasBottomNav } from '@/features/navigation/utils';
+import { toActiveTab } from '@/features/navigation/utils';
 import { CheckOutAppIcon } from '@/features/onboarding/components/CheckOutAppIcon';
 import {
   finishOnboarding,
@@ -57,7 +57,7 @@ export function SaveGuideSheet() {
   const isMember = data !== undefined && !data.termsAgreementRequired;
 
   // 저장소는 브라우저 쪽 상태라 효과에서 맞춘다(C-18). 이 화면들은 로그인 전이면 proxy 가 로그인 화면으로 보내 닿지 않는다
-  const isMemberScreen = hasBottomNav(pathname);
+  const isMemberScreen = toActiveTab(pathname) !== null;
   useEffect(() => {
     if (isMemberScreen) finishOnboarding();
   }, [isMemberScreen]);

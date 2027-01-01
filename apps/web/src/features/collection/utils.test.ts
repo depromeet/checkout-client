@@ -865,6 +865,12 @@ describe('collectionItemNavigation', () => {
     expect(collectionItemNavigation('all', '7').messageId).toBeNull();
   });
 
+  it('이미 설치된 앱의 공유 시트가 여는 옛 값(import)도 이미 담은 것 안내에서 온 것으로 본다', () => {
+    expect(collectionItemNavigation('import', null)).toEqual(
+      collectionItemNavigation('duplicate', null),
+    );
+  });
+
   it.each([
     { from: 'https://example.com' },
     { from: ['bookmarked', 'all'] },

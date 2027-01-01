@@ -2,13 +2,12 @@ import { z } from 'zod';
 
 /**
  * S-11 요청의 `entryPath` — 들어온 곳. COLLECTION 전체 목록, CATEGORY 카테고리별 목록, BOOKMARK 북마크 목록,
- * IMPORT_DETAIL 가져오기 탭, ATTENTION 확인이 필요한 정보, DUPLICATE 이미 담은 것 안내의 [보러가기], CHAT 채팅 답변의 이미지
+ * ATTENTION 확인이 필요한 정보, DUPLICATE 이미 담은 것 안내의 [보러가기], CHAT 채팅 답변의 이미지
  */
 export const viewEntryPathSchema = z.enum([
   'COLLECTION',
   'CATEGORY',
   'BOOKMARK',
-  'IMPORT_DETAIL',
   'ATTENTION',
   'DUPLICATE',
   'CHAT',

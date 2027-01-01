@@ -1,5 +1,4 @@
 import type { AttentionGroup } from '@/lib/api/get-attention-items.schema';
-import type { ImportFilter } from '@/lib/api/get-import-items.schema';
 import type { ItemFilter, ListConditions } from '@/lib/api/get-items.schema';
 
 const COLLECTION_KEY = ['collection'] as const;
@@ -28,7 +27,6 @@ export const collectionKeys = {
 
 export const importKeys = {
   all: IMPORT_KEY,
-  items: (filter: ImportFilter) => [...IMPORT_KEY, 'items', filter] as const,
   limits: [...IMPORT_KEY, 'limits'] as const,
 };
 

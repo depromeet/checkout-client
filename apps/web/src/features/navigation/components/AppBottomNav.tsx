@@ -31,7 +31,7 @@ const TAB_ITEMS: Record<TabRoute, TabItem> = {
 };
 
 interface AppBottomNavProps {
-  /** 지금 탭 — 어느 탭 화면도 아니면(가져오기 · 404) null 이라 켜진 탭이 없다 */
+  /** 지금 탭 — 어느 탭 화면도 아니면(404) null 이라 켜진 탭이 없다 */
   activeTab: TabRoute | null;
 }
 
