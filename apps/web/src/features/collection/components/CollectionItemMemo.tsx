@@ -94,10 +94,11 @@ export function CollectionItemMemo({
     filters: { mutationKey: deleteMutationKey(item.itemId), exact: true },
     select: ({ state }) => state.status,
   }).some((status) => status !== 'error');
-  const isGuarded = isDirty && !isDeleting;
-  const { isAsking, keepWriting, leave } = useLeaveGuard({
-    isGuarded,
+  const { isGuarded, isAsking, keepWriting, leave } = useLeaveGuard({
+    isEditing,
+    isDirty,
     isSaving: isPending,
+    isDeleting,
     onDiscard: () => onDraftChange(null),
     onLeave,
   });

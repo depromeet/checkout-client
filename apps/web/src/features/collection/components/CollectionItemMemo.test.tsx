@@ -4,12 +4,19 @@
 // 안내 · 토스트가 키보드나 칸을 가리는 것, 칸만 누르고 떠났다 돌아오면 쓰는 중으로 남는 것, 떠난 사이 실패하면 알리지 않는 것,
 // 고치고 저장하지 않은 채 뒤로 갔는데 묻지 않고 나가는 것, [계속 쓰기] 뒤 다음 뒤로 가기에 묻지 않는 것, [나가기]로도 나가지 못하는 것,
 // 저장하는 중 · 지운 저장물 · 위에 열린 창을 닫는 뒤로 가기에도 묻는 것, 물을 칸을 걷을 때 화면이 튀는 것,
+// 뒤로 가지 않았는데 아이폰에서 한글을 쓰면 묻는 것, 쓴 글을 다 지웠는데 묻거나 뒤로 가기 · 누른 창이 한 번에 듣지 않는 것,
 // 동의를 철회한 동안 고치게 하거나 안내 창을 띄우지 않는 것, 칸을 누른 뒤 꺼진 칸에 포커스가 남는 것.
 // 메모 저장 요청만 흉내 낸다 (C-35). 뒤로 가기는 jsdom 의 진짜 방문 기록을 움직인다
 import { Activity, useState } from 'react';
 
 import { type QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { z } from 'zod';
@@ -156,6 +163,12 @@ const button = (name: string) => screen.getByRole('button', { name });
 const queryButton = (name: string) => screen.queryByRole('button', { name });
 
 const notified = () => waitFor(() => expect(onNotify).toHaveBeenCalledOnce());
+/** 되돌리기는 늦게 끝난다 — 그 뒤에 뜨는 것까지 보도록 한 틱 넘긴다 */
+const settle = () =>
+  act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+/** 손가락으로 누른다 — 쓰던 칸을 벗어나는 것과 누르는 것이 사이 없이 이어진다 */
+const tap = (element: Element) =>
+  userEvent.setup({ delay: null }).click(element);
 
 describe('CollectionItemMemo', () => {
   it('칸을 누르면 [취소] · [저장]이 나오고 [삭제]가 숨고, [저장]을 눌러야 보낸다', async () => {
@@ -361,10 +374,54 @@ describe('저장하지 않고 나가기', () => {
     await userEvent.click(button('나가기'));
 
     await waitFor(() => expect(onLeave).toHaveBeenCalledOnce());
-    // 쥔 칸만 걷는다 — 목록으로 가는 것은 `onLeave` 가 한다
+    // 쥔 칸만 걷고 그 칸으로 되돌아오지 않는다 — 목록으로 가는 것은 `onLeave` 가 한다
+    await settle();
+    expect(window.history.state).toBeNull();
     expect(window.location.pathname).toBe('/collection/items/7');
     expect(field).toHaveValue('주말에 갈 곳');
     expect(queryAsk()).not.toBeInTheDocument();
+  });
+
+  it('아이폰에서 한글을 써도 묻지 않고, 뒤로 가면 묻는다', async () => {
+    const { field } = renderMemo({ memo: null });
+    await userEvent.click(field);
+
+    // 아이폰 키보드는 "ㅎ" 에 "ㅏ" 를 이으면 ㅎ 을 지우고 "하" 를 넣는다. 입력은 하나씩 따로 온다
+    for (const value of ['ㅎ', '', '하']) {
+      fireEvent.change(field, { target: { value } });
+      await Promise.resolve();
+    }
+    await settle();
+    expect(queryAsk()).not.toBeInTheDocument();
+
+    window.history.back();
+    await askDialog();
+    expect(field).toHaveValue('하');
+  });
+
+  it('쓴 글을 다 지우고 뒤로 가면 묻지 않고 한 번에 나간다', async () => {
+    await userEvent.type(renderMemo().field, '!{Backspace}');
+
+    await tap(document.body);
+    window.history.back();
+
+    await waitFor(() => expect(onLeave).toHaveBeenCalledOnce());
+    await settle();
+    expect(onLeave).toHaveBeenCalledOnce();
+    expect(queryAsk()).not.toBeInTheDocument();
+  });
+
+  it('쓴 글을 다 지우고 연 창은 그대로 열려 있고, 닫으면 쥔 칸이 남지 않는다', async () => {
+    await userEvent.type(renderMemo().field, '!{Backspace}');
+
+    await tap(button('다른 창 열기'));
+    await settle();
+    const other = screen.getByRole('dialog', { name: '다른 창' });
+
+    window.history.back();
+    await waitFor(() => expect(other).not.toHaveAttribute('open'));
+    await waitFor(() => expect(window.history.state).toBeNull());
+    expect(window.location.pathname).toBe('/collection/items/7');
   });
 
   it('고친 것이 없으면 묻지 않고 뒤로 간다', async () => {
