@@ -34,6 +34,12 @@ export const SHARE_API = {
   agree: '/members/me/terms-agreements',
 } as const;
 
+/**
+ * 외부 AI 전송 동의 글의 버전(A-4 `versions`) — 웹 `terms-versions.ts` 의 `AI_TRANSFER` 와 같아야 한다(#487).
+ * 서버의 지금 버전보다 낮으면 동의해도 기록되지 않는다. 동의 안내(`share-messages.ts`)와 함께 올린다.
+ */
+const AI_TRANSFER_VERSION = '2';
+
 export interface SaveItemInput {
   /** 공유받은 링크 또는 링크가 섞인 글 — 서버가 첫 링크를 뽑는다(I-1) */
   url: string;
@@ -107,6 +113,7 @@ export async function agreeToAiTransfer(): Promise<ConsentResult> {
   try {
     await authorizedRequest('POST', SHARE_API.agree, agreeTermsSchema, {
       termsTypes: ['AI_TRANSFER'],
+      versions: { AI_TRANSFER: AI_TRANSFER_VERSION },
     });
     const reason = blockedReasonOf(await getMyInfo());
     if (reason === 'signupRequired') return reason;

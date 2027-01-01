@@ -1,5 +1,6 @@
 // 잡으려는 실패: 약관 동의 · 동의 철회 · 회원 탈퇴를 연타하면 서버로 두 번 간다.
 // 동의를 철회한 뒤에도 가져오기 목록이 철회 전에 받은 '정리 중' 칩을 계속 쓴다(#348).
+// 동의할 때 화면에 보여 준 글의 버전이 빠지면 서버가 버전을 올린 뒤 동의가 기록되지 않는다(#487).
 // 보낸 횟수는 네트워크 층에서만 보여서 fetch 를 흉내 낸다 — 응답은 실패(409)로만 끝내 서버 응답 모양을 지어내지 않는다.
 import type { ReactNode } from 'react';
 
@@ -97,6 +98,32 @@ describe('회원 변경 요청', () => {
       await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
     },
   );
+});
+
+describe('약관 동의 요청의 버전', () => {
+  it.each([
+    {
+      name: '가입 동의는 약관 셋의 버전을 보낸다',
+      termsTypes: ['SERVICE', 'PRIVACY', 'AI_TRANSFER'] as const,
+      versions: { SERVICE: '1', PRIVACY: '1', AI_TRANSFER: '2' },
+    },
+    {
+      name: '다시 동의는 동의한 약관의 버전만 보낸다',
+      termsTypes: ['AI_TRANSFER'] as const,
+      versions: { AI_TRANSFER: '2' },
+    },
+  ])('$name', async ({ termsTypes, versions }) => {
+    const { result } = renderWithClient(useAgreeTerms);
+
+    act(() => result.current.mutate(termsTypes));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+
+    const [, init] = fetchMock.mock.calls[0] ?? [];
+    expect(JSON.parse(String(init === undefined ? '' : init.body))).toEqual({
+      termsTypes,
+      versions,
+    });
+  });
 });
 
 describe('외부 AI 전송 동의 철회를 다른 탭에 반영', () => {
