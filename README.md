@@ -54,7 +54,7 @@ E2E 는 3000 에 떠 있는 서버를 그대로 쓴다 — 우리 웹(`pnpm dev:
 
 - 브랜치: `<type>/<영어-소문자-하이픈>` — 예) `feat/save-card-list`. type 은 `feat fix refactor style docs chore test ci build perf`
 - 커밋: `<type>(<scope>): <한글 내용>` — 예) `feat(web): 저장물 카드 목록 추가`
-- 기능 브랜치는 `dev` 에서 따고, PR 대상도 `dev` 다. `main` 으로는 `dev` 에서만 PR 을 올린다.
+- 기능 브랜치는 `dev` 에서 따고, PR 대상도 `dev` 다. `main` 으로는 `dev` 에서만 PR 을 올린다. 예외로 `dev` 를 기다릴 수 없는 급한 수정은 `main` 에서 딴 `hotfix/<영어-소문자-하이픈>` 으로 올리고, 같은 수정을 `dev` 에도 넣는다([결정 기록 0036](docs/decisions/0036-hotfix-to-main.md)).
 - 작업은 이슈에서 시작한다. `dev` 로 가는 PR 본문에는 `close #번호` 가 있어야 하고(CI 검사), 병합되면 이슈가 닫힌다.
 - `dev`·`main` 에는 직접 푸시할 수 없다. `dev` 로 가는 PR 은 필수 승인 1명을 받은 뒤 Squash 병합 — 팀원 PR 은 @sikkzz, @sikkzz PR 은 팀원 둘 중 1명([결정 기록 0030](docs/decisions/0030-dev-pr-one-approval.md)). 배포 PR(`dev` → `main`)은 승인 없이 Merge Commit 병합([결정 기록 0015](docs/decisions/0015-release-pr-no-approval.md)).
 - 리뷰어는 PR 을 열면 자동으로 요청된다 — 웹 파트 3명 중 작성자를 뺀 2명(`.github/CODEOWNERS`). 요청은 2명에게 가지만 병합에 필요한 승인은 위의 1명이다.

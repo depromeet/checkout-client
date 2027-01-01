@@ -8,11 +8,13 @@
 // 메모 글자 수를 서버와 다르게 세거나 [링크 담기]를 켜 둘 때 켜는 것,
 // 글이 섞인 링크를 잘못된 링크로 막거나 http(s) 가 없는 글을 통과시키는 것, 2,048자 경계를 어긋나게 잡는 것,
 // 정리 전 · 정리 중 카드가 상세로 가는 것, 저장 직후 빠른 확인(10초 · 1초)의 경계를 어긋나게 잡는 것, [다시 정리]를 보내는 동안 실패 안내를 남기는 것,
+// 정리에 실패해 기타가 된 저장물에 정리 완료를 알리거나, 메모로 카테고리가 정해진 정리 실패를 알리지 않는 것,
 // 상태 확인이 준 탭 개수를 첫 쪽이 아닌 곳에 넣거나 이어 받은 쪽(개수 없음)에서 읽는 것
 import { describe, expect, it } from 'vitest';
 
 import { getImportStatusSchema } from '@/features/import/api/get-import-status.schema';
 import {
+  announcesCompletion,
   cardStatusRow,
   countsOf,
   failNotice,
@@ -273,6 +275,20 @@ describe('statusChanges', () => {
         statusOf([cardOf(1, 'PENDING'), cardOf(2, 'FAILED')], [3]),
       ).refetchUnclassified,
     ).toBe(false);
+  });
+});
+
+describe('announcesCompletion', () => {
+  const ETC = { code: 'ETC', name: '기타' } as const;
+  const PLACE = { code: 'PLACE', name: '맛집·장소' } as const;
+
+  it.each([
+    ['정리 완료', 'DONE', PLACE, true],
+    ['정리 완료 · 기타', 'DONE', ETC, true],
+    ['정리 실패 · 기타', 'FAILED', ETC, false],
+    ['정리 실패 · 메모로 정해진 카테고리', 'FAILED', PLACE, true],
+  ] as const)('%s', (_name, processStatus, category, expected) => {
+    expect(announcesCompletion({ processStatus, category })).toBe(expected);
   });
 });
 
