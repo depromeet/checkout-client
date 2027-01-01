@@ -4,13 +4,16 @@ import { ApiError } from '@/lib/api/api-error';
 
 const MAX_RETRIES = 2;
 
+/** 받은 값을 낡은 것으로 보기까지의 기본 시간. 낡았으면 화면에 들어올 때 다시 받는다 */
+export const DEFAULT_STALE_MS = 60_000;
+
 /** 새 QueryClient — 앱은 `getQueryClient` 를 쓰고, 시험은 캐시에 데이터를 심으려고 이것으로 하나씩 만든다(C-44) */
 export function makeQueryClient() {
   return new QueryClient({
     defaultOptions: {
       queries: {
         // 서버에서 받아 넘긴 데이터를 클라이언트가 곧바로 다시 요청하지 않게 한다
-        staleTime: 60 * 1000,
+        staleTime: DEFAULT_STALE_MS,
         // 다시 보내도 결과가 같은 실패(4xx·계약 불일치)는 재시도하지 않는다
         retry: (failureCount, error) =>
           !(error instanceof ApiError && error.isPermanent) &&

@@ -29,6 +29,7 @@ import {
   attentionGroupCount,
   type ItemListData,
 } from '@/lib/query/collection-cache';
+import { DEFAULT_STALE_MS } from '@/lib/query/get-query-client';
 import { LIMIT_RESET_DELAY_MS } from '@/lib/query/item-queries';
 import { type CollectionItemSource, ROUTES } from '@/lib/routes';
 import { isSafeUrl } from '@/lib/safe-url';
@@ -240,6 +241,17 @@ export function summaryPollInterval(
   const isOrganizing =
     hasOrganizingCard || (summary !== undefined && summary.inProgressCount > 0);
   return isOrganizing && !consentWithdrawn ? SUMMARY_POLL_INTERVAL_MS : false;
+}
+
+/**
+ * 현황을 낡은 것으로 보기까지의 시간. 정리 중인 것을 확인하는 동안에는 확인 간격과 같게 둔다 —
+ * 간격은 화면에 들어올 때마다 처음부터 세어, 다른 화면에 다녀오거나 5초 안에 옮겨 다니면 정리가 끝난 것을 놓친다 (INSIGHT-01)
+ */
+export function summaryStaleTime(
+  ...conditions: Parameters<typeof summaryPollInterval>
+) {
+  const interval = summaryPollInterval(...conditions);
+  return interval === false ? DEFAULT_STALE_MS : interval;
 }
 
 /**

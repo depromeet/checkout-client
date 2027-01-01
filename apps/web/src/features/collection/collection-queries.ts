@@ -80,7 +80,7 @@ export const collectionQueries = {
 
   /**
    * S-1 현황 — 전체 · 북마크 · 카테고리별 · 확인이 필요한 정보 · 정리 중인 개수와 최근 저장한 정보.
-   * 정리 중일 때 5초마다 다시 받는 것은 동의 상태를 아는 대시보드가 붙인다(`summaryPollInterval`)
+   * 정리 중일 때 5초마다 다시 받고 들어올 때 새로 받는 것은 동의 상태를 아는 화면이 붙인다(`summaryPollInterval` · `summaryStaleTime`)
    */
   summary: () =>
     queryOptions({

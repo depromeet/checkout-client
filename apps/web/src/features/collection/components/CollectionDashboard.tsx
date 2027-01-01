@@ -16,7 +16,10 @@ import { CategoryShelf } from '@/features/collection/components/CategoryShelf';
 import { CountCards } from '@/features/collection/components/CountCards';
 import { DashboardInsight } from '@/features/collection/components/DashboardInsight';
 import { InsightHeadline } from '@/features/collection/components/InsightHeadline';
-import { summaryPollInterval } from '@/features/collection/utils';
+import {
+  summaryPollInterval,
+  summaryStaleTime,
+} from '@/features/collection/utils';
 import { memberQueries } from '@/features/member/member-queries';
 import { isAiConsentWithdrawn } from '@/features/member/utils';
 
@@ -30,6 +33,7 @@ export function CollectionDashboard() {
     ...collectionQueries.summary(),
     refetchInterval: ({ state }) =>
       summaryPollInterval(state.data, consentWithdrawn),
+    staleTime: ({ state }) => summaryStaleTime(state.data, consentWithdrawn),
   });
   useSyncOrganizedItems();
   const totalCount = summary.total.count;

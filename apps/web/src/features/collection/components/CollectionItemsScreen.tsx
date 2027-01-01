@@ -36,6 +36,7 @@ import {
   listTotals,
   listViewHref,
   summaryPollInterval,
+  summaryStaleTime,
   toListConditions,
   toListView,
 } from '@/features/collection/utils';
@@ -115,14 +116,13 @@ export function CollectionItemsScreen({ kind }: CollectionItemsScreenProps) {
   // 카테고리 이름과 고를 카테고리. 정리 중인 것이 있으면 5초마다 다시 받고, 결과가 바뀌면 목록을 다시 받는다 (INSIGHT-01).
   // 카드의 정리 상태 확인(S-12)은 부르지 않는다 — 정리 중인 카드가 없는 카테고리 목록까지 현황 하나로 같게 안다.
   // 받지 못해도 목록은 쓸 수 있어 기다리지 않는다 — 그동안 카테고리 이름은 비고 선택 화살표는 없다
+  const isListOrganizing = queries.some(({ data }) => hasOrganizingCard(data));
   const { data: summary } = useQuery({
     ...collectionQueries.summary(),
     refetchInterval: ({ state }) =>
-      summaryPollInterval(
-        state.data,
-        isConsentWithdrawn,
-        queries.some(({ data }) => hasOrganizingCard(data)),
-      ),
+      summaryPollInterval(state.data, isConsentWithdrawn, isListOrganizing),
+    staleTime: ({ state }) =>
+      summaryStaleTime(state.data, isConsentWithdrawn, isListOrganizing),
   });
   useSyncOrganizedItems();
 

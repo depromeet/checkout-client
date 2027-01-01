@@ -3,7 +3,8 @@
 // 썸네일을 불러오지 못한 자리가 깨진 그림으로 남는 것,
 // 인사이트 하나가 실패해 현황 · 진열대까지 막히는 것, 다시 받다 또 실패했는데 알리지 않는 것,
 // 한 번 실패한 인사이트가 대시보드에 다시 들어오거나 정리가 끝나도 실패 화면으로 남는 것(#446),
-// 정리가 끝나 개수가 바뀌었는데 인사이트 · 목록이 옛 값으로 남거나, 그대로인데 5초마다 인사이트까지 다시 받는 것(#446)
+// 정리가 끝나 개수가 바뀌었는데 인사이트 · 목록이 옛 값으로 남거나, 그대로인데 5초마다 인사이트까지 다시 받는 것(#446),
+// 다른 화면에 다녀온 사이 정리가 끝났는데 진열대가 옛 개수로 남는 것(#508)
 import { QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
@@ -312,6 +313,26 @@ describe('CollectionDashboard', () => {
     expect(await screen.findByText('7개 담았어요')).toBeVisible();
     expect(listState(client)).toMatchObject({ isInvalidated: true });
   });
+
+  it.each([
+    { name: '있으면 현황을 바로 다시 받는다', inProgressCount: 1, requests: 1 },
+    { name: '없으면 다시 받지 않는다', inProgressCount: 0, requests: 0 },
+  ])(
+    '다른 화면에 10초 다녀왔을 때 정리 중인 것이 $name',
+    ({ inProgressCount, requests }) => {
+      const client = renderDashboard(summary({ inProgressCount }));
+      cleanup();
+      client.setQueryData(
+        collectionQueries.summary().queryKey,
+        summary({ inProgressCount }),
+        { updatedAt: Date.now() - 10_000 },
+      );
+
+      show(client);
+
+      expect(getSummary).toHaveBeenCalledTimes(requests);
+    },
+  );
 
   it('받은 현황이 그대로면 인사이트와 목록을 다시 받지 않는다', async () => {
     const client = renderDashboard(summary({ inProgressCount: 1 }));
