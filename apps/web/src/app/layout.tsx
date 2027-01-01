@@ -9,6 +9,7 @@ import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 import { Providers } from '@/app/providers';
 import { CollectionAddMenuRequest } from '@/features/collection/components/CollectionAddMenuRequest';
 import { CollectionReturnToast } from '@/features/collection/components/CollectionReturnToast';
+import { AppReturnRefresher } from '@/features/navigation/components/AppReturnRefresher';
 import { CurrentTabBottomNav } from '@/features/navigation/components/CurrentTabBottomNav';
 import { KeyboardViewport } from '@/features/navigation/components/KeyboardViewport';
 import { OpenLinkFailedToast } from '@/features/navigation/components/OpenLinkFailedToast';
@@ -68,6 +69,8 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
           <KeyboardViewport />
           {/* 화면에 있는 링크가 여는 화면의 첫 조회를 미리 받는다 — 처음 가는 화면에 로딩 표시가 뜨지 않게(C-68) */}
           <RoutePrefetcher />
+          {/* 앱 공유 시트에서 담거나 동의하고 돌아오면 새 값이 보이게 한다 */}
+          <AppReturnRefresher />
         </Providers>
       </body>
       {gtmId !== null && <GoogleTagManager gtmId={gtmId} />}
