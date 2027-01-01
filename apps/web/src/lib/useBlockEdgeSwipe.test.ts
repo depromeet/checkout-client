@@ -31,7 +31,9 @@ describe('useBlockEdgeSwipe', () => {
     renderHook(() => useBlockEdgeSwipe(true));
 
     expect(touchAt(0)).toBe(true);
-    expect(touchAt(22)).toBe(false);
+    // iOS 가 뒤로 가기로 받은 자리(실측)
+    expect(touchAt(24)).toBe(true);
+    expect(touchAt(28)).toBe(false);
   });
 
   it('버튼을 남기는 화면이면 버튼 위의 터치만 막지 않는다', () => {

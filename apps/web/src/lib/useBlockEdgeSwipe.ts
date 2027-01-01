@@ -2,8 +2,12 @@ import { useEffect } from 'react';
 
 import { readAppVersion } from '@checkout/shared';
 
-/** 화면 왼쪽 끝에서 이 너비(px) 안에 닿은 손가락은 밀어서 뒤로 가기로 본다 — 화면 좌우 여백(22px)보다 넓히지 않아 안쪽 버튼은 눌린다 */
-const EDGE_WIDTH = 22;
+/**
+ * 화면 왼쪽 끝에서 이 너비(px) 안에 닿은 손가락은 밀어서 뒤로 가기로 본다.
+ * iOS 는 24px 에서 시작한 밀기도 받고 28px 부터는 받지 않아(iPhone 14 실측, #490) 화면 좌우 여백(20~22px)보다 넓다.
+ * 여백에 붙은 버튼은 넘친 만큼 왼쪽 끝이 안 눌리니 더 넓히지 않는다.
+ */
+const EDGE_WIDTH = 28;
 
 interface BlockEdgeSwipeOptions {
   /** 왼쪽 끝에 걸친 버튼을 누를 수 있게 둔다 */
