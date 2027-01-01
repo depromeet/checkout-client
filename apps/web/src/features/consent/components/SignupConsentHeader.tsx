@@ -19,8 +19,8 @@ import { useBlockEdgeSwipe } from '@/lib/useBlockEdgeSwipe';
 
 export function SignupConsentHeader() {
   const router = useRouter();
-  // 뒤로 가기 버튼이 막는 너비에 걸쳐 있다
-  useBlockEdgeSwipe(true, { keepsButtonTap: true });
+  // 뒤로 가기 버튼과 아래 양식의 체크 상자가 막는 너비에 걸쳐 있다
+  useBlockEdgeSwipe(true, { keepsControlTap: true });
 
   const handleBack = async () => {
     await clearSession().catch(() => undefined);

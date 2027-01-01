@@ -42,7 +42,7 @@ describe('useBlockEdgeSwipe', () => {
     const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     button.append(icon);
     document.body.append(button);
-    renderHook(() => useBlockEdgeSwipe(true, { keepsButtonTap: true }));
+    renderHook(() => useBlockEdgeSwipe(true, { keepsControlTap: true }));
 
     expect(touchAt(10, icon)).toBe(false);
     expect(touchAt(10)).toBe(true);
