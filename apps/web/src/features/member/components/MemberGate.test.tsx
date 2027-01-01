@@ -1,9 +1,11 @@
 // 잡으려는 실패: 가입 동의가 남은 회원이 안쪽 화면을 보는 것, 가입 동의로 보낼 때 돌아올 곳(지금 주소)을 잃는 것, 동의를 마친 회원을 가리는 것,
 // 확인 전에 안쪽 화면이 보이거나 아예 그려지지 않는 것, 확인 전에 로딩 없이 빈 화면인 것(#180)(서버에서도 그려 둬야 Next 가 페이지를 검증한다), 실패가 경계에 닿지 않는 것,
 // 가입 동의에서 뒤로 갔는데 가입 동의가 다시 뜨는 것 · 약관이 바뀐 회원까지 로그아웃시키는 것(#416),
-// 지금 주소를 라우터 훅으로 읽어 동적 주소(`[itemId]`) 아래에서 빌드가 멈추는 것(#104)
+// 지금 주소를 라우터 훅으로 읽어 동적 주소(`[itemId]`) 아래에서 빌드가 멈추는 것(#104),
+// 내 정보가 화면보다 먼저 와서 서버 HTML 과 어긋나 로딩에서 멈추는 것(#527)
 import { QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { QueryErrorBoundary } from '@/components/query-boundary/QueryErrorBoundary';
@@ -112,6 +114,25 @@ describe('MemberGate', () => {
     expect(screen.getByText('안쪽 화면')).not.toBeVisible();
     expect(screen.getByRole('status')).toHaveTextContent('불러오는 중');
     expect(redirect).not.toHaveBeenCalled();
+  });
+
+  it('서버가 그린 화면을 이어받기 전에 내 정보가 와 있어도 서버와 어긋나지 않고 안쪽 화면을 보인다', () => {
+    const gate = (termsAgreementRequired: boolean | null) => (
+      <QueryClientProvider client={makeClient(termsAgreementRequired)}>
+        <MemberGate>
+          <p>안쪽 화면</p>
+        </MemberGate>
+      </QueryClientProvider>
+    );
+    const container = document.body.appendChild(document.createElement('div'));
+    container.innerHTML = renderToString(gate(null));
+    const onRecoverableError = vi.fn();
+
+    render(gate(false), { container, hydrate: true, onRecoverableError });
+
+    expect(onRecoverableError).not.toHaveBeenCalled();
+    expect(screen.getByText('안쪽 화면')).toBeVisible();
+    expect(screen.queryByRole('status')).toBeNull();
   });
 
   it('내 정보를 못 받으면 실패를 경계에 넘긴다', async () => {
