@@ -21,7 +21,7 @@ const savedItemReferenceSchema = z.object({
   savedAt: z.iso.datetime(),
   /** 바로 열 수 있는 주소 — 유튜브 시작 시점이 있으면 서버가 붙여 준다 (서버 답변 12/2 5번) */
   originalUrl: z.string(),
-  /** 참이면 답변에 쓴 저장물, 거짓이면 "관련 자료" 제목 아래에 모은다 (CHAT-02) */
+  /** 참이면 답변에 쓴 저장물, 거짓이면 찾았지만 쓰지 않은 저장물이라 화면에 보여 주지 않는다 (CHAT-02) */
   cited: z.boolean(),
   /** 참이면 "메모" 뱃지 — 내용 없이 메모만 있는 저장물 */
   memoOnly: z.boolean(),
@@ -39,7 +39,7 @@ const deletedReferenceSchema = z.object({
   memoOnly: z.literal(false),
 });
 
-/** 답변의 관련 저장물. 최대 5개, 화면에 보일 순서대로 온다 */
+/** 답변의 관련 저장물. 최대 5개, 답변에 쓴 것(`cited`)이 먼저 온다. 화면은 쓴 것만 이 순서대로 보여 준다 */
 export const referenceSchema = z.discriminatedUnion('deleted', [
   savedItemReferenceSchema,
   deletedReferenceSchema,

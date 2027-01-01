@@ -388,7 +388,7 @@ describe('답변 (CHAT-02 · CHAT-06)', () => {
     },
   );
 
-  it('답변에 쓴 것 먼저, 그 밖은 "관련 자료" 아래 · 메모 뱃지 · 삭제 · 열 수 없는 주소는 링크가 아니다', () => {
+  it('답변에 쓴 것만 받은 순서대로 보인다 · 메모 뱃지 · 삭제 · 열 수 없는 주소는 링크가 아니다', () => {
     renderScreen({
       messages: [
         question,
@@ -410,39 +410,44 @@ describe('답변 (CHAT-02 · CHAT-06)', () => {
               title: '위험한 주소',
               originalUrl: 'javascript:alert(1)',
             }),
-            buildReference({ savedItemId: 5, title: '관련만', cited: false }),
+            buildReference({
+              savedItemId: 5,
+              title: '쓰지 않은 것',
+              cited: false,
+            }),
           ],
         }),
       ],
     });
 
-    const heading = screen.getByRole('heading', {
-      name: CHAT_COPY.relatedLabel,
-    });
     const links = screen.getAllByRole('link');
     expect(links.map((link) => link.textContent)).toEqual([
       expect.stringContaining('쓴 것'),
       expect.stringContaining('메모만'),
-      expect.stringContaining('관련만'),
     ]);
-    // "관련 자료" 글자는 답변에 쓴 것 뒤, 그 밖의 것 앞에 있다
-    const [, memoLink, relatedLink] = links;
-    if (memoLink === undefined || relatedLink === undefined)
-      throw new Error('관련 저장물 링크가 모자라다');
-    expect(
-      heading.compareDocumentPosition(relatedLink) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    expect(
-      heading.compareDocumentPosition(memoLink) &
-        Node.DOCUMENT_POSITION_PRECEDING,
-    ).toBeTruthy();
+    expect(screen.queryByText('쓰지 않은 것')).not.toBeInTheDocument();
+    const [, memoLink] = links;
     expect(memoLink).toHaveTextContent(CHAT_COPY.memoBadge);
     expect(links[0]).toHaveAttribute('target', '_blank');
     expect(links[0]).toHaveAttribute('rel', 'noopener noreferrer');
     // 열 수 없는 주소 · 삭제된 저장물은 제목만 보이고, 주소 없는 <a> 로도 그리지 않는다
     expect(screen.getByText('위험한 주소').closest('a')).toBeNull();
     expect(screen.getByText(CHAT_COPY.deletedItem).closest('a')).toBeNull();
+  });
+
+  it('답변에 쓴 저장물이 하나도 없으면 답변 글만 보인다', () => {
+    renderScreen({
+      messages: [
+        question,
+        buildMessage({
+          content: '답변 글',
+          references: [buildReference({ title: '쓰지 않은 것', cited: false })],
+        }),
+      ],
+    });
+
+    expect(screen.getByText('답변 글')).toBeInTheDocument();
+    expect(screen.queryByText('쓰지 않은 것')).not.toBeInTheDocument();
   });
 
   it('관련 저장물을 누르면 그 저장물과 누른 답변의 id 로 원문 열기(S-4)를 부른다', async () => {
