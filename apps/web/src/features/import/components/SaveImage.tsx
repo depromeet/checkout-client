@@ -48,6 +48,7 @@ import {
   IMAGE_SAVE_FAILED_MESSAGE,
   imagesExcludedMessage,
   isMemoAtLimit,
+  maxImagesAtOnce,
   MEMO_LIMIT_MESSAGE,
   MEMO_MAX_LENGTH,
   toSaveErrorKind,
@@ -59,7 +60,7 @@ import {
 } from '@/features/member/member-queries';
 import { isAiConsentWithdrawn } from '@/features/member/utils';
 import { itemQueries } from '@/lib/query/item-queries';
-import { isLimitUsedUp, remainingCount } from '@/lib/query/utils';
+import { isLimitUsedUp } from '@/lib/query/utils';
 import { useCloseOnHide } from '@/lib/useCloseOnHide';
 
 const TITLE = '이미지로 담기';
@@ -152,6 +153,12 @@ export function SaveImage({
     const limits = queryClient.getQueryData(itemQueries.limits().queryKey);
     if (limits === undefined || limits.saveByType === null) return null;
     return limits.saveByType.image;
+  };
+
+  /** 한 번에 담을 수 있는 장수 — 한도를 아직 받지 못했으면 null */
+  const readMaxAtOnce = () => {
+    const limits = queryClient.getQueryData(itemQueries.limits().queryKey);
+    return limits === undefined ? null : maxImagesAtOnce(limits);
   };
 
   // 시트에서 다시 고를 때는 한 장만 고른다. 여는 자리에서 바로 바꿔야 해 props 로 두지 않는다
@@ -287,13 +294,12 @@ export function SaveImage({
     }
     if (isStale()) return;
     const { images, rejectedCount } = prepared;
-    // 한 번에 올릴 수 있는 장수는 아직 정해지지 않아(PRD IMPORT-09 결정 필요) 이번 주 남은 개수만 본다
-    const limit = readImageLimit();
-    // 같은 이미지는 한 장만 담겨 남은 개수에서도 한 번만 뺀다(PRD IMPORT-09)
+    const max = readMaxAtOnce();
+    // 같은 이미지는 한 장만 담겨 장수에서도 한 번만 센다(PRD IMPORT-09)
     const distinct = uniqueImages(images);
-    if (limit !== null && distinct.length > remainingCount(limit)) {
+    if (max !== null && distinct.length > max) {
       // 고르는 사이 다른 기기에서 다 썼으면 제외할 것이 없다
-      if (isLimitUsedUp(limit)) {
+      if (max === 0) {
         setIsLimitDialogOpen(true);
         return;
       }
@@ -303,7 +309,7 @@ export function SaveImage({
           previewUrl: URL.createObjectURL(image.image),
         })),
         picked: images,
-        limit: remainingCount(limit),
+        limit: max,
         rejectedCount,
       });
       return;

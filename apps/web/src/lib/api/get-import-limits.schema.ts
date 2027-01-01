@@ -16,6 +16,8 @@ export const getImportLimitsSchema = z.object({
     .object({ link: itemDailyLimitSchema, image: itemDailyLimitSchema })
     .nullable()
     .default(null),
+  /** 한 번에 담을 수 있는 이미지 장수. 이미지 API 를 끈 서버는 0 이고, 아직 주지 않는 서버(운영)는 필드가 없다(spec I-4) */
+  imageBatchMax: z.number().int().nullable().default(null),
 });
 
 export type ImportLimits = z.infer<typeof getImportLimitsSchema>;

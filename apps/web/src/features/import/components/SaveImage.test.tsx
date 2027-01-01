@@ -5,7 +5,7 @@
 // 한도를 다 썼거나 동의를 철회했는데 사진첩이 열리는 것, 빼거나 닫은 이미지가 끝까지 올라가는 것,
 // 실패한 올리기를 쥐고 있어 [담기]를 눌러도 계속 실패하는 것,
 // 여러 장을 골랐는데 한 장만 담거나 담을 수 없는 이미지 때문에 나머지까지 못 담는 것, 시트에서 다시 고를 때 여러 장이 골라지는 것,
-// 남은 개수보다 많이 골랐는데 그대로 넘어가는 것, 같은 이미지를 따로 세어 담을 수 있는데도 빼라고 하거나 뺀 중복을 알리지 못하는 것,
+// 남은 개수나 서버가 한 번에 받는 장수보다 많이 골랐는데 그대로 넘어가는 것, 같은 이미지를 따로 세어 담을 수 있는데도 빼라고 하거나 뺀 중복을 알리지 못하는 것,
 // 제외 화면을 닫은 뒤 방문 기록이 남아 다음 뒤로 가기가 헛눌리는 것
 import { Activity, createRef } from 'react';
 
@@ -119,6 +119,7 @@ function renderSaveImage({
   used = 0,
   aiTransferAgreed = true,
   savingMany = false,
+  imageBatchMax = 20,
 } = {}) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { staleTime: Infinity, retry: false } },
@@ -146,6 +147,7 @@ function renderSaveImage({
       retry: count(0),
       reclassify: count(0),
       saveByType: { link: count(0), image: count(used) },
+      imageBatchMax,
     }),
   );
   queryClient.setQueryData(
@@ -286,6 +288,17 @@ describe('SaveImage — 여러 장', () => {
     expect(rejectedCount).toBe(0);
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:http://localhost/2');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('남은 개수가 넉넉해도 서버가 한 번에 받는 장수를 넘으면 빼게 한다', async () => {
+    renderSaveImage({ imageBatchMax: 1 });
+    await pick(PNG, OTHER_PNG);
+    expect(
+      screen.getByRole('dialog', {
+        name: '이미지 2개 중 1개 이상 제외해 주세요',
+      }),
+    ).toBeInTheDocument();
+    expect(onPickMany).not.toHaveBeenCalled();
   });
 
   it('같은 이미지는 한 장으로 세어, 남은 개수 안이면 빼라고 하지 않는다', async () => {

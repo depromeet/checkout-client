@@ -224,3 +224,16 @@ export function weeklyLimitOf(
   if (saveByType === null) return null;
   return type === 'IMAGE' ? saveByType.image : saveByType.link;
 }
+
+/**
+ * 한 번에 담을 수 있는 이미지 장수 — 이번 주 남은 개수와 서버의 한 번 최대 장수 중 작은 값(PRD IMPORT-09). 둘 다 모르면 null.
+ * 최대 장수 0 은 이미지 API 를 끈 서버라 장수로 보지 않는다 — 몇 장을 빼도 담을 수 없어, 올리기 실패로 알린다
+ */
+export function maxImagesAtOnce(limits: ImportLimits): number | null {
+  const weekly = weeklyLimitOf(limits, 'IMAGE');
+  const counts = [
+    weekly === null ? null : remainingCount(weekly),
+    limits.imageBatchMax === 0 ? null : limits.imageBatchMax,
+  ].filter((count) => count !== null);
+  return counts.length === 0 ? null : Math.min(...counts);
+}

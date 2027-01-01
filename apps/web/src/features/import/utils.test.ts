@@ -4,7 +4,8 @@
 // 메모 글자 수를 서버와 다르게 세거나 [담기]를 꺼 둘 때 켜는 것,
 // 글이 섞인 링크를 잘못된 링크로 막거나 http(s) 가 없는 글을 통과시키는 것, 2,048자 경계를 어긋나게 잡는 것,
 // 여러 장 담기의 비율을 다 끝나기 전에 100% 로 올리는 것, 주소의 이상한 값을 뺀 장수로 읽는 것, 다른 담기를 진행으로 보는 것,
-// 다시 보내도 안 될 실패를 다시 보내는 것, 같은 이미지를 두 장으로 세거나 순서를 바꾸는 것, 이미지 한도 대신 링크 한도를 보이는 것
+// 다시 보내도 안 될 실패를 다시 보내는 것, 같은 이미지를 두 장으로 세거나 순서를 바꾸는 것, 이미지 한도 대신 링크 한도를 보이는 것,
+// 서버가 한 번에 받는 장수보다 많이 담게 두거나, 이미지를 끈 서버의 0 을 장수로 읽는 것
 import { describe, expect, it } from 'vitest';
 
 import { importBatchSchema } from '@/features/import/api/import-batch.schema';
@@ -14,6 +15,7 @@ import {
   isOrganizingCard,
   isSaveDisabled,
   isTemporaryFailure,
+  maxImagesAtOnce,
   memoLength,
   rejectedCountOf,
   saveCountLabel,
@@ -298,5 +300,34 @@ describe('weeklyLimitOf', () => {
 
   it('서버가 종류별 한도를 주지 않으면 null 이다', () => {
     expect(weeklyLimitOf({ ...limits, saveByType: null }, 'IMAGE')).toBeNull();
+  });
+});
+
+describe('maxImagesAtOnce', () => {
+  const limitsOf = (used: number, imageBatchMax?: number) => {
+    const count = { used, limit: 50, resetAt: '2027-01-04T00:00:00+09:00' };
+    return getImportLimitsSchema.parse({
+      save: count,
+      retry: count,
+      reclassify: count,
+      saveByType: { link: count, image: count },
+      imageBatchMax,
+    });
+  };
+
+  it.each([
+    ['남은 개수가 넉넉하면 한 번 최대 장수', limitsOf(0, 20), 20],
+    ['남은 개수가 더 적으면 남은 개수', limitsOf(45, 20), 5],
+    ['다 썼으면 0', limitsOf(50, 20), 0],
+    ['최대 장수를 주지 않는 서버면 남은 개수', limitsOf(0), 50],
+    ['이미지를 끈 서버의 0 은 장수로 보지 않는다', limitsOf(0, 0), 50],
+    [
+      '종류별 한도를 주지 않는 서버면 최대 장수',
+      { ...limitsOf(0, 20), saveByType: null },
+      20,
+    ],
+    ['둘 다 모르면 null', { ...limitsOf(0), saveByType: null }, null],
+  ])('%s', (_, limits, max) => {
+    expect(maxImagesAtOnce(limits)).toBe(max);
   });
 });
