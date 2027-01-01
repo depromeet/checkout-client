@@ -749,18 +749,25 @@ export function advanceRetryJobs(
   });
 }
 
-/** 이 요청으로 정리 중인 것이 남지 않았나. 아직 이어 받지 않은 것은 현황의 정리 중인 개수로 본다 */
+/**
+ * 이 요청으로 정리 중인 것이 남지 않았나. 정리 중인 것도 목록에 남아 있어(S-13) 마지막 쪽까지 받았으면 목록만 본다.
+ * 다음 쪽이 남았으면 현황의 정리 중인 개수로 본다 — 회원 전체를 세어, 이 화면과 상관없는 정보도 기다린다
+ */
 export function isRetryJobSettled(
   { itemIds, unseenCount }: RetryJob,
   data: AttentionPages,
   inProgressCount: number,
 ) {
+  const lastPage = data.pages.at(-1);
+  const isAllLoaded = lastPage !== undefined && lastPage.nextCursor === null;
+  // 이어 받지 않던 것이 그사이 목록에 들어왔으면 어느 것인지 몰라, 정리 중인 카드를 모두 본다
+  const isRunning = attentionItems(data).some(
+    ({ card, retry }) =>
+      retry === 'IN_PROGRESS' &&
+      (unseenCount > 0 || itemIds.includes(card.itemId)),
+  );
   return (
-    !attentionItems(data).some(
-      ({ card, retry }) =>
-        retry === 'IN_PROGRESS' && itemIds.includes(card.itemId),
-    ) &&
-    (unseenCount === 0 || inProgressCount === 0)
+    !isRunning && (unseenCount === 0 || isAllLoaded || inProgressCount === 0)
   );
 }
 

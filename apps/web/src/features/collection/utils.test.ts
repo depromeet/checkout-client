@@ -1038,9 +1038,15 @@ describe('접히는 카드', () => {
 });
 
 describe('지켜보는 다시 정리', () => {
-  /** 묶음의 첫 쪽만 받았다. `count` 는 이어 받지 않은 것까지 센 개수 */
+  /** 묶음의 첫 쪽만 받았다. `count` 는 이어 받지 않은 것까지 센 개수 — 받은 것보다 많으면 다음 쪽이 있다 */
   const list = (count: number, ...items: AttentionItem[]) => ({
-    pages: [{ counts: { retry: count, memo: 0 }, items, nextCursor: null }],
+    pages: [
+      {
+        counts: { retry: count, memo: 0 },
+        items,
+        nextCursor: items.length < count ? 'next' : null,
+      },
+    ],
   });
   const job = {
     itemIds: [1, 2],
@@ -1075,7 +1081,7 @@ describe('지켜보는 다시 정리', () => {
     expect(retryOutcome([next])).toEqual({ done: 1, failed: 0, isAll: true });
   });
 
-  it('이어 받지 않은 것은 묶음 개수가 줄어든 만큼 정리된 것으로 세고, 현황에 정리 중인 것이 없을 때 끝난다', () => {
+  it('이어 받지 않은 것은 묶음 개수가 줄어든 만큼 정리된 것으로 세고, 다음 쪽이 남았으면 현황에 정리 중인 것이 없을 때 끝난다', () => {
     const after = list(4, attentionItem(2));
     const [next] = advanceRetryJobs(
       [{ ...job, unseenCount: 28 }],
@@ -1087,6 +1093,32 @@ describe('지켜보는 다시 정리', () => {
     expect(isRetryJobSettled(next, after, 0)).toBe(true);
     expect(retryOutcome([next])).toEqual({ done: 26, failed: 4, isAll: true });
   });
+
+  it.each([
+    {
+      name: '다시 실패했으면 다른 정보가 정리 중이어도 끝난다',
+      retry: 'AVAILABLE',
+      isSettled: true,
+    },
+    {
+      name: '아직 정리 중이면 끝난 것이 아니다',
+      retry: 'IN_PROGRESS',
+      isSettled: false,
+    },
+  ] as const)(
+    '이어 받지 않던 것이 마지막 쪽까지 다 보일 때 $name',
+    ({ retry, isSettled }) => {
+      const after = list(1, attentionItem(7, retry));
+      const [next] = advanceRetryJobs(
+        [{ ...job, unseenCount: 5 }],
+        list(7, ...retrying),
+        after,
+      );
+
+      expect(isRetryJobSettled(next, after, 3)).toBe(isSettled);
+      expect(retryOutcome([next])).toEqual({ done: 6, failed: 1, isAll: true });
+    },
+  );
 
   it.each([
     { done: 1, failed: 0, isAll: false, message: '정보를 정리했어요.' },
