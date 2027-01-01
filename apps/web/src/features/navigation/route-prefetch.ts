@@ -132,6 +132,7 @@ export const ROUTE_PREFETCH: Record<StaticRoute, readonly RoutePrefetch[]> = {
   [ROUTES.collectionSaving]: [routeQuery(importQueries.currentBatch())],
   // 화면이 아직 없는 주소와 조회가 없는 가이드 화면
   [ROUTES.bulkImport]: NONE,
+  [ROUTES.bulkImportKakaoTalk]: NONE,
   [ROUTES.bulkImportKakaoTalkGuide]: NONE,
   [ROUTES.bulkImportBrowserGuide]: NONE,
   [ROUTES.bulkImportNotionGuide]: NONE,
