@@ -25,7 +25,7 @@ const filledBookmark = (props: IconProps) => (
   />
 );
 
-// ⚠️ C-43 예외: 목록의 미선택 북마크 윤곽은 목록 시안의 Gray 200을 따른다. 상세 위 막대는 진하게(시안 콘텐츠 상세)
+// 목록의 미선택 북마크 윤곽은 목록 시안의 Gray 200을 따른다. 상세 위 막대는 진하게(시안 콘텐츠 상세)
 const outlineBookmark: Record<BookmarkPlacement, ComponentType<IconProps>> = {
   card: (props) => (
     <BookmarkSimpleIcon
