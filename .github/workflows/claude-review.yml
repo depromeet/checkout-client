@@ -6,7 +6,8 @@ name: Claude 리뷰
 # diff · 기존 댓글은 워크플로가 파일로 넘기고, 줄 댓글 · 요약 · 비용은 워크플로가 GitHub 토큰으로 올린다.
 on:
   pull_request:
-    branches: [dev]
+    # main 은 hotfix/ 브랜치만 리뷰한다 — 아래 job 의 if 에서 가른다
+    branches: [dev, main]
     types: [opened, synchronize, ready_for_review, reopened]
     # 문서·잠금 파일만 바뀐 PR 은 사람 리뷰로 충분하다 — 비용을 아낀다
     paths-ignore:
@@ -22,8 +23,12 @@ concurrency:
 
 jobs:
   review:
-    # 초안 PR · fork PR 은 건너뛴다(fork 에는 시크릿이 없다)
-    if: ${{ !github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository }}
+    # 초안 PR · fork PR 은 건너뛴다(fork 에는 시크릿이 없다).
+    # 배포 PR(dev → main)도 건너뛴다 — 포함된 PR 들이 dev 에서 리뷰를 거쳤다. hotfix/ 는 dev 를 거치지 않아 리뷰한다
+    if: >-
+      ${{ !github.event.pull_request.draft
+      && github.event.pull_request.head.repo.full_name == github.repository
+      && (github.base_ref != 'main' || startsWith(github.head_ref, 'hotfix/')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
