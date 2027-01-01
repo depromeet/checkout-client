@@ -1,5 +1,6 @@
 // 잡으려는 실패: 공유 시트에서 담거나 동의하고 앱으로 돌아왔는데 1분 안에 받은 옛 값이 그대로 쓰이는 것(#519),
-// 탈퇴 완료 화면으로 돌아왔을 때 내 정보를 다시 받아(401) 로그인 화면으로 끌려가는 것, 다른 앱 메시지에도 다시 받는 것
+// 탈퇴 완료 화면으로 돌아왔을 때 내 정보를 다시 받아(401) 로그인 화면으로 끌려가는 것, 다른 앱 메시지에도 다시 받는 것,
+// iPhone 에서 화면이 다시 보이며 방금 받은 값을 신호가 왔다고 한 번 더 받는 것
 import { type QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -39,9 +40,13 @@ let queryClient: QueryClient;
 beforeEach(() => {
   withdrawMember.mockReset();
   queryClient = makeQueryClient();
-  // 값은 읽지 않는다 — 방금 받은 것으로만 둔다
+  // 값은 읽지 않는다 — 앱을 나가기 전에 받았고 아직 1분이 안 된 것으로만 둔다
   for (const key of [...CHANGED_KEYS, UNCHANGED_KEY])
-    queryClient.setQueryData<unknown>(key, {});
+    queryClient.setQueryData<unknown>(
+      key,
+      {},
+      { updatedAt: Date.now() - 30_000 },
+    );
   render(
     <QueryClientProvider client={queryClient}>
       <AppReturnRefresher />
@@ -88,6 +93,14 @@ describe('AppReturnRefresher', () => {
       CHANGED_KEYS.map(() => true),
     );
     expect(isInvalidated(UNCHANGED_KEY)).toBe(false);
+  });
+
+  it('돌아오며 방금 받은 값은 한 번 더 받지 않고, 나머지만 다시 받게 한다', () => {
+    queryClient.setQueryData<unknown>(collectionKeys.summary, {});
+    receiveFromApp('APP_ACTIVE');
+
+    expect(isInvalidated(collectionKeys.summary)).toBe(false);
+    expect(isInvalidated(importKeys.limits)).toBe(true);
   });
 
   it('다른 메시지에는 다시 받지 않는다', () => {
