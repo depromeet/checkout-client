@@ -3,7 +3,10 @@
 // 붙을 메시지가 사라진 지난 보내지 못한 질문 때문에 첫 진입 안내 대신 빈 화면이 된다. 위로 올려 읽는데 새 답변이 없다고 ↓ 버튼이 안 뜬다.
 // ↓ 버튼이 맨 아래로 뚝 끊기듯 옮기거나, 동작 줄이기인데도 부드럽게 움직인다. 목록이 먼저 줄고 키보드 열림 표시가 늦게 붙으면 최신 답변이 가려진다.
 // 이전 대화를 읽다 키보드를 열면 입력창 바로 위에 보이던 내용이 키보드 뒤로 사라지거나, 내렸을 때 읽던 자리로 돌아오지 않는다 · 돌린 직후 브라우저가 스스로 옛 자리로 옮긴다 · 맨 아래에서 키보드를 연 직후 붙은 새 답변을 따라간 스크롤을 되돌린다(#285).
+// 이미지 상세나 다른 탭에 갔다 돌아오면 보던 답변 대신 맨 위가 보인다(#480).
 // jsdom 에 없는 IntersectionObserver · ResizeObserver 는 브라우저 경계에서 흉내 낸다(C-35).
+import { Activity } from 'react';
+
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -242,6 +245,40 @@ describe('대화 스크롤', () => {
       expect(scroll.scrollTop).toBe(expected);
     },
   );
+
+  it('다른 화면에 갔다 돌아오면 브라우저가 스크롤을 잃었어도 보던 자리로 돌아온다', () => {
+    const renderIn = (mode: 'visible' | 'hidden') => (
+      <Activity mode={mode}>
+        <ChatMessageList
+          messages={[answer]}
+          showProcessingNotice={false}
+          unsentQuestion={null}
+          pastUnsentQuestions={[]}
+          onRetry={() => {}}
+          onResend={() => {}}
+          empty={null}
+          emptyHasIllustration={false}
+          footer={null}
+          older={{
+            hasMore: false,
+            isFetching: false,
+            failed: false,
+            onLoad: () => {},
+          }}
+        />
+      </Activity>
+    );
+    const { container, rerender } = render(renderIn('visible'));
+    const scroll = container.querySelector('[class*="overflow-y"]');
+    if (!(scroll instanceof HTMLElement)) throw new Error('스크롤 칸이 없다');
+    scrollTo(scroll, 400);
+
+    rerender(renderIn('hidden'));
+    scroll.scrollTop = 0;
+    rerender(renderIn('visible'));
+
+    expect(scroll.scrollTop).toBe(400);
+  });
 
   it('이전 대화를 읽다 키보드를 열었다 내리면 읽던 자리로 돌아온다', () => {
     const scroll = renderScroll();

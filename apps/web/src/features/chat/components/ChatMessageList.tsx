@@ -139,6 +139,13 @@ export function ChatMessageList({
         ),
     );
 
+  // 다른 화면에 갔다 돌아오면 보던 자리로 맞춘다 (CHAT-02) — 숨겨진 동안(<Activity>) 브라우저가 스크롤을 0 으로 잃을 때가 있다(Chromium · WebKit).
+  // ref 는 숨겨져도 남는다. 처음 그릴 때는 0 이라 아무 일도 없다. 맨 위가 보여 앞 메시지를 받기 전에, 그리기 전에 맞춘다
+  useLayoutEffect(() => {
+    const scroll = scrollRef.current;
+    if (scroll !== null) scroll.scrollTop = scrollTopRef.current;
+  }, []);
+
   // 끝이 바뀌면 맨 아래였거나 새 질문을 보냈을 때만 따라 내려간다. 스크롤은 화면(DOM) 일이라 효과에서 한다 (C-18)
   // 빈 대화(첫 진입 화면)는 위에서부터 보여야 해 따라가지 않는다
   useEffect(() => {
