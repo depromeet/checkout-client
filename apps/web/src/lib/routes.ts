@@ -50,7 +50,8 @@ export type CollectionItemSource =
   | 'bookmarked'
   | 'attention'
   | 'import'
-  | 'duplicate';
+  | 'duplicate'
+  | 'chat';
 
 /** 저장물 상세 주소의 앞부분 — 뒤에 저장물 번호가 붙는다. 주소가 상세인지 볼 때도 이것으로 본다(`route-prefetch.ts`) */
 export const COLLECTION_ITEM_PATH_PREFIX = `${ROUTES.collection}/items/`;
@@ -61,4 +62,12 @@ export function collectionItemRoute(
 ) {
   const path = `${COLLECTION_ITEM_PATH_PREFIX}${itemId}`;
   return source === undefined ? path : `${path}?from=${source}`;
+}
+
+/** 상세 주소에서 어느 답변에서 열었는지 — 조회 기록(S-11)에 함께 보낸다 */
+export const CHAT_MESSAGE_PARAM = 'message';
+
+/** 채팅 답변의 이미지에서 여는 상세 (CHAT-02) */
+export function chatItemRoute(itemId: number, messageId: number) {
+  return `${collectionItemRoute(itemId, 'chat')}&${CHAT_MESSAGE_PARAM}=${messageId}`;
 }
