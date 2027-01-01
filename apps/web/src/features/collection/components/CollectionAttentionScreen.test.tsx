@@ -628,9 +628,9 @@ describe('다시 정리한 결과', () => {
 describe('안내 창', () => {
   const openReason = async () => {
     await userEvent.click(
-      screen.getByRole('button', { name: '왜 다시 정리해야 하나요?' }),
+      screen.getByRole('button', { name: '왜 정리하지 못했나요?' }),
     );
-    return screen.getByRole('dialog', { name: '왜 다시 정리해야 하나요?' });
+    return screen.getByRole('dialog', { name: '왜 정리하지 못했나요?' });
   };
   const finishRetry = async (client: QueryClient) => {
     server.RETRY = [];

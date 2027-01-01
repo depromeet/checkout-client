@@ -3,7 +3,6 @@
 /**
  * 확인이 필요한 까닭 — 묶음 제목 옆 안내 아이콘을 누르면 뜬다 (PRD 4-1, 시안 5417:11755 · 5511:13009).
  * 시안에 닫기 버튼이 없다 — [확인] · 바깥 누르기 · 손잡이 끌기 · Esc · 뒤로 가기로 닫는다.
- * ⚠️ 시안의 "정리하지 못했어요" 문구가 PRD 와 다르다("왜 정리하지 못했나요?"). 노트가 PRD 4-1 을 가리켜 PRD 문구를 쓴다
  */
 import { BottomSheet } from '@/components/bottom-sheet/BottomSheet';
 import { Button } from '@/components/button/Button';

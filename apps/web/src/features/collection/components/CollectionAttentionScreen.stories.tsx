@@ -150,7 +150,7 @@ export const ReasonSheet: Story = {
   play: async ({ canvasElement }) => {
     await userEvent.click(
       within(canvasElement).getByRole('button', {
-        name: '왜 다시 정리해야 하나요?',
+        name: '왜 정리하지 못했나요?',
       }),
     );
   },

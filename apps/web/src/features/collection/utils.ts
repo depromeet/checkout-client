@@ -632,9 +632,9 @@ export function attentionTitle(card: Pick<ListCard, 'title' | 'originalUrl'>) {
 /** 안내 창에 적는 까닭. 제목은 안내 아이콘 버튼의 이름이기도 하다 (PRD 4-1) */
 export const ATTENTION_REASON = {
   RETRY: {
-    title: '왜 다시 정리해야 하나요?',
+    title: '왜 정리하지 못했나요?',
     description:
-      '일시적인 오류로 링크 내용을 읽지 못했어요. 다시 정리하면 내용을 읽고 알맞은 카테고리에 넣어 드릴게요. 하루에 5번까지 할 수 있어요.',
+      '일시적인 오류로 링크 내용을 읽지 못했어요. 다시 정리하면 내용을 요약하고 알맞은 카테고리에 넣어 드릴게요. (하루 최대 5회)',
   },
   MEMO: {
     title: '왜 메모가 필요한가요?',
