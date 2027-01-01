@@ -9,6 +9,8 @@
  *   그래서 기다리는 `useSuspenseQuery` 대신 `useQuery` 를 쓴다(C-17 예외). `useQuery` 는 서버에서 조회하지 않아 토큰 없는 401 도 없다.
  * - 실패는 `throwOnError` 로 부르는 쪽(레이아웃)의 `QueryErrorBoundary` 에 넘긴다(C-17). 로그인이 끝나면(재발급 실패) API 클라이언트가 로그인 화면으로 보내고 경계는 비워 둔다. 재발급 뒤에도 401 이면 쿠키까지 지우고 로그인 화면으로 보낸다(#67).
  * 창으로 돌아올 때 · 다시 연결될 때는 묻지 않는다 — 탈퇴 완료 화면에서 다시 물으면 401 이라 로그인 화면으로 끌려간다.
+ * 앱으로 돌아올 때는 탈퇴한 경우만 빼고 `AppReturnRefresher` 가 다시 받게 한다. 이미 들여보낸 뒤 다시 받다 실패하면 경계에 넘기지 않는다 —
+ * 연결이 잠깐 나쁠 때 돌아왔다고 쓰던 화면이 오류로 바뀌지 않게 받아 둔 값으로 계속 둔다.
  * C-18 예외: 보낼지는 조회 결과로 정해져 핸들러 · 서버에 둘 수 없다(proxy 는 토큰이 없어 A-5 를 모른다) — 그리는 도중 `redirect` 한다(Next 문서).
  */
 import { redirect } from 'next/navigation';
@@ -46,7 +48,7 @@ export function MemberGate({ children }: MemberGateProps) {
   const path = useSyncExternalStore(subscribe, readPath, readServerPath);
   const { data, isFetching } = useQuery({
     ...memberQueries.me(),
-    throwOnError: true,
+    throwOnError: (_error, query) => query.state.data === undefined,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
