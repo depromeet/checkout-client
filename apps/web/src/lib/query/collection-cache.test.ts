@@ -35,6 +35,10 @@ function card(
     platformName: '블로그',
     thumbnailUrl: null,
     memo: null,
+    itemType: 'LINK',
+    originalUrl: 'https://example.com/post',
+    category: null,
+    processStatus: 'DONE',
     ...state,
   };
 }
@@ -57,10 +61,19 @@ function seed(cards: ReturnType<typeof card>[]) {
         { code: 'PLACE', name: '맛집·장소', count: 3, thumbnailUrl: null },
         { code: 'ETC', name: '기타', count: 1, thumbnailUrl: null },
       ],
+      attentionCount: 0,
+      inProgressCount: 0,
     }),
   );
   client.setQueryData(collectionKeys.list('ALL'), {
-    pages: [getItemsSchema.parse({ items: cards, count: 5, nextCursor: null })],
+    pages: [
+      getItemsSchema.parse({
+        items: cards,
+        count: 5,
+        counts: null,
+        nextCursor: null,
+      }),
+    ],
     pageParams: [null],
   });
 }
@@ -169,14 +182,8 @@ describe('removeCollectionItem', () => {
 });
 
 describe('목록의 탭 · 미확인 개수', () => {
-  const link = {
-    ...card(1, { confirmed: false, bookmarked: false }),
-    itemType: 'LINK',
-  };
-  const other = {
-    ...card(2, { confirmed: true, bookmarked: false }),
-    itemType: 'LINK',
-  };
+  const link = card(1, { confirmed: false, bookmarked: false });
+  const other = card(2, { confirmed: true, bookmarked: false });
   const tab = collectionKeys.list('ALL', { itemType: 'LINK' });
   const unconfirmedOnly = collectionKeys.list('ALL', {
     itemType: 'LINK',
@@ -234,7 +241,6 @@ describe('moveListItemCategory', () => {
   const shopping = { code: 'SHOPPING', name: '제품·쇼핑' };
   const cards = [1, 2].map((itemId) => ({
     ...card(itemId, { confirmed: false, bookmarked: false }),
-    itemType: 'LINK',
     category: place,
   }));
   const all = collectionKeys.list('ALL', { itemType: 'LINK' });
@@ -301,7 +307,9 @@ describe('removeAttentionItem', () => {
         total: { count: 5 },
         bookmarked: { count: 0 },
         recent: [],
+        categories: [],
         attentionCount: 3,
+        inProgressCount: 0,
       }),
     );
     const page = (ids: number[]) => ({

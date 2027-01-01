@@ -16,9 +16,18 @@ import {
   within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type MockInstance,
+  vi,
+} from 'vitest';
 import type { z } from 'zod';
 
+import * as collectionApi from '@/features/collection/collection-api';
 import { collectionQueries } from '@/features/collection/collection-queries';
 import { CollectionItemsScreen } from '@/features/collection/components/CollectionItemsScreen';
 import {
@@ -29,7 +38,7 @@ import {
 } from '@/features/collection/utils';
 import { myInfoSchema } from '@/features/member/api/get-my-info.schema';
 import { memberQueries } from '@/features/member/member-queries';
-import { setAccessToken } from '@/lib/api/access-token';
+import { ApiError } from '@/lib/api/api-error';
 import { getItemSummarySchema } from '@/lib/api/get-item-summary.schema';
 import {
   getItemsSchema,
@@ -56,7 +65,16 @@ vi.mock('next/navigation', async () => {
   };
 });
 
-const fetchMock = vi.fn<typeof fetch>();
+// 실제 조회와 구독을 쓰고, 서버에 묻는 자리에서 답만 정한다
+const getLists = vi.spyOn(collectionApi, 'getItems');
+const getSummary = vi.spyOn(collectionApi, 'getItemSummary');
+const setBookmark = vi.spyOn(collectionApi, 'setItemBookmark');
+
+let replaceStateSpy: MockInstance<typeof window.history.replaceState>;
+
+const noAnswer = () => new Promise<never>(() => {});
+// 4xx 는 되풀이하지 않아 바로 실패로 끝난다
+const failure = ApiError.fromResponse(400, null, '/items');
 
 beforeEach(() => {
   // jsdom 은 dialog 의 showModal · close 가 없다 — open 속성만 바꾸는 흉내로 채운다
@@ -67,20 +85,18 @@ beforeEach(() => {
     this.open = false;
   };
   const replaceState = window.history.replaceState.bind(window.history);
-  vi.spyOn(window.history, 'replaceState').mockImplementation((...args) => {
-    replaceState(...args);
-    window.dispatchEvent(new Event(ADDRESS_CHANGED));
-  });
-  // 새 목록이 쓰는 서버 값은 아직 올라오지 않았다(C-35) — 받게 할 것만 `respondLists` 로 정한다. 그 밖의 요청은 답이 오지 않는다
-  vi.stubGlobal('fetch', fetchMock);
-  fetchMock.mockImplementation(() => new Promise(() => {}));
-  // 토큰이 없으면 요청 전에 재발급부터 한다
-  setAccessToken('test-token');
+  replaceStateSpy = vi
+    .spyOn(window.history, 'replaceState')
+    .mockImplementation((...args) => {
+      replaceState(...args);
+      window.dispatchEvent(new Event(ADDRESS_CHANGED));
+    });
+  // 받게 할 목록만 `respondLists` 로 정한다. 그 밖의 요청은 답이 오지 않는다
+  for (const request of [getLists, getSummary, setBookmark])
+    request.mockReset().mockImplementation(noAnswer);
 });
 afterEach(() => {
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
-  fetchMock.mockReset();
+  replaceStateSpy.mockRestore();
 });
 
 type Page = z.input<typeof getItemsSchema>;
@@ -106,6 +122,10 @@ const card = (
   memo: null,
   confirmed: true,
   bookmarked: false,
+  itemType: 'LINK',
+  originalUrl: 'https://example.com',
+  category: { code: 'PLACE', name: '맛집·장소' },
+  processStatus: 'DONE',
   ...input,
 });
 
@@ -153,27 +173,23 @@ function clientWithSummary(total = 3, inProgressCount = 0) {
         { code: 'PLACE', name: '맛집·장소', count: 2, thumbnailUrl: null },
         { code: 'ETC', name: '기타', count: 1, thumbnailUrl: null },
       ],
+      attentionCount: 0,
       inProgressCount,
     }),
   );
   return client;
 }
 
-/** 목록 요청에 조건마다 답한다. null 이면 실패다 — 4xx 는 되풀이하지 않아 바로 끝난다 */
+/** 목록 요청에 조건마다 답한다. null 이면 실패다 */
 function respondLists(
   answer: (
-    params: URLSearchParams,
+    conditions: ListConditions,
   ) => Pick<Page, 'count' | 'counts' | 'items'> | null,
 ) {
-  fetchMock.mockImplementation((input) => {
-    const { pathname, searchParams } = new URL(String(input), 'http://web');
-    if (!pathname.endsWith('/items')) return new Promise(() => {});
-    const page = answer(searchParams);
-    return Promise.resolve(
-      page === null
-        ? new Response(null, { status: 400 })
-        : Response.json({ data: { ...page, nextCursor: null } }),
-    );
+  getLists.mockImplementation(async ({ conditions }) => {
+    const page = answer(conditions);
+    if (page === null) throw failure;
+    return getItemsSchema.parse({ ...page, nextCursor: null });
   });
 }
 
@@ -225,8 +241,8 @@ describe('먼저 여는 탭', () => {
     const client = clientWithImagesOnly();
     renderScreen(client);
     cleanup();
-    respondLists((params) =>
-      params.get('itemType') === 'LINK'
+    respondLists(({ itemType }) =>
+      itemType === 'LINK'
         ? { count: 1, counts: { ...counts, link: 1 }, items: [card(3)] }
         : null,
     );
@@ -292,13 +308,14 @@ describe('미확인만 보기', () => {
 describe('북마크 목록에서 마지막 하나를 끌 때', () => {
   const bookmarked = card(1, { bookmarked: true, confirmed: false });
 
-  /** 북마크 요청의 답을 붙잡아 두었다가 돌려주는 함수로 끝낸다 */
+  /** 북마크 요청의 답을 붙잡아 둔다 */
   function holdBookmark() {
-    let answer: (response: Response) => void = () => {};
-    fetchMock.mockImplementationOnce(
-      () => new Promise((resolve) => (answer = resolve)),
-    );
-    return (response: Response) => act(async () => answer(response));
+    const { promise, resolve, reject } = Promise.withResolvers<null>();
+    setBookmark.mockReturnValueOnce(promise);
+    return {
+      succeed: () => act(async () => resolve(null)),
+      fail: () => act(async () => reject(failure)),
+    };
   }
   const pressBookmark = () =>
     userEvent.click(screen.getByRole('button', { name: '북마크' }));
@@ -308,14 +325,14 @@ describe('북마크 목록에서 마지막 하나를 끌 때', () => {
     const counts = { link: 1, image: 0, unconfirmed: 1 };
     seed(client, 'BOOKMARKED', {}, { count: 1, counts, items: [bookmarked] });
     renderScreen(client, { kind: 'BOOKMARKED' });
-    const answer = holdBookmark();
+    const request = holdBookmark();
 
     await pressBookmark();
 
     expect(screen.getByText('0개')).toBeVisible();
     expect(titles()).toEqual(['정보 1']);
 
-    await answer(new Response(null, { status: 204 }));
+    await request.succeed();
 
     expect(
       await screen.findByText('아직 북마크한 정보가 없어요.'),
@@ -336,10 +353,10 @@ describe('북마크 목록에서 마지막 하나를 끌 때', () => {
     );
     const view = { ...NOTHING_PICKED, isUnconfirmedOnly: true };
     renderScreen(client, { kind: 'BOOKMARKED', view });
-    const answer = holdBookmark();
+    const request = holdBookmark();
 
     await pressBookmark();
-    await answer(new Response(null, { status: 400 }));
+    await request.fail();
 
     expect(screen.getByText('북마크를 해제하지 못했어요.')).toBeVisible();
     expect(titles()).toEqual(['정보 1']);
@@ -391,7 +408,7 @@ describe('목록을 받지 못하면', () => {
   const counts = { link: 1, image: 1, unconfirmed: 1 };
   const linkPage = { count: 1, counts, items: [card(1, { confirmed: false })] };
 
-  const failure = () => screen.findByRole('alert');
+  const failureNotice = () => screen.findByRole('alert');
   const seedImages = (client: Client) =>
     seed(
       client,
@@ -403,7 +420,9 @@ describe('목록을 받지 못하면', () => {
   async function renderFailed(client: Client) {
     respondLists(() => null);
     renderScreen(client);
-    expect(await failure()).toHaveTextContent('정보를 불러오지 못했어요.');
+    expect(await failureNotice()).toHaveTextContent(
+      '정보를 불러오지 못했어요.',
+    );
     respondLists(() => linkPage);
   }
 
@@ -474,7 +493,7 @@ describe('목록을 받지 못하면', () => {
 
     await userEvent.click(unconfirmedToggle());
 
-    expect(await failure()).toBeVisible();
+    expect(await failureNotice()).toBeVisible();
     expect(screen.queryByText(/^\d+개$/)).not.toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: '미확인만 보기' }),
@@ -497,15 +516,11 @@ it('자동으로 다시 정리하기를 기다리는 카드가 있으면 정리 
       },
     );
     renderScreen(client);
-    const summaryRequests = () =>
-      fetchMock.mock.calls.filter(([input]) =>
-        String(input).endsWith('/items/summary'),
-      );
-    expect(summaryRequests()).toHaveLength(0);
+    expect(getSummary).not.toHaveBeenCalled();
 
     await act(() => vi.advanceTimersByTimeAsync(5_000));
 
-    expect(summaryRequests()).toHaveLength(1);
+    expect(getSummary).toHaveBeenCalledOnce();
   } finally {
     vi.useRealTimers();
   }

@@ -212,6 +212,8 @@ describe('카테고리 고르기를 진열대에 반영', () => {
           { code: 'PLACE', name: '맛집·장소', count: 1, thumbnailUrl: null },
           { code: 'ETC', name: '기타', count: 3, thumbnailUrl: null },
         ],
+        attentionCount: 0,
+        inProgressCount: 0,
       }),
     );
     client.setQueryData(
@@ -273,6 +275,9 @@ describe('조회 기록을 목록에 반영', () => {
       bookmarked: false,
       memo: null,
       itemType,
+      originalUrl: 'https://example.com/1.jpg',
+      category: { code: 'ETC', name: '기타' },
+      processStatus: 'DONE',
     };
     client.setQueryData(list.queryKey, {
       pages: [
@@ -289,9 +294,6 @@ describe('조회 기록을 목록에 반영', () => {
       detail.queryKey,
       getItemSchema.parse({
         ...card,
-        originalUrl: 'https://example.com/1.jpg',
-        category: { code: 'ETC', name: '기타' },
-        processStatus: 'DONE',
         failReason: null,
         retry: 'HIDDEN',
         linkOnly: false,
@@ -358,10 +360,20 @@ describe('탭으로 돌아오기', () => {
         total: { count: 0 },
         bookmarked: { count: 0 },
         recent: [],
+        categories: [],
+        attentionCount: 0,
+        inProgressCount: 0,
       }),
     );
     queryClient.setQueryData(collectionQueries.list('ALL').queryKey, {
-      pages: [getItemsSchema.parse({ count: 0, items: [], nextCursor: null })],
+      pages: [
+        getItemsSchema.parse({
+          count: 0,
+          counts: null,
+          items: [],
+          nextCursor: null,
+        }),
+      ],
       pageParams: [null],
     });
     return queryClient;

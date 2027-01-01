@@ -95,6 +95,9 @@ const meta = {
         total: { count: 48 },
         bookmarked: { count: 0 },
         recent: [],
+        categories: [],
+        attentionCount: retryItems.length + memoItems.length,
+        inProgressCount: 0,
       }),
     );
     const seed = (group: AttentionGroup, items: AttentionItem[]) =>

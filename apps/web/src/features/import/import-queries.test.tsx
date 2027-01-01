@@ -248,11 +248,11 @@ describe('가져오기 결과를 다른 탭에 반영', () => {
       const summaryKey = collectionKeys.summary;
       const listKeys = [
         collectionKeys.list('ALL'),
-        collectionKeys.list('UNCONFIRMED'),
         collectionKeys.list('BOOKMARKED'),
       ];
       const emptyList = getItemsSchema.parse({
         count: 0,
+        counts: null,
         items: [],
         nextCursor: null,
       });
@@ -265,6 +265,9 @@ describe('가져오기 결과를 다른 탭에 반영', () => {
           total: { count: 0 },
           bookmarked: { count: 0 },
           recent: [],
+          categories: [],
+          attentionCount: 0,
+          inProgressCount: 0,
         }),
       );
       client.setQueryData(importQueries.items('ALL').queryKey, {

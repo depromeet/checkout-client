@@ -57,6 +57,10 @@ const item = (itemId: number, retry: Retry): Item => ({
     memo: null,
     confirmed: false,
     bookmarked: false,
+    itemType: 'LINK',
+    originalUrl: `https://brunch.co.kr/${itemId}`,
+    category: { code: 'ETC', name: '기타' },
+    processStatus: retry === 'HIDDEN' ? 'DONE' : 'FAILED',
   },
   failReason: retry === 'HIDDEN' ? null : 'TEMPORARY',
   retry,
@@ -138,6 +142,9 @@ beforeEach(() => {
       total: { count: 3 },
       bookmarked: { count: 0 },
       recent: [],
+      categories: [],
+      attentionCount: server.RETRY.length + server.MEMO.length,
+      inProgressCount: 0,
     });
   });
   vi.spyOn(collectionApi, 'getAttentionItems').mockImplementation(
