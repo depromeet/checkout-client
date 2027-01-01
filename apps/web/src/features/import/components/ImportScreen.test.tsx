@@ -3,7 +3,10 @@
 // 손가락으로 누른 것을 마우스처럼 붙잡아 휴대폰에서 토스트가 남는 것, [컬렉션에서 보기]가 끝난 저장물이 아니라 컬렉션 첫 화면으로 가는 것,
 // 동의를 철회한 동안 정리 상태를 확인하거나 안내 줄이 없거나 [링크 담기] · [다시 정리하기]가 API 를 부르는 것, 동의 403 을 저장 실패 토스트로 보이는 것,
 // 모르고 보낸 저장 · 다시 정리가 동의 403 으로 막혀도 내 정보를 다시 받지 않아 철회 화면으로 바뀌지 않는 것,
+// 정리에 실패한 저장물에 정리 완료를 알리거나, 다른 탭에 갔다 돌아온 뒤 늦게 알리는 것(#489),
 // 미분류를 보다가 이미 저장한 링크(컬렉션에 없는 저장물)의 [보러가기]를 눌러도 전체로 바뀌지 않는 것
+import { Activity } from 'react';
+
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -21,6 +24,7 @@ import { setAccessToken } from '@/lib/api/access-token';
 import { ApiError } from '@/lib/api/api-error';
 import { getImportItemsSchema } from '@/lib/api/get-import-items.schema';
 import { getImportLimitsSchema } from '@/lib/api/get-import-limits.schema';
+import { getItemSchema, type ItemDetail } from '@/lib/api/get-item.schema';
 import { itemQueries } from '@/lib/query/item-queries';
 
 // 저장은 늘 실패한다 — 기본은 연결 끊김(저장 실패 토스트), 시험마다 `saveError` 를 바꾼다. 뮤테이션 훅만 흉내 낸다(C-35)
@@ -59,6 +63,7 @@ vi.mock('next/navigation', () => ({
 }));
 
 const SAVE_FAILED = '링크를 저장하지 못했어요. 다시 시도해주세요.';
+const COMPLETED = '정리가 완료됐어요.';
 const RESET_AT = '2026-12-13T00:00:00+09:00';
 // 시험 안의 지금 — 리셋 시각 전으로 고정한다. 실제 시계를 쓰면 리셋 시각이 지난 날부터 한도를 다시 받으러 가 결과가 날짜에 따라 바뀐다(#309)
 const NOW = new Date('2026-12-12T12:00:00+09:00');
@@ -111,7 +116,7 @@ const CONSENT_BLOCKED = new ApiError({
   code: 'AUTH_TERMS_AGREEMENT_REQUIRED',
 });
 
-function renderScreen(
+function makeSeededClient(
   me: Partial<typeof ME> = {},
   extraItems: readonly object[] = [],
 ) {
@@ -131,12 +136,113 @@ function renderScreen(
     });
   queryClient.setQueryData(itemQueries.limits().queryKey, limits);
   queryClient.setQueryData(memberQueries.me().queryKey, { ...ME, ...me });
+  return queryClient;
+}
+
+function renderScreen(
+  me: Partial<typeof ME> = {},
+  extraItems: readonly object[] = [],
+) {
+  const queryClient = makeSeededClient(me, extraItems);
   render(
     <QueryClientProvider client={queryClient}>
       <ImportScreen />
     </QueryClientProvider>,
   );
   return queryClient;
+}
+
+/** 다른 탭에 가면 Next 가 화면을 `<Activity>` 로 숨기는 것을 그대로 만든다 */
+function renderHideable() {
+  const queryClient = makeSeededClient();
+  const ui = (mode: 'visible' | 'hidden') => (
+    <QueryClientProvider client={queryClient}>
+      <Activity mode={mode}>
+        <ImportScreen />
+      </Activity>
+    </QueryClientProvider>
+  );
+  const { rerender } = render(ui('visible'));
+  return {
+    queryClient,
+    setMode: (mode: 'visible' | 'hidden') => rerender(ui(mode)),
+  };
+}
+
+const FAILED_ETC = {
+  processStatus: 'FAILED',
+  failReason: 'TEMPORARY',
+  category: { code: 'ETC', name: '기타' },
+} as const satisfies Partial<ItemDetail>;
+
+function detailOf(itemId: number, patch: Partial<ItemDetail> = {}) {
+  return getItemSchema.parse({
+    itemId,
+    title: '작은 습관을 만드는 방법',
+    thumbnailUrl: null,
+    platform: 'OTHER',
+    platformName: '브런치',
+    savedAt: '2026-12-12T03:00:00Z',
+    originalUrl: 'https://brunch.co.kr/@example/123',
+    confirmed: false,
+    bookmarked: false,
+    memo: null,
+    category: { code: 'LIFESTYLE', name: '라이프스타일' },
+    processStatus: 'DONE',
+    failReason: null,
+    retry: 'HIDDEN',
+    linkOnly: false,
+    reclassify: 'HIDDEN',
+    reclassifyResult: null,
+    ...patch,
+  });
+}
+
+/** 상태 확인(I-5)은 `itemIds` 가 끝났다고, 상세(S-3)는 `details` 로 답한다. `details` 에 없는 상세는 404 */
+function respondCompleted(
+  itemIds: readonly number[],
+  details: Record<number, ItemDetail | Promise<ItemDetail>>,
+) {
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    const { pathname } = new URL(String(input), 'http://localhost');
+    if (pathname.endsWith('/import/items/status'))
+      return Response.json({
+        data: { counts: null, items: [], completedItemIds: itemIds },
+      });
+    const detail = await details[Number(pathname.split('/').at(-1))];
+    return detail === undefined
+      ? Response.json(
+          { code: 'ITEM_NOT_FOUND', message: '없는 저장물' },
+          { status: 404 },
+        )
+      : Response.json({ data: detail });
+  });
+}
+
+/** 상세 응답을 붙잡아 두었다가 돌려준 함수를 부르면 보낸다 */
+function holdDetail(itemId: number) {
+  let answer: (detail: ItemDetail) => void = () => undefined;
+  respondCompleted([itemId], {
+    [itemId]: new Promise<ItemDetail>((resolve) => {
+      answer = resolve;
+    }),
+  });
+  return () =>
+    act(async () => {
+      answer(detailOf(itemId));
+      await vi.advanceTimersByTimeAsync(100);
+    });
+}
+
+/** 상태 확인을 한 번 보내고, 뒤이은 상세 응답까지 반영되게 잠깐 흘린다 */
+function checkStatus(queryClient: QueryClient, itemIds: readonly number[]) {
+  return act(async () => {
+    await queryClient.fetchQuery({
+      ...importQueries.status(itemIds, null),
+      staleTime: 0,
+    });
+    await vi.advanceTimersByTimeAsync(100);
+  });
 }
 
 // 내 정보를 다시 받으러 간 요청은 끝나지 않게 붙잡는다 — 무효화됐는지만 본다. 되돌리기는 afterEach
@@ -202,24 +308,58 @@ describe('ImportScreen', () => {
     expect(screen.getByRole('tab', { name: '미분류 5' })).toBeInTheDocument();
   });
 
-  it('정리 완료 토스트의 [컬렉션에서 보기]는 이번에 끝난 저장물의 상세로 간다', async () => {
-    const queryClient = renderScreen();
-    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
-      Response.json({
-        data: { counts: null, items: [], completedItemIds: [2] },
-      }),
-    );
+  describe('정리가 끝났다고 온 저장물', () => {
+    it('정리가 완료됐으면 토스트의 [컬렉션에서 보기]가 그 상세로 간다', async () => {
+      const queryClient = renderScreen();
+      respondCompleted([2], { 2: detailOf(2) });
 
-    await act(() =>
-      queryClient.fetchQuery({
-        ...importQueries.status([2], null),
-        staleTime: 0,
-      }),
-    );
+      await checkStatus(queryClient, [2]);
 
-    expect(
-      screen.getByRole('link', { name: '컬렉션에서 보기' }),
-    ).toHaveAttribute('href', '/collection/items/2?from=import');
+      expect(
+        await screen.findByRole('link', { name: '컬렉션에서 보기' }),
+      ).toHaveAttribute('href', '/collection/items/2?from=import');
+    });
+
+    it('정리에 실패해 기타가 됐으면 토스트를 띄우지 않는다', async () => {
+      const queryClient = renderScreen();
+      respondCompleted([2], { 2: detailOf(2, FAILED_ETC) });
+
+      await checkStatus(queryClient, [2]);
+
+      expect(screen.queryByText(COMPLETED)).not.toBeInTheDocument();
+    });
+
+    it('상세를 받지 못하면 토스트를 띄우지 않는다', async () => {
+      const queryClient = renderScreen();
+      respondCompleted([2], {});
+
+      await checkStatus(queryClient, [2]);
+
+      expect(screen.queryByText(COMPLETED)).not.toBeInTheDocument();
+    });
+
+    it('여럿이면 정리에 실패한 것을 건너뛰고 다음 저장물로 알린다', async () => {
+      const queryClient = renderScreen();
+      respondCompleted([1, 2], { 1: detailOf(1, FAILED_ETC), 2: detailOf(2) });
+
+      await checkStatus(queryClient, [1, 2]);
+
+      expect(
+        await screen.findByRole('link', { name: '컬렉션에서 보기' }),
+      ).toHaveAttribute('href', '/collection/items/2?from=import');
+    });
+
+    it('상세를 받는 사이 다른 탭에 갔다 돌아오면 토스트를 띄우지 않는다', async () => {
+      const { queryClient, setMode } = renderHideable();
+      const answerDetail = holdDetail(2);
+
+      await checkStatus(queryClient, [2]);
+      setMode('hidden');
+      await answerDetail();
+      setMode('visible');
+
+      expect(screen.queryByText(COMPLETED)).not.toBeInTheDocument();
+    });
   });
 
   it('저장 실패 토스트는 3초 뒤 사라진다', () => {

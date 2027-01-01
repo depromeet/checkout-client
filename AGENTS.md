@@ -113,7 +113,7 @@ Claude 는 `paths` 머리말로 위 룰을 자동으로 읽는다. **Codex 는 �
 
 ## 협업 규칙 요약
 
-- 브랜치 `<type>/<영어-소문자-하이픈>`, 커밋 `<type>(<scope>): <한글 내용>`. type 은 `feat fix refactor style docs chore test ci build perf`.
+- 브랜치 `<type>/<영어-소문자-하이픈>`, 커밋 `<type>(<scope>): <한글 내용>`. type 은 `feat fix refactor style docs chore test ci build perf`. `main` 으로 바로 올리는 급한 수정만 `main` 에서 딴 `hotfix/` 브랜치를 쓰고, 같은 수정을 `dev` 에도 넣는다(결정 기록 0036).
 - 작업은 이슈에서 시작하고, `dev` 로 가는 PR 본문에는 `close #번호` 가 있어야 한다(CI 가 검사).
 - 기능 브랜치는 `dev` 에서 따고 PR 대상도 `dev`. PR 제목은 병합 커밋 제목이 되므로 커밋 규칙대로.
 - 배포는 Vercel — `dev` 브랜치는 dev 주소, `main` 은 운영 주소, PR 마다 미리보기. 배포 PR(`dev` → `main`) 제목은 `release: <배포 내용>`. 주소는 `docs/agent-guide.md`.
