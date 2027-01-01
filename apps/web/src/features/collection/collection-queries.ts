@@ -9,7 +9,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 
-import type { ViewEntryPath } from '@/features/collection/api/view-item.schema';
+import type { ViewItemRequest } from '@/features/collection/api/view-item.schema';
 import {
   chooseItemCategory,
   deleteItem,
@@ -555,7 +555,7 @@ export function useRetryAllItems() {
 export function useRecordItemView(itemId: number) {
   return useSingleFlightMutation({
     mutationKey: itemMutationKeys.recordView(itemId),
-    mutationFn: (entryPath: ViewEntryPath) => recordItemView(itemId, entryPath),
+    mutationFn: (request: ViewItemRequest) => recordItemView(itemId, request),
   });
 }
 

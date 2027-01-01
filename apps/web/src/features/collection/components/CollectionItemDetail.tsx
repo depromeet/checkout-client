@@ -51,7 +51,7 @@ function useLastMutationError(mutationKey: readonly unknown[]) {
 
 export function CollectionItemDetail({
   itemId,
-  navigation: { backHref, entryPath },
+  navigation: { backHref, entryPath, messageId },
 }: CollectionItemDetailProps) {
   const detail = useSuspenseQuery(collectionQueries.detail(itemId));
   const { mutate: recordView } = useRecordItemView(itemId);
@@ -94,9 +94,12 @@ export function CollectionItemDetail({
 
     // ⚠️ C-18 예외: S-11 조회 기록은 "표시될 때 한 번"이라 옮길 핸들러가 없어 타이머로 보낸다.
     // Strict Mode 의 첫 효과는 보내기 전에 정리된다
-    const task = window.setTimeout(() => recordView(entryPath), 0);
+    const task = window.setTimeout(
+      () => recordView({ entryPath, messageId }),
+      0,
+    );
     return () => window.clearTimeout(task);
-  }, [entryPath, isMissing, recordView]);
+  }, [entryPath, isMissing, messageId, recordView]);
 
   return leaveReason !== null ? (
     <CollectionMissingItem

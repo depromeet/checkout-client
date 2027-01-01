@@ -1132,7 +1132,7 @@ export function detailLeaveReason(
 
 // ── 상세 진입 ─────────────────────────────────────────
 
-/** 상세 주소의 저장물 번호. 앞에 0 없는 양의 정수만 받고, 아니면 null(없는 화면) */
+/** 상세 주소의 번호(저장물 · 답변). 앞에 0 없는 양의 정수만 받고, 아니면 null */
 export function parseItemId(segment: string) {
   if (!/^[1-9]\d*$/.test(segment)) return null;
   const itemId = Number(segment);
@@ -1159,19 +1159,29 @@ const COLLECTION_ITEM_NAVIGATION = {
   },
   import: { backHref: ROUTES.import, entryPath: 'IMPORT_DETAIL' },
   duplicate: { backHref: ROUTES.collection, entryPath: 'DUPLICATE' },
+  chat: { backHref: ROUTES.chat, entryPath: 'CHAT' },
 } as const satisfies Record<
   CollectionItemSource,
   { backHref: string; entryPath: ViewEntryPath }
 >;
 
-/** 주소의 진입 값은 등록된 화면으로만 돌아갈 수 있게 확인한다 */
+/** 주소의 진입 값은 등록된 화면으로만 돌아갈 수 있게 확인한다. 답변 번호(`message`)는 채팅에서 열었을 때만 읽는다 */
 export function collectionItemNavigation(
   source: string | string[] | undefined,
+  message: string | null,
 ) {
   const match = Object.entries(COLLECTION_ITEM_NAVIGATION).find(
     ([key]) => key === source,
   );
-  return match === undefined ? COLLECTION_ITEM_NAVIGATION.all : match[1];
+  const navigation =
+    match === undefined ? COLLECTION_ITEM_NAVIGATION.all : match[1];
+  return {
+    ...navigation,
+    messageId:
+      navigation.entryPath === 'CHAT' && message !== null
+        ? parseItemId(message)
+        : null,
+  };
 }
 
 export type CollectionItemNavigation = ReturnType<

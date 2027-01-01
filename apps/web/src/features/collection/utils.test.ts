@@ -1207,18 +1207,35 @@ describe('retryRemainingLabel', () => {
 
 describe('collectionItemNavigation', () => {
   it('진입한 목록의 주소와 조회 기록 값을 반환한다', () => {
-    expect(collectionItemNavigation('unconfirmed')).toEqual({
+    expect(collectionItemNavigation('unconfirmed', null)).toEqual({
       backHref: ROUTES.collectionUnconfirmed,
       entryPath: 'COLLECTION',
+      messageId: null,
     });
-    expect(collectionItemNavigation('dashboard')).toEqual({
+    expect(collectionItemNavigation('dashboard', null)).toEqual({
       backHref: ROUTES.collection,
       entryPath: 'DASHBOARD',
+      messageId: null,
     });
-    expect(collectionItemNavigation('duplicate')).toEqual({
+    expect(collectionItemNavigation('duplicate', null)).toEqual({
       backHref: ROUTES.collection,
       entryPath: 'DUPLICATE',
+      messageId: null,
     });
+  });
+
+  it('채팅에서 열면 채팅으로 돌아가고 어느 답변인지 함께 준다', () => {
+    expect(collectionItemNavigation('chat', '7')).toEqual({
+      backHref: ROUTES.chat,
+      entryPath: 'CHAT',
+      messageId: 7,
+    });
+  });
+
+  it('답변 번호가 번호가 아니거나 채팅에서 열지 않았으면 버린다', () => {
+    expect(collectionItemNavigation('chat', 'abc').messageId).toBeNull();
+    expect(collectionItemNavigation('chat', null).messageId).toBeNull();
+    expect(collectionItemNavigation('all', '7').messageId).toBeNull();
   });
 
   it.each([
@@ -1228,9 +1245,10 @@ describe('collectionItemNavigation', () => {
   ])(
     '알 수 없거나 모호한 진입 값 대신 전체 목록으로 돌아간다 ($from)',
     ({ from }) => {
-      expect(collectionItemNavigation(from)).toEqual({
+      expect(collectionItemNavigation(from, null)).toEqual({
         backHref: ROUTES.collectionAll,
         entryPath: 'COLLECTION',
+        messageId: null,
       });
     },
   );

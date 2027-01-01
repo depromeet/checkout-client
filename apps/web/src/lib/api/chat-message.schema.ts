@@ -10,16 +10,20 @@ export const messageStatusSchema = z.enum(['GENERATING', 'DONE', 'FAILED']);
 /** `FAILED` 일 때만 온다. `LIMIT_EXCEEDED` 는 하루 질문 한도를 넘은 것 */
 export const failCodeSchema = z.enum(['ERROR', 'LIMIT_EXCEEDED']);
 
+/** `IMAGE` 를 누르면 원문을 열지 않고 상세로 간다 (CHAT-02) */
+const referenceItemTypeSchema = z.enum(['LINK', 'IMAGE']);
+
 const savedItemReferenceSchema = z.object({
   savedItemId: z.number(),
   deleted: z.literal(false),
+  itemType: referenceItemTypeSchema,
   /**
    * 목록에 보이는 제목 — 메모만 있으면 메모 글. 제목 없이 오는 저장물도 있다(정리 실패 뒤 메모로 분류된 저장물, 12/10 dev).
    * 스펙엔 삭제된 저장물만 null 이라 서버 파트에 알렸다(#181). 없으면 가져오기 카드처럼 원문 주소를 보인다
    */
   title: z.string().nullable(),
   savedAt: z.iso.datetime(),
-  /** 바로 열 수 있는 주소 — 유튜브 시작 시점이 있으면 서버가 붙여 준다 (서버 답변 12/2 5번) */
+  /** 바로 열 수 있는 주소 — 유튜브 시작 시점이 있으면 서버가 붙여 준다 (서버 답변 12/2 5번). 이미지면 기한이 있는 이미지 주소라 글자로 보여 주지 않는다 */
   originalUrl: z.string(),
   /** 참이면 답변에 쓴 저장물, 거짓이면 찾았지만 쓰지 않은 저장물이라 화면에 보여 주지 않는다 (CHAT-02) */
   cited: z.boolean(),
@@ -32,6 +36,7 @@ const savedItemReferenceSchema = z.object({
 const deletedReferenceSchema = z.object({
   savedItemId: z.number(),
   deleted: z.literal(true),
+  itemType: referenceItemTypeSchema,
   title: z.null(),
   savedAt: z.iso.datetime(),
   originalUrl: z.null(),

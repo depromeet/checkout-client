@@ -39,7 +39,7 @@ import {
   getCurrentChatSchema,
 } from '@/lib/api/get-current-chat.schema';
 import { makeQueryClient } from '@/lib/query/get-query-client';
-import { ROUTES } from '@/lib/routes';
+import { chatItemRoute, ROUTES } from '@/lib/routes';
 
 // 저장물 0개의 [정보 담기]가 탭 이동 훅을 쓴다 — 옮긴 뒤는 ChatAddItemLink.test 가 본다
 vi.mock('next/navigation', () => ({
@@ -121,6 +121,7 @@ function buildReference(
 ): SavedReference {
   return {
     savedItemId: 55,
+    itemType: 'LINK',
     deleted: false,
     title: '노션 회의록 템플릿',
     savedAt: '2026-11-20T01:00:00Z',
@@ -398,6 +399,7 @@ describe('답변 (CHAT-02 · CHAT-06)', () => {
             buildReference({ savedItemId: 2, title: '메모만', memoOnly: true }),
             {
               savedItemId: 3,
+              itemType: 'IMAGE',
               deleted: true,
               title: null,
               savedAt: '2026-11-20T01:00:00Z',
@@ -469,6 +471,33 @@ describe('답변 (CHAT-02 · CHAT-06)', () => {
       savedItemId: 9,
       messageId: 7,
     });
+  });
+
+  it('이미지는 날짜 앞에 "이미지"를 붙이고, 원문 대신 어느 답변인지 담은 상세로 간다', () => {
+    renderScreen({
+      messages: [
+        question,
+        buildMessage({
+          id: 7,
+          references: [
+            buildReference({
+              savedItemId: 9,
+              itemType: 'IMAGE',
+              title: '온보딩 설계 체크리스트',
+            }),
+            buildReference({ savedItemId: 10, title: '링크' }),
+          ],
+        }),
+      ],
+    });
+
+    const image = screen.getByRole('link', { name: /온보딩 설계 체크리스트/ });
+    expect(image).toHaveTextContent('이미지 · 2026.11.20');
+    expect(image).toHaveAttribute('href', chatItemRoute(9, 7));
+    expect(image).not.toHaveAttribute('target');
+    const link = screen.getByRole('link', { name: /^링크/ });
+    expect(link).not.toHaveTextContent('이미지');
+    expect(link).toHaveAttribute('target', '_blank');
   });
 
   it('제목 없이 온 관련 저장물도 응답을 받고 원문 주소를 제목 자리에 보인다', () => {

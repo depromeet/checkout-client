@@ -24,7 +24,7 @@ describe('CollectionItemDetailScreen', () => {
       <QueryClientProvider client={client}>
         <CollectionItemDetailScreen
           itemId={7}
-          navigation={collectionItemNavigation('dashboard')}
+          navigation={collectionItemNavigation('dashboard', null)}
         />
       </QueryClientProvider>,
     );

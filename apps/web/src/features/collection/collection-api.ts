@@ -29,7 +29,7 @@ import {
   type UpdateItemMemoResult,
 } from '@/features/collection/api/update-item-memo.schema';
 import {
-  type ViewEntryPath,
+  type ViewItemRequest,
   viewItemResponseSchema,
 } from '@/features/collection/api/view-item.schema';
 import { api } from '@/lib/api/client';
@@ -202,10 +202,10 @@ export function deleteItem(itemId: number): Promise<null> {
 /** S-11 조회 기록 (204) */
 export function recordItemView(
   itemId: number,
-  entryPath: ViewEntryPath,
+  { entryPath, messageId }: ViewItemRequest,
 ): Promise<null> {
   return api.post(COLLECTION_API.view(itemId), viewItemResponseSchema, {
-    body: { entryPath },
+    body: messageId === null ? { entryPath } : { entryPath, messageId },
     keepalive: true,
   });
 }

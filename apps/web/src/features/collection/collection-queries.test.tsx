@@ -87,7 +87,11 @@ const cases: Case[] = [
     useHook: useChooseItemCategory,
     variables: 'PLACE',
   },
-  { name: '조회 기록', useHook: useRecordItemView, variables: 'COLLECTION' },
+  {
+    name: '조회 기록',
+    useHook: useRecordItemView,
+    variables: { entryPath: 'COLLECTION', messageId: null },
+  },
 ];
 
 describe('컬렉션 변경 요청', () => {

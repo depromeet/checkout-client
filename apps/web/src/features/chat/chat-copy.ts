@@ -24,6 +24,8 @@ export const CHAT_COPY = {
   limitExceeded: '오늘은 더 물어볼 수 없어요. 내일 다시 와주세요.',
   retry: '다시 시도하기',
   memoBadge: '메모',
+  /** 이미지 저장물의 날짜 앞에 붙인다 — "이미지 · 2026.11.20" */
+  imageLabel: '이미지',
   deletedItem: '삭제된 정보예요.',
   processingNotice: '방금 담은 정보는 정리가 끝나면 꺼내볼 수 있어요.',
   dailyLimitTitle: '하루 질문 한도',
