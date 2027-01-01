@@ -12,6 +12,10 @@
 // 받아 둔 목록이 있는데 실패 화면으로 바꾸거나, 로그인 화면으로 옮기는 중에 실패 화면이 스치는 것(#449),
 // 정리 중인데 현황을 다시 받지 않거나 동의를 철회한 동안에도 계속 받는 것, 정리 결과가 바뀐 것을 놓치거나 상관없는 변화로 다시 받는 것(#446),
 // 진열대 + 가 다음에 채워질 칸이 아닌 곳에 붙는 것,
+// 다시 정리 요청이 실패했는데 알리지 않거나, 화면이 바뀌어 아는 실패까지 알리는 것(#368),
+// 접히는 카드가 다른 자리로 튀거나 다시 들어온 카드까지 접는 것, 접던 카드가 묶음이 비면서 도로 펴지는 것(#453),
+// 다시 정리한 결과의 개수를 잘못 세거나 상세에서 지운 것까지 정리했다고 세는 것, 현황이 지켜보지 않아 "정리 중"에 멈추는 것(#453),
+// 자정이 지나 횟수가 새로 채워졌는데 [다시 정리하기]가 숨은 채 남는 것(#453),
 // 상세 재분류 칸이 서버 상태와 다른 안내 · 버튼을 보이는 것,
 // 정리 실패 저장물의 메모 자동 분류 중에 실패 안내 · [다시 정리하기]가 남거나 재분류 칸과 분류 중 안내가 두 번 보이는 것(#266),
 // 카테고리가 있는 정리 실패 저장물에 실패 원인이 보이지 않는 것(#424),
@@ -29,6 +33,7 @@ import {
   type BookmarkAction,
   type BookmarkRequest,
   type ShelfSlot,
+  advanceRetryJobs,
   bookmarkCountDelta,
   canEditItem,
   collectionItemNavigation,
@@ -47,32 +52,43 @@ import {
   insightArt,
   isDetailInProgress,
   isFirstBookmarkPress,
+  isRetryJobSettled,
   isStoppedByConsent,
   listCardStatus,
   listCardTitle,
   listViewHref,
   memoChange,
   nextBookmarkAction,
+  nextLeavingCards,
   parseItemId,
   pickableCategories,
   isMemoAutoClassifying,
   reclassifyNotice,
+  retryOutcome,
+  retryOutcomeToast,
+  retryPollInterval,
   retryRemainingLabel,
   savedAgoLabel,
   shelfCategories,
   shelfItemTitle,
+  shouldNotifyRetryFailure,
   summaryPollInterval,
   thumbnailFit,
   toListView,
   unconfirmedThumbnail,
+  withLeavingCards,
 } from '@/features/collection/utils';
 import { ApiError, SessionExpiredError } from '@/lib/api/api-error';
 import { itemCardSchema } from '@/lib/api/collection-item.schema';
 import {
+  type AttentionItem,
+  attentionItemSchema,
+} from '@/lib/api/get-attention-items.schema';
+import {
   getItemSummarySchema,
   summaryCategorySchema,
 } from '@/lib/api/get-item-summary.schema';
-import { getItemSchema } from '@/lib/api/get-item.schema';
+import { getItemSchema, type RetryState } from '@/lib/api/get-item.schema';
 import { getItemsSchema } from '@/lib/api/get-items.schema';
 import {
   type ItemListData,
@@ -934,6 +950,245 @@ describe('detailStatusButton', () => {
   });
 });
 
+describe('shouldNotifyRetryFailure', () => {
+  const failed = (status: number) =>
+    ApiError.fromResponse(status, null, '/retry');
+
+  it.each([
+    {
+      name: '연결 끊김',
+      error: ApiError.fromNetwork(new TypeError('끊김'), '/retry'),
+    },
+    { name: '서버 오류', error: failed(500) },
+  ])('$name 이면 화면이 그대로라 알린다', ({ error }) => {
+    expect(shouldNotifyRetryFailure(error)).toBe(true);
+  });
+
+  it.each([404, 409, 429])(
+    '%d 면 바뀐 화면이 결과라 알리지 않는다',
+    (status) => {
+      expect(shouldNotifyRetryFailure(failed(status))).toBe(false);
+    },
+  );
+});
+
+/** 확인이 필요한 정보 한 건. 제목은 "정보 {번호}" */
+const attentionItem = (itemId: number, retry: RetryState = 'AVAILABLE') =>
+  attentionItemSchema.parse({
+    card: {
+      itemId,
+      cardType: 'B',
+      title: `정보 ${itemId}`,
+      thumbnailUrl: null,
+      platform: 'OTHER',
+      platformName: null,
+      savedAt: '2026-12-27T03:00:00Z',
+      memo: null,
+      confirmed: false,
+      bookmarked: false,
+    },
+    failReason: 'TEMPORARY',
+    retry,
+  });
+
+describe('접히는 카드', () => {
+  const cards = (...ids: number[]) =>
+    ids.map((itemId) => attentionItem(itemId));
+  const order = (shown: ReturnType<typeof withLeavingCards>) =>
+    shown.map(({ item, leaving }) => [item.card.itemId, leaving]);
+
+  it('빠진 카드를 원래 자리에 남기고, 그사이 나머지가 묶음째 빠져도 접던 카드는 이어서 접는다', () => {
+    const first = nextLeavingCards(
+      withLeavingCards(cards(1, 2, 3), []),
+      cards(2, 3),
+      'card',
+    );
+    expect(order(withLeavingCards(cards(2, 3), first))).toEqual([
+      [1, 'card'],
+      [2, null],
+      [3, null],
+    ]);
+
+    const second = nextLeavingCards(
+      withLeavingCards(cards(2, 3), first),
+      [],
+      'group',
+    );
+    expect(order(withLeavingCards([], second))).toEqual([
+      [1, 'card'],
+      [2, 'group'],
+      [3, 'group'],
+    ]);
+  });
+
+  it('접히던 카드가 목록에 다시 들어오면 접지 않는다', () => {
+    const leaving = nextLeavingCards(
+      withLeavingCards(cards(1, 2), []),
+      cards(2),
+      'card',
+    );
+    expect(
+      nextLeavingCards(
+        withLeavingCards(cards(2), leaving),
+        cards(1, 2),
+        'card',
+      ),
+    ).toEqual([]);
+  });
+});
+
+describe('지켜보는 다시 정리', () => {
+  /** 묶음의 첫 쪽만 받았다. `count` 는 이어 받지 않은 것까지 센 개수 — 받은 것보다 많으면 다음 쪽이 있다 */
+  const list = (count: number, ...items: AttentionItem[]) => ({
+    pages: [
+      {
+        counts: { retry: count, memo: 0 },
+        items,
+        nextCursor: items.length < count ? 'next' : null,
+      },
+    ],
+  });
+  const job = {
+    itemIds: [1, 2],
+    isAll: true,
+    unseenCount: 0,
+    doneCount: 0,
+  };
+  const retrying = [1, 2].map((id) => attentionItem(id, 'IN_PROGRESS'));
+
+  it('새로 받은 목록에서 빠진 것을 정리된 것으로 세고, 남은 것은 다시 실패한 것으로 센다', () => {
+    const [next] = advanceRetryJobs(
+      [job],
+      list(2, ...retrying),
+      list(1, attentionItem(2)),
+    );
+
+    expect(isRetryJobSettled(next, list(1, attentionItem(2)), 0)).toBe(true);
+    expect(retryOutcome([next])).toEqual({ done: 1, failed: 1, isAll: true });
+  });
+
+  it('하나라도 정리하는 중이면 끝난 것이 아니다', () => {
+    expect(isRetryJobSettled(job, list(2, ...retrying), 0)).toBe(false);
+  });
+
+  it('새로 받기 전에 이미 빠진 것은 상세에서 해결한 것이라 세지 않는다', () => {
+    const [next] = advanceRetryJobs(
+      [job],
+      list(1, attentionItem(2, 'IN_PROGRESS')),
+      list(0),
+    );
+
+    expect(retryOutcome([next])).toEqual({ done: 1, failed: 0, isAll: true });
+  });
+
+  it('이어 받지 않은 것은 묶음 개수가 줄어든 만큼 정리된 것으로 세고, 다음 쪽이 남았으면 현황에 정리 중인 것이 없을 때 끝난다', () => {
+    const after = list(4, attentionItem(2));
+    const [next] = advanceRetryJobs(
+      [{ ...job, unseenCount: 28 }],
+      list(30, ...retrying),
+      after,
+    );
+
+    expect(isRetryJobSettled(next, after, 5)).toBe(false);
+    expect(isRetryJobSettled(next, after, 0)).toBe(true);
+    expect(retryOutcome([next])).toEqual({ done: 26, failed: 4, isAll: true });
+  });
+
+  it.each([
+    {
+      name: '다시 실패했으면 다른 정보가 정리 중이어도 끝난다',
+      retry: 'AVAILABLE',
+      isSettled: true,
+    },
+    {
+      name: '아직 정리 중이면 끝난 것이 아니다',
+      retry: 'IN_PROGRESS',
+      isSettled: false,
+    },
+  ] as const)(
+    '이어 받지 않던 것이 마지막 쪽까지 다 보일 때 $name',
+    ({ retry, isSettled }) => {
+      const after = list(1, attentionItem(7, retry));
+      const [next] = advanceRetryJobs(
+        [{ ...job, unseenCount: 5 }],
+        list(7, ...retrying),
+        after,
+      );
+
+      expect(isRetryJobSettled(next, after, 3)).toBe(isSettled);
+      expect(retryOutcome([next])).toEqual({ done: 6, failed: 1, isAll: true });
+    },
+  );
+
+  it.each([
+    { done: 1, failed: 0, isAll: false, message: '정보를 정리했어요.' },
+    { done: 1, failed: 0, isAll: true, message: '정보 1개를 정리했어요.' },
+    { done: 2, failed: 0, isAll: false, message: '정보 2개를 정리했어요.' },
+    {
+      done: 1200,
+      failed: 0,
+      isAll: true,
+      message: '정보 1,200개를 정리했어요.',
+    },
+    {
+      done: 2,
+      failed: 1,
+      isAll: true,
+      message: '2개를 정리했어요. 1개는 정리하지 못했어요.',
+    },
+    { done: 0, failed: 3, isAll: true, message: '정보를 정리하지 못했어요.' },
+  ])(
+    '정리 $done 개 · 실패 $failed 개 · 전체 $isAll 면 "$message"',
+    ({ message, ...outcome }) => {
+      expect(retryOutcomeToast(outcome).message).toBe(message);
+    },
+  );
+
+  // 한국 자정 10초 전
+  const now = Date.parse('2026-12-31T14:59:50Z');
+  const listOf = (retry: AttentionItem['retry']) =>
+    list(1, attentionItem(1, retry));
+  const conditions = {
+    isSummaryPolled: false,
+    isWatching: false,
+    receivedAt: now,
+    now,
+  };
+
+  it.each([
+    { name: '기다리는 것이 없다', retry: 'AVAILABLE', ms: false },
+    {
+      name: '기다리는데 현황이 지켜보지 않는다',
+      retry: 'IN_PROGRESS',
+      ms: 5_000,
+    },
+    { name: '하루 한도로 실패했다', retry: 'WAIT_NEXT_DAY', ms: 11_000 },
+    { name: '오늘 횟수를 다 썼다', retry: 'LIMIT_REACHED', ms: 11_000 },
+  ] as const)('$name → 목록을 직접 다시 받는 간격 $ms', ({ retry, ms }) => {
+    expect(retryPollInterval(listOf(retry), conditions)).toBe(ms);
+  });
+
+  it('어제 받은 것이면 자정을 넘겨 다시 그려도 바로 다시 받는다', () => {
+    expect(
+      retryPollInterval(listOf('LIMIT_REACHED'), {
+        ...conditions,
+        now: now + 10_500,
+      }),
+    ).toBe(1_000);
+  });
+
+  it('누른 것이 끝나기를 기다리면 목록이 옛 값이어도 다시 받고, 현황이 지켜보면 맡긴다', () => {
+    const watching = { ...conditions, isWatching: true };
+    expect(retryPollInterval(listOf('AVAILABLE'), watching)).toBe(5_000);
+    expect(
+      retryPollInterval(listOf('AVAILABLE'), {
+        ...watching,
+        isSummaryPolled: true,
+      }),
+    ).toBe(false);
+  });
+});
+
 describe('retryRemainingLabel', () => {
   const resetAt = '2026-12-12T15:00:00Z';
 
@@ -1235,6 +1490,7 @@ describe('대시보드 다시 받기', () => {
 
   it.each([
     { name: '정리 중인 개수', patch: { inProgressCount: 0 } },
+    { name: '확인이 필요한 개수', patch: { attentionCount: 2 } },
     {
       name: '카테고리별 개수',
       patch: {

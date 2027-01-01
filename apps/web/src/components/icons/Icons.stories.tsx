@@ -4,6 +4,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 
 import { ArchiveIcon } from '@/components/icons/ArchiveIcon';
 import { ArrowDownIcon } from '@/components/icons/ArrowDownIcon';
+import { ArrowsClockwiseIcon } from '@/components/icons/ArrowsClockwiseIcon';
 import { ArrowSquareOutIcon } from '@/components/icons/ArrowSquareOutIcon';
 import { ArrowUpIcon } from '@/components/icons/ArrowUpIcon';
 import { ArrowUpRightIcon } from '@/components/icons/ArrowUpRightIcon';
@@ -60,6 +61,7 @@ import { XIcon } from '@/components/icons/XIcon';
 const ICONS: Record<string, ComponentType<FillIconProps>> = {
   ArchiveIcon,
   ArrowDownIcon,
+  ArrowsClockwiseIcon,
   ArrowSquareOutIcon,
   ArrowUpIcon,
   ArrowUpRightIcon,

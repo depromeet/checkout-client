@@ -13,6 +13,7 @@ import type { ViewEntryPath } from '@/features/collection/api/view-item.schema';
 import {
   chooseItemCategory,
   deleteItem,
+  getAttentionItems,
   getCategories,
   getItem,
   getItemInsight,
@@ -21,6 +22,7 @@ import {
   getItemSummary,
   reclassifyItem,
   recordItemView,
+  retryAllItems,
   setItemBookmark,
   updateItemMemo,
 } from '@/features/collection/collection-api';
@@ -37,6 +39,7 @@ import {
   shiftSummaryBookmarkCount,
 } from '@/features/collection/utils';
 import type { CategoryCode } from '@/lib/api/collection-item.schema';
+import type { AttentionGroup } from '@/lib/api/get-attention-items.schema';
 import type { ItemFilter, ListConditions } from '@/lib/api/get-items.schema';
 import { openItem } from '@/lib/api/open-item';
 import {
@@ -45,6 +48,7 @@ import {
   type ItemListData,
   moveListItemCategory,
   patchCollectionItem,
+  removeAttentionItem,
   removeListItem,
   shiftCategoryCount,
   shiftListCount,
@@ -65,6 +69,7 @@ type ItemPageParam = string | null;
 const FIRST_PAGE: ItemPageParam = null;
 const DETAIL_POLL_INTERVAL_MS = 5_000;
 const INSIGHT_STALE_MS = 5_000;
+const ATTENTION_STALE_MS = 5_000;
 // 탭으로 돌아오면 신선한 동안(staleTime)에도 다시 받는다 — 다른 탭에서 지우거나 바꾼 저장물이 남지 않게(#299, COMMON-02)
 const REFETCH_ON_RETURN = 'always';
 
@@ -114,6 +119,26 @@ export const collectionQueries = {
       }) => getItems({ filter, conditions, cursor: pageParam, signal }),
       initialPageParam: FIRST_PAGE,
       getNextPageParam: (page) => page.nextCursor,
+      refetchOnWindowFocus: REFETCH_ON_RETURN,
+    }),
+
+  /**
+   * S-13 확인이 필요한 정보 한 묶음. 묶음마다 이어 불러온다. 개수(`counts`)는 첫 쪽에만 온다.
+   * 들어올 때마다 새로 받는다 — 모두 해결하고 나갔다가 새로 생겨 다시 들어왔는데, 앞서 받은 0개로 다시 내보내지 않게
+   */
+  attention: (group: AttentionGroup) =>
+    infiniteQueryOptions({
+      queryKey: collectionKeys.attention(group),
+      queryFn: ({
+        pageParam,
+        signal,
+      }: {
+        pageParam: ItemPageParam;
+        signal: AbortSignal;
+      }) => getAttentionItems({ group, cursor: pageParam, signal }),
+      initialPageParam: FIRST_PAGE,
+      getNextPageParam: (page) => page.nextCursor,
+      staleTime: ATTENTION_STALE_MS,
       refetchOnWindowFocus: REFETCH_ON_RETURN,
     }),
 
@@ -270,7 +295,8 @@ function bookmarkRequests(
 // ── 정리 결과 반영 ────────────────────────────────────
 
 /**
- * 현황(S-1)을 새로 받아 정리 결과가 달라졌으면 인사이트(S-15)와 목록(S-2)을 다시 받는다. 대시보드가 현황 조회 옆에서 부른다.
+ * 현황(S-1)을 새로 받아 정리 결과가 달라졌으면 인사이트(S-15) · 목록(S-2) · 확인이 필요한 정보(S-13)를 다시 받는다.
+ * 대시보드 · 목록 · 확인이 필요한 정보가 현황 조회 옆에서 부른다.
  * 쿼리 캐시의 받음 알림을 구독한다(C-18) — 처음 그릴 때 · StrictMode 에서는 돌지 않고 새 응답마다 한 번 돈다.
  * 직접 고친 값(`setQueryData`, `manual`)은 서버 응답이 아니라 다음에 견줄 값으로만 쓴다
  */
@@ -292,6 +318,9 @@ export function useSyncOrganizedItems() {
         queryKey: collectionQueries.insight().queryKey,
       });
       void queryClient.invalidateQueries({ queryKey: collectionQueries.lists });
+      void queryClient.invalidateQueries({
+        queryKey: collectionKeys.attentions,
+      });
     });
   }, [queryClient]);
 }
@@ -407,10 +436,16 @@ export function useUpdateItemMemo(itemId: number) {
     mutationFn: (memo: string | null) => updateItemMemo(itemId, memo),
     onSuccess: ({ memo }) => {
       patchCollectionItem(queryClient, itemId, { memo });
-      // 메모가 생기면 확인이 필요한 정보에서 빠지고, 분류를 시작하면 정리 중인 개수가 는다(S-1)
+      // 분류를 시작하면 정리 중인 개수가 는다(S-1)
       void queryClient.invalidateQueries({
         queryKey: collectionQueries.summary().queryKey,
       });
+      // 메모가 생기면 확인이 필요한 정보에서 빠지고, 지우면 다시 들어온다(S-13)
+      if (memo === null)
+        void queryClient.invalidateQueries({
+          queryKey: collectionKeys.attentions,
+        });
+      else removeAttentionItem(queryClient, itemId);
       // 메모를 바꾸면 서버가 재분류 버튼을 바꾸고, 정리 실패 저장물은 메모로 자동 분류를 시작한다(S-6) — 상세를 다시 받아
       // 분류 중이면 5초 확인이 붙는다. 가져오기 정리 상태 카드도 메모 · 분류 상태를 보여 줘 다시 받는다
       invalidateImportLists(queryClient);
@@ -436,6 +471,7 @@ export function useChooseItemCategory(itemId: number) {
     onSuccess: ({ category }) => {
       moveCategoryCount(queryClient, itemId, category.code);
       moveListItemCategory(queryClient, itemId, category);
+      removeAttentionItem(queryClient, itemId);
       queryClient.setQueryData(
         collectionQueries.detail(itemId).queryKey,
         (item) => (item === undefined ? item : { ...item, category }),
@@ -480,6 +516,34 @@ export function useReclassifyItem(itemId: number) {
         queryKey: collectionQueries.detail(itemId).queryKey,
       });
       invalidateItemLimits(queryClient);
+    },
+  });
+}
+
+/**
+ * S-14 정리하지 못한 것 모두 다시 정리. 받아들이면 카드들이 "정리 중"으로 바뀔 때까지 기다려 끝낸다.
+ * 실패(429 한도 소진 등)는 화면이 옛 상태를 보고 있다는 뜻이라 한도와 목록을 다시 받는다. 403 동의는 부르는 쪽이 안내 창을 띄운다
+ */
+export function useRetryAllItems() {
+  const queryClient = useQueryClient();
+  return useSingleFlightMutation({
+    mutationKey: [...collectionQueries.all, 'retry-all'],
+    mutationFn: () => retryAllItems(),
+    onSuccess: ({ retryLimit }) => {
+      setItemLimit(queryClient, 'retry', retryLimit);
+      void queryClient.invalidateQueries({
+        queryKey: collectionQueries.summary().queryKey,
+      });
+      void queryClient.invalidateQueries({ queryKey: collectionKeys.details });
+      return queryClient.invalidateQueries({
+        queryKey: collectionKeys.attentions,
+      });
+    },
+    onError: () => {
+      invalidateItemLimits(queryClient);
+      void queryClient.invalidateQueries({
+        queryKey: collectionKeys.attentions,
+      });
     },
   });
 }

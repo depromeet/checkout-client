@@ -1,11 +1,17 @@
+import { MEMO_MAX_LENGTH } from '@/features/collection/api/update-item-memo.schema';
 import type { ViewEntryPath } from '@/features/collection/api/view-item.schema';
 import { ApiError, SessionExpiredError } from '@/lib/api/api-error';
 import type { ItemCard } from '@/lib/api/collection-item.schema';
 import type {
+  AttentionGroup,
+  AttentionItem,
+  AttentionPage,
+} from '@/lib/api/get-attention-items.schema';
+import type {
   ItemSummary,
   SummaryCategory,
 } from '@/lib/api/get-item-summary.schema';
-import type { ItemDetail } from '@/lib/api/get-item.schema';
+import type { ItemDetail, RetryState } from '@/lib/api/get-item.schema';
 import type {
   ItemPage,
   ItemTypeFilter,
@@ -18,9 +24,14 @@ import type { FailReason } from '@/lib/api/item.schema';
 import {
   formatKoreaDate,
   koreaCalendarDaysBetween,
+  startOfNextKoreaDay,
   toKoreaDay,
 } from '@/lib/korea-date';
-import type { ItemListData } from '@/lib/query/collection-cache';
+import {
+  attentionGroupCount,
+  type ItemListData,
+} from '@/lib/query/collection-cache';
+import { LIMIT_RESET_DELAY_MS } from '@/lib/query/item-queries';
 import { type CollectionItemSource, ROUTES } from '@/lib/routes';
 import { isSafeUrl } from '@/lib/safe-url';
 
@@ -234,15 +245,57 @@ export function summaryPollInterval(
 }
 
 /**
- * 새로 받은 현황에서 정리 결과가 달라졌나 — 정리 중인 개수나 카테고리별 개수가 바뀌었으면 참.
- * 인사이트와 목록은 이때만 다시 받는다 (spec S-15). 앞서 받은 현황이 없으면 견줄 것이 없어 거짓이다
+ * 오늘은 다시 정리할 수 없다고 받은 것을 다시 받을 때까지 남은 시간(ms) — 받은 날이 지나 하루 한도를 새로 센 뒤다 (PRD 4-1).
+ * 지금이 아니라 받은 때로 센다 — 자정을 막 넘겨 다시 그려도 다음 날 자정으로 밀리지 않게
+ */
+export function msUntilNextDay(receivedAt: number, now: number) {
+  const nextDay = startOfNextKoreaDay(new Date(receivedAt));
+  return Math.max(nextDay - now, 0) + LIMIT_RESET_DELAY_MS;
+}
+
+interface RetryPollConditions {
+  /** 현황을 5초마다 확인하는 중인가 */
+  isSummaryPolled: boolean;
+  /** 이 화면에서 누른 다시 정리가 끝나기를 기다리는가 */
+  isWatching: boolean;
+  /** 목록을 받은 때 (ms) */
+  receivedAt: number;
+  now: number;
+}
+
+/**
+ * "정리하지 못했어요" 목록을 직접 다시 받을 간격. 정리가 끝난 것은 보통 현황의 개수가 바뀌어 안다(`useSyncOrganizedItems`).
+ * - 현황을 확인하지 않는데(정리 중인 것이 0개이거나 받지 못했다) 기다리는 것이 남아 있으면 목록이 뒤처진 것이다 —
+ *   바뀔 개수가 없어 "정리 중"에 멈추지 않게 그동안만 목록을 직접 본다 (PRD 4-1)
+ * - 오늘은 다시 정리할 수 없는 것이 있으면 자정에 한 번 받는다 — 횟수가 새로 채워졌는데 버튼이 숨은 채 남지 않게 (PRD 4-1 하루 한도)
+ */
+export function retryPollInterval(
+  data: AttentionPages,
+  { isSummaryPolled, isWatching, receivedAt, now }: RetryPollConditions,
+): number | false {
+  const has = (...states: RetryState[]) =>
+    attentionItems(data).some(({ retry }) => states.includes(retry));
+  if (isWatching || has('IN_PROGRESS'))
+    return isSummaryPolled ? false : SUMMARY_POLL_INTERVAL_MS;
+  return has('WAIT_NEXT_DAY', 'LIMIT_REACHED')
+    ? msUntilNextDay(receivedAt, now)
+    : false;
+}
+
+/**
+ * 새로 받은 현황에서 정리 결과가 달라졌나 — 정리 중인 개수 · 확인이 필요한 개수 · 카테고리별 개수가 바뀌었으면 참.
+ * 인사이트 · 목록 · 확인이 필요한 정보는 이때만 다시 받는다 (spec S-15). 앞서 받은 현황이 없으면 견줄 것이 없어 거짓이다
  */
 export function hasOrganizingChange(
   before: ItemSummary | undefined,
   after: ItemSummary,
 ) {
   if (before === undefined) return false;
-  if (before.inProgressCount !== after.inProgressCount) return true;
+  if (
+    before.inProgressCount !== after.inProgressCount ||
+    before.attentionCount !== after.attentionCount
+  )
+    return true;
   const countsBefore = new Map(
     before.categories.map(({ code, count }) => [code, count]),
   );
@@ -532,6 +585,231 @@ export function hasMemo<T extends Pick<ListCard, 'memo'>>(
   return item.memo !== null && item.memo.trim() !== '';
 }
 
+// ── 확인이 필요한 정보 ─────────────────────────────────────────
+
+/** 확인이 필요한 정보 카드의 [다시 정리하기] */
+export type AttentionRetryButton = 'hidden' | 'enabled' | 'loading';
+
+/**
+ * 하루 한도로 실패한 날(`WAIT_NEXT_DAY`)과 오늘 다시 정리 횟수를 다 쓴 뒤에는 버튼을 숨긴다 (PRD 4-1 하루 한도).
+ * 목록은 받은 때의 값이라, 다른 카드에서 마지막 횟수를 쓴 것은 한도(I-4)로 가른다
+ */
+export function attentionRetryButton(
+  retry: RetryState,
+  isRetryLimitUsedUp: boolean,
+): AttentionRetryButton {
+  if (retry === 'IN_PROGRESS') return 'loading';
+  return retry === 'AVAILABLE' && !isRetryLimitUsedUp ? 'enabled' : 'hidden';
+}
+
+/** [다시 정리하기] · [전체 다시 정리] 요청이 실패했을 때 — 상세와 "확인이 필요한 정보"가 같다 (디자인 답변 12/29, #368) */
+export const RETRY_FAILED_TOAST = {
+  message: '잠시 후 다시 시도해 주세요.',
+  status: 'negative',
+  undo: null,
+} as const satisfies DetailToast;
+
+/** 없는 저장물(404) · 이미 정리 중(409) · 한도 소진(429) — 다시 받은 화면이 바뀌어 결과를 알 수 있다 */
+const RETRY_REFUSED_STATUSES = new Set([404, 409, 429]);
+
+/**
+ * 다시 정리 요청의 실패를 토스트로 알릴까 — 연결이 끊겼거나 서버 오류면 화면이 누르기 전과 같아 알려야 안다 (PRD 4-3 예외).
+ * 동의로 막힌 실패(403)는 부르는 쪽이 먼저 갈라 안내 창을 띄운다
+ */
+export function shouldNotifyRetryFailure(error: unknown) {
+  return !(
+    error instanceof ApiError &&
+    error.status !== null &&
+    RETRY_REFUSED_STATUSES.has(error.status)
+  );
+}
+
+/** 제목이 없으면 원문 주소다 — 플랫폼 이름은 위 줄에 따로 있다 (시안 5804:26980) */
+export function attentionTitle(card: Pick<ListCard, 'title' | 'originalUrl'>) {
+  return card.title ?? card.originalUrl;
+}
+
+/** 안내 창에 적는 까닭. 제목은 안내 아이콘 버튼의 이름이기도 하다 (PRD 4-1) */
+export const ATTENTION_REASON = {
+  RETRY: {
+    title: '왜 정리하지 못했나요?',
+    description:
+      '일시적인 오류로 링크 내용을 읽지 못했어요. 다시 정리하면 내용을 요약하고 알맞은 카테고리에 넣어 드릴게요. (하루 최대 5회)',
+  },
+  MEMO: {
+    title: '왜 메모가 필요한가요?',
+    description:
+      '로그인이 필요하거나 공개되지 않은 링크처럼, 내용을 읽을 수 없는 링크예요. 어떤 내용인지 한 줄만 적어 두면 채팅에서 그 메모로 찾아 드릴게요.',
+  },
+} as const satisfies Record<
+  AttentionGroup,
+  { title: string; description: string }
+>;
+
+/** 묶음 하나에서 이어 받은 쪽들 — 캐시에 든 모양 그대로 */
+export interface AttentionPages {
+  pages: AttentionPage[];
+}
+
+/** 이어 받은 쪽을 한 목록으로 잇는다 */
+export function attentionItems({ pages }: AttentionPages) {
+  return pages.flatMap(({ items }) => items);
+}
+
+/** 목록에서 빠진 카드가 접히는 단위 — 한 장씩(card), 묶음이 비면 제목까지 묶음째(group) (시안 모션 6889:12970) */
+export type FoldUnit = 'card' | 'group';
+
+/** 목록에서 빠졌지만 접히는 동안 남겨 두는 카드 */
+export interface LeavingCard {
+  item: AttentionItem;
+  /** 빠지기 전 바로 앞에 있던 저장물 — 이 뒤에 그대로 둔다. 맨 앞이었으면 null */
+  afterId: number | null;
+  unit: FoldUnit;
+}
+
+/** 화면에 그릴 카드 한 장 */
+export interface ShownCard {
+  item: AttentionItem;
+  /** 빠졌으면 접히는 단위, 목록에 있으면 null */
+  leaving: FoldUnit | null;
+}
+
+/** 받은 목록에, 접히는 중인 카드를 빠지기 전 자리에 끼운다 */
+export function withLeavingCards(
+  items: AttentionItem[],
+  leaving: LeavingCard[],
+): ShownCard[] {
+  const shown: ShownCard[] = items.map((item) => ({ item, leaving: null }));
+  for (const { item, afterId, unit } of leaving) {
+    const before = shown.findIndex((card) => card.item.card.itemId === afterId);
+    shown.splice(before + 1, 0, { item, leaving: unit });
+  }
+  return shown;
+}
+
+/** 목록을 새로 받았을 때 접을 카드 — 이미 접던 것은 이어 가고, 새로 빠진 것은 `unit` 으로 접는다. 다시 들어온 것은 접지 않는다 */
+export function nextLeavingCards(
+  shown: ShownCard[],
+  items: AttentionItem[],
+  unit: FoldUnit,
+): LeavingCard[] {
+  const listed = new Set(items.map(({ card }) => card.itemId));
+  return shown
+    .map(({ item, leaving }, index) => ({
+      item,
+      afterId: index === 0 ? null : shown[index - 1].item.card.itemId,
+      unit: leaving ?? unit,
+    }))
+    .filter(({ item }) => !listed.has(item.card.itemId));
+}
+
+/** 받아들여진 다시 정리 요청 하나 — 모두 끝나 결과를 알릴 때까지 쥔다 */
+export interface RetryJob {
+  /** 아직 목록에 있는 것 */
+  itemIds: number[];
+  /** [전체 다시 정리]인가 */
+  isAll: boolean;
+  /** [전체 다시 정리]가 받은 것 가운데 아직 이어 받지 않아 어느 것인지 모르는 개수 */
+  unseenCount: number;
+  /** 정리가 끝나 목록에서 빠진 개수 */
+  doneCount: number;
+}
+
+/**
+ * 목록의 새 응답으로 지켜보던 요청을 옮긴다 — 앞서 보이던 것이 이번 응답에서 빠졌으면 정리된 것이다.
+ * 이번 응답 전에 이미 빠져 있던 것은 상세에서 지웠거나 메모 · 카테고리를 넣은 것이라 결과로 세지 않는다
+ */
+export function advanceRetryJobs(
+  jobs: RetryJob[],
+  before: AttentionPages,
+  after: AttentionPages,
+): RetryJob[] {
+  const idsOf = (data: AttentionPages) =>
+    new Set(attentionItems(data).map(({ card }) => card.itemId));
+  const listedBefore = idsOf(before);
+  const listed = idsOf(after);
+  const countDone = (itemIds: number[]) =>
+    itemIds.filter((itemId) => listedBefore.has(itemId) && !listed.has(itemId))
+      .length;
+  // 이어 받지 않은 것은 어느 것이 빠졌는지 몰라, 묶음 개수가 그보다 더 줄어든 만큼으로 센다
+  const unseenDrop = Math.max(
+    0,
+    attentionGroupCount(before, 'RETRY') -
+      attentionGroupCount(after, 'RETRY') -
+      countDone(jobs.flatMap(({ itemIds }) => itemIds)),
+  );
+  return jobs.map((job) => {
+    const unseenDone = Math.min(job.unseenCount, unseenDrop);
+    return {
+      ...job,
+      itemIds: job.itemIds.filter((itemId) => listed.has(itemId)),
+      unseenCount: job.unseenCount - unseenDone,
+      doneCount: job.doneCount + countDone(job.itemIds) + unseenDone,
+    };
+  });
+}
+
+/**
+ * 이 요청으로 정리 중인 것이 남지 않았나. 정리 중인 것도 목록에 남아 있어(S-13) 마지막 쪽까지 받았으면 목록만 본다.
+ * 다음 쪽이 남았으면 현황의 정리 중인 개수로 본다 — 회원 전체를 세어, 이 화면과 상관없는 정보도 기다린다
+ */
+export function isRetryJobSettled(
+  { itemIds, unseenCount }: RetryJob,
+  data: AttentionPages,
+  inProgressCount: number,
+) {
+  const lastPage = data.pages.at(-1);
+  const isAllLoaded = lastPage !== undefined && lastPage.nextCursor === null;
+  // 이어 받지 않던 것이 그사이 목록에 들어왔으면 어느 것인지 몰라, 정리 중인 카드를 모두 본다
+  const isRunning = attentionItems(data).some(
+    ({ card, retry }) =>
+      retry === 'IN_PROGRESS' &&
+      (unseenCount > 0 || itemIds.includes(card.itemId)),
+  );
+  return (
+    !isRunning && (unseenCount === 0 || isAllLoaded || inProgressCount === 0)
+  );
+}
+
+/** 다시 정리한 결과의 개수 */
+export interface RetryOutcome {
+  done: number;
+  failed: number;
+  /** [전체 다시 정리]가 들어 있나 — 하나만 정리됐어도 개수로 알린다 */
+  isAll: boolean;
+}
+
+/** 끝난 요청들의 결과를 더한다 — 목록에 남아 있는 것은 다시 실패한 것이다 */
+export function retryOutcome(jobs: RetryJob[]): RetryOutcome {
+  return jobs.reduce<RetryOutcome>(
+    ({ done, failed, isAll }, job) => ({
+      done: done + job.doneCount,
+      failed: failed + job.itemIds.length + job.unseenCount,
+      isAll: isAll || job.isAll,
+    }),
+    { done: 0, failed: 0, isAll: false },
+  );
+}
+
+/** 다시 정리한 결과의 문구 (PRD 4-1) */
+function retryOutcomeMessage({ done, failed, isAll }: RetryOutcome) {
+  if (done === 0) return '정보를 정리하지 못했어요.';
+  if (failed > 0)
+    return `${formatCount(done)}개를 정리했어요. ${formatCount(failed)}개는 정리하지 못했어요.`;
+  return done === 1 && !isAll
+    ? '정보를 정리했어요.'
+    : `정보 ${formatCount(done)}개를 정리했어요.`;
+}
+
+/** 다시 정리한 결과 토스트 — 하나라도 정리됐으면 긍정이다 (PRD 4-1) */
+export function retryOutcomeToast(outcome: RetryOutcome): DetailToast {
+  return {
+    message: retryOutcomeMessage(outcome),
+    status: outcome.done === 0 ? 'negative' : 'positive',
+    undo: null,
+  };
+}
+
 // ── 상세 정리 상태 안내 ───────────────────────────────────────
 
 /** 정리가 아직 끝나지 않았다 — 정리 전 · 정리 중 (spec S-3 `processStatus`) */
@@ -809,6 +1087,9 @@ export interface DetailToast {
   undo: (() => void) | null;
 }
 
+/** 메모가 최대 길이에 닿았을 때 칸 아래 안내 */
+export const MEMO_LIMIT_ERROR = `메모는 ${MEMO_MAX_LENGTH}자까지 입력할 수 있어요.`;
+
 /** 메모 칸을 벗어날 때 보낼 일 — `none` 그대로, `save` 쓰기 · 고치기, `delete` 지우기 */
 export type MemoChange = 'none' | 'save' | 'delete';
 
@@ -871,6 +1152,10 @@ const COLLECTION_ITEM_NAVIGATION = {
   bookmarked: {
     backHref: ROUTES.collectionBookmarked,
     entryPath: 'COLLECTION',
+  },
+  attention: {
+    backHref: ROUTES.collectionAttention,
+    entryPath: 'ATTENTION',
   },
   import: { backHref: ROUTES.import, entryPath: 'IMPORT_DETAIL' },
   duplicate: { backHref: ROUTES.collection, entryPath: 'DUPLICATE' },

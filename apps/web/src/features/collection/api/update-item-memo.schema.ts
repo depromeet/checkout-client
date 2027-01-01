@@ -9,6 +9,11 @@ export const MEMO_MAX_LENGTH = 200;
 export const updateItemMemoSchema = z.object({
   /** 저장된 메모. 앞뒤 공백을 뺀 값이고, 지웠으면 null */
   memo: z.string().nullable(),
+  /**
+   * `STARTED` 메모로 카테고리 분류를 시작했다 · `LIMIT_REACHED` 하루 한도를 다 써 메모만 저장했다 · `NONE` 분류할 대상이 아니다.
+   * ⚠️ 임시: 서버에 올라오기 전에는 오지 않아 `NONE` 으로 본다(#453, spec be/api-collection.md 7절 S-6)
+   */
+  classification: z.enum(['STARTED', 'LIMIT_REACHED', 'NONE']).default('NONE'),
 });
 
 export type UpdateItemMemoResult = z.infer<typeof updateItemMemoSchema>;

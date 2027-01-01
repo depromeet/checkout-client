@@ -98,8 +98,12 @@ export function useRetryItem() {
     onSuccess: (result, itemId) => {
       replaceImportCards(queryClient, [result.item]);
       setItemLimit(queryClient, 'retry', result.retryLimit);
-      // 정리 중인 개수가 늘고 확인이 필요한 정보에서 빠진다 (S-1)
+      // 정리 중인 개수가 늘어 결과를 확인하기 시작한다 (S-1 `inProgressCount`)
       void queryClient.invalidateQueries({ queryKey: collectionKeys.summary });
+      // 확인이 필요한 정보에서 눌렀으면 카드가 "정리 중"으로 바뀔 때까지 기다린다 — 그 사이 버튼이 다시 켜지지 않게. 안 보는 중이면 기다리지 않는다
+      const attention = queryClient.invalidateQueries({
+        queryKey: collectionKeys.attentions,
+      });
       if (isLimitUsedUp(result.retryLimit))
         syncRetryLimitUsedUp(queryClient, itemId);
       const detail = queryClient.getQueryData<ItemDetail>(
@@ -110,15 +114,21 @@ export function useRetryItem() {
           queryKey: collectionKeys.detail(itemId),
           refetchType: 'none',
         });
-        return;
+        return attention;
       }
-      return invalidateCollectionDetail(queryClient, itemId);
+      return Promise.all([
+        attention,
+        invalidateCollectionDetail(queryClient, itemId),
+      ]);
     },
     // 409(다시 정리할 수 없음) · 429(한도 소진)는 화면이 옛 상태를 보고 있다는 뜻이다 — 다시 받아 맞춘다
     onError: (_error, itemId) => {
       invalidateImportLists(queryClient);
       invalidateItemLimits(queryClient);
       void invalidateCollectionDetail(queryClient, itemId);
+      void queryClient.invalidateQueries({
+        queryKey: collectionKeys.attentions,
+      });
     },
   });
 }

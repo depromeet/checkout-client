@@ -105,8 +105,17 @@ export function TextArea({
   useLayoutEffect(fitHeight, [value]);
 
   const handleChange = (event: ChangeEvent<HTMLTextAreaElement>) => {
-    setTypedLength(event.target.value.length);
+    const textarea = event.target;
+    const heightBefore = Number.parseFloat(textarea.style.height) || 0;
+    setTypedLength(textarea.value.length);
     fitHeight();
+    // 줄이 늘면 아래 줄(글자 수 · 버튼)까지 보이게 맞춘다 — 브라우저는 글자가 있는 줄만 보이게 해, 키보드가 열려 있으면 아래 줄이 그 밑으로 들어간다
+    const field = textarea.closest('[data-field]');
+    if (
+      field !== null &&
+      Number.parseFloat(textarea.style.height) > heightBefore
+    )
+      field.scrollIntoView({ block: 'nearest' });
     if (onChange !== undefined) onChange(event);
   };
 

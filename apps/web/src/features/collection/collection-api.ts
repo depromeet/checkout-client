@@ -21,6 +21,10 @@ import {
   type ReclassifyItemResult,
 } from '@/features/collection/api/reclassify-item.schema';
 import {
+  retryAllItemsSchema,
+  type RetryAllItemsResult,
+} from '@/features/collection/api/retry-all-items.schema';
+import {
   updateItemMemoSchema,
   type UpdateItemMemoResult,
 } from '@/features/collection/api/update-item-memo.schema';
@@ -30,6 +34,11 @@ import {
 } from '@/features/collection/api/view-item.schema';
 import { api } from '@/lib/api/client';
 import type { CategoryCode } from '@/lib/api/collection-item.schema';
+import {
+  type AttentionGroup,
+  type AttentionPage,
+  getAttentionItemsSchema,
+} from '@/lib/api/get-attention-items.schema';
 import {
   getItemSummarySchema,
   type ItemSummary,
@@ -45,12 +54,14 @@ import {
 // 컬렉션이 부르는 서버 API — 주소를 정하고 부른 뒤 응답 스키마로 검사한 값을 돌려준다.
 // 캐시는 쿼리 훅(collection-queries.ts)이, 판단 · 계산은 utils.ts 가 한다.
 
-// 서버 `be/api-collection.md` S-1 ~ S-12 · S-15. S-4 원문 열기는 채팅과 같이 쓰는 `@/lib/api/open-item` 에 있다
+// 서버 `be/api-collection.md` S-1 ~ S-15. S-4 원문 열기는 채팅과 같이 쓰는 `@/lib/api/open-item` 에 있다
 export const COLLECTION_API = {
   summary: '/items/summary',
   insight: '/items/insight',
   items: '/items',
   statuses: '/items/status',
+  attention: '/items/attention',
+  retryAll: '/items/retry-all',
   item: (itemId: number) => `/items/${itemId}`,
   bookmark: (itemId: number) => `/items/${itemId}/bookmark`,
   memo: (itemId: number) => `/items/${itemId}/memo`,
@@ -99,6 +110,29 @@ export function getItems({
     query: { filter, ...conditions, cursor, size: COLLECTION_PAGE_SIZE },
     signal,
   });
+}
+
+interface GetAttentionItemsParams {
+  group: AttentionGroup;
+  cursor: string | null;
+  signal: AbortSignal;
+}
+
+/** S-13 확인이 필요한 정보 한 쪽 */
+export function getAttentionItems({
+  group,
+  cursor,
+  signal,
+}: GetAttentionItemsParams): Promise<AttentionPage> {
+  return api.get(COLLECTION_API.attention, getAttentionItemsSchema, {
+    query: { group, cursor, size: COLLECTION_PAGE_SIZE },
+    signal,
+  });
+}
+
+/** S-14 정리하지 못한 것 모두 다시 정리 (202) */
+export function retryAllItems(): Promise<RetryAllItemsResult> {
+  return api.post(COLLECTION_API.retryAll, retryAllItemsSchema);
 }
 
 /** S-3 저장물 상세 */

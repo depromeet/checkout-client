@@ -49,6 +49,7 @@ export type CollectionItemSource =
   | 'category'
   | 'unconfirmed'
   | 'bookmarked'
+  | 'attention'
   | 'import'
   | 'duplicate';
 

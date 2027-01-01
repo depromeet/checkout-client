@@ -13,6 +13,7 @@ C-13 두 곳은 #340 에서 고쳤다.
 공용 `QueryBoundary` 는 한 번 실패하면 다시 들어와도 실패 화면에 남는다. 그래서 아래는 경계에 맡기지 않고 화면에서 받아 로딩 · 실패를 직접 가른다. #484 에서 경계를 고치면 되돌린다.
 
 - `apps/web/src/features/collection/components/CollectionItemsScreen.tsx` — 목록.
+- `apps/web/src/features/collection/components/CollectionAttentionScreen.tsx` — 두 묶음.
 
 ## M-14 앱 시험은 Jest(`jest-expo` + React Native Testing Library)로
 

@@ -1,16 +1,19 @@
 // 잡으려는 실패: 원문을 열거나 지운 뒤 컬렉션 메인에 돌아오면 현황 개수가 옛 값으로 보였다가 다시 받을 때 줄어든다(#305).
 // 두 번 불러 두 번 줄거나, 개수에 들지 않은 저장물(카드에 없음)로 개수가 줄어도 안 된다.
 // 확인하거나 지운 뒤 목록의 탭 · 미확인 개수가 옛 값으로 남거나, 확인한 것이 "미확인만 보기"에 남거나, 확인만 했는데 탭 개수가 줄어도 안 된다(#449).
+// 메모를 저장한 저장물이 확인이 필요한 정보나 대시보드 배너 개수에 남거나, 다른 묶음의 개수가 줄어도 안 된다(#453).
 // 지운 저장물의 카테고리 개수가 진열대에 옛 값으로 남거나 다른 카테고리가 줄어도 안 된다(#446).
 // 상세에서 카테고리를 바꾸고 돌아온 목록에 옛 카테고리가 보였다 바뀌거나, 옮긴 카드가 앞 카테고리의 목록에 남아도 안 된다(#449).
 import { QueryClient } from '@tanstack/react-query';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { getAttentionItemsSchema } from '@/lib/api/get-attention-items.schema';
 import { getItemSummarySchema } from '@/lib/api/get-item-summary.schema';
 import { getItemSchema } from '@/lib/api/get-item.schema';
 import { getItemsSchema } from '@/lib/api/get-items.schema';
 import {
   moveListItemCategory,
+  removeAttentionItem,
   removeCollectionItem,
   syncOpenedCollectionItem,
 } from '@/lib/query/collection-cache';
@@ -285,6 +288,68 @@ describe('moveListItemCategory', () => {
 
     expect(client.getQueryData(placeOnly)).toMatchObject({
       pages: [{ count: 2, items: [{ itemId: 1 }, { itemId: 2 }] }],
+    });
+  });
+});
+
+describe('removeAttentionItem', () => {
+  function seedAttention() {
+    client.setQueryData(
+      collectionKeys.summary,
+      getItemSummarySchema.parse({
+        unconfirmed: { count: 0, lastSavedAt: null, thumbnailUrl: null },
+        total: { count: 5 },
+        bookmarked: { count: 0 },
+        recent: [],
+        attentionCount: 3,
+      }),
+    );
+    const page = (ids: number[]) => ({
+      pages: [
+        getAttentionItemsSchema.parse({
+          counts: { retry: 2, memo: 1 },
+          items: ids.map((itemId) => ({
+            card: card(itemId, { confirmed: true, bookmarked: false }),
+            failReason: null,
+            retry: 'HIDDEN',
+          })),
+          nextCursor: null,
+        }),
+      ],
+      pageParams: [null],
+    });
+    client.setQueryData(collectionKeys.attention('RETRY'), page([1, 2]));
+    client.setQueryData(collectionKeys.attention('MEMO'), page([3]));
+  }
+
+  it('그 묶음과 배너의 개수를 하나 줄인다 — 두 번 불러도 한 번만', () => {
+    seedAttention();
+
+    removeAttentionItem(client, 1);
+    removeAttentionItem(client, 1);
+
+    expect(
+      client.getQueryData(collectionKeys.attention('RETRY')),
+    ).toMatchObject({
+      pages: [{ counts: { retry: 1 }, items: [{ card: { itemId: 2 } }] }],
+    });
+    expect(client.getQueryData(collectionKeys.attention('MEMO'))).toMatchObject(
+      {
+        pages: [{ counts: { memo: 1 }, items: [{ card: { itemId: 3 } }] }],
+      },
+    );
+    expect(client.getQueryData(collectionKeys.summary)).toMatchObject({
+      attentionCount: 2,
+    });
+  });
+
+  it('목록에 없는 저장물이면 개수를 그대로 둔다', () => {
+    seedAttention();
+
+    removeAttentionItem(client, 99);
+
+    expect(client.getQueryData(collectionKeys.summary)).toMatchObject({
+      attentionCount: 3,
     });
   });
 });
