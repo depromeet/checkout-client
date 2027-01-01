@@ -5,7 +5,7 @@ import { LoadingIndicator } from '@/components/loading-indicator/LoadingIndicato
  * 회원 화면 첫 접근(내 정보를 받는 동안, `MemberGate`)과 그 뒤 화면마다의 첫 조회가 같이 써 공용에 둔다(#180).
  * 남은 자리가 아니라 화면을 기준으로 둔다 — 입구에서 첫 조회로 넘어가며 머리글 · 하단 탭이 나타나도 로딩 자리가 움직이지 않게(#356).
  * 바깥 칸은 남은 자리를 그대로 채워 하단 탭을 화면 아래에 둔다. 한 화면에 하나만 쓴다 — 영역 여럿이 쓰면 가운데에 겹친다.
- * 상세 전체 로딩 시안이 없어 이미 쓰는 표시를 따른다 — 그림은 시안 `Loading Indicator`, 크기는 상세 임베드 불러오는 중(24, 시안 2982:44035),
+ * 상세 전체 로딩 시안이 없어 이미 쓰는 표시를 따른다 — 그림은 시안 `Loading Indicator`, 크기는 상세에서 게시물을 불러오던 표시(24, 시안 2982:44035, 지금은 없는 화면),
  * 낭독 문구는 가져오기 목록 로딩(`ImportListLoading`)과 같다
  */
 export function LoadingStatus() {

@@ -1,6 +1,7 @@
 // 잡으려는 실패: 같은 저장물에 같은 변경(메모 저장 · 카테고리 고르기 · 조회 기록)을 연타하면 서버로 두 번 간다 — 조회 기록이면 두 번 센다.
 // 연타 시험은 fetch 에서 받은 요청을 세고 409 로 끝낸다. 변경 성공 뒤 가져오기 목록이 기존 캐시를 계속 쓰는 것도 확인한다.
 // 잡으려는 실패: 카테고리를 바꾸고 대시보드로 돌아가면 진열대가 옛 개수로 보였다가 바뀐다(#446).
+// 잡으려는 실패: 이미지 상세를 보고 돌아가도 목록에 미확인 점과 개수가 남거나, 링크까지 확인으로 바꾸거나, 다시 받던 상세가 끊긴 채 남는다(#454).
 // 잡으려는 실패: 다른 탭에서 저장물을 지우고 돌아와도 현황 · 목록을 다시 받지 않아 지운 카드와 개수가 남는다(#299).
 import type { ReactNode } from 'react';
 
@@ -252,6 +253,97 @@ describe('카테고리 고르기를 진열대에 반영', () => {
         ],
       }),
     );
+  });
+});
+
+describe('조회 기록을 목록에 반영', () => {
+  const list = collectionQueries.list('ALL');
+  const detail = collectionQueries.detail(1);
+
+  function openedDetail(itemType: 'IMAGE' | 'LINK') {
+    const client = makeQueryClient();
+    const card = {
+      itemId: 1,
+      title: '저장한 정보',
+      thumbnailUrl: null,
+      platform: 'OTHER',
+      platformName: null,
+      savedAt: '2026-12-12T03:00:00Z',
+      confirmed: false,
+      bookmarked: false,
+      memo: null,
+      itemType,
+    };
+    client.setQueryData(list.queryKey, {
+      pages: [
+        getItemsSchema.parse({
+          count: 1,
+          counts: { link: 0, image: 1, unconfirmed: 1 },
+          items: [{ ...card, cardType: 'A' }],
+          nextCursor: null,
+        }),
+      ],
+      pageParams: [null],
+    });
+    client.setQueryData(
+      detail.queryKey,
+      getItemSchema.parse({
+        ...card,
+        originalUrl: 'https://example.com/1.jpg',
+        category: { code: 'ETC', name: '기타' },
+        processStatus: 'DONE',
+        failReason: null,
+        retry: 'HIDDEN',
+        linkOnly: false,
+        reclassify: 'HIDDEN',
+        reclassifyResult: null,
+      }),
+    );
+    const detailRequests: string[] = [];
+    fetchMock.mockImplementation((input) => {
+      const url = input instanceof Request ? input.url : String(input);
+      if (url.endsWith('/view'))
+        return Promise.resolve(new Response(null, { status: 204 }));
+      detailRequests.push(url);
+      return new Promise(() => {});
+    });
+    const { result } = renderWithClient(() => {
+      useQuery(detail);
+      return useRecordItemView(1);
+    }, client);
+    return { client, detailRequests, result };
+  }
+
+  it.each([
+    { itemType: 'IMAGE', confirmed: true, unconfirmed: 0 },
+    { itemType: 'LINK', confirmed: false, unconfirmed: 1 },
+  ] as const)(
+    '$itemType 상세를 열면 목록의 확인 여부는 $confirmed, 미확인은 $unconfirmed 개다',
+    async ({ itemType, confirmed, unconfirmed }) => {
+      const { client, detailRequests, result } = openedDetail(itemType);
+
+      act(() =>
+        result.current.mutate({ entryPath: 'COLLECTION', messageId: null }),
+      );
+      await waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+      expect(client.getQueryData(list.queryKey)).toMatchObject({
+        pages: [{ counts: { unconfirmed }, items: [{ confirmed }] }],
+      });
+      expect(detailRequests).toHaveLength(0);
+    },
+  );
+
+  it('상세를 다시 받던 중이었으면 끊지 않고 이어서 받는다', async () => {
+    const { client, detailRequests, result } = openedDetail('IMAGE');
+    act(() => void client.invalidateQueries({ queryKey: detail.queryKey }));
+    await waitFor(() => expect(detailRequests).toHaveLength(1));
+
+    act(() =>
+      result.current.mutate({ entryPath: 'COLLECTION', messageId: null }),
+    );
+
+    await waitFor(() => expect(detailRequests).toHaveLength(2));
   });
 });
 

@@ -57,7 +57,8 @@ export function CollectionBookmarkButton({
   return (
     <IconButton
       icon={bookmarked ? filledBookmark : outlineBookmark[placement]}
-      size="medium"
+      // 상세 위 막대는 시안대로 아이콘 24
+      size={placement === 'header' ? 'large' : 'medium'}
       variant="ghost"
       className={PLACEMENT_CLASS[placement]}
       aria-label="북마크"

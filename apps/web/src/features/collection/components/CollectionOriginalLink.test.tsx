@@ -11,7 +11,7 @@ describe('CollectionOriginalLink', () => {
     const url = 'https://example.com/watch?v=video&t=90';
     render(<CollectionOriginalLink url={url} onOpen={onOpen} />);
 
-    const link = screen.getByRole('link', { name: '원문 보기' });
+    const link = screen.getByRole('link', { name: '보러가기' });
     expect(link).toHaveAttribute('href', url);
     expect(link).toHaveAttribute('target', '_blank');
     expect(link).toHaveAttribute('rel', 'noopener noreferrer');
@@ -25,7 +25,7 @@ describe('CollectionOriginalLink', () => {
       <CollectionOriginalLink url="data:text/plain,example" onOpen={onOpen} />,
     );
 
-    const link = screen.getByRole('link', { name: '원문 보기' });
+    const link = screen.getByRole('link', { name: '보러가기' });
     expect(link).toHaveAttribute('aria-disabled', 'true');
     expect(link).not.toHaveAttribute('href');
     await userEvent.click(link);

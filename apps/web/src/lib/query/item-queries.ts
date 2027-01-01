@@ -83,10 +83,7 @@ export function invalidateItemLimits(queryClient: QueryClient) {
 
 /**
  * I-3 다시 정리하기. 받아들이면 카드가 정리 전으로 돌아간다.
- * 저장물 상세도 다시 받는다 — 카테고리가 없으면 정리 전, 있으면 `retry` 가 `IN_PROGRESS` 가 된다(spec 컬렉션 6절 저장물 상세 6).
- * 카테고리가 있으면 상세를 다시 받을 때까지 기다려 끝내, 그 사이 상세 버튼이 다시 누를 수 있는 모양으로 돌아가지 않게 한다.
- * 카테고리가 없으면 기다리지 않고 낡았다고만 둔다 — 다시 받은 정리 전 상세는 [다시 정리하기]를 빼서(`retry` HIDDEN),
- * 기다리는 사이 버튼이 사라지면 상세가 넘긴 가져오기 탭 이동 콜백(`mutate` 의 `onSuccess`)이 불리지 않는다(#191).
+ * 상세는 바로 "정리 중"으로 바꾸고 다시 받는다 — 다시 받지 못해도 5초마다 확인이 이어져 결과를 놓치지 않는다.
  * 이번으로 한도를 다 썼으면 다른 카드 · 상세의 [다시 정리하기]도 옛 값(`retryable` · `retry`)이라 켜진 채 남는다 — 목록 카드는 바로 끄고,
  * 목록과 다른 상세는 다시 받아 서버 값과 맞춘다(#268)
  */
@@ -106,20 +103,13 @@ export function useRetryItem() {
       });
       if (isLimitUsedUp(result.retryLimit))
         syncRetryLimitUsedUp(queryClient, itemId);
-      const detail = queryClient.getQueryData<ItemDetail>(
+      queryClient.setQueryData<ItemDetail>(
         collectionKeys.detail(itemId),
+        (detail) =>
+          detail === undefined ? detail : { ...detail, retry: 'IN_PROGRESS' },
       );
-      if (detail === undefined || detail.category === null) {
-        void queryClient.invalidateQueries({
-          queryKey: collectionKeys.detail(itemId),
-          refetchType: 'none',
-        });
-        return attention;
-      }
-      return Promise.all([
-        attention,
-        invalidateCollectionDetail(queryClient, itemId),
-      ]);
+      void invalidateCollectionDetail(queryClient, itemId);
+      return attention;
     },
     // 409(다시 정리할 수 없음) · 429(한도 소진)는 화면이 옛 상태를 보고 있다는 뜻이다 — 다시 받아 맞춘다
     onError: (_error, itemId) => {
@@ -139,7 +129,7 @@ function invalidateCollectionDetail(queryClient: QueryClient, itemId: number) {
   });
 }
 
-/** 누른 저장물은 위에서 따로 다룬다 — 상세를 기다리는 순서(#191)를 건드리지 않게 다른 상세만 다시 받는다 */
+/** 누른 저장물의 상세는 위에서 따로 다시 받는다 */
 function syncRetryLimitUsedUp(queryClient: QueryClient, itemId: number) {
   blockImportRetries(queryClient);
   invalidateImportLists(queryClient);

@@ -1,5 +1,6 @@
 // 잡으려는 실패: 오늘 마지막 다시 정리가 받아들여졌는데 다른 정리 실패 카드의 [다시 정리하기]가 목록을 다시 받을 때까지 켜진 채 남고(#268),
-// 다른 저장물 상세도 옛 값으로 남는 것 · 남은 횟수가 있는데 다른 카드 버튼을 끄는 것.
+// 다른 저장물 상세도 옛 값으로 남는 것 · 남은 횟수가 있는데 다른 카드 버튼을 끄는 것,
+// 받아들여졌는데 상세를 다시 받지 못하면 "정리하지 못했어요"에 멈추는 것.
 // 저장 한도가 일주일 단위가 된 뒤 화면을 열어 둔 채 자정을 넘기면 다시 정리 · 재분류의 "오늘 N회 남음"이 어제 값으로 남는 것.
 // 진짜 다시 정리 훅과 캐시를 쓰고 API 함수만 흉내 낸다 — 옆 CollectionItemRetry 시험과 같은 경계 (fetch 는 흉내 내지 않는다, C-35)
 import type { ReactNode } from 'react';
@@ -98,7 +99,8 @@ async function retryWithUsed(used: number) {
       ],
       pageParams: [null],
     });
-  client.setQueryData(collectionKeys.detail(OTHER_ID), failedDetail(OTHER_ID));
+  for (const itemId of [PRESSED_ID, OTHER_ID])
+    client.setQueryData(collectionKeys.detail(itemId), failedDetail(itemId));
   api.retryItem.mockResolvedValue(
     retryItemSchema.parse({
       item: {
@@ -132,8 +134,19 @@ function otherCardIn(
     .find((card) => card.itemId === OTHER_ID);
 }
 
-describe('useRetryItem — 다시 정리 한도', () => {
+describe('useRetryItem', () => {
   beforeEach(() => api.retryItem.mockReset());
+
+  it('받아들여지면 다시 받기 전에도 상세가 "정리 중"이 된다 — 그래야 끝날 때까지 확인이 이어진다', async () => {
+    const client = await retryWithUsed(1);
+
+    expect(
+      client.getQueryData(collectionKeys.detail(PRESSED_ID)),
+    ).toMatchObject({ retry: 'IN_PROGRESS' });
+    expect(
+      client.getQueryState(collectionKeys.detail(PRESSED_ID)),
+    ).toMatchObject({ isInvalidated: true });
+  });
 
   it('5번째가 받아들여지면 다른 정리 실패 카드의 [다시 정리하기]가 바로 꺼지고, 목록 · 다른 상세를 다시 받는다', async () => {
     const client = await retryWithUsed(5);

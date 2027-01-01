@@ -10,11 +10,18 @@ import { useRouter } from 'next/navigation';
 
 import { IconButton } from '@/components/icon-button/IconButton';
 import { CaretLeftIcon } from '@/components/icons/CaretLeftIcon';
+import type { IconProps } from '@/components/icons/SvgIcon';
+import { cn } from '@/lib/cn';
 import { goBackOrReplace } from '@/lib/history';
 
 interface CollectionItemDetailHeaderProps {
   backHref: string;
 }
+
+// 위 막대의 아이콘은 시안대로 진하다 (시안 App Bar 5804:27612) — 북마크 · 더보기와 같다
+const backIcon = (props: IconProps) => (
+  <CaretLeftIcon {...props} className={cn(props.className, 'text-gray-900')} />
+);
 
 export function CollectionItemDetailHeader({
   backHref,
@@ -25,8 +32,8 @@ export function CollectionItemDetailHeader({
     <header className="flex h-dimension-56 items-center px-8">
       <IconButton
         variant="ghost"
-        size="medium"
-        icon={CaretLeftIcon}
+        size="large"
+        icon={backIcon}
         aria-label="뒤로 가기"
         onClick={() => goBackOrReplace(router, backHref)}
       />

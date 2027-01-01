@@ -1,13 +1,14 @@
 import { cn } from '@/lib/cn';
 
 interface ButtonSpinnerProps {
-  /** 버튼 크기에 맞춘다 — Medium 20 · Small 16 */
-  size: 16 | 20;
+  /** 버튼 크기에 맞춘다 — Large 24 · Medium 20 · Small 16 */
+  size: 16 | 20 | 24;
 }
 
 const SIZE_CLASS = {
   16: 'size-dimension-16',
   20: 'size-dimension-20',
+  24: 'size-dimension-24',
 } as const;
 
 /**

@@ -1,11 +1,11 @@
 'use client';
 
 /**
- * 저장물 상세 오른쪽 위 ⋯ 더보기 — 메뉴의 [저장물 삭제](디자인 답변 — 메뉴 이름 통일)를 누르면 삭제 확인 창이 열린다 (PRD COMMON-02).
- * 메뉴는 시안 "⋯ 더보기 메뉴 열림"(4028:21344) — ⋯ 버튼 기준 오른쪽 아래, 사이 4.
- * 창은 시안 "저장물 삭제 확인"(제목 · 설명 왼쪽, 오른쪽에 [취소] Text · [삭제] Negative)을 공용 `Dialog` Tone=Negative · Type=Double 로 그린다.
+ * 저장물 상세 오른쪽 위 ⋯ 더보기 — 메뉴의 [정보 삭제]를 누르면 삭제 확인 창이 열린다 (PRD COMMON-02).
+ * 메뉴는 시안 5804:27516 — ⋯ 버튼(48) 바로 아래, 오른쪽을 맞춘다.
+ * 창은 시안 5804:27551 — 공용 `Dialog` Type=Double, [취소] Secondary · [삭제] Primary.
  * 지우면 상세에 들어오기 전 화면으로 돌아간다 — 앞 기록이 있으면 뒤로 가서 목록이 기록에 두 번 남지 않게 한다(`goBackOrReplace`). 실패하면 창을 닫는다 — 결과 토스트는 화면을 옮겨도 남도록 `CollectionReturnToast` 가 띄운다.
- * 메뉴도 창처럼 휴대폰 뒤로 가기로 메뉴만 닫힌다(`useModalHistory`) — [저장물 삭제]로 확인 창을 열면 메뉴의 기록 칸을 창이 넘겨받는다.
+ * 메뉴도 창처럼 휴대폰 뒤로 가기로 메뉴만 닫힌다(`useModalHistory`) — [정보 삭제]로 확인 창을 열면 메뉴의 기록 칸을 창이 넘겨받는다.
  * 404(이미 없는 저장물)는 상세가 없는 저장물로 정리하고 돌아가 "정보를 찾을 수 없어요." 를 띄운다(`CollectionItemDetail`)
  */
 import { useRouter } from 'next/navigation';
@@ -19,15 +19,22 @@ import {
 } from '@/components/dialog/useModalHistory';
 import { IconButton } from '@/components/icon-button/IconButton';
 import { DotsThreeIcon } from '@/components/icons/DotsThreeIcon';
+import type { IconProps } from '@/components/icons/SvgIcon';
 import { Menu } from '@/components/menu/Menu';
 import { MenuItem } from '@/components/menu/MenuItem';
 import { useDeleteItem } from '@/features/collection/collection-queries';
+import { cn } from '@/lib/cn';
 import { goBackOrReplace } from '@/lib/history';
 
 interface CollectionItemDeleteMenuProps {
   itemId: number;
   backHref: string;
 }
+
+// 위 막대의 아이콘은 시안대로 진하다 (시안 App Bar 5804:27612) — 뒤로 가기 · 북마크와 같다
+const moreIcon = (props: IconProps) => (
+  <DotsThreeIcon {...props} className={cn(props.className, 'text-gray-900')} />
+);
 
 export function CollectionItemDeleteMenu({
   itemId,
@@ -76,8 +83,8 @@ export function CollectionItemDeleteMenu({
     <div ref={containerRef} className="relative">
       <IconButton
         variant="ghost"
-        size="medium"
-        icon={DotsThreeIcon}
+        size="large"
+        icon={moreIcon}
         aria-label="더보기"
         aria-haspopup="menu"
         aria-expanded={isMenuOpen}
@@ -87,7 +94,7 @@ export function CollectionItemDeleteMenu({
         <Menu
           aria-label="더보기"
           // ⚠️ C-56 예외: 시안 메뉴 폭 200 — 크기 토큰에 없다
-          className="absolute top-full right-0 z-10 mt-4 w-[200px]"
+          className="absolute top-full right-0 z-10 w-[200px]"
           onKeyDown={(event) => {
             if (event.key === 'Escape') setIsMenuOpen(false);
           }}
@@ -97,32 +104,26 @@ export function CollectionItemDeleteMenu({
             autoFocus
             onClick={handleChooseDelete}
           >
-            저장물 삭제
+            정보 삭제
           </MenuItem>
         </Menu>
       )}
       <Dialog
         open={isDialogOpen}
         onOpenChange={setIsDialogOpen}
-        tone="negative"
         variant="double"
         title="이 정보를 삭제할까요?"
         actions={
           <>
             <Button
-              variant="text"
+              variant="secondary"
               size="medium"
               disabled={isLocked}
               onClick={() => setIsDialogOpen(false)}
             >
               취소
             </Button>
-            <Button
-              variant="negative"
-              size="medium"
-              disabled={isLocked}
-              onClick={handleDelete}
-            >
+            <Button size="medium" disabled={isLocked} onClick={handleDelete}>
               삭제
             </Button>
           </>

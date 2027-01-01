@@ -16,5 +16,5 @@ export const Small: Story = { args: { size: 14 } };
 /** [링크 담기] 저장 중 버튼 (시안 2787:17532, 20) */
 export const Button: Story = { args: { size: 20 } };
 
-/** 저장물 상세 임베드 불러오는 중 (시안 2982:44035, 24) */
+/** 화면을 받는 중 (`LoadingStatus`, 24) */
 export const Medium: Story = { args: { size: 24 } };

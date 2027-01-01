@@ -20,20 +20,20 @@ import {
   getItems,
   getItemStatuses,
   getItemSummary,
-  reclassifyItem,
   recordItemView,
   retryAllItems,
   setItemBookmark,
   updateItemMemo,
 } from '@/features/collection/collection-api';
+import { loadImage } from '@/features/collection/load-image';
 import {
   type BookmarkAction,
   type BookmarkPress,
   type BookmarkRequest,
   bookmarkCountDelta,
+  detailPollInterval,
   findBookmarked,
   hasOrganizingChange,
-  isDetailInProgress,
   isFirstBookmarkPress,
   nextBookmarkAction,
   shiftSummaryBookmarkCount,
@@ -67,7 +67,6 @@ import { useSingleFlightMutation } from '@/lib/query/useSingleFlightMutation';
 /** S-2 의 `cursor`. 첫 쪽은 null */
 type ItemPageParam = string | null;
 const FIRST_PAGE: ItemPageParam = null;
-const DETAIL_POLL_INTERVAL_MS = 5_000;
 const INSIGHT_STALE_MS = 5_000;
 const ATTENTION_STALE_MS = 5_000;
 // 탭으로 돌아오면 신선한 동안(staleTime)에도 다시 받는다 — 다른 탭에서 지우거나 바꾼 저장물이 남지 않게(#299, COMMON-02)
@@ -150,12 +149,11 @@ export const collectionQueries = {
     queryOptions({
       queryKey: collectionKeys.detail(itemId),
       queryFn: ({ signal }) => getItem(itemId, signal),
-      // 정리 전 · 정리 중 · 재분류 중 · 다시 정리 중(카테고리 있는 정리 실패)이면 끝날 때까지 5초마다 다시 받는다
-      // (spec 6절 저장물 상세 5 · 6, 정리 전 · 정리 중은 #269)
+      // 정리 전 · 정리 중 · 분류 중 · 다시 정리 중이면 끝날 때까지 다시 받는다 (spec 6절 저장물 상세 5 · 6, 정리 전 · 정리 중은 #269)
       refetchInterval: ({ state }) =>
-        state.data !== undefined && isDetailInProgress(state.data)
-          ? DETAIL_POLL_INTERVAL_MS
-          : false,
+        state.data === undefined
+          ? false
+          : detailPollInterval(state.data, state.dataUpdatedAt, Date.now()),
     }),
 
   /** S-12 정리 상태 확인. 지웠거나 없는 저장물은 `items` 에서 빠진다 */
@@ -193,8 +191,6 @@ export const itemMutationKeys = {
     [...collectionQueries.all, 'choose-category', itemId] as const,
   recordView: (itemId: number) =>
     [...collectionQueries.all, 'record-view', itemId] as const,
-  reclassify: (itemId: number) =>
-    [...collectionQueries.all, 'reclassify', itemId] as const,
 };
 
 /** S-10 삭제 — 삭제 토스트가 뮤테이션 캐시에서 이 키의 성공을 찾는다 */
@@ -251,6 +247,7 @@ function moveCategoryCount(
   );
   if (detail === undefined) return;
   const previousCode = detail.category === null ? null : detail.category.code;
+  if (previousCode === nextCode) return;
   queryClient.setQueryData(collectionQueries.summary().queryKey, (summary) =>
     summary === undefined
       ? summary
@@ -483,44 +480,6 @@ export function useChooseItemCategory(itemId: number) {
 }
 
 /**
- * S-9 재분류 요청. 받아들이면 상세를 재분류 중으로 바꿔 끝날 때까지 5초마다 다시 받게 하고(`detail` 의 `refetchInterval`),
- * 응답의 한도로 I-4 캐시의 남은 횟수를 고친다. 가져오기 카드도 "카테고리 분류 중"이 되므로 가져오기 조회를 다시 받는다.
- * 409(재분류할 수 없음) · 429(한도 소진)는 화면이 옛 상태를 보고 있다는 뜻이다 — 상세 · 한도를 다시 받아 맞춘다(spec 6절 에러 3).
- * 403 동의는 부르는 쪽이 내 정보를 다시 받고 안내 창을 띄운다.
- * 메모와 같은 줄(`scope`)에 서서, 메모를 고치고 바로 누르면 메모 저장이 끝난 뒤에 보낸다 — 먼저 가면 고치기 전 메모로 분류된다
- * 줄은 순서만 지킨다 — 앞 메모 저장이 실패해도 재분류는 나가 서버에 남은 메모로 분류한다(메모 실패는 메모 칸이 토스트로 알린다)
- */
-export function useReclassifyItem(itemId: number) {
-  const queryClient = useQueryClient();
-  return useSingleFlightMutation({
-    mutationKey: itemMutationKeys.reclassify(itemId),
-    scope: { id: itemMutationKeys.updateMemo(itemId).join('-') },
-    mutationFn: () => reclassifyItem(itemId),
-    onSuccess: async ({ reclassify, reclassifyLimit }) => {
-      // 받기 전에 나간 상세 조회가 늦게 와 재분류 중을 옛 상태로 덮지 않게 먼저 거둔다
-      await queryClient.cancelQueries({
-        queryKey: collectionQueries.detail(itemId).queryKey,
-      });
-      queryClient.setQueryData(
-        collectionQueries.detail(itemId).queryKey,
-        (item) =>
-          item === undefined
-            ? item
-            : { ...item, reclassify, reclassifyResult: null },
-      );
-      setItemLimit(queryClient, 'reclassify', reclassifyLimit);
-      invalidateImportLists(queryClient);
-    },
-    onError: () => {
-      void queryClient.invalidateQueries({
-        queryKey: collectionQueries.detail(itemId).queryKey,
-      });
-      invalidateItemLimits(queryClient);
-    },
-  });
-}
-
-/**
  * S-14 정리하지 못한 것 모두 다시 정리. 받아들이면 카드들이 "정리 중"으로 바뀔 때까지 기다려 끝낸다.
  * 실패(429 한도 소진 등)는 화면이 옛 상태를 보고 있다는 뜻이라 한도와 목록을 다시 받는다. 403 동의는 부르는 쪽이 안내 창을 띄운다
  */
@@ -551,11 +510,25 @@ export function useRetryAllItems() {
 /**
  * S-11 조회 기록. 상세에 들어올 때 한 번만 부른다 — S-3 을 다시 받을 때는 부르지 않는다.
  * 사용자가 한 일이 아니라 기록이라 실패해도 화면에 알리지 않는다 (C-25)
+ * 이미지는 서버가 이 요청으로 확인 처리한다(INSIGHT-02) — 원문을 연 링크처럼 목록의 미확인 점과 개수를 바로 맞춘다.
  */
 export function useRecordItemView(itemId: number) {
+  const queryClient = useQueryClient();
+  const { queryKey } = collectionQueries.detail(itemId);
   return useSingleFlightMutation({
     mutationKey: itemMutationKeys.recordView(itemId),
     mutationFn: (request: ViewItemRequest) => recordItemView(itemId, request),
+    onSuccess: async () => {
+      const item = queryClient.getQueryData(queryKey);
+      if (item === undefined || item.itemType !== 'IMAGE' || item.confirmed)
+        return;
+      // 맞추면서 받고 있던 상세 조회를 취소한다 — 다시 들어와 새로 받던 중이었으면 이어서 받는다.
+      // 늘 다시 받지는 않는다 — 이미지 주소가 받을 때마다 바뀌어 보고 있는 이미지를 또 내려받는다
+      const wasFetching = queryClient.isFetching({ queryKey, exact: true }) > 0;
+      await syncOpenedCollectionItem(queryClient, itemId);
+      if (wasFetching)
+        void queryClient.invalidateQueries({ queryKey, exact: true });
+    },
   });
 }
 
@@ -570,6 +543,27 @@ export function useOpenCollectionOriginal(itemId: number) {
     scope: { id: openOriginalMutationKey(itemId).join('-') },
     mutationFn: () => openItem(itemId, { entryPath: 'DETAIL' }),
     onSuccess: () => syncOpenedCollectionItem(queryClient, itemId),
+  });
+}
+
+const loadImageMutationKey = (itemId: number) =>
+  [...collectionQueries.all, 'image', itemId] as const;
+
+/**
+ * [크게 보기]로 열 이미지를 불러온다. 서버를 바꾸지는 않지만 누를 때 한 번 하고 끝나는 일이라 뮤테이션으로 둔다 —
+ * 연타를 거르고, 오프라인이면 기다리지 않고 바로 실패한다. 받은 이미지는 `data` 에 남아 크게 보는 동안 주소가 바뀌어도 그대로다.
+ * 이미지 주소는 기한이 있어(1 ~ 2시간, 스펙 7절) 불러오지 못하면 상세를 다시 받는다 — 다시 누르면 새 주소로 연다
+ */
+export function useLoadItemImage(itemId: number) {
+  const queryClient = useQueryClient();
+  return useSingleFlightMutation({
+    mutationKey: loadImageMutationKey(itemId),
+    mutationFn: (url: string) => loadImage(url),
+    onError: () => {
+      void queryClient.invalidateQueries({
+        queryKey: collectionQueries.detail(itemId).queryKey,
+      });
+    },
   });
 }
 

@@ -17,10 +17,6 @@ import {
   type ItemStatuses,
 } from '@/features/collection/api/get-item-statuses.schema';
 import {
-  reclassifyItemSchema,
-  type ReclassifyItemResult,
-} from '@/features/collection/api/reclassify-item.schema';
-import {
   retryAllItemsSchema,
   type RetryAllItemsResult,
 } from '@/features/collection/api/retry-all-items.schema';
@@ -66,7 +62,6 @@ export const COLLECTION_API = {
   bookmark: (itemId: number) => `/items/${itemId}/bookmark`,
   memo: (itemId: number) => `/items/${itemId}/memo`,
   category: (itemId: number) => `/items/${itemId}/category`,
-  reclassify: (itemId: number) => `/items/${itemId}/reclassify`,
   view: (itemId: number) => `/items/${itemId}/view`,
   categories: '/categories',
 } as const;
@@ -187,11 +182,6 @@ export function chooseItemCategory(
   return api.post(COLLECTION_API.category(itemId), chooseItemCategorySchema, {
     body: { category },
   });
-}
-
-/** S-9 재분류 요청 (202) — 요청 본문 없음 */
-export function reclassifyItem(itemId: number): Promise<ReclassifyItemResult> {
-  return api.post(COLLECTION_API.reclassify(itemId), reclassifyItemSchema);
 }
 
 /** S-10 저장물 삭제 (204) */
