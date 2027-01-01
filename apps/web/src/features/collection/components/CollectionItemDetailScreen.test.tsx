@@ -1,5 +1,6 @@
 // 잡으려는 실패: 앱 안에서 눌러 들어와 상세를 받는 동안 로딩 없이 빈 화면인 것(#180), 기다리는 동안 뒤로 가기 머리까지 사라지는 것,
-// 한 번 받지 못한 상세가 나갔다 들어와도 실패로 남는 것, 보고 있는 동안 지워진 저장물에 머무는 것
+// 한 번 받지 못한 상세가 나갔다 들어와도 실패로 남는 것, 보고 있는 동안 지워진 저장물에 머무는 것,
+// 동의를 철회해 분류가 멈췄는데 상세를 계속 다시 받는 것
 import { Activity } from 'react';
 
 import { type QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -76,7 +77,10 @@ beforeEach(() => {
     configurable: true,
   });
 });
-afterEach(() => Reflect.deleteProperty(window, 'navigation'));
+afterEach(() => {
+  vi.useRealTimers();
+  Reflect.deleteProperty(window, 'navigation');
+});
 
 interface ScreenProps {
   client: QueryClient;
@@ -151,6 +155,27 @@ describe('CollectionItemDetailScreen', () => {
 
     expect(await title()).toBeVisible();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('동의를 철회한 동안에는 분류 결과를 확인하지 않고, 다시 동의하면 이어서 확인한다', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    api.getItem.mockResolvedValue({ ...ITEM, reclassify: 'IN_PROGRESS' });
+    const { client } = renderScreen();
+    await title();
+    act(() =>
+      client.setQueryData(memberQueries.me().queryKey, {
+        ...ME,
+        aiTransferAgreed: false,
+      }),
+    );
+    api.getItem.mockClear();
+
+    await act(() => vi.advanceTimersByTimeAsync(12_000));
+    expect(api.getItem).not.toHaveBeenCalled();
+
+    act(() => client.setQueryData(memberQueries.me().queryKey, ME));
+    await act(() => vi.advanceTimersByTimeAsync(6_000));
+    expect(api.getItem).toHaveBeenCalledOnce();
   });
 
   it('보고 있는 동안 지워지면 알리고 앞 화면으로 돌아간다', async () => {

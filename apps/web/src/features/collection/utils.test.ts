@@ -1121,16 +1121,22 @@ describe('detailPollInterval', () => {
     { name: '메모로 분류 중', item: detail({ reclassify: 'IN_PROGRESS' }) },
     { name: '다시 정리 중', item: failed('IN_PROGRESS') },
   ])('$name 이면 끝날 때까지 5초마다 다시 받는다(#269)', ({ item }) => {
-    expect(detailPollInterval(item, now, now)).toBe(5_000);
+    expect(detailPollInterval(item, false, now, now)).toBe(5_000);
+    // 동의를 철회한 동안에는 정리가 멈춰 끝나지 않는다 (COMMON-03)
+    expect(detailPollInterval(item, true, now, now)).toBe(false);
   });
 
   it('오늘은 다시 정리할 수 없으면 한국 자정이 지난 뒤에 다시 받는다', () => {
-    expect(detailPollInterval(failed('WAIT_NEXT_DAY'), now, now)).toBe(11_000);
+    expect(detailPollInterval(failed('WAIT_NEXT_DAY'), false, now, now)).toBe(
+      11_000,
+    );
   });
 
   it('기다릴 것이 없으면 다시 받지 않는다', () => {
-    expect(detailPollInterval(detail({}), now, now)).toBe(false);
-    expect(detailPollInterval(failed('AVAILABLE'), now, now)).toBe(false);
+    expect(detailPollInterval(detail({}), false, now, now)).toBe(false);
+    expect(detailPollInterval(failed('AVAILABLE'), false, now, now)).toBe(
+      false,
+    );
   });
 });
 

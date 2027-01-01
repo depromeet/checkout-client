@@ -31,7 +31,6 @@ import {
   type BookmarkPress,
   type BookmarkRequest,
   bookmarkCountDelta,
-  detailPollInterval,
   findBookmarked,
   hasOrganizingChange,
   isFirstBookmarkPress,
@@ -149,11 +148,6 @@ export const collectionQueries = {
     queryOptions({
       queryKey: collectionKeys.detail(itemId),
       queryFn: ({ signal }) => getItem(itemId, signal),
-      // 정리 전 · 정리 중 · 분류 중 · 다시 정리 중이면 끝날 때까지 다시 받는다 (spec 6절 저장물 상세 5 · 6, 정리 전 · 정리 중은 #269)
-      refetchInterval: ({ state }) =>
-        state.data === undefined
-          ? false
-          : detailPollInterval(state.data, state.dataUpdatedAt, Date.now()),
     }),
 
   /** S-12 정리 상태 확인. 지웠거나 없는 저장물은 `items` 에서 빠진다 */
