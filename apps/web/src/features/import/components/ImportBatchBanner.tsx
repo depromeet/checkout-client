@@ -2,9 +2,9 @@
 
 /**
  * 컬렉션 첫 화면의 진행 상황 배너 — 시안 `IMPORT-09 · 진행 상황 배너` 준비 중(7123:13879) · 뺄 것 고르기(7172:29619) · 담는 중(5491:18406) · 완료(5491:18407) · 모두 중복(7123:13671) · 실패(7123:13661), PRD IMPORT-08 · 09.
- * 담는 중에는 어디를 눌러도, 담을 수 있는 장수를 넘으면 [선택하기], 끝나면 [결과 보기]로 그 화면에 간다 — 결과를 보면 배너는 없어진다(I-9 · 이 기기만 아는 결과는 `useClearImagesSavingOnLeave`). 보여 줄 담기가 없으면 그리지 않는다.
+ * 담는 중에는 어디를 눌러도, 담을 수 있는 장수를 넘으면 [선택하기], 끝나면 [결과 보기]로 그 화면에 간다 — 결과를 보면 배너는 없어진다(I-9 · 이 기기만 아는 결과는 `useClearBatchSavingOnLeave`). 보여 줄 담기가 없으면 그리지 않는다.
  * 진행을 받기 전이거나 받지 못했을 때도 그리지 않는다 — 화면을 막지 않는 보조 조회다(C-17).
- * 이미지는 모두 담거나 하나도 담지 않아(I-7) 시안의 "N개 완료 · N개 실패"는 나올 수 없다.
+ * 링크도 이미지도 모두 담거나 하나도 담지 않아(I-7) 시안의 "N개 완료 · N개 실패"는 나올 수 없다.
  * 놓는 자리는 부르는 쪽이 정한다.
  */
 import Link from 'next/link';
@@ -16,7 +16,7 @@ import type { BannerStatus } from '@/features/import/components/ImportBatchBanne
 import { ImportBatchBannerContent } from '@/features/import/components/ImportBatchBannerContent';
 import {
   importQueries,
-  useImagesSaving,
+  useBatchSaving,
 } from '@/features/import/import-queries';
 import {
   BATCH_TYPE_NAME,
@@ -38,7 +38,7 @@ const ACTION_LINK_CLASS =
   'inline-flex h-dimension-32 shrink-0 items-center justify-center rounded-8 bg-primary-500 px-12 typo-label-1-normal-bold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900 active:bg-primary-600';
 
 export function ImportBatchBanner() {
-  const saving = useImagesSaving();
+  const saving = useBatchSaving();
   const { data } = useQuery(importQueries.currentBatch());
   // 받기 전이거나 받지 못했으면 동의한 것으로 보고 움직인다 — 그림만 바뀌는 보조 조회다(C-17)
   const { data: me } = useQuery(memberQueries.me());
@@ -119,8 +119,14 @@ export function ImportBatchBanner() {
           '선택하기',
         );
       case 'uploading':
-        return renderProgress('saving', 'IMAGE', percentLabel(0));
+        return renderProgress('saving', saving.type, percentLabel(0));
       case 'failed':
+        return renderResult(
+          'failed',
+          saving.type,
+          `${BATCH_TYPE_NAME[saving.type]} 담기 실패`,
+          `${BATCH_TYPE_NAME[saving.type]}를 담지 못했어요`,
+        );
       case 'allRejected':
         return renderResult(
           'failed',
@@ -131,9 +137,9 @@ export function ImportBatchBanner() {
       case 'allDuplicate':
         return renderResult(
           'done',
-          'IMAGE',
-          '이미지 담기 완료',
-          '모두 담아둔 이미지예요',
+          saving.type,
+          `${BATCH_TYPE_NAME[saving.type]} 담기 완료`,
+          `모두 담아둔 ${BATCH_TYPE_NAME[saving.type]}예요`,
         );
       case 'started':
         break;

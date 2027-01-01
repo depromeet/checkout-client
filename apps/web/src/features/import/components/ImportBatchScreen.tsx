@@ -1,9 +1,9 @@
 'use client';
 
 /**
- * 여러 장 담는 중 · 결과 화면 — 시안 `IMPORT-09 · 한 번에 가져오기`(5221:13618 · 7123:13583 · 5315:10762), PRD IMPORT-09.
- * 준비하고 올리는 동안과 못 담은 것은 이 기기만 알아 뮤테이션 캐시에서(`useImagesSaving`), 담은 뒤의 진행은 서버(I-8)에서 읽는다 —
- * 새로고침했거나 다른 기기에서 담았어도 진행을 보인다. 다 끝나면 같은 자리에서 결과로 바뀐다. 못 담았을 때의 문구는 링크 한 번에 가져오기와 같다(디자인 답변).
+ * 한 번에 담는 중 · 결과 화면 — 시안 `IMPORT-09 · 한 번에 가져오기`(5221:13618 · 7123:13583 · 5315:10762) · 링크(4865:31773), PRD IMPORT-08 · 09.
+ * 준비하고 올리는 동안과 못 담은 것은 이 기기만 알아 뮤테이션 캐시에서(`useBatchSaving`), 담은 뒤의 진행은 서버(I-8)에서 읽는다 —
+ * 새로고침했거나 다른 기기에서 담았어도 진행을 보인다. 다 끝나면 같은 자리에서 결과로 바뀐다.
  */
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -18,9 +18,9 @@ import { ImagesOverLimit } from '@/features/import/components/ImagesOverLimit';
 import { ImportBatchFailure } from '@/features/import/components/ImportBatchFailure';
 import { ImportBatchHeader } from '@/features/import/components/ImportBatchHeader';
 import { ImportBatchProgress } from '@/features/import/components/ImportBatchProgress';
-import { NoNewImages } from '@/features/import/components/NoNewImages';
+import { NothingNewToSave } from '@/features/import/components/NothingNewToSave';
 import { SavingProgress } from '@/features/import/components/SavingProgress';
-import { useImagesSaving } from '@/features/import/import-queries';
+import { useBatchSaving } from '@/features/import/import-queries';
 import {
   imagesExcludedMessage,
   percentLabel,
@@ -31,7 +31,7 @@ import { ROUTES } from '@/lib/routes';
 
 export function ImportBatchScreen() {
   const router = useRouter();
-  const saving = useImagesSaving();
+  const saving = useBatchSaving();
   // 담을 수 없어 뺀 장수를 이미 알린 담기 — 담기마다 한 번만 알린다
   const [noticedAt, setNoticedAt] = useState<number | null>(null);
   const rejectedCount =
@@ -81,7 +81,7 @@ export function ImportBatchScreen() {
           <ImportBatchHeader onBack={handleLeave} />
           {/* ⚠️ 임시: 올리는 동안의 화면은 시안이 없어 담는 중 화면을 0% 로 보인다 — 디자인 확인 필요 */}
           <SavingProgress
-            type="IMAGE"
+            type={saving.type}
             count={saving.count}
             duplicateCount={saving.duplicateCount}
             percent={0}
@@ -96,6 +96,7 @@ export function ImportBatchScreen() {
     )
       return (
         <ImportBatchFailure
+          type={saving.kind === 'failed' ? saving.type : 'IMAGE'}
           count={saving.count}
           canRetry={saving.kind === 'failed'}
           onClose={handleLeave}
@@ -105,7 +106,13 @@ export function ImportBatchScreen() {
       return (
         <>
           <ImportBatchHeader onBack={handleLeave} />
-          <NoNewImages onClose={handleLeave} onPickAgain={addMenu.pickImage} />
+          <NothingNewToSave
+            type={saving.type}
+            onClose={handleLeave}
+            onPickAgain={
+              saving.type === 'IMAGE' ? addMenu.pickImage : addMenu.pickSource
+            }
+          />
         </>
       );
     return (

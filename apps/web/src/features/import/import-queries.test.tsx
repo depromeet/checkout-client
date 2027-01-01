@@ -17,8 +17,9 @@ import { z } from 'zod';
 
 import {
   importQueries,
-  isSavingMany,
+  savingBatchType,
   useSaveImages,
+  useSaveLinks,
   useSaveItem,
   useSavePickedImage,
 } from '@/features/import/import-queries';
@@ -26,10 +27,12 @@ import { myInfoSchema } from '@/features/member/api/get-my-info.schema';
 import { memberQueries } from '@/features/member/member-queries';
 import { setAccessToken } from '@/lib/api/access-token';
 import { getCurrentChatSchema } from '@/lib/api/get-current-chat.schema';
+import { getImportLimitsSchema } from '@/lib/api/get-import-limits.schema';
 import { getItemSummarySchema } from '@/lib/api/get-item-summary.schema';
 import { importCardSchema } from '@/lib/api/import-card.schema';
 import { makeQueryClient } from '@/lib/query/get-query-client';
 import { chatKeys, collectionKeys } from '@/lib/query/item-cache-keys';
+import { itemQueries } from '@/lib/query/item-queries';
 import { useRetryItem } from '@/lib/query/item-queries';
 
 const fetchMock = vi.fn<typeof fetch>();
@@ -385,7 +388,7 @@ describe('useSaveImages — 여러 장 한 번에 담기', () => {
       kind: 'started',
       batch,
       duplicateCount: 3,
-      imageLimit: limit,
+      limit,
     });
     expect(fetchMock).toHaveBeenCalledTimes(4);
     expect(batchBodies()).toEqual([
@@ -526,6 +529,89 @@ describe('useSaveImages — 여러 장 한 번에 담기', () => {
     await waitFor(() =>
       expect(queryClient.getQueryData(options.queryKey)).toEqual({ batch }),
     );
-    expect(isSavingMany(queryClient)).toBe(true);
+    expect(savingBatchType(queryClient)).toBe('IMAGE');
+  });
+});
+
+describe('useSaveLinks — 고른 링크 한 번에 담기', () => {
+  const resetAt = '2027-01-03T15:00:00Z';
+  const limit = { used: 12, limit: 500, resetAt };
+  const batch = {
+    batchId: 9,
+    type: 'LINK',
+    status: 'PROCESSING',
+    totalCount: 2,
+    finishedCount: 0,
+    failedCount: 0,
+    attentionCount: 0,
+    createdAt: '2027-01-02T03:00:00Z',
+  };
+  const input = {
+    urls: ['https://b.com', 'https://a.com'],
+    source: 'NOTION',
+  } as const;
+  const respond = (data: unknown) =>
+    new Response(JSON.stringify({ data }), { status: 201 });
+  const bodies = () =>
+    fetchMock.mock.calls
+      .filter(([, init]) => init !== undefined && init.method === 'POST')
+      .map(([, init]) =>
+        z
+          .object({ requestId: z.uuid() })
+          .loose()
+          .parse(
+            JSON.parse(
+              init !== undefined && typeof init.body === 'string'
+                ? init.body
+                : '',
+            ),
+          ),
+      );
+
+  it('고른 순서와 가져온 곳을 보내고, 링크의 이번 주 한도만 고친다', async () => {
+    fetchMock.mockImplementation(() =>
+      Promise.resolve(respond({ batch, duplicateCount: 1, limit })),
+    );
+    const queryClient = new QueryClient();
+    const before = { used: 10, limit: 500, resetAt };
+    const limitsKey = itemQueries.limits().queryKey;
+    queryClient.setQueryData(
+      limitsKey,
+      getImportLimitsSchema.parse({
+        save: before,
+        retry: before,
+        reclassify: before,
+        saveByType: { link: before, image: before },
+      }),
+    );
+    const { result } = renderWithClient(() => useSaveLinks(), queryClient);
+    await act(async () => {
+      await result.current.mutateAsync(input);
+    });
+    expect(bodies()).toEqual([
+      expect.objectContaining({
+        type: 'LINK',
+        source: 'NOTION',
+        links: [{ url: 'https://b.com' }, { url: 'https://a.com' }],
+      }),
+    ]);
+    expect(queryClient.getQueryData(limitsKey)).toMatchObject({
+      saveByType: { link: { used: 12 }, image: { used: 10 } },
+    });
+    expect(savingBatchType(queryClient)).toBe('LINK');
+  });
+
+  it('응답을 받지 못하면 같은 requestId 로 한 번 더 보낸다 — 두 번 담기지 않는다', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, advanceTimeDelta: 200 });
+    fetchMock
+      .mockRejectedValueOnce(new TypeError('끊김'))
+      .mockResolvedValueOnce(respond({ batch, duplicateCount: 0, limit }));
+    const { result } = renderWithClient(() => useSaveLinks());
+    await act(async () => {
+      await result.current.mutateAsync(input);
+    });
+    vi.useRealTimers();
+    const [first, second] = bodies();
+    expect(second.requestId).toBe(first.requestId);
   });
 });

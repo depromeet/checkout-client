@@ -13,7 +13,12 @@ import { useCloseOnHide } from '@/lib/useCloseOnHide';
  * 쓰는 화면은 지키는 동안 `data-modal-history` 를 단다 — 없으면 확인 창을 닫을 때 이 화면의 칸까지 걷힌다. 화면이 숨으면 떼어야 한다.
  * iOS 앱의 왼쪽 끝 밀기는 뒤 화면이 따라 밀려 막는다. 왼쪽 위 뒤로 가기만 눌리게 두고, 사이트 줄 · [담기]의 왼쪽 끝은 눌리지 않는다.
  */
-export function useExitGuard(isGuarded: boolean, leave: () => void) {
+export function useExitGuard(
+  isGuarded: boolean,
+  leave: () => void,
+  /** 지키는 화면에 확인 창 말고 다른 창이 떠 있는지 */
+  isOtherDialogOpen = false,
+) {
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
   const [isLeaving, setIsLeaving] = useState(false);
   // 나가기로 걷는 칸의 뒤로 가기인지 — 그리기 전에 올 수 있어 state 로 보지 않는다
@@ -24,8 +29,8 @@ export function useExitGuard(isGuarded: boolean, leave: () => void) {
       setIsLeaving(true);
       return;
     }
-    // 확인 창이 떠 있으면 그 창이 스스로 닫힌다
-    if (isConfirmOpen) return;
+    // 창이 떠 있으면 그 창이 스스로 닫힌다
+    if (isConfirmOpen || isOtherDialogOpen) return;
     // 걷힌 칸으로 되돌아온 뒤에 연다 — 먼저 열면 창이 칸을 새로 쌓는데, 누르지 않고 쌓은 칸은 크롬이 뒤로 가기에서 건너뛴다
     window.addEventListener('popstate', () => setIsConfirmOpen(true), {
       once: true,
@@ -39,6 +44,12 @@ export function useExitGuard(isGuarded: boolean, leave: () => void) {
   });
   useBlockEdgeSwipe(isGuarded, { keepsHeaderTap: true });
 
+  /** 묻지 않고 떠난다 — 쥐고 있던 방문 기록 칸을 걷은 뒤 `go` 로 옮긴다 */
+  const leaveWith = (go: () => void) => {
+    isLeavingRef.current = true;
+    leaveModalHistory(go);
+  };
+
   return {
     isConfirmOpen,
     setIsConfirmOpen,
@@ -48,9 +59,9 @@ export function useExitGuard(isGuarded: boolean, leave: () => void) {
       else leave();
     },
     /** 확인 창의 [나가기] */
-    confirmLeave: () => {
-      isLeavingRef.current = true;
-      leaveModalHistory(leave);
-    },
+    confirmLeave: () => leaveWith(leave),
+    leaveWith,
+    /** 이미 떠나는 중인지 — 그리기 전에 또 눌러도 안다 */
+    hasLeft: () => isLeavingRef.current,
   };
 }

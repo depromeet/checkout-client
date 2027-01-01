@@ -1,13 +1,14 @@
 'use client';
 
 /**
- * 고른 파일 하나의 진행 — 찾는 중 → 고르기, 찾지 못하면 까닭과 [다른 파일 고르기].
+ * 고른 파일 하나의 진행 — 찾는 중 → 고르기, 찾지 못하면 까닭과 [다른 파일 고르기]. 담으면 담는 중 화면(`/collection/saving`)으로 바꿔 끼운다.
  * 이미 담은 링크를 확인하지 못하면 조회 실패와 같은 모양으로 알리고 다시 시도하게 한다(시안에 없다).
  * 앱이 공유받은 파일은 나가거나 더 쓸 일이 없어지면 기기에서 지우게 한다. 그 전에는 새로고침해도 다시 읽는다(결정 기록 0038).
  */
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useRouter } from 'next/navigation';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { AppBar } from '@/components/app-bar/AppBar';
 import { Button } from '@/components/button/Button';
@@ -29,7 +30,14 @@ import {
   uniqueByUrl,
   toImportStep,
 } from '@/features/bulk-import/utils';
+import type { ImportBatch } from '@/features/import/api/import-batch.schema';
+import { SavingInProgressDialog } from '@/features/import/components/SavingInProgressDialog';
+import {
+  savingBatchType,
+  useSaveLinks,
+} from '@/features/import/import-queries';
 import { memberQueries } from '@/features/member/member-queries';
+import { ROUTES } from '@/lib/routes';
 
 interface ExportFileProgressProps {
   exportFile: ExportFile;
@@ -65,7 +73,29 @@ export function ExportFileProgress({
     if (isShared) deleteSharedFile();
     onLeave();
   };
-  const exit = useExitGuard(isGuarded, handleLeave);
+  const [isSavingDialogOpen, setIsSavingDialogOpen] = useState(false);
+  const exit = useExitGuard(isGuarded, handleLeave, isSavingDialogOpen);
+
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const saveLinks = useSaveLinks();
+  // 닫히는 동안에도 문구가 남게 창의 열림과 따로 둔다
+  const [savingType, setSavingType] = useState<ImportBatch['type']>('LINK');
+  const handleSave = (urls: string[]) => {
+    // 담는 중 화면으로 넘어가기 전에 또 누른 것이다 — 방금 보낸 담기를 다른 담기로 알리지 않는다
+    if (exit.hasLeft()) return;
+    // 담는 중인지는 레이아웃의 `ImportBatchWatcher` 가 받아 둔 값을 본다. 받지 못했으면 서버가 막는다
+    const saving = savingBatchType(queryClient);
+    if (saving !== null) {
+      setSavingType(saving);
+      setIsSavingDialogOpen(true);
+      return;
+    }
+    // 보낸 뒤의 진행 · 결과는 담는 중 화면이 뮤테이션 캐시에서 읽는다
+    saveLinks.mutate({ urls, source });
+    if (isShared) deleteSharedFile();
+    exit.leaveWith(() => router.replace(ROUTES.collectionSaving));
+  };
 
   // 나가면 Next 가 이 화면을 지우지 않고 숨긴다 — 표시가 남으면 다른 화면에서 창을 닫아도 열려 있는 것으로 세어 뒤로 가기가 헛돈다.
   // 숨길 때 함께 걷히도록 그리지 않고 효과로 단다
@@ -140,6 +170,7 @@ export function ExportFileProgress({
           found={step.found}
           checkedUrls={step.checkedUrls}
           myName={me.data.nickname}
+          onSave={handleSave}
         />
       )}
       <ExitImportDialog
@@ -147,6 +178,11 @@ export function ExportFileProgress({
         onOpenChange={exit.setIsConfirmOpen}
         isPicking={isPicking}
         onExit={exit.confirmLeave}
+      />
+      <SavingInProgressDialog
+        open={isSavingDialogOpen}
+        onOpenChange={setIsSavingDialogOpen}
+        type={savingType}
       />
     </div>
   );

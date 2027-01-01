@@ -4,7 +4,7 @@
  * 링크 고르기 — 시안 `IMPORT-08 · 링크 고르기`(카카오톡 4865:30229 · 노션 4953:28262 · 북마크 5378:4932).
  * 제목의 개수는 파일에서 새로 담을 수 있는 전체라 필터를 바꿔도 그대로고, 중복 · 사이트 · 담기 개수는 필터를 건 뒤로 다시 센다.
  * 이번 주 남은 개수를 넘으면 담지 못하게 하고, 자동으로 줄이지 않는다.
- * [N개 담기]는 한 번에 담기(#488)가 들어온 뒤 잇는다 — 지금은 눌러도 담지 않는다.
+ * 남은 개수를 받기 전에는 넘는지 알 수 없어 담기 버튼을 끈다.
  */
 import { useState } from 'react';
 
@@ -40,9 +40,16 @@ interface LinkPickerProps {
   checkedUrls: CheckedUrls;
   /** 로그인한 이름 — '내가 보낸 링크'를 가른다 */
   myName: string;
+  /** [N개 담기] — 화면에 보일 순서대로 준다 */
+  onSave: (urls: string[]) => void;
 }
 
-export function LinkPicker({ found, checkedUrls, myName }: LinkPickerProps) {
+export function LinkPicker({
+  found,
+  checkedUrls,
+  myName,
+  onSave,
+}: LinkPickerProps) {
   const hasSender =
     found.source === 'KAKAO_TALK' && canFilterBySender(found.links, myName);
   // 처음 고른 값은 시안 기본 화면과 같다
@@ -63,7 +70,7 @@ export function LinkPicker({ found, checkedUrls, myName }: LinkPickerProps) {
   );
   // 기간은 고르기 시작한 때부터 센다 — 고르는 동안 개수가 저절로 바뀌지 않는다
   const [now] = useState(() => new Date());
-  // 받기 전 · 실패 때는 남은 개수를 보이지 않고 고르게 둔다. 넘으면 서버가 막는다(C-17 예외)
+  // 받지 못하면 남은 개수를 보이지 않고 담게 둔다. 넘으면 서버가 막는다(C-17 예외)
   const limits = useQuery(itemQueries.limits());
 
   const totalCount = pickableLinks<{ url: string }>(found.links, checkedUrls)
@@ -165,7 +172,12 @@ export function LinkPicker({ found, checkedUrls, myName }: LinkPickerProps) {
             )}
           </p>
         )}
-        <Button disabled={picked.urls.length === 0 || overCount > 0}>
+        <Button
+          disabled={
+            picked.urls.length === 0 || overCount > 0 || limits.isPending
+          }
+          onClick={() => onSave(picked.urls)}
+        >
           {picked.urls.length}개 담기
         </Button>
       </Cta>

@@ -7,7 +7,7 @@ import { ImageExclusionScreen } from '@/features/import/components/ImageExclusio
 import type { PreparedImage } from '@/features/import/import-image';
 import {
   type ImagePreview,
-  useClearImagesSavingOnLeave,
+  useClearBatchSavingOnLeave,
   useSaveImages,
 } from '@/features/import/import-queries';
 
@@ -36,7 +36,7 @@ export function ImagesOverLimit({
   const [open, setOpen] = useState(true);
   // 방문 기록을 걷으면 뒤로 가기로도 와서 닫기가 한 번 더 불린다 — 두 번 나가지 않게 한다
   const isClosingRef = useRef(false);
-  useClearImagesSavingOnLeave();
+  useClearBatchSavingOnLeave();
 
   /** 화면을 덮은 창이 쌓은 방문 기록을 먼저 걷고, 창을 닫은 뒤 `next` 를 한다 */
   const closeThen = (next: () => void) => {
