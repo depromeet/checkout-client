@@ -2,7 +2,7 @@
 // 저장물을 모두 지운 뒤에도 앞서 받은 인사이트가 남는 것, 카테고리 카드가 다른 카테고리 목록으로 가는 것,
 // 썸네일을 불러오지 못한 자리가 깨진 그림으로 남는 것,
 // 인사이트 하나가 실패해 현황 · 진열대까지 막히는 것, 다시 받다 또 실패했는데 알리지 않는 것,
-// 한 번 실패한 인사이트가 대시보드에 다시 들어오거나 정리가 끝나도 실패 화면으로 남는 것(#446),
+// 한 번 실패한 인사이트가 대시보드에 다시 들어오거나 정리가 끝나도 실패 화면으로 남는 것(#446), 확인이 필요한 정보가 없는데 배너가 남는 것,
 // 정리가 끝나 개수가 바뀌었는데 인사이트 · 목록이 옛 값으로 남거나, 그대로인데 5초마다 인사이트까지 다시 받는 것(#446),
 // 다른 화면에 다녀온 사이 정리가 끝났는데 진열대가 옛 개수로 남는 것(#508)
 import { QueryClientProvider } from '@tanstack/react-query';
@@ -35,6 +35,7 @@ import {
 } from '@/lib/api/get-item-summary.schema';
 import { getItemsSchema } from '@/lib/api/get-items.schema';
 import { makeQueryClient } from '@/lib/query/get-query-client';
+import { ROUTES } from '@/lib/routes';
 
 const THUMBNAIL = 'https://example.com/thumbnail.png';
 
@@ -189,6 +190,20 @@ describe('CollectionDashboard', () => {
         <CollectionDashboard />
       </QueryClientProvider>,
     );
+
+  it('확인이 필요한 정보가 있으면 배너가 그 목록으로 간다', () => {
+    renderDashboard(summary({ attentionCount: 4 }));
+
+    expect(
+      screen.getByRole('link', { name: '확인이 필요한 정보 4개' }),
+    ).toHaveAttribute('href', ROUTES.collectionAttention);
+  });
+
+  it('확인이 필요한 정보가 0개면 배너가 없다', () => {
+    renderDashboard(summary({ attentionCount: 0 }));
+
+    expect(screen.queryByText('확인이 필요한 정보')).not.toBeInTheDocument();
+  });
 
   describe('인사이트를 받지 못하면', () => {
     const retryButton = () =>

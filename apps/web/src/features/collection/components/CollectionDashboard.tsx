@@ -1,10 +1,9 @@
 'use client';
 
 /**
- * 컬렉션 첫 화면 — 인사이트 한 줄 · 현황 · 카테고리 진열대 (INSIGHT-01, 시안 5804:26562).
+ * 컬렉션 첫 화면 — 인사이트 한 줄 · 현황 · "확인이 필요한 정보" 배너 · 카테고리 진열대 (INSIGHT-01, 시안 5804:26562).
  * 현황(S-1)과 인사이트(S-15)는 따로 받는다. 인사이트가 늦거나 실패해도 나머지는 그대로 쓴다.
  * 현황의 로딩 · 실패는 부르는 쪽 경계가 맡는다 — 로딩은 `DashboardSkeleton`. 인사이트는 `DashboardInsight` 가 스스로 그린다.
- * ⚠️ 임시: "확인이 필요한 정보" 배너(`AttentionBanner`)는 누르면 갈 화면이 아직 없어 그리지 않는다. 화면(#471)을 붙일 때 현황 아래에 둔다(#455)
  */
 import { usePrefetchQuery, useSuspenseQuery } from '@tanstack/react-query';
 
@@ -12,6 +11,7 @@ import {
   collectionQueries,
   useSyncOrganizedItems,
 } from '@/features/collection/collection-queries';
+import { AttentionBanner } from '@/features/collection/components/AttentionBanner';
 import { CategoryShelf } from '@/features/collection/components/CategoryShelf';
 import { CountCards } from '@/features/collection/components/CountCards';
 import { DashboardInsight } from '@/features/collection/components/DashboardInsight';
@@ -46,10 +46,13 @@ export function CollectionDashboard() {
       ) : (
         <DashboardInsight totalCount={totalCount} />
       )}
-      <div className="px-[22px] py-16">
+      <div className="flex flex-col gap-12 px-[22px] py-16">
         <CountCards
           counts={{ total: totalCount, bookmarked: summary.bookmarked.count }}
         />
+        {summary.attentionCount > 0 && (
+          <AttentionBanner count={summary.attentionCount} />
+        )}
       </div>
       <CategoryShelf categories={summary.categories} totalCount={totalCount} />
     </>

@@ -123,13 +123,18 @@ export const ROUTE_PREFETCH: Record<StaticRoute, readonly RoutePrefetch[]> = {
   [ROUTES.collectionBookmarked]: [
     routeInfiniteQuery(collectionQueries.list('BOOKMARKED')),
   ],
+  // 두 묶음. 남은 횟수는 기다리는 조회는 아니지만 받아 두면 "오늘 N회 남음"이 늦게 끼어들지 않는다
+  [ROUTES.collectionAttention]: [
+    routeInfiniteQuery(collectionQueries.attention('RETRY')),
+    routeInfiniteQuery(collectionQueries.attention('MEMO')),
+    routeQuery(itemQueries.limits()),
+  ],
   // 처음 보이는 필터(전체)의 목록과 남은 한도
   [ROUTES.import]: [
     routeInfiniteQuery(importQueries.items('ALL')),
     routeQuery(itemQueries.limits()),
   ],
   // 화면이 아직 없는 주소와 조회가 없는 가이드 화면
-  [ROUTES.collectionAttention]: NONE,
   [ROUTES.bulkImport]: NONE,
   [ROUTES.bulkImportKakaoTalkGuide]: NONE,
   [ROUTES.bulkImportBrowserGuide]: NONE,
