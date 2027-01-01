@@ -57,7 +57,9 @@ function renderTabs() {
           <ChatAddItemLink size="medium">정보 담기</ChatAddItemLink>
         </Activity>
         <Activity mode={tab === 'collection' ? 'visible' : 'hidden'}>
-          <CollectionAddMenu hideUnfinished={false}>컬렉션</CollectionAddMenu>
+          <CollectionAddMenu hideApp={false} hideImage={false}>
+            컬렉션
+          </CollectionAddMenu>
         </Activity>
       </CollectionAddMenuRequest>
     </QueryClientProvider>

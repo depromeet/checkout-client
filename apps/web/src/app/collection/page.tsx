@@ -11,8 +11,12 @@ import { isProductionDeploy } from '@/lib/env';
 
 export default function CollectionPage() {
   return (
-    // 다음 화면이 아직 없는 담기는 운영에서만 숨긴다 — 로컬 · dev · 미리보기에서는 이어서 만들며 확인한다(#409)
-    <CollectionAddMenu hideUnfinished={isProductionDeploy()}>
+    // 아직 쓸 수 없는 담기는 운영에서만 숨긴다 — 로컬 · dev · 미리보기에서는 이어서 만들며 확인한다(#409).
+    // 앱에서 가져오기는 고른 링크를 담는 일이 남았고(#516), 이미지로 담기는 운영 서버가 API 를 켜기 전이다. 따로 연다
+    <CollectionAddMenu
+      hideApp={isProductionDeploy()}
+      hideImage={isProductionDeploy()}
+    >
       <CollectionHeader />
       <CollectionQueryBoundary
         errorLayout="centered"

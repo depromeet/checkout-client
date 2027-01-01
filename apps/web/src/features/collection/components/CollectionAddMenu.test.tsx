@@ -2,9 +2,16 @@
 // 휴대폰에서 브라우저 북마크를 누를 수 있거나 PC 에서 막히는 것, 링크로 담기 시트의 문구가 시안과 다른 것,
 // 담았는데 시트가 남거나 알림이 없는 것, 담는 중에 시트가 닫혀 결과 안내를 볼 수 없는 것, 취소했는데 쓰던 글이 남는 것,
 // 컬렉션에 들어오기만 해도 저장 한도를 묻는 것, [이미지로 담기]가 사진첩을 열지 않거나 담을 수 없는 이미지를 골라도 알림이 없는 것,
-// 여러 장을 골랐는데 담지 않거나 담는 중 화면으로 가지 않는 것
+// 여러 장을 골랐는데 담지 않거나 담는 중 화면으로 가지 않는 것, 한도를 다 썼거나 동의를 철회했는데 시트가 열리는 것,
+// 다시 동의했는데 가져오기가 이어지지 않는 것, 고른 곳과 다른 가이드로 가는 것
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CollectionAddFab } from '@/features/collection/components/CollectionAddFab';
@@ -17,8 +24,9 @@ import { memberQueries } from '@/features/member/member-queries';
 import { getImportLimitsSchema } from '@/lib/api/get-import-limits.schema';
 import { itemQueries } from '@/lib/query/item-queries';
 
-const { push, saveImages } = vi.hoisted(() => ({
+const { push, agree, saveImages } = vi.hoisted(() => ({
   push: vi.fn(),
+  agree: vi.fn(),
   saveImages: vi.fn<(input: unknown) => void>(),
 }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
@@ -81,6 +89,18 @@ vi.mock('@/features/import/import-queries', async (importOriginal) => {
   };
 });
 
+vi.mock('@/features/member/member-queries', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('@/features/member/member-queries')
+  >()),
+  useAgreeTerms: () => ({
+    isPending: false,
+    error: null,
+    reset: vi.fn(),
+    mutate: agree,
+  }),
+}));
+
 // jsdom 은 dialog 의 showModal · close 가 없다 — open 속성만 바꾸는 흉내로 채운다
 beforeEach(() => {
   HTMLDialogElement.prototype.showModal = vi.fn(function (
@@ -108,7 +128,7 @@ function renderMenu(userAgent = IPHONE) {
   render(
     <QueryClientProvider client={queryClient}>
       <CollectionAddMenuRequest>
-        <CollectionAddMenu hideUnfinished={false}>
+        <CollectionAddMenu hideApp={false} hideImage={false}>
           <CollectionAddFab />
         </CollectionAddMenu>
       </CollectionAddMenuRequest>
@@ -283,6 +303,55 @@ describe('CollectionAddMenu', () => {
       kind: 'files',
       files: [png, gif, png],
     });
+  });
+
+  it.each(['링크로 담기', '앱에서 가져오기'])(
+    '이번 주 링크 한도를 다 쓰면 [%s] 대신 안내 창을 연다',
+    (action) => {
+      const queryClient = renderMenu();
+      const usedUp = { used: 500, limit: 500, resetAt: RESET_AT };
+      queryClient.setQueryData(itemQueries.limits().queryKey, {
+        ...limits,
+        save: usedUp,
+        saveByType: { link: usedUp, image: limits.save },
+      });
+      openFromMenu(action);
+      expect(
+        screen.getByRole('dialog', {
+          name: '이번 주에 담을 수 있는 링크를 모두 썼어요.',
+        }),
+      ).toBeInTheDocument();
+      expect(openDialogs()).toHaveLength(1);
+    },
+  );
+
+  it('동의를 철회했으면 [앱에서 가져오기]에서 먼저 묻고, 동의하면 가져올 곳을 고른다', () => {
+    agree.mockImplementation(
+      (_types: unknown, options: { onSuccess: () => void }) =>
+        options.onSuccess(),
+    );
+    const queryClient = renderMenu();
+    queryClient.setQueryData(memberQueries.me().queryKey, {
+      ...me,
+      aiTransferAgreed: false,
+    });
+    openFromMenu('앱에서 가져오기');
+    expect(openDialogs()).toHaveLength(1);
+    expect(openDialogs()).not.toContain('어디서 가져올까요?');
+
+    press('동의하기');
+    expect(openDialogs()).toEqual(['어디서 가져올까요?']);
+  });
+
+  it.each([
+    ['카카오톡에서 가져오기', '/bulk-import/kakaotalk/guide'],
+    ['노션에서 가져오기', '/bulk-import/notion/guide'],
+    ['브라우저 북마크에서 가져오기', '/bulk-import/browser/guide'],
+  ])('[%s]를 누르면 그 가이드로 간다', async (source, href) => {
+    renderMenu(WINDOWS);
+    openFromMenu('앱에서 가져오기');
+    press(source);
+    await waitFor(() => expect(push).toHaveBeenLastCalledWith(href));
   });
 
   it('링크로 담기를 열기 전에는 저장 한도를 보지 않는다', () => {

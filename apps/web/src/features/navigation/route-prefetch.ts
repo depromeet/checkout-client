@@ -130,9 +130,10 @@ export const ROUTE_PREFETCH: Record<StaticRoute, readonly RoutePrefetch[]> = {
     routeQuery(itemQueries.limits()),
   ],
   [ROUTES.collectionSaving]: [routeQuery(importQueries.currentBatch())],
-  // 화면이 아직 없는 주소와 조회가 없는 가이드 화면
-  [ROUTES.bulkImport]: NONE,
-  [ROUTES.bulkImportKakaoTalk]: NONE,
+  // 링크 고르기의 남은 개수 — 기다리는 조회는 아니지만 받아 두면 늦게 끼어들지 않는다
+  [ROUTES.bulkImport]: [routeQuery(itemQueries.limits())],
+  [ROUTES.bulkImportKakaoTalk]: [routeQuery(itemQueries.limits())],
+  // 조회가 없는 가이드 화면
   [ROUTES.bulkImportKakaoTalkGuide]: NONE,
   [ROUTES.bulkImportBrowserGuide]: NONE,
   [ROUTES.bulkImportNotionGuide]: NONE,

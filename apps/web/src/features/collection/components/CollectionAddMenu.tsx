@@ -12,7 +12,7 @@
 import { useRouter } from 'next/navigation';
 import { createContext, type ReactNode, use, useRef, useState } from 'react';
 
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { FloatingToast } from '@/components/toast/FloatingToast';
 import { Toast } from '@/components/toast/Toast';
@@ -26,10 +26,14 @@ import {
   SaveImage,
   type SaveImageHandle,
 } from '@/features/import/components/SaveImage';
+import { SaveLimitDialog } from '@/features/import/components/SaveLimitDialog';
 import { SaveLinkSheet } from '@/features/import/components/SaveLinkSheet';
 import { useSaveImages } from '@/features/import/import-queries';
+import { memberQueries } from '@/features/member/member-queries';
+import { isAiConsentWithdrawn } from '@/features/member/utils';
 import { isMobileDevice } from '@/lib/device';
 import { itemQueries } from '@/lib/query/item-queries';
+import { isLimitUsedUp } from '@/lib/query/utils';
 import { ROUTES } from '@/lib/routes';
 import { useCloseOnHide } from '@/lib/useCloseOnHide';
 
@@ -56,16 +60,20 @@ export function useCollectionAddMenu() {
 }
 
 interface CollectionAddMenuProps {
-  /** 다음 화면이 아직 없는 담기를 숨길지 */
-  hideUnfinished: boolean;
+  /** [앱에서 가져오기]를 숨길지 */
+  hideApp: boolean;
+  /** [이미지로 담기]를 숨길지 */
+  hideImage: boolean;
   /** 담기 메뉴를 여는 버튼이 있는 화면 */
   children: ReactNode;
 }
 
 export function CollectionAddMenu({
-  hideUnfinished,
+  hideApp,
+  hideImage,
   children,
 }: CollectionAddMenuProps) {
+  const queryClient = useQueryClient();
   const addMenuRequest = useCollectionAddMenuRequest();
   const [selected, setSelected] = useState<OpenedPanel | null>(null);
   const saveImageRef = useRef<SaveImageHandle>(null);
@@ -75,6 +83,9 @@ export function CollectionAddMenu({
     setSelected(panel);
   };
   const [isConsentDialogOpen, setIsConsentDialogOpen] = useState(false);
+  // [앱에서 가져오기]에서 막혔으면 다시 동의한 뒤 가져올 곳 시트로 이어 간다
+  const [resumesApp, setResumesApp] = useState(false);
+  const [isLimitDialogOpen, setIsLimitDialogOpen] = useState(false);
   // 링크 시트는 처음 열 때부터 그린다 — 컬렉션에 들어올 때마다 저장 한도를 묻지 않게
   const [hasOpenedLink, setHasOpenedLink] = useState(false);
   // 기기는 누를 때 읽는다 — 그리는 중에는 읽지 않는다(C-18)
@@ -83,7 +94,7 @@ export function CollectionAddMenu({
     null,
   );
   const [toast, setToast] = useState<string | null>(null);
-  // 이미지 한도를 다 썼는지는 사진첩을 열기 전에 알아야 해 메뉴가 열리면 받아 둔다. 그리지 않는 보조 조회라
+  // 한도를 다 썼는지는 사진첩 · 시트를 열기 전에 알아야 해 메뉴가 열리면 받아 둔다. 그리지 않는 보조 조회라
   // 받기 전 · 실패 때는 고르게 두고 서버가 막는다(C-17)
   useQuery({ ...itemQueries.limits(), enabled: opened === 'menu' });
   const router = useRouter();
@@ -94,7 +105,21 @@ export function CollectionAddMenu({
   const handleOpenChange = (open: boolean) => {
     if (!open) setOpened(null);
   };
+  const openConsentDialog = (resumes: boolean) => {
+    setResumesApp(resumes);
+    setIsConsentDialogOpen(true);
+  };
+  // 누를 때 캐시만 본다 — 받기 전이면 열어 두고 서버의 429 로 안내한다. 창 문구가 "이번 주"라 일주일 한도를 받았을 때만 막는다
+  const blockOnLinkLimit = () => {
+    const limits = queryClient.getQueryData(itemQueries.limits().queryKey);
+    const byType = limits === undefined ? null : limits.saveByType;
+    if (byType === null || !isLimitUsedUp(byType.link)) return false;
+    setOpened(null);
+    setIsLimitDialogOpen(true);
+    return true;
+  };
   const handleSelectLink = () => {
+    if (blockOnLinkLimit()) return;
     setHasOpenedLink(true);
     setOpened('link');
   };
@@ -110,9 +135,20 @@ export function CollectionAddMenu({
     if (window.location.pathname !== ROUTES.collectionSaving)
       router.push(ROUTES.collectionSaving);
   };
-  const handleSelectApp = () => {
+  const openSourceSheet = () => {
+    if (blockOnLinkLimit()) return;
     setIsMobile(isMobileDevice(window.navigator));
     setOpened('source');
+  };
+  // 동의를 철회했으면 파일을 고르기 전에 먼저 묻는다(COMMON-03)
+  const handleSelectApp = () => {
+    const me = queryClient.getQueryData(memberQueries.me().queryKey);
+    if (me !== undefined && isAiConsentWithdrawn(me)) {
+      setOpened(null);
+      openConsentDialog(true);
+      return;
+    }
+    openSourceSheet();
   };
 
   return (
@@ -130,14 +166,15 @@ export function CollectionAddMenu({
         onSelectLink={handleSelectLink}
         onSelectApp={handleSelectApp}
         onSelectImage={handleSelectImage}
-        hideUnfinished={hideUnfinished}
+        hideApp={hideApp}
+        hideImage={hideImage}
       />
       {hasOpenedLink && (
         <SaveLinkSheet
           open={opened === 'link'}
           onOpenChange={handleOpenChange}
           onSaved={() => setToast('링크를 담았어요.')}
-          onConsentRequired={() => setIsConsentDialogOpen(true)}
+          onConsentRequired={() => openConsentDialog(false)}
         />
       )}
       <SaveImage
@@ -145,7 +182,7 @@ export function CollectionAddMenu({
         onSaved={() => setToast('이미지를 담았어요.')}
         onPickMany={handlePickMany}
         onDuplicate={setDuplicateImage}
-        onConsentRequired={() => setIsConsentDialogOpen(true)}
+        onConsentRequired={() => openConsentDialog(false)}
       />
       {/* 담기 시트가 닫히며 넘어오므로 그 뒤에 그린다 */}
       {duplicateImage !== null && (
@@ -162,6 +199,12 @@ export function CollectionAddMenu({
       <ConsentRequiredDialog
         open={isConsentDialogOpen}
         onOpenChange={setIsConsentDialogOpen}
+        onAgreed={resumesApp ? openSourceSheet : undefined}
+      />
+      <SaveLimitDialog
+        open={isLimitDialogOpen}
+        onOpenChange={setIsLimitDialogOpen}
+        target="link"
       />
       {toast !== null && (
         <FloatingToast onDone={() => setToast(null)}>

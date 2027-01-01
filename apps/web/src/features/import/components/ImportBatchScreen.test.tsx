@@ -121,7 +121,7 @@ async function renderScreen({ current, save }: RenderOptions) {
   render(
     <QueryClientProvider client={queryClient}>
       <CollectionAddMenuRequest>
-        <CollectionAddMenu hideUnfinished={false}>
+        <CollectionAddMenu hideApp={false} hideImage={false}>
           <ImportBatchScreen />
         </CollectionAddMenu>
       </CollectionAddMenuRequest>

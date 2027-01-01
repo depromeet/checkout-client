@@ -107,7 +107,7 @@ async function setup({
         <ImportBatchBanner />
       ) : (
         <CollectionAddMenuRequest>
-          <CollectionAddMenu hideUnfinished={false}>
+          <CollectionAddMenu hideApp={false} hideImage={false}>
             <ImportBatchScreen />
           </CollectionAddMenu>
         </CollectionAddMenuRequest>

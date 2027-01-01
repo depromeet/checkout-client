@@ -84,7 +84,7 @@ export function ImportSourceSheet({
       <div className="-mt-8 flex h-56 items-center justify-between gap-8">
         <h2 className="typo-heading-2-bold text-gray-850">{TITLE}</h2>
         {/* 닫혀 있는 동안에는 한도를 묻지 않는다 */}
-        {open && <SaveLimitLabel variant="count" />}
+        {open && <SaveLimitLabel />}
       </div>
       <ul className="flex flex-col gap-8">
         {SOURCES.map(({ source, guideHref, icon, iconClass, pcOnly }) => {

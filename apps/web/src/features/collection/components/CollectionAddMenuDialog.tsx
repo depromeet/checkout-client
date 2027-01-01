@@ -29,8 +29,10 @@ interface CollectionAddMenuDialogProps {
   onSelectLink: () => void;
   onSelectApp: () => void;
   onSelectImage: () => void;
-  /** 아직 쓸 수 없는 담기를 숨길지 — 앱에서 가져오기는 다음 화면이 없고, 이미지로 담기는 서버가 운영에서 API 를 켜기 전이다. 쓸 수 있게 되면 그 버튼을 조건 밖으로 옮긴다 */
-  hideUnfinished: boolean;
+  /** [앱에서 가져오기]를 숨길지 */
+  hideApp: boolean;
+  /** [이미지로 담기]를 숨길지 */
+  hideImage: boolean;
 }
 
 export function CollectionAddMenuDialog({
@@ -39,7 +41,8 @@ export function CollectionAddMenuDialog({
   onSelectLink,
   onSelectApp,
   onSelectImage,
-  hideUnfinished,
+  hideApp,
+  hideImage,
 }: CollectionAddMenuDialogProps) {
   const { ref, handleCancel, handleClose } = useModalDialog(
     open,
@@ -67,13 +70,13 @@ export function CollectionAddMenuDialog({
         ABOVE_BOTTOM_NAV.fabPaddingBottom,
       )}
     >
-      {!hideUnfinished && (
-        <>
-          <FabAction leading={<ImportAppStack />} onClick={onSelectApp}>
-            앱에서 가져오기
-          </FabAction>
-          <FabAction onClick={onSelectImage}>이미지로 담기</FabAction>
-        </>
+      {!hideApp && (
+        <FabAction leading={<ImportAppStack />} onClick={onSelectApp}>
+          앱에서 가져오기
+        </FabAction>
+      )}
+      {!hideImage && (
+        <FabAction onClick={onSelectImage}>이미지로 담기</FabAction>
       )}
       <FabAction onClick={onSelectLink}>링크로 담기</FabAction>
       <Fab
