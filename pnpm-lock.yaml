@@ -33,7 +33,7 @@ catalogs:
 
 patchedDependencies:
   expo-share-extension@6.0.0-beta:
-    hash: ba8b60bd94cb496390b76fa9924b2b59584e672cf22b88819255f0f8ae69b76e
+    hash: 1beb97a0f46e8b02fdeed355f60c60bb6cce443792456a0cdd463c4dc4fc273c
     path: patches/expo-share-extension@6.0.0-beta.patch
 
 importers:
@@ -93,7 +93,7 @@ importers:
         version: 58.0.4(expo@58.1.2)
       expo-share-extension:
         specifier: 6.0.0-beta
-        version: 6.0.0-beta(patch_hash=ba8b60bd94cb496390b76fa9924b2b59584e672cf22b88819255f0f8ae69b76e)(expo@58.1.2)(react-native@0.88.2(@babel/core@7.29.13)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)(typescript@6.0.3)
+        version: 6.0.0-beta(patch_hash=1beb97a0f46e8b02fdeed355f60c60bb6cce443792456a0cdd463c4dc4fc273c)(expo@58.1.2)(react-native@0.88.2(@babel/core@7.29.13)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)(typescript@6.0.3)
       expo-splash-screen:
         specifier: ~58.0.15
         version: 58.0.15(expo@58.1.2)(typescript@6.0.3)
@@ -9511,7 +9511,7 @@ snapshots:
 
   expo-server@58.1.1: {}
 
-  expo-share-extension@6.0.0-beta(patch_hash=ba8b60bd94cb496390b76fa9924b2b59584e672cf22b88819255f0f8ae69b76e)(expo@58.1.2)(react-native@0.88.2(@babel/core@7.29.13)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)(typescript@6.0.3):
+  expo-share-extension@6.0.0-beta(patch_hash=1beb97a0f46e8b02fdeed355f60c60bb6cce443792456a0cdd463c4dc4fc273c)(expo@58.1.2)(react-native@0.88.2(@babel/core@7.29.13)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)(typescript@6.0.3):
     dependencies:
       expo: 58.1.2(@babel/core@7.29.13)(@expo/dom-webview@58.0.2)(react-dom@19.3.0(react@19.3.0))(react-native-webview@14.0.1(react-native@0.88.2(@babel/core@7.29.13)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.13)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)(typescript@6.0.3)
       react: 19.3.0

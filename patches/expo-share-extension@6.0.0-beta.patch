@@ -1,5 +1,5 @@
 diff --git a/plugin/swift/ShareExtensionViewController.swift b/plugin/swift/ShareExtensionViewController.swift
-index af0012f8f27e17ecadfef5a29850e8fadb8a6bf9..b73227921b1a62d7f3b4ab6ad0c88ebbc2a39594 100644
+index af0012f8f27e17ecadfef5a29850e8fadb8a6bf9..328aecda7563c3709a7ef8161c6012275505fae3 100644
 --- a/plugin/swift/ShareExtensionViewController.swift
 +++ b/plugin/swift/ShareExtensionViewController.swift
 @@ -92,6 +92,72 @@ class ShareExtensionViewController: UIViewController {
@@ -83,3 +83,23 @@ index af0012f8f27e17ecadfef5a29850e8fadb8a6bf9..b73227921b1a62d7f3b4ab6ad0c88ebb
  
        // Hide loading indicator once React content is ready
        self.loadingIndicator.stopAnimating()
+@@ -328,6 +395,9 @@ class ShareExtensionViewController: UIViewController {
+                   
+                   let sharedDataUrl = containerUrl.appendingPathComponent("sharedData")
+                   
++                  // 앞서 받아 두고 남은 파일을 지운다 — 같은 이름이 있으면 복사가 실패하고, 앱은 이 폴더의 파일 하나만 읽는다
++                  try? fileManager.removeItem(at: sharedDataUrl)
++                  
+                   if !fileManager.fileExists(atPath: sharedDataUrl.path) {
+                     do {
+                       try fileManager.createDirectory(at: sharedDataUrl, withIntermediateDirectories: true)
+@@ -349,7 +419,8 @@ class ShareExtensionViewController: UIViewController {
+                       sharedItems[key] = array
+                     }
+                   } catch {
+-                    print("Failed to copy file: \(error)")
++                    // 오류에는 파일 이름(대화방 이름)이 들어 있어 남기지 않는다
++                    print("Failed to copy file")
+                   }
+                 } else {
+                   sharedItems["url"] = sharedURL.absoluteString
