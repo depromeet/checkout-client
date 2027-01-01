@@ -45,6 +45,7 @@ import { isMemoAtLimit } from '@/features/import/utils';
 import { useRefetchMeOnConsentBlock } from '@/features/member/member-queries';
 import { isConsentRequiredError } from '@/features/member/utils';
 import type { ItemDetail } from '@/lib/api/get-item.schema';
+import { cn } from '@/lib/cn';
 import { useCloseOnHide } from '@/lib/useCloseOnHide';
 
 const TOAST = {
@@ -247,14 +248,16 @@ export function CollectionItemMemo({
           className="mt-8"
         />
       </div>
-      {isEditing && (
-        // 쓰는 동안 빠진 [보러가기] 칸만큼 비워 둔다 — 실패 토스트가 뜰 자리이고, 쓰기 시작할 때 화면도 튀지 않는다
-        <div
-          ref={toastSpaceRef}
-          aria-hidden="true"
-          className="pt-80 pb-[env(safe-area-inset-bottom)]"
-        />
-      )}
+      {/* 쓰는 동안 빠진 [보러가기] 칸만큼 비워 둔다 — 실패 토스트가 뜰 자리이고, 쓰기 시작할 때 화면도 튀지 않는다.
+          쓰기를 끝내도 키보드가 내려갈 때까지 둔다 — 바로 빼면 화면이 밀려, 칸을 벗어나며 누른 것이 빗나간다 */}
+      <div
+        ref={toastSpaceRef}
+        aria-hidden="true"
+        className={cn(
+          'pt-80 pb-[env(safe-area-inset-bottom)]',
+          !isEditing && 'hidden in-data-keyboard-open:block',
+        )}
+      />
       <Dialog
         open={isAsking}
         onOpenChange={keepWriting}
