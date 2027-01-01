@@ -400,6 +400,8 @@ interface BackPressState {
   /** 웹에 창 · 시트 · 메뉴가 열려 있나(`MODAL_OPENED` · `MODAL_CLOSED`) */
   isModalOpen: boolean;
   canGoBack: boolean;
+  /** 로그인을 마쳤는데 앞 기록(로그인 · 카카오 · 애플 화면)을 아직 지우지 않았나 — 뒤로 가면 로그인 화면이다 */
+  hasLoginHistory: boolean;
 }
 
 /** Android 뒤로 가기를 받았을 때 할 일 — 열린 창을 닫거나(PRD COMMON-06), 앞 화면으로 가거나, OS 에 맡긴다(앱 닫기) */
@@ -407,10 +409,11 @@ export function toBackStep({
   isLoadFailed,
   isModalOpen,
   canGoBack,
+  hasLoginHistory,
 }: BackPressState): 'close-modal' | 'go-back' | 'leave-app' {
   if (isLoadFailed) return 'leave-app';
   if (isModalOpen) return 'close-modal';
-  return canGoBack ? 'go-back' : 'leave-app';
+  return canGoBack && !hasLoginHistory ? 'go-back' : 'leave-app';
 }
 
 /** 웹 → 앱 메시지마다 셸이 할 일 — 메시지가 늘면 타입 오류로 빠진 곳이 드러난다 */
@@ -494,4 +497,17 @@ export function toLoginStep(
     (path) => pathname === path || pathname.startsWith(`${path}/`),
   );
   return isMember ? 'member' : null;
+}
+
+/** 로그인이 어디까지 왔나 — `signed-in` 은 회원 화면에 닿았지만 앞 기록을 아직 지우지 않은 때다 */
+export type LoginPhase = 'none' | 'logging-in' | 'signed-in';
+
+/** 웹뷰가 옮겨 간 화면(`toLoginStep`)에 따른 다음 단계. 로그인 화면을 거치지 않고 연 회원 화면은 지울 기록이 없어 `none` 그대로다 */
+export function toLoginPhase(
+  phase: LoginPhase,
+  step: ReturnType<typeof toLoginStep>,
+): LoginPhase {
+  if (step === 'login') return 'logging-in';
+  if (step === 'member' && phase === 'logging-in') return 'signed-in';
+  return phase;
 }

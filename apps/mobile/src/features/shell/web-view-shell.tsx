@@ -35,12 +35,14 @@ import {
   handleWebMessage,
   type IntentExtra,
   isServiceDown,
+  type LoginPhase,
   type NavigationTarget,
   type OpenStep,
   shouldHoldNavigation,
   toAppToWebScript,
   toBackStep,
   toLoadUrlScript,
+  toLoginPhase,
   toLoginStep,
   toNavigationTarget,
   toOtherAppSteps,
@@ -66,6 +68,12 @@ type SharedFileRequest = Extract<
 const LOAD_TIMEOUT_MS = 15_000;
 
 /**
+ * 로그인을 마친 뒤 이동 · 창 닫힘이 이만큼 없으면 앞 기록을 지운다.
+ * 첫 화면에 닿는 순간 저장 방법 안내가 같이 떠 칸을 쌓는데, 열림 메시지는 그보다 늦게 온다(7~84ms, 2027-01-02 Android 에뮬레이터)
+ */
+const LOGIN_HISTORY_QUIET_MS = 500;
+
+/**
  * 앱 화면 전체 — 웹(`apps/web`)을 웹뷰 하나로 띄운다. 화면 · 탭 · 세션은 웹이 맡는다(결정 기록 0011).
  * 스플래시를 첫 화면이 뜰 때까지 두고, 웹을 아예 불러오지 못하면 실패 화면으로 덮는다(0032).
  * 공유 시트가 지정한 화면 열기, 외부 주소 넘기기, Android 뒤로 가기 · iOS 밀어서 뒤로 가기, 위 안전 영역, 죽은 웹뷰 복구를 맡는다.
@@ -80,8 +88,10 @@ export function WebViewShell() {
   const canGoBackRef = useRef(false);
   // 웹에 창 · 시트 · 메뉴가 열려 있나 — 웹이 메시지로 알려 준다
   const isModalOpenRef = useRef(false);
-  // 로그인 화면을 지나 아직 회원 화면에 닿지 않았나 — 닿으면 로그인 기록을 지운다(Android)
-  const isLoggingInRef = useRef(false);
+  // 로그인이 어디까지 왔나 — 회원 화면에 닿으면 로그인 기록을 지운다(Android)
+  const loginPhaseRef = useRef<LoginPhase>('none');
+  // 로그인 기록을 지우려고 잠잠해지기를 기다리는 타이머
+  const loginHistoryTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [startUrl, setStartUrl] = useState<string | null>(null);
   // 렌더 프로세스가 죽었거나 공유 시트에서 같은 경로를 다시 열 때도 웹뷰를 새로 띄운다
   const [webViewKey, setWebViewKey] = useState(0);
@@ -103,6 +113,7 @@ export function WebViewShell() {
   function resetWebView() {
     canGoBackRef.current = false;
     isModalOpenRef.current = false;
+    loginPhaseRef.current = 'none';
     hasFailedRef.current = false;
     setWebViewKey((key) => key + 1);
   }
@@ -171,6 +182,7 @@ export function WebViewShell() {
       heldUrlRef.current = null;
       canGoBackRef.current = false;
       isModalOpenRef.current = false;
+      loginPhaseRef.current = 'none';
       hasFailedRef.current = false;
       // 실패 화면이 떠 있으면 새 화면이 뜰 때까지 로딩으로 둔다 — [다시 불러오기]가 앞서 못 연 주소로 새 목적지를 덮지 않게
       if (isLoadFailedRef.current) setIsRetrying(true);
@@ -207,6 +219,7 @@ export function WebViewShell() {
           isLoadFailed: isLoadFailedRef.current,
           isModalOpen: isModalOpenRef.current,
           canGoBack: canGoBackRef.current,
+          hasLoginHistory: loginPhaseRef.current === 'signed-in',
         });
         if (step === 'leave-app') return false;
         if (step === 'close-modal')
@@ -256,17 +269,34 @@ export function WebViewShell() {
 
   // 로그인을 마치고 회원 화면에 닿으면 그 앞 기록(로그인 · 카카오 · 애플 화면)을 지운다 — 남으면 챗봇에서 뒤로 가기를 눌렀을 때
   // 앱이 닫히지 않고, 로그인 화면으로 갔다가 웹이 돌려보내 챗봇이 다시 나온다(#398). iOS 웹뷰에는 기록을 지우는 기능이 없고 뒤로 가기로 앱을 닫지도 않는다
-  function forgetLoginHistory(url: string) {
-    if (Platform.OS !== 'android') return;
-    const step = toLoginStep(url, WEB_URL.origin);
-    if (step === 'login') isLoggingInRef.current = true;
-    if (step !== 'member' || !isLoggingInRef.current) return;
-    isLoggingInRef.current = false;
+  // 창이 열려 있으면 닫힌 뒤로 미룬다 — 창이 쌓은 칸의 앞 기록까지 지우면 뒤로 가기가 갈 곳이 없어 창이 닫히지 않는다(#532)
+  function forgetLoginHistory() {
+    if (loginPhaseRef.current !== 'signed-in' || isModalOpenRef.current) return;
     // 타입은 Android 에만 있는 기능이라 없을 수 있다고 본다
     const webView = webViewRef.current;
     if (webView === null || webView.clearHistory === undefined) return;
     webView.clearHistory();
+    loginPhaseRef.current = 'none';
     canGoBackRef.current = false;
+  }
+
+  /** 이동하거나 창이 닫힐 때마다 다시 기다린다 — 버튼으로 닫은 창은 닫힘 메시지를 보낸 뒤에 칸을 걷는다(웹 `useModalHistory`) */
+  function forgetLoginHistoryWhenQuiet() {
+    clearTimeout(loginHistoryTimerRef.current);
+    if (loginPhaseRef.current !== 'signed-in') return;
+    loginHistoryTimerRef.current = setTimeout(
+      forgetLoginHistory,
+      LOGIN_HISTORY_QUIET_MS,
+    );
+  }
+
+  function noteLoginStep(url: string) {
+    if (Platform.OS !== 'android') return;
+    loginPhaseRef.current = toLoginPhase(
+      loginPhaseRef.current,
+      toLoginStep(url, WEB_URL.origin),
+    );
+    forgetLoginHistoryWhenQuiet();
   }
 
   /** 웹이 부탁한 구간을 공유받은 파일에서 읽어 돌려준다(결정 기록 0038) */
@@ -295,6 +325,7 @@ export function WebViewShell() {
       },
       MODAL_CLOSED: () => {
         isModalOpenRef.current = false;
+        forgetLoginHistoryWhenQuiet();
       },
       READ_SHARED_FILE: ({ payload }) => void sendSharedFilePart(payload),
       DELETE_SHARED_FILE: deleteSharedFile,
@@ -381,7 +412,7 @@ export function WebViewShell() {
           onHttpError={handleHttpError}
           onNavigationStateChange={(navigation) => {
             canGoBackRef.current = navigation.canGoBack;
-            forgetLoginHistory(navigation.url);
+            noteLoginStep(navigation.url);
             setIsSwipeBackOn(canSwipeBack(navigation.url, WEB_URL.origin));
             sessionSync.noteSignal('move', navigation);
           }}
