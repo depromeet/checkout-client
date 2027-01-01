@@ -634,7 +634,7 @@ describe('실패 (CHAT-06)', () => {
     expect(
       screen.getByRole('button', { name: CHAT_COPY.retry }),
     ).toBeInTheDocument();
-    expect(screen.queryByText(CHAT_COPY.tryAgainLater)).not.toBeInTheDocument();
+    expect(screen.queryByText(CHAT_COPY.sendFailed)).not.toBeInTheDocument();
   });
 
   it('다시 보내기가 결과를 모르는 실패로 끝나면 저장됐을 수 있어 보내지 못한 질문으로 남기지 않고 토스트로 알린다', async () => {
@@ -652,7 +652,7 @@ describe('실패 (CHAT-06)', () => {
     await user.click(screen.getByRole('button', { name: CHAT_COPY.retry }));
 
     await waitFor(() =>
-      expect(screen.getByText(CHAT_COPY.tryAgainLater)).toBeInTheDocument(),
+      expect(screen.getByText(CHAT_COPY.sendFailed)).toBeInTheDocument(),
     );
     expect(screen.queryByText('회의록 템플릿')).not.toBeInTheDocument();
   });
@@ -755,7 +755,7 @@ describe('실패 (CHAT-06)', () => {
     await waitFor(() => expect(input()).toHaveValue('다음 질문'));
     expect(screen.getAllByText(CHAT_COPY.answerFailed)).toHaveLength(1);
     // 막힌 다음 질문의 실패는 앞 질문의 안내와 따로 토스트로 알린다
-    expect(screen.getByText(CHAT_COPY.tryAgainLater)).toBeInTheDocument();
+    expect(screen.getByText(CHAT_COPY.sendFailed)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: CHAT_COPY.retry }));
     expect(mutations.send.mutate).toHaveBeenLastCalledWith(
       '견적서 양식',
@@ -828,6 +828,12 @@ describe('실패 (CHAT-06)', () => {
     expect(screen.getByText(CHAT_COPY.tryAgainLater)).toBeInTheDocument();
   });
 
+  it('새 대화를 시작하지 못하면 무엇이 실패했는지 토스트로 알린다', () => {
+    mutations.newChat = mutationDouble({ isError: true });
+    renderScreen();
+    expect(screen.getByText(CHAT_COPY.newChatFailed)).toBeInTheDocument();
+  });
+
   /** 앞 메시지 받기가 실패한 상태로 만든다 — 맨 위 스크롤로 다시 받는 흐름은 목록 시험이 본다 */
   const failOlderLoad = (
     queryClient: ReturnType<typeof renderScreen>['queryClient'],
@@ -851,18 +857,14 @@ describe('실패 (CHAT-06)', () => {
       messages: [question, buildMessage()],
     });
     failOlderLoad(queryClient);
-    expect(
-      await screen.findByText(CHAT_COPY.tryAgainLater),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(CHAT_COPY.olderFailed)).toBeInTheDocument();
 
     show('hidden');
     show('visible');
-    expect(screen.queryByText(CHAT_COPY.tryAgainLater)).not.toBeInTheDocument();
+    expect(screen.queryByText(CHAT_COPY.olderFailed)).not.toBeInTheDocument();
 
     failOlderLoad(queryClient);
-    expect(
-      await screen.findByText(CHAT_COPY.tryAgainLater),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(CHAT_COPY.olderFailed)).toBeInTheDocument();
   });
 });
 

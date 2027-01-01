@@ -133,13 +133,17 @@ export function ChatScreen() {
     isConsentWithdrawn &&
     (isConsentRequiredError(sendQuestion.error) ||
       isConsentRequiredError(retryAnswer.error));
-  const hasActionError =
-    !isBlockedByWithdrawal &&
+  // 입력창 위 토스트 문구. 앞 메시지 받기 실패와 겹치면 방금 누른 동작의 실패를 알린다
+  const actionErrorMessage = () => {
+    if (isBlockedByWithdrawal) return null;
     // 보내기 실패는 그 질문이 보내지 못한 질문으로 대화에 남으면(저장 안 됨 확인 · 다시 보내기 실패) 안내가 대신한다
-    ((sendQuestion.isError && unsentQuestion === null) ||
-      retryAnswer.isError ||
-      startNewChat.isError ||
-      isOlderError);
+    if (sendQuestion.isError && unsentQuestion === null)
+      return CHAT_COPY.sendFailed;
+    if (retryAnswer.isError) return CHAT_COPY.tryAgainLater;
+    if (startNewChat.isError) return CHAT_COPY.newChatFailed;
+    return isOlderError ? CHAT_COPY.olderFailed : null;
+  };
+  const errorMessage = actionErrorMessage();
 
   // 새 동작을 시작하면 앞 동작의 실패 토스트는 내린다
   const clearActionErrors = () => {
@@ -298,9 +302,9 @@ export function ChatScreen() {
         empty={<ChatWelcome hasSavedItems={latest.hasSavedItems} />}
         footer={
           <>
-            {hasActionError && (
+            {errorMessage !== null && (
               <Toast status="negative" className="mx-20">
-                {CHAT_COPY.tryAgainLater}
+                {errorMessage}
               </Toast>
             )}
             {/* 동의를 철회했을 때만 입력까지 막고, 답변을 기다리거나 저장물이 0개면 보내기만 막는다 (CHAT-05 · CHAT-06) */}
