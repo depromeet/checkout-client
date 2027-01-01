@@ -14,15 +14,18 @@ interface AnswerDoneProps {
 }
 
 export function AnswerDone({ message, showProcessingNotice }: AnswerDoneProps) {
+  // 서버는 답변에 쓰지 않은 저장물도 `cited: false` 로 준다 — 화면은 쓴 것만 보여 준다 (CHAT-02)
+  const citedReferences = message.references.filter(({ cited }) => cited);
+
   return (
     <BotBubble>
       <div className="flex w-full flex-col gap-8">
         <div className="flex w-full flex-col gap-14">
           <AnswerContent content={message.content} />
-          {message.references.length > 0 && (
+          {citedReferences.length > 0 && (
             <RelatedItemList
               messageId={message.id}
-              references={message.references}
+              references={citedReferences}
             />
           )}
         </div>

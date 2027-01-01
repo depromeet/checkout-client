@@ -3,7 +3,7 @@ import type { InfiniteData } from '@tanstack/react-query';
 import type { MessageResult } from '@/features/chat/api/get-message.schema';
 import type { SendMessageResult } from '@/features/chat/api/send-message.schema';
 import { ApiError } from '@/lib/api/api-error';
-import type { ChatMessage, Reference } from '@/lib/api/chat-message.schema';
+import type { ChatMessage } from '@/lib/api/chat-message.schema';
 import type { CurrentChatPage } from '@/lib/api/get-current-chat.schema';
 
 // ── 질문 ─────────────────────────────────────────────
@@ -305,19 +305,6 @@ export function replaceMessageIn<P>(
         item.id === message.id ? message : item,
       ),
     })),
-  };
-}
-
-// ── 관련 저장물 ─────────────────────────────────────
-
-/**
- * 관련 저장물을 답변에 쓴 것과 "관련 자료"로 나눈다. 서버가 보일 순서대로 주므로 순서는 그대로 둔다 (CHAT-02).
- * 삭제된 저장물도 `cited` 는 그대로 와서 원래 자리에 남는다.
- */
-export function splitReferences(references: readonly Reference[]) {
-  return {
-    cited: references.filter((reference) => reference.cited),
-    related: references.filter((reference) => !reference.cited),
   };
 }
 

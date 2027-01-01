@@ -26,19 +26,12 @@ import {
   shouldFollowTail,
   shouldPollAnswer,
   shouldShowProcessingNotice,
-  splitReferences,
   toChatView,
 } from '@/features/chat/utils';
 import { ApiError } from '@/lib/api/api-error';
-import type {
-  ChatMessage,
-  DailyLimit,
-  Reference,
-} from '@/lib/api/chat-message.schema';
+import type { ChatMessage, DailyLimit } from '@/lib/api/chat-message.schema';
 import type { CurrentChatPage } from '@/lib/api/get-current-chat.schema';
 import { markHasSavedItems } from '@/lib/query/item-cache';
-
-type SavedReference = Extract<Reference, { deleted: false }>;
 
 function buildMessage(overrides: Partial<ChatMessage> = {}): ChatMessage {
   return {
@@ -50,21 +43,6 @@ function buildMessage(overrides: Partial<ChatMessage> = {}): ChatMessage {
     retryable: false,
     createdAt: '2026-12-12T03:00:10Z',
     references: [],
-    ...overrides,
-  };
-}
-
-function buildReference(
-  overrides: Partial<SavedReference> = {},
-): SavedReference {
-  return {
-    savedItemId: 55,
-    deleted: false,
-    title: '노션 회의록 템플릿',
-    savedAt: '2026-11-20T01:00:00Z',
-    originalUrl: 'https://example.com/notion',
-    cited: true,
-    memoOnly: false,
     ...overrides,
   };
 }
@@ -306,7 +284,7 @@ describe('입력칸 문구', () => {
   });
 });
 
-describe('질문 · 관련 저장물', () => {
+describe('질문', () => {
   it('질문은 앞뒤 공백을 뺀 1 ~ 500자만 보낼 수 있다', () => {
     expect(isSendableQuestion('   ')).toBe(false);
     expect(isSendableQuestion(` ${'가'.repeat(MAX_QUESTION_LENGTH)} `)).toBe(
@@ -315,16 +293,6 @@ describe('질문 · 관련 저장물', () => {
     expect(isSendableQuestion('가'.repeat(MAX_QUESTION_LENGTH + 1))).toBe(
       false,
     );
-  });
-
-  it('관련 저장물은 순서를 지키며 답변에 쓴 것과 관련 자료로 나뉜다', () => {
-    const first = buildReference({ savedItemId: 1, cited: false });
-    const second = buildReference({ savedItemId: 2, cited: true });
-    const third = buildReference({ savedItemId: 3, cited: false });
-    expect(splitReferences([first, second, third])).toEqual({
-      cited: [second],
-      related: [first, third],
-    });
   });
 });
 
