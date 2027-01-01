@@ -28,7 +28,7 @@ export const config = {
     '/import/:path*',
     '/bulk-import/:path*',
     '/mypage/:path*',
-    '/signup/consent',
+    '/signup/:path*',
     '/login',
   ],
 };

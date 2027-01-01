@@ -358,7 +358,7 @@ export function WebViewShell() {
           onRenderProcessGone={resetWebView}
           // iOS 키보드 위 이전 · 다음 · 완료 막대를 숨긴다 — 웹에서는 못 끄고, 그만큼 입력 화면이 가려졌다(#367)
           hideKeyboardAccessoryView
-          // iOS 화면 왼쪽 끝을 밀어 뒤로 가기 — 라이브러리 기본값은 꺼짐이다. 로그인 · 가입 동의에서는 끈다(canSwipeBack)
+          // iOS 화면 왼쪽 끝을 밀어 뒤로 가기 — 라이브러리 기본값은 꺼짐이다. 로그인에서는 끈다(canSwipeBack)
           allowsBackForwardNavigationGestures={isSwipeBackOn}
           webviewDebuggingEnabled={__DEV__}
         />

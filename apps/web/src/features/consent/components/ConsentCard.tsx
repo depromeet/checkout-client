@@ -1,7 +1,7 @@
 /**
  * 외부 AI 전송 동의 카드 — 시안 `COMMON-03 / 개인정보 및 데이터 관리 (동의함)`(2869:40944) · `(철회함)`(2869:41217) 의 첫 카드.
  * 동의한 날은 동의 상태(A-6)의 `agreedAt` — 철회해도 마지막으로 동의한 날을 보여 준다(시안 철회함).
- * 동의 기록이 없으면(`null`) 시안에 모양이 없어 그 줄을 뺀다. 보내는 정보(OQ-36) · 보내는 곳(COMMON-03 확정)은 시안 고정 글자.
+ * 동의 기록이 없으면(`null`) 시안에 모양이 없어 그 줄을 뺀다. 보내는 정보 · 보내는 곳(COMMON-03 확정)은 시안 고정 글자.
  * ⚠️ 임시: 줄은 시안 `Settings/Info Row` 를 옮긴 것 — 공용 컴포넌트가 생기면 바꾼다.
  * 카드 `white` · 모서리 12 · 안쪽 16 · 사이 8, 제목 묶음은 위아래 4 · 사이 4 — 제목 `Body 1 Normal/Bold` `gray/800`, 설명 `Label 1 Reading/Regular` `gray/500`.
  * 줄은 위아래 14 · 높이 52, 이름 `gray/400` · 값 `gray/800`(`Body 1 Normal/Medium`). 긴 값은 오른쪽 정렬로 줄을 넘긴다(시안 보내는 곳 두 줄).
@@ -45,7 +45,7 @@ export function ConsentCard({ status, agreedAt }: ConsentCardProps) {
     ...(agreedAt === null
       ? []
       : [{ label: '동의한 날', value: formatKoreaDate(agreedAt) }]),
-    { label: '보내는 정보', value: '링크 내용 · 메모 · 질문' },
+    { label: '보내는 정보', value: '링크 내용 · 담은 이미지 · 메모 · 질문' },
     { label: '보내는 곳', value: 'Anthropic(Claude) · Google(Gemini)' },
   ];
 

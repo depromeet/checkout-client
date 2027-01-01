@@ -1,7 +1,7 @@
 /**
  * 마이페이지 메뉴 — 시안 `COMMON-04 / 마이페이지` 의 두 묶음 · 순서 · 이름 그대로, 줄은 공용 `ListCell`(Trailing=Chevron).
  * "고객센터 · 문의"는 고객 응대용 CS 전용 계정의 구글 폼으로 가는 새 탭 외부 링크다(PRD COMMON-04, C-53).
- * 카드는 시안 `2878:9343` 값: 흰 바탕 · 모서리 12 · 위아래 8 · 카드 사이 16(화면 좌우 20 은 부르는 쪽).
+ * 카드는 시안 `2878:9343` 값: 흰 바탕 · 모서리 12 · 위아래 8 · 카드 사이 12(화면 좌우 20 은 부르는 쪽).
  * 줄 안쪽 여백은 `ListCell` 이 갖고, 카드는 눌림 바탕이 모서리 밖으로 나가지 않게 자른다.
  */
 import { ListCell } from '@/components/list-cell/ListCell';
@@ -23,7 +23,7 @@ const CARD_CLASS = 'flex flex-col overflow-hidden rounded-12 bg-white py-8';
 
 export function MypageMenu() {
   return (
-    <div className="flex flex-col gap-16">
+    <div className="flex flex-col gap-12">
       <ul className={CARD_CLASS}>
         {ACCOUNT_MENU.map((item) => (
           <li key={item.href}>

@@ -1,4 +1,4 @@
-// 잡으려는 실패: 하단 탭이 있는 화면에서 왼쪽 끝을 밀어 다른 탭으로 가는 것, 안쪽 누르기 · 하단 탭이 없는 화면 · 브라우저 · Android 앱의 터치까지 막는 것
+// 잡으려는 실패: 하단 탭이 있는 화면에서 왼쪽 끝을 밀어 다른 탭으로 가는 것, 안쪽 누르기 · 하단 탭이 없는 화면 · 브라우저 · Android 앱의 터치까지 막는 것, 왼쪽 끝에 걸친 버튼이 안 눌리는 것
 import { renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -13,11 +13,11 @@ function stubUserAgent(userAgent: string) {
   vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(userAgent);
 }
 
-/** `x` 자리에 손가락을 댄다. 화면이 그 터치를 막았는지 돌려준다 */
-function touchAt(x: number) {
+/** `target` 의 `x` 자리에 손가락을 댄다. 화면이 그 터치를 막았는지 돌려준다 */
+function touchAt(x: number, target: Element = document.body) {
   const event = new Event('touchstart', { bubbles: true, cancelable: true });
   Object.defineProperty(event, 'touches', { value: [{ clientX: x }] });
-  document.body.dispatchEvent(event);
+  target.dispatchEvent(event);
   return event.defaultPrevented;
 }
 
@@ -32,6 +32,19 @@ describe('useBlockEdgeSwipe', () => {
 
     expect(touchAt(0)).toBe(true);
     expect(touchAt(22)).toBe(false);
+  });
+
+  it('버튼을 남기는 화면이면 버튼 위의 터치만 막지 않는다', () => {
+    stubUserAgent(`${IPHONE} ${toAppUserAgent('1.1.0')}`);
+    const button = document.createElement('button');
+    const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    button.append(icon);
+    document.body.append(button);
+    renderHook(() => useBlockEdgeSwipe(true, { keepsButtonTap: true }));
+
+    expect(touchAt(10, icon)).toBe(false);
+    expect(touchAt(10)).toBe(true);
+    button.remove();
   });
 
   it('막지 않는 화면으로 옮기면 풀린다', () => {

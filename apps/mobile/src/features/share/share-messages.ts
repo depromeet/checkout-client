@@ -38,7 +38,7 @@ export const SHARE_COPY = {
   /** 공유 시트 시안 — 외부 AI 전송 동의 안내. 본문은 PRD COMMON-03 다시 동의 확인 창과 같다 */
   consentTitle: '외부 AI 전송 동의가 필요해요',
   consentDescription:
-    '담아둔 정보를 정리하고 채팅 답변을 만들 때 Anthropic(Claude)와 Google(Gemini)로 링크 내용, 메모, 질문을 보내요.',
+    '담아둔 정보를 정리하고 채팅 답변을 만들 때 Anthropic(Claude)와 Google(Gemini)로 링크 내용, 담은 이미지, 메모, 질문을 보내요.',
   consentEffect:
     '동의하면 새 링크 저장과 채팅 질문을 바로 다시 쓸 수 있어요. 멈춘 정리도 이어서 진행돼요.',
   /** 공유 시트를 열 때 막힌 경우 — 동의하면 담기 화면으로 바뀐다 */

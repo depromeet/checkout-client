@@ -18,6 +18,8 @@ export const ROUTES = {
   login: '/login',
   // 첫 로그인 뒤 가입 동의. 앱의 온보딩은 따로 주소가 없다 — 로그인 화면 자리에 먼저 뜬다(`OnboardingGate`)
   signupConsent: '/signup/consent',
+  // 다시 동의 화면에서 여는 회원탈퇴 — 동의가 남은 회원은 마이페이지 아래 탈퇴에 들어갈 수 없다
+  signupWithdraw: '/signup/withdraw',
   mypage: '/mypage',
   mypageAccount: '/mypage/account',
   mypagePrivacy: '/mypage/privacy',

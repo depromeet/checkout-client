@@ -1,3 +1,5 @@
+import type { TermsAgreementStatus } from '@/features/member/api/get-terms-agreements.schema';
+import type { TermsType } from '@/features/member/api/terms-type.schema';
 import { ApiError } from '@/lib/api/api-error';
 
 /**
@@ -14,6 +16,24 @@ export function toGateAction(
 ): GateAction {
   if (!shouldLeave) return 'stay';
   return isFetching ? 'wait' : 'leave';
+}
+
+// ── 약관 다시 동의 ───────────────────────────────────
+
+/**
+ * 동의가 남은 회원(`termsAgreementRequired` 참)이 다시 동의할 약관 — 지금 버전에 동의한 기록이 없는 것. 처음 가입하면 빈 배열이다.
+ * 가입할 때 셋을 한 번에 받으므로, 지금 버전에 동의한 기록이 하나라도 있으면 가입을 마친 회원이다.
+ * 셋의 버전이 한꺼번에 바뀌면 처음 가입과 구분할 수 없어 빈 배열이고 가입 동의로 받는다.
+ * 동의했다가 철회한 것은 뺀다(`agreedAt` 이 남는다) — 철회한 회원에게는 다시 동의를 받지 않는다(PRD COMMON-03).
+ * 예전 버전에서 철회한 것은 동의 상태(A-6)로 알 수 없어 들어간다.
+ */
+export function toChangedTermsTypes(
+  agreements: readonly TermsAgreementStatus[],
+): TermsType[] {
+  if (agreements.every(({ agreedAt }) => agreedAt === null)) return [];
+  return agreements
+    .filter(({ agreed, agreedAt }) => !agreed && agreedAt === null)
+    .map(({ type }) => type);
 }
 
 // ── 외부 AI 전송 동의 ────────────────────────────────

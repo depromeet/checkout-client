@@ -9,6 +9,7 @@ import type {
   ItemDailyLimit,
 } from '@/lib/api/import-card.schema';
 import type { FailReason } from '@/lib/api/item.schema';
+import { remainingCount } from '@/lib/query/utils';
 import { URL_MAX_LENGTH } from '@/lib/safe-url';
 
 /** 링크 저장(I-1) 실패를 화면 상태로 나눈 값. 안내 문구는 화면이 붙인다 */
@@ -256,7 +257,7 @@ export interface SaveLimitStatus {
 
 /** 오늘 남은 저장 횟수 — I-4 `save` · I-1 `saveLimit` 으로 '남은 횟수'를 그린다 */
 export function saveLimitStatus(save: ItemDailyLimit): SaveLimitStatus {
-  const remaining = remainingSaves(save);
+  const remaining = remainingCount(save);
   return {
     label: `남은 횟수 ${remaining}/${save.limit}`,
     emphasized: remaining <= SAVE_LIMIT_WARNING,
@@ -266,12 +267,7 @@ export function saveLimitStatus(save: ItemDailyLimit): SaveLimitStatus {
 
 /** 컬렉션 링크로 담기 시트의 한도 문구 — 시안 "남은 개수 20" */
 export function saveCountLabel(save: ItemDailyLimit): string {
-  return `남은 개수 ${remainingSaves(save)}`;
-}
-
-/** 동시에 저장해 used 가 limit 을 넘어도 음수로 보이지 않게 한다 */
-function remainingSaves(save: ItemDailyLimit): number {
-  return Math.max(save.limit - save.used, 0);
+  return `남은 개수 ${remainingCount(save)}`;
 }
 
 /** 메모 최대 글자 수 (스펙 I-1 `memo`) */

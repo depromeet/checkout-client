@@ -30,15 +30,24 @@ export function msUntilReset(resetAt: string, now: number): number {
 }
 
 export const itemQueries = {
-  /** I-4 오늘 남은 한도. 다시 채워지는 시각(한국 시간 자정)이 지나면 저절로 다시 받는다 */
+  /**
+   * I-4 남은 한도. 다시 채워지는 시각이 지나면 저절로 다시 받는다.
+   * 저장은 월요일, 다시 정리 · 재분류는 자정(한국 시간)에 채워져 가장 이른 시각을 본다
+   */
   limits: () =>
     queryOptions({
       queryKey: importKeys.limits,
       queryFn: ({ signal }) => getImportLimits(signal),
-      refetchInterval: (query) =>
-        query.state.data === undefined
-          ? false
-          : msUntilReset(query.state.data.save.resetAt, Date.now()),
+      refetchInterval: (query) => {
+        if (query.state.data === undefined) return false;
+        const { save, retry, reclassify } = query.state.data;
+        const now = Date.now();
+        return Math.min(
+          ...[save, retry, reclassify].map(({ resetAt }) =>
+            msUntilReset(resetAt, now),
+          ),
+        );
+      },
     }),
 };
 
@@ -47,9 +56,14 @@ export function setItemLimit(
   key: 'save' | 'retry' | 'reclassify',
   limit: ItemDailyLimit,
 ) {
-  queryClient.setQueryData<ImportLimits>(importKeys.limits, (data) =>
-    data === undefined ? data : { ...data, [key]: limit },
-  );
+  queryClient.setQueryData<ImportLimits>(importKeys.limits, (data) => {
+    if (data === undefined) return data;
+    const next = { ...data, [key]: limit };
+    // 링크 저장 한도는 두 곳에 같은 값으로 온다 — 마이페이지가 옛 개수를 보이지 않게 함께 고친다
+    if (key === 'save' && data.saveByType !== null)
+      next.saveByType = { ...data.saveByType, link: limit };
+    return next;
+  });
 }
 
 /** 이번 주 이미지 한도를 I-11 응답 값으로 바꾼다. 서버가 아직 종류별 한도를 주지 않으면 그대로 둔다 */

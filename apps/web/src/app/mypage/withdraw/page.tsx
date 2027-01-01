@@ -5,7 +5,7 @@ import { WithdrawForm } from '@/features/mypage/components/WithdrawForm';
 export default function MypageWithdrawPage() {
   return (
     <div className="flex min-h-dvh flex-col">
-      <WithdrawForm />
+      <WithdrawForm from="mypage" />
     </div>
   );
 }

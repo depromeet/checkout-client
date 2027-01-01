@@ -1,6 +1,7 @@
 // 잡으려는 실패: 사유 → 확인 → 완료 · 실패 단계가 엉뚱하게 넘어가는 것, [다시 시도하기]가 같은 사유로 다시 보내지 않는 것,
 // 다시 보내는 동안 실패 화면이 사라지는 것, 실패 [취소] · 왼쪽 위 뒤로 가기가 마이페이지로 가지 않는 것,
 // 마이페이지를 새로 열어 거기서 뒤로 가면 탈퇴 화면으로 다시 들어가는 것,
+// 다시 동의에서 들어온 회원을 마이페이지로 보내는 것,
 // 실패한 뒤 확인 창이 쌓은 기록 칸이 남아 [취소] · 기기 뒤로 가기를 두 번 눌러야 하는 것(#387)
 import { useState } from 'react';
 
@@ -102,7 +103,7 @@ afterEach(() => {
 
 describe('WithdrawForm', () => {
   it('사유 → 확인 시트 [탈퇴하기]가 고른 사유로 보내고, 성공하면 완료 화면', async () => {
-    render(<WithdrawForm />);
+    render(<WithdrawForm from="mypage" />);
     await submitWithOther();
 
     expect(mutate).toHaveBeenCalledWith(['OTHER']);
@@ -112,7 +113,7 @@ describe('WithdrawForm', () => {
   });
 
   it('실패하면 실패 화면 — [다시 시도하기]는 같은 사유로 다시 보내고, 보내는 동안에도 실패 화면에 머문다', async () => {
-    render(<WithdrawForm />);
+    render(<WithdrawForm from="mypage" />);
     const user = await submitWithOther();
     act(() => finish('error'));
 
@@ -132,7 +133,7 @@ describe('WithdrawForm', () => {
   it.each(['취소', '뒤로 가기'])(
     '실패 화면 [%s]는 들어온 마이페이지로 돌아간다 — 마이페이지를 기록에 또 쌓지 않는다',
     async (name) => {
-      render(<WithdrawForm />);
+      render(<WithdrawForm from="mypage" />);
       const user = await submitWithOther();
       act(() => finish('error'));
       const go = vi.spyOn(window.history, 'go').mockReturnValue();
@@ -146,7 +147,7 @@ describe('WithdrawForm', () => {
 
   it('바로 앞이 마이페이지가 아니어도 실패 화면 [취소]는 마이페이지로 간다', async () => {
     stubHistory(['/mypage', '/chat', '/mypage/withdraw']);
-    render(<WithdrawForm />);
+    render(<WithdrawForm from="mypage" />);
     const user = await submitWithOther();
     act(() => finish('error'));
     const go = vi.spyOn(window.history, 'go').mockReturnValue();
@@ -157,7 +158,7 @@ describe('WithdrawForm', () => {
   });
 
   it('실패하면 확인 창이 쌓은 기록 칸을 걷는다', async () => {
-    render(<WithdrawForm />);
+    render(<WithdrawForm from="mypage" />);
     await submitWithOther();
     const isDialogEntry = expect.objectContaining({ modalDialog: true });
     expect(window.history.state).toEqual(isDialogEntry);
@@ -172,7 +173,7 @@ describe('WithdrawForm', () => {
 
   it('주소로 바로 들어왔으면 실패 화면 [취소]가 마이페이지로 바꿔 끼운다', async () => {
     stubHistory(['/mypage/withdraw']);
-    render(<WithdrawForm />);
+    render(<WithdrawForm from="mypage" />);
     const user = await submitWithOther();
     act(() => finish('error'));
 
@@ -184,11 +185,33 @@ describe('WithdrawForm', () => {
 
   it('사유 화면 왼쪽 위 뒤로 가기는 브라우저 뒤로 가기 그대로다', async () => {
     const user = userEvent.setup();
-    render(<WithdrawForm />);
+    render(<WithdrawForm from="mypage" />);
 
     await user.click(screen.getByRole('button', { name: '뒤로 가기' }));
 
     expect(back).toHaveBeenCalled();
     expect(replace).not.toHaveBeenCalled();
+  });
+
+  it('다시 동의에서 들어왔으면 실패 화면 [취소]가 마이페이지 대신 다시 동의로 돌아간다', async () => {
+    stubHistory(['/signup/consent', '/signup/withdraw']);
+    render(<WithdrawForm from="reagree" />);
+    const user = await submitWithOther();
+    act(() => finish('error'));
+
+    await user.click(screen.getByRole('button', { name: '취소' }));
+
+    expect(back).toHaveBeenCalledOnce();
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it('다시 동의의 탈퇴 화면을 주소로 바로 열었으면 뒤로 가기가 다시 동의로 바꿔 끼운다', async () => {
+    stubHistory(['/signup/withdraw']);
+    const user = userEvent.setup();
+    render(<WithdrawForm from="reagree" />);
+
+    await user.click(screen.getByRole('button', { name: '뒤로 가기' }));
+
+    expect(replace).toHaveBeenCalledWith('/signup/consent');
   });
 });
