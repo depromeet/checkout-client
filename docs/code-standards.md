@@ -201,7 +201,7 @@
 - 예외: 입력이 생겨야 시작하는 조회 · 폴링은 `useQuery` 로 하고(입력이 없으면 `skipToken`, C-23), 그 상태(`isPending` · `isError`)는 틀 안에서 가른다 — `useSuspenseQuery` 는 조회를 미룰 수 없다.
 - 예외: 레이아웃에서 페이지 전체를 감싸는 화면 입구(`MemberGate`)는 `useQuery` + `throwOnError` 로 하고, 받기 전(서버 포함)에는 안쪽을 숨긴 채 그려 둔다. 실패는 부르는 쪽의 `QueryErrorBoundary`(로딩 없는 경계)가 받는다.
   기다리면(`useSuspenseQuery`) 서버에서 페이지가 그려지지 않아 Next 가 그 페이지의 즉시 이동을 검증하지 못하고 개발 오류를 띄운다. `useQuery` 는 서버에서 조회하지 않아 토큰 없는 401 도 없다.
-- 예외: 경계 밖 틀이 다른 곳에서 받아 두는 캐시를 읽기만 하는 조회(`ImportScreen` 의 내 정보 · 탭 개수)와, 받지 못해도 화면을 쓸 수 있는 보조 조회(`SaveLinkForm` · `SaveLimitLabel` 의 저장 한도)는 `useQuery` · `useInfiniteQuery` 로 하고 기다리지 않는다.
+- 예외: 경계 밖 틀이 다른 곳에서 받아 두는 캐시를 읽기만 하는 조회(`SaveLinkForm` 의 내 정보)와, 받지 못해도 화면을 쓸 수 있는 보조 조회(`SaveLinkForm` · `SaveLimitLabel` 의 저장 한도)는 `useQuery` · `useInfiniteQuery` 로 하고 기다리지 않는다.
   받기 전 · 실패일 때 무엇을 그리는지를 그 자리 주석에 적는다. 받기 전에는 아무것도 그리지 않는 보조 표시는 위에서 끊어도 된다(`if (limits.data === undefined) return null`). 실패를 "없음"으로 보이게 덮지 않는다 — 실패는 그 데이터를 받는 경계나 서버의 판정(저장 한도 429 · 동의 403)이 알린다.
 - 범위: 컴포넌트의 그리기만이다. 일반 함수 · 핸들러 · `utils` 에서 위에서 끊는 것(`if (cookie === undefined) return null`)은 그대로 쓴다.
 - 왜: 상태마다 `return` 하면 화면 모양이 맨 아래에 가서야 보이고, 갈래마다 틀이 달라 제목이 사라지거나 틀을 다시 그리는 조각이 생긴다(C-13). `return` 뒤에는 훅을 부를 수 없어 훅 때문에 컴포넌트를 쪼개게 된다.
