@@ -6,26 +6,34 @@
 // 정리가 끝난 카드가 결과도 알리지 않고 갑자기 사라지는 것, 아직 정리 중인데 결과를 먼저 알리는 것, 다시 실패했는데 정리했다고 알리는 것(#453),
 // 한 번 받지 못한 화면이 다시 들어와도 실패로 남는 것, 다시 정리하고 상세에 다녀오면 결과를 알리지 않거나 지운 것을 정리했다고 알리는 것,
 // 목록 · 현황을 잠깐 받지 못했다고 정리하지 못했다고 알리거나 "정리 중"에 멈추는 것, 안내 창을 읽는 중에 다 정리되면 빈 화면에 갇히는 것(#453)
-// 서버 API 가 아직 없어 네트워크 층을 흉내 낸다(C-35) — 서버가 나오면 진짜 서버 확인으로 바꾼다
+// 진짜 조회 · 다시 정리 훅과 캐시를 쓰고 API 함수만 흉내 낸다(C-35)
 import { Activity } from 'react';
 
 import { type QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { z } from 'zod';
 
+import { retryAllItemsSchema } from '@/features/collection/api/retry-all-items.schema';
+import { updateItemMemoSchema } from '@/features/collection/api/update-item-memo.schema';
+import * as collectionApi from '@/features/collection/collection-api';
 import { collectionQueries } from '@/features/collection/collection-queries';
 import { CollectionAttentionScreen } from '@/features/collection/components/CollectionAttentionScreen';
 import { CollectionReturnToast } from '@/features/collection/components/CollectionReturnToast';
 import { CONSENT_REQUIRED_TITLE } from '@/features/consent/consent-copy';
 import { myInfoSchema } from '@/features/member/api/get-my-info.schema';
+import * as memberApi from '@/features/member/member-api';
 import { memberQueries } from '@/features/member/member-queries';
-import { setAccessToken } from '@/lib/api/access-token';
+import { ApiError } from '@/lib/api/api-error';
 import {
   type AttentionGroup,
   getAttentionItemsSchema,
 } from '@/lib/api/get-attention-items.schema';
+import { getImportLimitsSchema } from '@/lib/api/get-import-limits.schema';
+import { getItemSummarySchema } from '@/lib/api/get-item-summary.schema';
+import * as itemApi from '@/lib/api/item-api';
+import { retryItemSchema } from '@/lib/api/retry-item.schema';
 import { removeAttentionItem } from '@/lib/query/collection-cache';
 import { makeQueryClient } from '@/lib/query/get-query-client';
 
@@ -71,7 +79,7 @@ const RETRIED_IMPORT_CARD = {
   inCollection: true,
 };
 
-const ME = {
+const ME = myInfoSchema.parse({
   memberId: 1,
   nickname: '회원',
   loginProvider: 'KAKAO',
@@ -79,56 +87,27 @@ const ME = {
   joinedAt: '2026-12-01T00:00:00Z',
   termsAgreementRequired: false,
   aiTransferAgreed: true,
-};
+});
 
 /** 서버에 있는 것. 요청이 이것을 바꾼다 */
 let server: Record<AttentionGroup, Item[]>;
-let classification: string;
-/** 실패시킬 요청 — 주소 뒷부분(목록은 묶음 이름)마다 돌려줄 응답 */
-let failures: Map<string, () => Response>;
+let classification: 'STARTED' | 'LIMIT_REACHED';
+/** 실패시킬 요청과 그 오류. 목록은 묶음마다 따로 실패시킨다 */
+type RequestName = AttentionGroup | 'memo' | 'retry' | 'retryAll' | 'summary';
+let failures: Map<RequestName, ApiError>;
 /** 다시 정리 요청의 응답을 붙잡아 둔다 */
 let retryGate: Promise<void>;
 const resetAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
 const daily = { used: 1, limit: 5, resetAt };
 
-const page = () => ({ retry: server.RETRY.length, memo: server.MEMO.length });
-
-function respond(url: URL): unknown {
-  const path = url.pathname.replace(/^.*\/api\/v1/, '');
-  if (path === '/members/me') return ME;
-  if (path === '/items/attention') {
-    const group = url.searchParams.get('group') === 'MEMO' ? 'MEMO' : 'RETRY';
-    return { counts: page(), items: server[group], nextCursor: null };
-  }
-  if (path === '/items/3/memo') {
-    server.MEMO = server.MEMO.filter(({ card }) => card.itemId !== 3);
-    return { memo: '거실', classification };
-  }
-  const retried = /^\/items\/(\d+)\/retry$/.exec(path);
-  if (retried !== null) {
-    server.RETRY = server.RETRY.map((failed) =>
-      failed.card.itemId === Number(retried[1])
-        ? { ...failed, retry: 'IN_PROGRESS' }
-        : failed,
-    );
-    return { item: RETRIED_IMPORT_CARD, retryLimit: daily };
-  }
-  if (path === '/items/retry-all') {
-    server.RETRY = server.RETRY.map((failed) => ({
-      ...failed,
-      retry: 'IN_PROGRESS',
-    }));
-    return { acceptedCount: server.RETRY.length, retryLimit: daily };
-  }
-  if (path === '/import/limits')
-    return { save: daily, retry: daily, reclassify: daily };
-  return {
-    unconfirmed: { count: 0, lastSavedAt: null, thumbnailUrl: null },
-    total: { count: 3 },
-    bookmarked: { count: 0 },
-    recent: [],
-  };
+function failIfSet(request: RequestName) {
+  const failure = failures.get(request);
+  if (failure !== undefined) throw failure;
 }
+const startRetry = (failed: Item): Item => ({
+  ...failed,
+  retry: 'IN_PROGRESS',
+});
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -139,29 +118,69 @@ beforeEach(() => {
   HTMLDialogElement.prototype.close = function () {
     this.open = false;
   };
-  setAccessToken('test-token');
   server = { RETRY: [], MEMO: [item(3, 'HIDDEN')] };
   classification = 'STARTED';
   failures = new Map();
   retryGate = Promise.resolve();
-  vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
-    const url = new URL(input instanceof Request ? input.url : String(input));
-    if (url.pathname.endsWith('/retry')) await retryGate;
-    const failure = failures.get(
-      url.searchParams.get('group') ?? url.pathname.replace(/^.*\//, ''),
+
+  vi.spyOn(memberApi, 'getMyInfo').mockResolvedValue(ME);
+  vi.spyOn(itemApi, 'getImportLimits').mockResolvedValue(
+    getImportLimitsSchema.parse({
+      save: daily,
+      retry: daily,
+      reclassify: daily,
+    }),
+  );
+  vi.spyOn(collectionApi, 'getItemSummary').mockImplementation(async () => {
+    failIfSet('summary');
+    return getItemSummarySchema.parse({
+      unconfirmed: { count: 0, lastSavedAt: null, thumbnailUrl: null },
+      total: { count: 3 },
+      bookmarked: { count: 0 },
+      recent: [],
+    });
+  });
+  vi.spyOn(collectionApi, 'getAttentionItems').mockImplementation(
+    async ({ group }) => {
+      failIfSet(group);
+      return getAttentionItemsSchema.parse({
+        counts: { retry: server.RETRY.length, memo: server.MEMO.length },
+        items: server[group],
+        nextCursor: null,
+      });
+    },
+  );
+  vi.spyOn(collectionApi, 'updateItemMemo').mockImplementation(
+    async (itemId, memo) => {
+      failIfSet('memo');
+      server.MEMO = server.MEMO.filter(({ card }) => card.itemId !== itemId);
+      return updateItemMemoSchema.parse({ memo, classification });
+    },
+  );
+  vi.spyOn(itemApi, 'retryItem').mockImplementation(async (itemId) => {
+    await retryGate;
+    failIfSet('retry');
+    server.RETRY = server.RETRY.map((failed) =>
+      failed.card.itemId === itemId ? startRetry(failed) : failed,
     );
-    return failure === undefined
-      ? Response.json({ data: respond(url) })
-      : failure();
+    return retryItemSchema.parse({
+      item: RETRIED_IMPORT_CARD,
+      retryLimit: daily,
+    });
+  });
+  vi.spyOn(collectionApi, 'retryAllItems').mockImplementation(async () => {
+    failIfSet('retryAll');
+    server.RETRY = server.RETRY.map(startRetry);
+    return retryAllItemsSchema.parse({
+      acceptedCount: server.RETRY.length,
+      retryLimit: daily,
+    });
   });
 });
-afterEach(() => vi.unstubAllGlobals());
 
 /** 다시 보내도 결과가 같은 실패 — 되풀이하지 않아 바로 실패한다 */
-const refused =
-  (status = 400, code = 'INVALID_INPUT') =>
-  () =>
-    Response.json({ code, message: '실패' }, { status });
+const refused = (status = 400, code = 'INVALID_INPUT') =>
+  ApiError.fromResponse(status, { code, message: '실패' }, '/items');
 
 interface ScreenProps {
   client: QueryClient;
@@ -183,7 +202,7 @@ function Screen({ client, mode }: ScreenProps) {
 
 /** 화면을 숨겼다 보였다 하는 함수를 돌려준다 */
 function renderScreen(client = makeQueryClient()) {
-  client.setQueryData(memberQueries.me().queryKey, myInfoSchema.parse(ME));
+  client.setQueryData(memberQueries.me().queryKey, ME);
   const view = render(<Screen client={client} mode="visible" />);
   return (mode: ScreenProps['mode']) =>
     view.rerender(<Screen client={client} mode={mode} />);
@@ -220,7 +239,7 @@ it.each([
     message: '메모를 저장하고 카테고리 분류를 시작했어요.',
   },
   { result: 'LIMIT_REACHED', message: '메모를 저장했어요.' },
-])(
+] as const)(
   '메모를 저장하면 카드가 빠지고, 분류가 $result 면 "$message"로 알린다',
   async ({ result, message }) => {
     server.RETRY = [item(1, 'AVAILABLE')];
@@ -338,13 +357,13 @@ it('[전체 다시 정리]를 누르면 카드가 모두 정리 중이 되고 �
 });
 
 it.each([
-  { name: '전체 다시 정리', path: 'retry-all' },
-  { name: '다시 정리하기', path: 'retry' },
-])(
+  { name: '전체 다시 정리', request: 'retryAll' },
+  { name: '다시 정리하기', request: 'retry' },
+] as const)(
   '[$name] 요청이 실패하면 알리고 다시 누를 수 있다',
-  async ({ name, path }) => {
+  async ({ name, request }) => {
     server.RETRY = [item(1, 'AVAILABLE')];
-    failures.set(path, () => new Response(null, { status: 500 }));
+    failures.set(request, ApiError.fromResponse(500, null, '/items'));
     renderScreen();
     const button = await screen.findByRole('button', { name });
 

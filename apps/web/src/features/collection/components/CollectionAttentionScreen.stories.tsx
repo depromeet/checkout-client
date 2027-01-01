@@ -19,7 +19,7 @@ import { makeQueryClient } from '@/lib/query/get-query-client';
 import { itemQueries } from '@/lib/query/item-queries';
 
 // 시안 "③ 확인이 필요한 정보 (IMPORT-04)" 프레임과 나란히 보려고 둔다 — 주소 · 개수는 시안 값.
-// 서버 값이 올라오면 이 화면을 `/collection/attention` 에 붙인다(#455)
+// 이 화면은 #455 에서 `/collection/attention` 에 붙인다
 const BRUNCH = 'https://brunch.co.kr/@msp-writer/128';
 const PINTEREST = 'https://kr.pinterest.com/search/pins/?q=interior';
 
