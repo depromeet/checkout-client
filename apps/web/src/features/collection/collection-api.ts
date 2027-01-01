@@ -123,16 +123,24 @@ interface GetAttentionItemsParams {
   group: AttentionGroup;
   cursor: string | null;
   signal: AbortSignal;
+  /** 이번에 한 번에 담은 것만 볼 때의 담기 번호. 모두 보면 null */
+  batchId: number | null;
 }
 
 /** S-13 확인이 필요한 정보 한 쪽 */
 export function getAttentionItems({
   group,
+  batchId,
   cursor,
   signal,
 }: GetAttentionItemsParams): Promise<AttentionPage> {
   return api.get(COLLECTION_API.attention, getAttentionItemsSchema, {
-    query: { group, cursor, size: COLLECTION_PAGE_SIZE },
+    query: {
+      group,
+      batchId: batchId ?? undefined,
+      cursor,
+      size: COLLECTION_PAGE_SIZE,
+    },
     signal,
   });
 }

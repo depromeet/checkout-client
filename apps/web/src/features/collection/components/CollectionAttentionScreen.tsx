@@ -2,6 +2,7 @@
 
 /**
  * "확인이 필요한 정보" 화면 — "정리하지 못했어요"와 "메모가 필요해요" 두 묶음 (PRD 4-1, 시안 5804:26956).
+ * 한 번에 담기 결과에서 들어오면 이번에 담은 것만 보인다(`batchId`, IMPORT-08).
  * 묶음마다 따로 이어 불러온다. 없는 묶음은 그리지 않고, 둘 다 비면 컬렉션으로 옮긴다.
  * 다시 정리한 결과는 현황의 정리 중인 개수로 안다 — 바뀌면 두 묶음을 다시 받는다(`useSyncOrganizedItems`).
  * 이 화면에서 다시 정리한 것은 끝나면 토스트로 알리고(`useRetryJobs`), 빠진 카드는 접는다(`useLeavingCards`).
@@ -78,7 +79,14 @@ interface ShownToast extends DetailToast {
   turn: number;
 }
 
-export function CollectionAttentionScreen() {
+interface CollectionAttentionScreenProps {
+  /** 이번에 한 번에 담은 것만 볼 때의 담기 번호. 모두 보면 null */
+  batchId: number | null;
+}
+
+export function CollectionAttentionScreen({
+  batchId,
+}: CollectionAttentionScreenProps) {
   const [toast, setToast] = useState<ShownToast | null>(null);
   const [isConsentDialogOpen, setIsConsentDialogOpen] = useState(false);
   // 안내 창은 묶음 안이 아니라 여기서 연다 — 읽는 동안 묶음이 비어 접혀도 창은 남는다
@@ -94,7 +102,7 @@ export function CollectionAttentionScreen() {
       ...next,
       turn: current === null ? 1 : current.turn + 1,
     }));
-  const { jobs, watch } = useRetryJobs((outcome) =>
+  const { jobs, watch } = useRetryJobs(batchId, (outcome) =>
     showToast(retryOutcomeToast(outcome)),
   );
 
@@ -112,7 +120,7 @@ export function CollectionAttentionScreen() {
     summaryPollInterval(summary, isConsentWithdrawn) !== false;
 
   const retryList = useInfiniteQuery({
-    ...collectionQueries.attention('RETRY'),
+    ...collectionQueries.attention('RETRY', batchId),
     refetchInterval: ({ state }) =>
       state.data === undefined
         ? false
@@ -123,7 +131,9 @@ export function CollectionAttentionScreen() {
             now: Date.now(),
           }),
   });
-  const memoList = useInfiniteQuery(collectionQueries.attention('MEMO'));
+  const memoList = useInfiniteQuery(
+    collectionQueries.attention('MEMO', batchId),
+  );
   const retryAll = useRetryAllItems();
   const refetchMeOnConsentBlock = useRefetchMeOnConsentBlock();
 
@@ -175,10 +185,17 @@ export function CollectionAttentionScreen() {
     try {
       const { acceptedCount } = await retrying;
       if (acceptedCount === 0) return;
+      // [전체 다시 정리]는 이번에 담은 것만 보는 중에도 정리하지 못한 것 모두를 다시 정리한다(S-14).
+      // 이 목록에 없는 것은 끝나도 알 수 없어, 목록에서 아직 이어 받지 않은 개수까지만 센다 — 세면 정리하지 못했다고 잘못 알린다
+      const unseenCount = acceptedCount - itemIds.length;
+      const unloadedCount = retry.count - retryItems.length;
       watch({
         itemIds,
         isAll: true,
-        unseenCount: Math.max(0, acceptedCount - itemIds.length),
+        unseenCount: Math.max(
+          0,
+          batchId === null ? unseenCount : Math.min(unseenCount, unloadedCount),
+        ),
         doneCount: 0,
       });
     } catch (error) {
@@ -259,7 +276,12 @@ export function CollectionAttentionScreen() {
           </div>
         </>
       )}
-      {isResolved && <AttentionAllResolved isFading={isShown} />}
+      {isResolved && (
+        <AttentionAllResolved
+          isFading={isShown}
+          isFromBatchResult={batchId !== null}
+        />
+      )}
       {/* 마지막 정보였으면 옮겨 간 컬렉션에서 "모두 확인했어요."만 띄운다 */}
       {toast !== null && (!isEmpty || isCheckFailed) && (
         <CollectionDetailToast

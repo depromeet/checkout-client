@@ -8,7 +8,7 @@ export const ROUTES = {
   collectionBookmarked: '/collection/bookmarked',
   // "확인이 필요한 정보" 목록 — 대시보드 배너에서 들어온다
   collectionAttention: '/collection/attention',
-  // 여러 장 담는 중 · 결과 (IMPORT-09)
+  // 한 번에 담는 중 · 결과 (IMPORT-08 · 09)
   collectionSaving: '/collection/saving',
   // 다른 앱에서 한 번에 가져오기 — 올린 파일에서 링크를 고르는 화면이고, 아래 화면을 회원만 보게 막는 데도 쓴다
   bulkImport: '/bulk-import',
@@ -41,6 +41,14 @@ export const LOGIN_FROM_SHARE = 'share';
 /** 카테고리 목록 — 전체 목록과 같은 화면에서 카테고리만 고른 것이다 (INSIGHT-04) */
 export function collectionCategoryRoute(categoryCode: string) {
   return `${ROUTES.collectionAll}?category=${encodeURIComponent(categoryCode)}`;
+}
+
+/** 확인이 필요한 정보 목록에서 이번에 한 번에 담은 것만 볼 때의 담기 번호 */
+export const ATTENTION_BATCH_PARAM = 'batch';
+
+/** 이번에 한 번에 담은 것만 모은 "확인이 필요한 정보" — 담기 결과에서 들어간다 (IMPORT-08) */
+export function batchAttentionRoute(batchId: number) {
+  return `${ROUTES.collectionAttention}?${ATTENTION_BATCH_PARAM}=${batchId}`;
 }
 
 /** 저장물 상세에 들어온 화면 — 상세 주소의 `from` 값. 돌아갈 곳 · 조회 기록 값은 `features/collection/utils.ts`.

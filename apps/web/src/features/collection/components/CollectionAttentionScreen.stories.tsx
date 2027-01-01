@@ -114,7 +114,7 @@ const meta = {
     seed('MEMO', memoItems);
     return (
       <QueryClientProvider client={client}>
-        <CollectionAttentionScreen />
+        <CollectionAttentionScreen batchId={null} />
       </QueryClientProvider>
     );
   },
