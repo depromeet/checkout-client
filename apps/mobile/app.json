@@ -10,7 +10,8 @@
       "supportsTablet": false,
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
-        "LSApplicationQueriesSchemes": ["kakaotalk"]
+        "LSApplicationQueriesSchemes": ["kakaotalk"],
+        "NSCameraUsageDescription": "사진을 직접 찍어 컬렉션에 담을 수 있어요."
       },
       "privacyManifests": {
         "NSPrivacyTracking": false,
