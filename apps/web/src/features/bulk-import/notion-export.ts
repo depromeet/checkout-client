@@ -34,7 +34,10 @@ export type NotionExportResult =
 // 콜아웃은 `<aside>` 로 감싸 나온다. 그대로 두면 마크다운이 안의 글을 HTML 로 보고 링크를 읽지 않는다
 const CALLOUT_TAG = /^[ \t]*<\/?aside>[ \t]*$/gm;
 
-/** 노션 안의 다른 페이지를 가리키는 링크 */
+/**
+ * 노션 안의 다른 페이지를 가리키는 링크.
+ * `www.notion.so` 는 빼지 않는다 — 다른 사람이 공개한 페이지의 주소일 수도 있는데 주소만으로는 가를 수 없다
+ */
 function isNotionPageLink(url: string) {
   const { hostname, pathname } = new URL(url);
   return hostname === 'app.notion.com' && pathname.startsWith('/p/');
