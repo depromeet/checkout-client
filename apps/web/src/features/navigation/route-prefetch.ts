@@ -142,8 +142,7 @@ export const ROUTE_PREFETCH: Record<StaticRoute, readonly RoutePrefetch[]> = {
   [ROUTES.mypageWithdraw]: NONE,
   [ROUTES.terms]: NONE,
   [ROUTES.privacyPolicy]: NONE,
-  [ROUTES.termsUpcoming]: NONE,
-  [ROUTES.privacyPolicyUpcoming]: NONE,
+  [ROUTES.privacyPolicyPrevious]: NONE,
   [ROUTES.aiConsent]: [routeQuery(memberQueries.termsAgreements())],
 };
 

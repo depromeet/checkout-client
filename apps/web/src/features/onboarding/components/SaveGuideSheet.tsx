@@ -3,8 +3,7 @@
 /**
  * 저장 방법 안내 시트 — 시안 `HOME-01 · 첫 진입 · 저장 방법 바텀시트`(6129:13092). PRD COMMON-09.
  * 앱에서 로그인한 뒤 첫 화면(컬렉션 · 채팅)에서 기기마다 한 번 띄운다. 어떻게 닫든 닫으면 다시 띄우지 않는다.
- * 약관 변경 공지(`TermsChangeNotice`)가 떠야 하는 동안은 기다렸다가, 그것을 닫으면 이어서 띄운다 — 두 시트가 겹치지 않게.
- * 내 정보는 공지와 같은 까닭으로 `useQuery` 로 읽는다(C-17 예외) — 받는 중 · 실패에는 띄우지 않는다.
+ * 내 정보는 하단 탭(`CurrentTabBottomNav`)과 같은 까닭으로 `useQuery` 로 읽는다(C-17 예외) — 받는 중 · 실패에는 띄우지 않는다.
  * 로그인해야 보는 화면에 닿은 앱에는 온보딩을 본 것으로도 남긴다 — 로그아웃 · 만료 뒤 로그인 화면에서 뜨지 않게(COMMON-08).
  * ⚠️ 시안 색 중 토큰이 없는 #f6f6f7 · #17171a · #b2b2b8 은 가장 가까운 `gray/0` · `gray/900` · `gray/300` 을 쓴다.
  */
@@ -18,11 +17,6 @@ import { Button } from '@/components/button/Button';
 import { Cta } from '@/components/cta/Cta';
 import { ArrowUpIcon } from '@/components/icons/ArrowUpIcon';
 import { CaretRightIcon } from '@/components/icons/CaretRightIcon';
-import {
-  isTermsChangeConfirmed,
-  subscribeTermsChangeConfirmation,
-} from '@/features/consent/terms-change-confirmation';
-import { isBeforeEffectiveDate } from '@/features/consent/utils';
 import { memberQueries } from '@/features/member/member-queries';
 import { hasBottomNav } from '@/features/navigation/utils';
 import { CheckOutAppIcon } from '@/features/onboarding/components/CheckOutAppIcon';
@@ -42,24 +36,15 @@ const TITLE = '링크는 공유하기로 담아요';
 const STEP_CLASS =
   'flex flex-1 flex-col items-center gap-8 rounded-12 bg-gray-0 py-20';
 
-interface SaveGuideSheetProps {
-  /** 약관 변경 시행일 — 공지가 없으면 null */
-  termsEffectiveAt: string | null;
-}
+// 저장소는 따로 구독하지 않는다 — 화면을 옮기거나 닫아 다시 그릴 때 읽으면 된다
+const subscribeNothing = () => () => undefined;
 
-export function SaveGuideSheet({ termsEffectiveAt }: SaveGuideSheetProps) {
+export function SaveGuideSheet() {
   const pathname = usePathname();
   const [isClosed, setIsClosed] = useState(false);
   const isWaiting = useSyncExternalStore(
-    subscribeTermsChangeConfirmation,
-    () =>
-      canSaveByShare(window.navigator.userAgent) &&
-      !isSaveGuideDone() &&
-      !(
-        termsEffectiveAt !== null &&
-        isBeforeEffectiveDate(termsEffectiveAt, new Date()) &&
-        !isTermsChangeConfirmed(termsEffectiveAt)
-      ),
+    subscribeNothing,
+    () => canSaveByShare(window.navigator.userAgent) && !isSaveGuideDone(),
     () => false,
   );
   const canOpen = isWaiting && !isClosed && FIRST_SCREENS.includes(pathname);

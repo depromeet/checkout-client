@@ -1,11 +1,10 @@
 // 잡으려는 실패: 브라우저 · 공유 시트가 없는 옛 앱 · 가입 동의가 남은 사람 · 첫 화면이 아닌 곳에서 뜸, 닫았는데 또 뜸,
-// 약관 변경 공지와 겹쳐 뜸 · 공지를 닫아도 이어서 안 뜸, 로그인한 앱에서 로그아웃하면 온보딩이 뜸
+// 로그인한 앱에서 로그아웃하면 온보딩이 뜸
 import { QueryClientProvider } from '@tanstack/react-query';
-import { act, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { confirmTermsChange } from '@/features/consent/terms-change-confirmation';
 import { myInfoSchema } from '@/features/member/api/get-my-info.schema';
 import { memberQueries } from '@/features/member/member-queries';
 import { SaveGuideSheet } from '@/features/onboarding/components/SaveGuideSheet';
@@ -16,13 +15,9 @@ let pathname = '/chat';
 
 vi.mock('next/navigation', () => ({ usePathname: () => pathname }));
 
-const FUTURE = '2999-01-10T00:00:00+09:00';
-
 function renderSheet({
-  termsEffectiveAt = null,
   termsAgreementRequired = false,
 }: {
-  termsEffectiveAt?: string | null;
   termsAgreementRequired?: boolean;
 } = {}) {
   const queryClient = makeQueryClient();
@@ -41,7 +36,7 @@ function renderSheet({
   );
   return render(
     <QueryClientProvider client={queryClient}>
-      <SaveGuideSheet termsEffectiveAt={termsEffectiveAt} />
+      <SaveGuideSheet />
     </QueryClientProvider>,
   );
 }
@@ -104,14 +99,6 @@ describe('SaveGuideSheet', () => {
   it('가입 동의가 남았으면 띄우지 않는다', () => {
     renderSheet({ termsAgreementRequired: true });
     expect(querySheet()).not.toBeInTheDocument();
-  });
-
-  it('약관 변경 공지가 떠야 하면 기다렸다가 닫힌 뒤 띄운다', () => {
-    renderSheet({ termsEffectiveAt: FUTURE });
-    expect(querySheet()).not.toBeInTheDocument();
-
-    act(() => confirmTermsChange(FUTURE));
-    expect(querySheet()).toBeInTheDocument();
   });
 
   it('로그인해야 보는 화면에 닿으면 온보딩을 본 것으로 남긴다', () => {
