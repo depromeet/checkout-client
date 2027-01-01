@@ -7,6 +7,7 @@ export {
   parseAppToWebMessage,
   parseWebToAppMessage,
   readAppVersion,
+  SHARED_FILE_PART_MAX_BYTES,
   toAppUserAgent,
   type WebToAppMessage,
   webToAppMessageSchema,

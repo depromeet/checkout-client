@@ -351,6 +351,8 @@ describe('handleWebMessage', () => {
       WITHDRAW: vi.fn(),
       MODAL_OPENED: vi.fn(),
       MODAL_CLOSED: vi.fn(),
+      READ_SHARED_FILE: vi.fn(),
+      DELETE_SHARED_FILE: vi.fn(),
     };
   }
 

@@ -9,6 +9,7 @@ import {
   isAppVersionAtLeast,
   parseWebToAppMessage,
   readAppVersion,
+  SHARED_FILE_PART_MAX_BYTES,
   toAppUserAgent,
 } from './app-bridge';
 
@@ -26,6 +27,19 @@ describe('parseWebToAppMessage', () => {
     expect(parseWebToAppMessage('{"type":"MODAL_CLOSED"}')).toEqual({
       type: 'MODAL_CLOSED',
     });
+  });
+
+  it('공유받은 파일의 구간 부탁은 크기를 넘기거나 자리가 음수면 받지 않는다', () => {
+    const read = (offset: number, length: number) =>
+      parseWebToAppMessage(
+        JSON.stringify({
+          type: 'READ_SHARED_FILE',
+          payload: { requestId: 'a', offset, length },
+        }),
+      );
+    expect(read(0, SHARED_FILE_PART_MAX_BYTES)).not.toBeNull();
+    expect(read(0, SHARED_FILE_PART_MAX_BYTES + 1)).toBeNull();
+    expect(read(-1, 1)).toBeNull();
   });
 
   it('JSON 이 아니면 null', () => {

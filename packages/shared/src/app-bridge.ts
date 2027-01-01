@@ -7,7 +7,10 @@ import { z } from 'zod';
  * 메시지는 더하기만 한다. 이름 · 모양을 바꿔야 하면 새 이름으로 만든다(옛 앱이 몇 달씩 남는다).
  */
 
-/** 웹 → 앱. 응답은 없다 */
+/** 공유받은 파일을 한 번에 읽어 주는 가장 큰 크기 — 더 긴 구간은 웹이 나눠 부탁한다(결정 기록 0037) */
+export const SHARED_FILE_PART_MAX_BYTES = 1024 * 1024;
+
+/** 웹 → 앱. `READ_SHARED_FILE` 만 답(`SHARED_FILE_PART`)이 온다 */
 export const webToAppMessageSchema = z.discriminatedUnion('type', [
   // 웹에서 로그아웃했다 — 앱이 따로 든 세션(공유 저장)도 끊는다
   z.object({ type: z.literal('LOGOUT') }),
@@ -17,6 +20,17 @@ export const webToAppMessageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('MODAL_OPENED') }),
   // 열린 창 · 시트 · 메뉴가 하나도 남지 않았다
   z.object({ type: z.literal('MODAL_CLOSED') }),
+  // 공유받은 파일의 한 구간을 읽어 달라(#517). 답은 `requestId` 가 같은 `SHARED_FILE_PART`
+  z.object({
+    type: z.literal('READ_SHARED_FILE'),
+    payload: z.object({
+      requestId: z.string().min(1),
+      offset: z.int().nonnegative(),
+      length: z.int().nonnegative().max(SHARED_FILE_PART_MAX_BYTES),
+    }),
+  }),
+  // 공유받은 파일을 다 썼다 — 앱이 기기에서 지운다
+  z.object({ type: z.literal('DELETE_SHARED_FILE') }),
 ]);
 
 export type WebToAppMessage = z.infer<typeof webToAppMessageSchema>;
@@ -34,7 +48,7 @@ export function parseWebToAppMessage(data: string): WebToAppMessage | null {
 }
 
 /**
- * 앱 → 웹. 셸이 `window.<APP_TO_WEB_RECEIVER>.receive(<JSON 문자열>)` 로 부른다(0020 통로). 응답은 없다.
+ * 앱 → 웹. 셸이 `window.<APP_TO_WEB_RECEIVER>.receive(<JSON 문자열>)` 로 부른다(0020 통로). 웹은 답하지 않는다.
  * 웹이 받는 쪽을 아직 두지 않은 화면 · 남의 페이지에서는 아무 일도 없다 — 셸은 받는 쪽이 있을 때만 부른다.
  */
 export const appToWebMessageSchema = z.discriminatedUnion('type', [
@@ -43,6 +57,21 @@ export const appToWebMessageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('APP_ACTIVE') }),
   // 바깥 링크(인앱 브라우저 · 다른 앱)를 열지 못했다 — 웹이 토스트로 알린다(PRD COMMON-06, #436)
   z.object({ type: z.literal('OPEN_LINK_FAILED') }),
+  // `READ_SHARED_FILE` 의 답. 공유받은 파일이 없거나 읽지 못했으면 `part` 가 null 이다
+  z.object({
+    type: z.literal('SHARED_FILE_PART'),
+    payload: z.object({
+      requestId: z.string(),
+      part: z
+        .object({
+          /** 파일 전체 크기(바이트) */
+          fileSize: z.int().nonnegative(),
+          /** 읽은 구간 — base64 */
+          data: z.string(),
+        })
+        .nullable(),
+    }),
+  }),
 ]);
 
 export type AppToWebMessage = z.infer<typeof appToWebMessageSchema>;
