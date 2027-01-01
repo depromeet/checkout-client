@@ -1,13 +1,9 @@
 /**
  * 약관 셋의 글.
- * 이용약관 · 처리방침은 2027-01-05 에 시행할 본런칭 글이다 — 노션 '약관 및 정책' 01 · 02 의 글 그대로(2026-12-27). 시행일은 `terms-change.ts` 에서 온다.
- * 시행일까지 약관 화면은 `current-documents.ts` 를 보이고, 이 글은 약관 변경 공지에서 연다(#405).
+ * 이용약관 · 처리방침은 2027-01-05 에 시행한 본런칭 글이다 — 노션 '약관 및 정책' 01 · 02 의 글 그대로(2026-12-27). 그 전 처리방침은 `previous-privacy-policy.ts`.
  * 외부 AI 전송 동의 전문은 시안 `COMMON-03 · 외부 AI 처리 동의 전문`(2869:41328) 의 글이다. 배포하면 바로 보인다.
  * 칸마다 덩어리(문단 · 번호 목록 · 점 목록 · 표)를 순서대로 둔다.
  */
-
-import { TERMS_CHANGE_EFFECTIVE_AT } from '@/features/consent/terms-change';
-import { toEffectiveDateText } from '@/features/consent/utils';
 
 /** 칸 안의 덩어리 하나 — 시안에서 문단 · 번호 목록 · 점 목록 · 표 넷이 섞여 나온다 */
 export type PolicyBlock =
@@ -64,7 +60,8 @@ export const bulleted = (...items: string[]): PolicyListBlock => ({
   items,
 });
 
-const EFFECTIVE_DATE_TEXT = toEffectiveDateText(TERMS_CHANGE_EFFECTIVE_AT);
+/** 이용약관 · 처리방침의 시행일 */
+const EFFECTIVE_DATE_TEXT = '2027년 1월 5일';
 
 export const TERMS_DOCUMENT: PolicyDocument = {
   intro: `시행일: ${EFFECTIVE_DATE_TEXT}`,

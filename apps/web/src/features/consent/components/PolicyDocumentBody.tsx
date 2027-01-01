@@ -13,6 +13,8 @@ interface PolicyDocumentBodyProps {
   /** 머리 문단 아래 한 줄 — 동의 전문의 동의한 날. 없으면 null */
   meta: ReactNode;
   document: PolicyDocument;
+  /** 본문 맨 아래 — 처리방침의 이전 처리방침 줄. 없으면 null */
+  footer: ReactNode;
 }
 
 function renderBlock(block: PolicyBlock, index: number) {
@@ -55,6 +57,7 @@ function renderBlock(block: PolicyBlock, index: number) {
 export function PolicyDocumentBody({
   meta,
   document,
+  footer,
 }: PolicyDocumentBodyProps) {
   return (
     <div className="flex flex-col gap-24 px-20 pt-8 pb-64 typo-body-1-reading-regular text-gray-700">
@@ -82,6 +85,7 @@ export function PolicyDocumentBody({
           {document.addendum}
         </p>
       )}
+      {footer}
     </div>
   );
 }

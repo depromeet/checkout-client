@@ -22,6 +22,7 @@ export default function AiConsentPage() {
           </QueryBoundary>
         }
         document={AI_CONSENT_DOCUMENT}
+        footer={null}
       />
     </>
   );
