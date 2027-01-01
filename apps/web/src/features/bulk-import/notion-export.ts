@@ -8,7 +8,11 @@ import {
   toFoundLinks,
   toLinkTitle,
 } from '@/features/bulk-import/utils';
-import { readZipFiles, readZipNames } from '@/features/bulk-import/zip';
+import {
+  openInnerZips,
+  readZipFiles,
+  readZipNames,
+} from '@/features/bulk-import/zip';
 import { toSafeExternalUrl } from '@/lib/safe-url';
 
 /** 노션 글에서 찾은 링크. 글 내용은 담지 않는다 */
@@ -81,6 +85,39 @@ function readLinks(markdown: string): NotionLink[] {
   );
 }
 
+const isPage = (name: string) => name.toLowerCase().endsWith('.md');
+const isTable = (name: string) => name.toLowerCase().endsWith('.csv');
+
+/**
+ * 글 · 표가 든 zip 과 그 안의 파일 이름. 큰 내보내기는 바깥 zip 에 `…-Part-1.zip` 만 들어 나와 안쪽을 연다(https://help.obsidian.md/import/notion).
+ * 글이나 표가 있으면 안쪽은 열지 않는다 — 그때 든 zip 은 페이지에 첨부한 파일이다
+ */
+async function openExport(file: Blob) {
+  const names = await readZipNames(file);
+  if (names.some((name) => isPage(name) || isTable(name)))
+    return { zips: [file], names };
+  const zips = await openInnerZips(file);
+  return { zips, names: (await Promise.all(zips.map(readZipNames))).flat() };
+}
+
+/** 글의 내용. 나뉜 zip 의 글을 모두 더해 상한을 넘으면 `tooLarge` */
+async function readPages(
+  zips: readonly Blob[],
+): Promise<Uint8Array[] | 'tooLarge'> {
+  const pages: Uint8Array[] = [];
+  let left = EXPORT_MAX_BYTES;
+  for (const zip of zips) {
+    const result = await readZipFiles(zip, {
+      isWanted: isPage,
+      maxBytes: left,
+    });
+    if (result.kind === 'tooLarge') return 'tooLarge';
+    pages.push(...result.files);
+    left -= result.files.reduce((sum, { length }) => sum + length, 0);
+  }
+  return pages;
+}
+
 /**
  * 노션 내보내기 zip 의 글(`.md`)에서 링크와 제목을 뽑는다 (IMPORT-08).
  * 링크는 zip 에 든 글의 순서, 글에 나온 순서이고, 같은 링크도 합치지 않는다(`uniqueByUrl`)
@@ -89,19 +126,13 @@ export async function parseNotionExport(
   file: Blob,
 ): Promise<NotionExportResult> {
   try {
-    const names = (await readZipNames(file)).map((name) => name.toLowerCase());
-    if (!names.some((name) => name.endsWith('.md'))) {
-      return names.some((name) => name.endsWith('.csv'))
-        ? { kind: 'tablesOnly' }
-        : { kind: 'unreadable' };
-    }
-    const result = await readZipFiles(file, {
-      isWanted: (name) => name.toLowerCase().endsWith('.md'),
-      maxBytes: EXPORT_MAX_BYTES,
-    });
-    if (result.kind === 'tooLarge') return result;
+    const { zips, names } = await openExport(file);
+    if (!names.some(isPage))
+      return { kind: names.some(isTable) ? 'tablesOnly' : 'unreadable' };
+    const pages = await readPages(zips);
+    if (pages === 'tooLarge') return { kind: 'tooLarge' };
     return toFoundLinks(
-      result.files.flatMap((bytes) =>
+      pages.flatMap((bytes) =>
         readLinks(strFromU8(bytes).replace(CALLOUT_TAG, '\n')),
       ),
     );

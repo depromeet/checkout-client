@@ -1,7 +1,7 @@
 // @vitest-environment node
 // 잡으려는 실패: 제목에 대괄호가 있거나 콜아웃 · 들여 쓴 블록에 든 링크를 놓치는 것, 노션 안의 페이지 링크를 담는 것, 제목 자리의 주소를 제목으로 쓰는 것,
 // 붙은 글을 주소로 넣는 것, `javascript:` 주소를 담는 것, 표만 든 파일을 링크가 없는 파일로 알리는 것, 너무 긴 링크를 말없이 빼는 것, 50MB 를 글이 아니라 zip 전체로 재는 것,
-// `http` 없이 적은 주소에 한글까지 붙여 담는 것
+// `http` 없이 적은 주소에 한글까지 붙여 담는 것, zip 안에 zip 으로 나온 내보내기를 읽지 못하는 것, 페이지에 첨부한 zip 의 글까지 읽는 것
 // jsdom 의 Blob 에는 arrayBuffer 가 없어 node 로 돌린다
 import { strToU8, type Zippable, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
@@ -111,5 +111,48 @@ describe('parseNotionExport', () => {
     expect(
       await parseZip({ '글.md': strToU8(A), '영상.mp4': big }),
     ).toMatchObject({ kind: 'links' });
+  });
+
+  // 안쪽 zip 은 압축하지 않고 담길 수도, 한 번 더 압축될 수도 있다
+  it.each([0, 6] as const)(
+    'zip 안에 나뉘어 든 zip 의 글을 모두 읽는다 — 압축 %i',
+    async (level) => {
+      const part = (url: string) =>
+        [zipSync({ '글.md': strToU8(url) }), { level }] as const;
+      expect(
+        await parseZip({
+          'ExportBlock-1-Part-1.zip': [...part('https://a.com/1')],
+          'ExportBlock-1-Part-2.zip': [...part('https://a.com/2')],
+        }),
+      ).toMatchObject({
+        links: [{ url: 'https://a.com/1' }, { url: 'https://a.com/2' }],
+      });
+    },
+  );
+
+  it('글과 함께 든 zip 은 첨부 파일이라 열지 않는다', async () => {
+    expect(
+      await parseZip({
+        '글.md': strToU8(A),
+        '글/첨부.zip': zipSync({ 'README.md': strToU8('https://a.com/2') }),
+      }),
+    ).toMatchObject({ links: [{ url: A }] });
+  });
+
+  it('안쪽 zip 에 표만 있으면 tablesOnly, 깨졌으면 unreadable', async () => {
+    expect(
+      await parseZip({ 'Part-1.zip': zipSync({ '표.csv': strToU8(A) }) }),
+    ).toEqual({ kind: 'tablesOnly' });
+    expect(await parseZip({ 'Part-1.zip': strToU8('깨짐') })).toEqual({
+      kind: 'unreadable',
+    });
+  });
+
+  it('나뉜 zip 의 글을 모두 더해 50MB 를 잰다', async () => {
+    const half = zipSync({ '글.md': new Uint8Array(EXPORT_MAX_BYTES / 2 + 1) });
+
+    expect(await parseZip({ 'Part-1.zip': half, 'Part-2.zip': half })).toEqual({
+      kind: 'tooLarge',
+    });
   });
 });
