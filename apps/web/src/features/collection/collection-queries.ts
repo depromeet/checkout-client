@@ -75,7 +75,7 @@ const REFETCH_ON_RETURN = 'always';
 export const collectionQueries = {
   /** 컬렉션 전체 — 무효화용 */
   all: collectionKeys.all,
-  /** 목록 셋 모두 — 무효화 · 취소용 */
+  /** 전체 · 북마크 목록 모두 — 무효화 · 취소용 */
   lists: collectionKeys.lists,
 
   /**

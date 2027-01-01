@@ -28,7 +28,7 @@ export const getItemSummarySchema = z.object({
   /** 전체 개수. 0 이면 0개 화면을 그린다 */
   total: countSchema,
   bookmarked: countSchema,
-  /** 최근 저장한 정보. 최근 저장순 최대 4개 — 남는 칸은 웹이 대체 그래픽으로 채운다 */
+  /** 최근 저장한 정보. 최근 저장순 최대 4개 — 화면에는 그리지 않고 캐시에서 저장물을 찾는 데만 쓴다 */
   recent: z.array(itemCardSchema).max(4),
   /** 카테고리 진열대. 0개인 카테고리도 S-8 순서로 모두 온다. 정리 중인 저장물은 세지 않아 합이 `total` 보다 작을 수 있다 */
   categories: z.array(summaryCategorySchema),
