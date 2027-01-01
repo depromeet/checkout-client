@@ -87,6 +87,11 @@ describe('TextArea', () => {
     expect(scrollIntoView.mock.contexts[0]).toContainElement(
       screen.getByText('4/200'),
     );
+    scrollIntoView.mockClear();
+
+    scrollHeight = 24;
+    await userEvent.type(input, '{backspace}');
+    expect(scrollIntoView).not.toHaveBeenCalled();
   });
 
   it('숨긴 채 처음 그려지면(잰 높이 0) 높이를 0 으로 적지 않아, 보이게 되면 한 줄 칸이 보인다', () => {
