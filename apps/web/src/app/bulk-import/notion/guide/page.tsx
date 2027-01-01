@@ -11,7 +11,7 @@ export default function NotionGuidePage() {
         <span className="sr-only">노션에서 가져오기</span>
       </BackPageHeader>
       <div className="flex flex-1 flex-col pt-24">
-        <GuideSteps guide={NOTION_GUIDE} />
+        <GuideSteps guide={NOTION_GUIDE} source="NOTION" />
       </div>
     </>
   );

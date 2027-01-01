@@ -5,8 +5,14 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, it, vi } from 'vitest';
 
+import { ExportFileProvider } from '@/features/bulk-import/components/ExportFileProvider';
 import { GuideSteps } from '@/features/bulk-import/components/GuideSteps';
 import { NOTION_GUIDE } from '@/features/bulk-import/guides';
+
+// jsdom 에는 Next 라우터가 없다
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ replace: vi.fn() }),
+}));
 
 // jsdom 은 포인터 붙잡기가 없다
 beforeEach(() => {
@@ -31,7 +37,9 @@ function expectStep(step: number) {
 }
 
 it('[다음]으로 넘기고 마지막 단계에서는 [파일 올리기]가 된다', async () => {
-  render(<GuideSteps guide={NOTION_GUIDE} />);
+  render(<GuideSteps guide={NOTION_GUIDE} source="NOTION" />, {
+    wrapper: ExportFileProvider,
+  });
   expectStep(1);
   await userEvent.click(screen.getByRole('button', { name: '다음' }));
   expectStep(2);
@@ -46,13 +54,17 @@ it('[다음]으로 넘기고 마지막 단계에서는 [파일 올리기]가 된
 });
 
 it('점을 누르면 그 단계로 간다', async () => {
-  render(<GuideSteps guide={NOTION_GUIDE} />);
+  render(<GuideSteps guide={NOTION_GUIDE} source="NOTION" />, {
+    wrapper: ExportFileProvider,
+  });
   await userEvent.click(screen.getByRole('button', { name: '3단계' }));
   expectStep(3);
 });
 
 it('옆으로 밀면 앞뒤로 넘어간다', () => {
-  render(<GuideSteps guide={NOTION_GUIDE} />);
+  render(<GuideSteps guide={NOTION_GUIDE} source="NOTION" />, {
+    wrapper: ExportFileProvider,
+  });
   const first = screen.getByRole('heading', { name: '내보내기 열기' });
   fireEvent.pointerDown(first, { clientX: 220 });
   fireEvent.pointerUp(first, { clientX: 100 });
@@ -67,7 +79,9 @@ it('옆으로 밀면 앞뒤로 넘어간다', () => {
 });
 
 it('그림의 오른쪽을 누르면 다음, 왼쪽을 누르면 이전 단계로 간다', async () => {
-  render(<GuideSteps guide={NOTION_GUIDE} />);
+  render(<GuideSteps guide={NOTION_GUIDE} source="NOTION" />, {
+    wrapper: ExportFileProvider,
+  });
   // 첫 단계에는 이전이, 마지막 단계에는 다음이 없다
   expect(
     screen.queryByRole('button', { name: '이전 단계' }),
@@ -84,7 +98,9 @@ it('그림의 오른쪽을 누르면 다음, 왼쪽을 누르면 이전 단계�
 });
 
 it('조금 끌다 놓으면 뒤이어 클릭이 와도 그대로 있는다', () => {
-  render(<GuideSteps guide={NOTION_GUIDE} />);
+  render(<GuideSteps guide={NOTION_GUIDE} source="NOTION" />, {
+    wrapper: ExportFileProvider,
+  });
   const next = screen.getByRole('button', { name: '다음 단계' });
   fireEvent.pointerDown(next, { clientX: 220 });
   fireEvent.pointerMove(next, { clientX: 200 });

@@ -30,7 +30,11 @@ export function BookmarkGuide() {
         <SegmentedControlItem value="chrome">크롬</SegmentedControlItem>
         <SegmentedControlItem value="whale">네이버웨일</SegmentedControlItem>
       </SegmentedControl>
-      <GuideSteps key={picked} guide={BOOKMARK_GUIDES[picked]} />
+      <GuideSteps
+        key={picked}
+        guide={BOOKMARK_GUIDES[picked]}
+        source="BROWSER_BOOKMARK"
+      />
     </div>
   );
 }

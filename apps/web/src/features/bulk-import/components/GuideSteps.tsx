@@ -6,20 +6,24 @@
  * 손가락으로는 화면을 만지다 넘어갈 수 있어 두지 않는다. [카카오톡 열기] · [파일 올리기]는 모든 단계에 있어 넘기는 버튼이 따로 없다.
  * 단계가 하나면 넘길 것이 없어 점과 단계 안내를 두지 않는다.
  * 안 보이는 단계는 `inert` 로 화면 낭독기와 Tab 에서 뺀다. 넘기면 몇 번째 단계인지 읽어 준다.
- * 파일 올리기 화면이 아직 없어 [파일 올리기]는 눌러도 옮기지 않는다 — 화면이 생기면 여기서 잇는다.
+ * [파일 올리기]로 파일을 고르면 링크 찾기 화면으로 바꿔 끼운다 — 나가면 가이드가 아니라 컬렉션으로 돌아간다.
  */
 import Image from 'next/image';
+import { useRouter } from 'next/navigation';
 import { type PointerEvent, useRef, useState } from 'react';
 
 import { Button } from '@/components/button/Button';
 import { Cta } from '@/components/cta/Cta';
 import { PageIndicator } from '@/components/page-indicator/PageIndicator';
+import { ExportFileButton } from '@/features/bulk-import/components/ExportFileButton';
+import type { ExportSource } from '@/features/bulk-import/export-file';
 import type { Guide } from '@/features/bulk-import/guides';
 import {
   DRAG_START_DISTANCE,
   stepAfterSwipe,
 } from '@/features/bulk-import/utils';
 import { cn } from '@/lib/cn';
+import { ROUTES } from '@/lib/routes';
 
 /** 시안 그림 크기 — 좁은 화면에서는 같은 비율로 줄고, 넓은 화면에서는 이보다 커지지 않는다(PC 에서 그림이 버튼에 덜 가리게) */
 const IMAGE_SIZE = { width: 353, height: 320 };
@@ -44,11 +48,18 @@ const INDICATOR_CLASS: Record<GuideSpacing, string> = {
 
 interface GuideStepsProps {
   guide: Guide;
+  /** 올리는 파일을 가져온 곳 */
+  source: ExportSource;
   /** wide = 앱 · PC 의 카카오톡(40 · 40) · default = 휴대폰 웹의 카카오톡 · 브라우저 북마크 · 노션(40 · 20) · compact = 카카오톡에 기기를 고르는 줄이 있을 때(24 · 20) */
   spacing?: GuideSpacing;
 }
 
-export function GuideSteps({ guide, spacing = 'default' }: GuideStepsProps) {
+export function GuideSteps({
+  guide,
+  source,
+  spacing = 'default',
+}: GuideStepsProps) {
+  const router = useRouter();
   const { steps, action } = guide;
   const [index, setIndex] = useState(0);
   const pointerStartX = useRef<number | null>(null);
@@ -178,10 +189,16 @@ export function GuideSteps({ guide, spacing = 'default' }: GuideStepsProps) {
             카카오톡 열기
           </Button>
         )}
-        {!opensKakaoTalk && (
-          <Button onClick={hasNext ? () => setIndex(index + 1) : undefined}>
-            {hasNext ? '다음' : '파일 올리기'}
-          </Button>
+        {!opensKakaoTalk && hasNext && (
+          <Button onClick={() => setIndex(index + 1)}>다음</Button>
+        )}
+        {!opensKakaoTalk && !hasNext && (
+          <ExportFileButton
+            source={source}
+            onPicked={() => router.replace(ROUTES.bulkImport)}
+          >
+            파일 올리기
+          </ExportFileButton>
         )}
       </Cta>
     </>

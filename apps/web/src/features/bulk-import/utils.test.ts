@@ -4,13 +4,15 @@
 // 여러 번 보낸 링크를 옛 자리에 두는 것, 거르면서 합쳐 중복 개수를 셀 수 없게 되는 것, 기간 경계를 기기 시간대로 잡는 것, 남은 개수와 같을 때 넘었다고 하는 것,
 // 상위 폴더를 골랐는데 하위 폴더의 링크가 빠지거나 폴더 개수가 같은 주소를 두 번 세는 것, 두 폴더에 든 링크가 한쪽만 골랐을 때 빠지는 것,
 // 다른 기기의 가이드를 보여 주는 것(특히 맥이라고 알리는 iPad), 알 수 없는 기기를 아무 기기로 정하는 것,
-// 살짝 움직였는데 단계가 넘어가거나 · 미는 방향과 반대로 가거나 · 처음과 끝을 벗어나는 것
+// 살짝 움직였는데 단계가 넘어가거나 · 미는 방향과 반대로 가거나 · 처음과 끝을 벗어나는 것,
+// 휴대폰에서 [파일 올리기]가 파일 대신 카메라 · 사진을 먼저 보여 주거나, 맞는 파일을 흐리게 막는 것
 import { describe, expect, it } from 'vitest';
 
 import type {
   BookmarkFolder,
   BookmarkLink,
 } from '@/features/bulk-import/bookmark-export';
+import type { FoundExportLinks } from '@/features/bulk-import/export-file';
 import type { KakaoLink } from '@/features/bulk-import/kakao-export';
 import {
   canFilterBySender,
@@ -25,8 +27,19 @@ import {
   siteOf,
   stepAfterSwipe,
   SWIPE_MIN_DISTANCE,
+  toExportFileAccept,
   toKakaoTalkGuideKind,
   uniqueByUrl,
+  checkInBatches,
+  countSavableByFolder,
+  excludedLinksMessage,
+  IMPORT_SITES,
+  indexLinkChecks,
+  type LinkCheck,
+  type LinkFilters,
+  pickLinks,
+  toggleFolder,
+  toImportStep,
 } from '@/features/bulk-import/utils';
 
 describe('extractUrls', () => {
@@ -298,18 +311,14 @@ describe('북마크 폴더', () => {
     bookmark('https://c.com', null),
   ];
 
-  it.each<[string, (number | null)[], string[]]>([
-    [
-      '상위 폴더는 하위 폴더까지',
-      [0],
-      ['https://a.com', 'https://b.com', 'https://a.com'],
-    ],
+  it.each<[string, number[], string[]]>([
+    ['상위 폴더만 켜져 있으면 바로 든 링크만', [0], ['https://a.com']],
     ['하위 폴더만', [2], ['https://b.com', 'https://a.com']],
-    ['여러 개', [3, null], ['https://b.com', 'https://c.com']],
+    ['여러 개', [0, 3], ['https://a.com', 'https://b.com']],
     ['고르지 않음', [], []],
   ])('고른 폴더의 링크만 남긴다 — %s', (_, selected, expected) => {
     expect(
-      filterByFolders(links, folders, new Set(selected)).map(({ url }) => url),
+      filterByFolders(links, new Set(selected)).map(({ url }) => url),
     ).toEqual(expected);
   });
 
@@ -323,5 +332,251 @@ describe('북마크 폴더', () => {
         [3, 1],
       ]),
     );
+  });
+});
+
+// 고르기에서 잡으려는 실패: 필터를 걸기 전에 중복을 빼 개수가 틀리는 것(앞에 나온 같은 링크가 필터로 빠지면 뒤의 것까지 사라짐),
+// 주소 모양만 다른 같은 링크를 둘로 세는 것, 1,000개를 넘긴 뒤 묶음의 결과가 다른 주소에 붙는 것,
+// 폴더 칩의 개수와 담기는 개수가 어긋나는 것, 담을 수 없는 파일을 "이미 담아두었어요"로 알리는 것
+const ALL_SITES = new Set(IMPORT_SITES.map(({ site }) => site));
+
+const FILTERS: LinkFilters = {
+  sender: 'all',
+  myName: '나',
+  period: 'all',
+  now: new Date('2027-01-01T12:00:00+09:00'),
+  folderIds: new Set(),
+  sites: ALL_SITES,
+};
+
+/** 주소마다 [상태, linkKey] */
+function checked(
+  entries: Record<string, [LinkCheck['status'], string | null]>,
+) {
+  return indexLinkChecks(
+    Object.entries(entries).map(([url, [status, linkKey]]) => ({
+      url,
+      status,
+      linkKey,
+    })),
+  );
+}
+
+const YOUTUBE = 'https://youtu.be/a';
+const YOUTUBE_LONG = 'https://www.youtube.com/watch?v=a';
+const BLOG = 'https://velog.io/b';
+const SAVED = 'https://example.com/saved';
+
+describe('고르기 — 카카오톡', () => {
+  const kakao: FoundExportLinks = {
+    source: 'KAKAO_TALK',
+    kind: 'links',
+    tooLongCount: 0,
+    links: [
+      { url: YOUTUBE, sender: '상대', sentAt: '2026-06-01T10:00:00+09:00' },
+      { url: YOUTUBE_LONG, sender: '나', sentAt: '2026-12-20T10:00:00+09:00' },
+      { url: BLOG, sender: '나', sentAt: '2026-10-20T10:00:00+09:00' },
+      { url: SAVED, sender: '나', sentAt: '2026-12-21T10:00:00+09:00' },
+    ],
+  };
+  // 서버는 요청 안에서 뒤에 나온 같은 링크를 DUPLICATED 로 준다
+  const checkedUrls = checked({
+    [YOUTUBE]: ['NEW', 'yt-a'],
+    [YOUTUBE_LONG]: ['DUPLICATED', 'yt-a'],
+    [BLOG]: ['NEW', 'blog-b'],
+    [SAVED]: ['ALREADY_SAVED', 'saved'],
+  });
+
+  it('주소 모양만 다른 링크와 이미 담은 링크를 중복으로 세고 뺀다', () => {
+    const picked = pickLinks(kakao, checkedUrls, FILTERS);
+    expect(picked.urls).toEqual([YOUTUBE, BLOG]);
+    expect(picked.duplicateCount).toBe(2);
+  });
+
+  it('앞에 나온 같은 링크가 필터로 빠지면 내가 보낸 것은 남는다', () => {
+    const picked = pickLinks(kakao, checkedUrls, {
+      ...FILTERS,
+      sender: 'mine',
+    });
+    expect(picked.urls).toEqual([YOUTUBE, BLOG]);
+    expect(picked.duplicateCount).toBe(1);
+  });
+
+  it('기간을 줄이면 담을 개수와 중복 개수를 다시 센다', () => {
+    const picked = pickLinks(kakao, checkedUrls, {
+      ...FILTERS,
+      period: '1month',
+    });
+    expect(picked.urls).toEqual([YOUTUBE]);
+    expect(picked.duplicateCount).toBe(1);
+  });
+
+  it('사이트를 꺼도 사이트별 개수는 그대로고 담을 링크만 준다', () => {
+    const picked = pickLinks(kakao, checkedUrls, {
+      ...FILTERS,
+      sites: new Set(['blog'] as const),
+    });
+    expect(picked.urls).toEqual([BLOG]);
+    expect(picked.siteCounts).toMatchObject({ youtube: 1, blog: 1 });
+    expect(picked.hasMatch).toBe(true);
+  });
+});
+
+describe('고르기 — 북마크 폴더', () => {
+  const folders: BookmarkFolder[] = [
+    { id: 0, name: '북마크바', parentId: null },
+    { id: 1, name: '하위', parentId: 0 },
+    { id: 2, name: '다른 폴더', parentId: null },
+  ];
+  const link = (url: string, folderId: number | null): BookmarkLink => ({
+    url,
+    title: null,
+    folderId,
+  });
+  const bookmarks: Extract<FoundExportLinks, { source: 'BROWSER_BOOKMARK' }> = {
+    source: 'BROWSER_BOOKMARK',
+    kind: 'links',
+    tooLongCount: 0,
+    folders,
+    links: [
+      link(YOUTUBE, 0),
+      link(YOUTUBE_LONG, 1),
+      link(BLOG, 1),
+      link(SAVED, 2),
+      link('https://example.com/loose', null),
+    ],
+  };
+  const checkedUrls = checked({
+    [YOUTUBE]: ['NEW', 'yt-a'],
+    [YOUTUBE_LONG]: ['DUPLICATED', 'yt-a'],
+    [BLOG]: ['NEW', 'blog-b'],
+    [SAVED]: ['ALREADY_SAVED', 'saved'],
+    'https://example.com/loose': ['NEW', 'loose'],
+  });
+  const pick = (folderIds: number[]) =>
+    pickLinks(bookmarks, checkedUrls, {
+      ...FILTERS,
+      folderIds: new Set(folderIds),
+    });
+
+  it.each([0, 1, 2])(
+    '폴더 %i 의 개수는 그 폴더만 골랐을 때 담기는 개수와 같다',
+    (id) => {
+      expect(countSavableByFolder(bookmarks, checkedUrls).get(id)).toBe(
+        pick([...toggleFolder(folders, new Set(), id)]).urls.length,
+      );
+    },
+  );
+
+  it('폴더에 들지 않은 링크는 폴더를 모두 골랐을 때만 들어간다', () => {
+    expect(pick([0, 1, 2]).urls).toContain('https://example.com/loose');
+    expect(pick([0, 1]).urls).not.toContain('https://example.com/loose');
+  });
+
+  it('폴더를 모두 끄면 사이트가 모두 0개다', () => {
+    const picked = pick([]);
+    expect(picked.urls).toEqual([]);
+    expect(Object.values(picked.siteCounts)).toEqual([0, 0, 0, 0, 0, 0]);
+  });
+
+  it('하위 폴더를 끄면 그 링크만 빠지고 상위 폴더에 바로 든 링크는 남는다', () => {
+    const off = toggleFolder(folders, new Set([0, 1, 2]), 1);
+    expect([...off]).toEqual([0, 2]);
+    expect(pick([...off]).urls).toEqual([YOUTUBE]);
+  });
+
+  it('상위 폴더를 켜고 끄면 하위 폴더도 함께 바뀐다', () => {
+    expect([...toggleFolder(folders, new Set([0, 1, 2]), 0)]).toEqual([2]);
+    expect([...toggleFolder(folders, new Set([2]), 0)].toSorted()).toEqual([
+      0, 1, 2,
+    ]);
+  });
+});
+
+describe('checkInBatches', () => {
+  it('1,000개씩 차례로 보내고, 묶음이 달라도 같은 링크를 하나로 본다', async () => {
+    const urls = Array.from({ length: 2_001 }, (_, i) => `https://a.com/${i}`);
+    const sizes: number[] = [];
+    const checks = await checkInBatches(urls, 1_000, (batch) => {
+      sizes.push(batch.length);
+      return Promise.resolve({
+        results: batch.map((url, index) => ({
+          index,
+          status: 'NEW' as const,
+          // 마지막 주소는 첫 주소와 같은 링크다
+          linkKey: url.endsWith('/2000') ? 'https://a.com/0' : url,
+        })),
+      });
+    });
+    expect(sizes).toEqual([1_000, 1_000, 1]);
+    expect(checks.map(({ url }) => url)).toEqual(urls);
+
+    const found: FoundExportLinks = {
+      source: 'NOTION',
+      kind: 'links',
+      tooLongCount: 0,
+      links: urls.map((url) => ({ url, title: null })),
+    };
+    const picked = pickLinks(found, indexLinkChecks(checks), FILTERS);
+    expect(picked.urls).toHaveLength(2_000);
+    expect(picked.duplicateCount).toBe(1);
+  });
+});
+
+describe('toImportStep', () => {
+  const found = (urls: string[], tooLongCount = 0): FoundExportLinks => ({
+    source: 'NOTION',
+    kind: 'links',
+    tooLongCount,
+    links: urls.map((url) => ({ url, title: null })),
+  });
+
+  it('확인을 마치기 전에는 찾는 중이다', () => {
+    expect(toImportStep(undefined, undefined).kind).toBe('finding');
+    expect(toImportStep(found([BLOG]), undefined).kind).toBe('finding');
+  });
+
+  it('모두 이미 담았을 때만 그렇게 알린다', () => {
+    expect(
+      toImportStep(found([SAVED]), checked({ [SAVED]: ['ALREADY_SAVED', 's'] }))
+        .kind,
+    ).toBe('allSaved');
+    const noLinks = { kind: 'failed', failure: 'noLinks' };
+    expect(
+      toImportStep(found([BLOG]), checked({ [BLOG]: ['INVALID', null] })),
+    ).toEqual(noLinks);
+    expect(toImportStep(found([], 3), undefined)).toEqual(noLinks);
+  });
+});
+
+it.each([
+  [0, 0, null],
+  [2, 0, '중복 링크 2개는 제외했어요.'],
+  [0, 3, '주소가 너무 긴 링크 3개는 제외했어요.'],
+  [2, 3, '중복 링크 2개와 주소가 너무 긴 링크 3개는\n제외했어요.'],
+])('중복 %i개 · 너무 긴 것 %i개의 안내', (duplicate, tooLong, message) => {
+  expect(excludedLinksMessage(duplicate, tooLong)).toBe(message);
+});
+
+describe('toExportFileAccept', () => {
+  it('안드로이드는 사진 · 동영상을 뺀다 — 비우면 앱 웹뷰가 카메라 · 사진만 보여 준다', () => {
+    const accept = toExportFileAccept(
+      'Mozilla/5.0 (Linux; Android 13; SM-G991N) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36',
+    );
+    expect(accept).toBe('application/*,text/*');
+  });
+
+  it('iPhone 은 내보낸 파일의 확장자만 받는다 — 비우면 사진 · 카메라 메뉴가 먼저 뜬다', () => {
+    const accept = toExportFileAccept(
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)',
+    );
+    expect(accept).toBe('.zip,.txt,.csv');
+  });
+
+  it('PC 는 형식을 막지 않는다', () => {
+    const accept = toExportFileAccept(
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)',
+    );
+    expect(accept).toBe('');
   });
 });
