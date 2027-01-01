@@ -186,13 +186,10 @@ export const APPLE_BUTTON_IMAGE = {
  */
 const APPLE_LOGIN_MIN_APP_VERSION = '1.1.0';
 
-/** 애플 버튼을 보이나 — 브라우저는 웹에 열었을 때(`isOpenOnWeb`), 앱 웹뷰는 셸이 새 버전일 때만. 앱에서는 심사자가 봐야 해 `isOpenOnWeb` 을 보지 않는다(#405) */
-export function canUseAppleLogin(
-  userAgent: string,
-  isOpenOnWeb: boolean,
-): boolean {
+/** 애플 버튼을 보이나 — 브라우저는 늘, 앱 웹뷰는 셸이 새 버전일 때만 */
+export function canUseAppleLogin(userAgent: string): boolean {
   const appVersion = readAppVersion(userAgent);
-  if (appVersion === null) return isOpenOnWeb;
+  if (appVersion === null) return true;
   return isAppVersionAtLeast(appVersion, APPLE_LOGIN_MIN_APP_VERSION);
 }
 

@@ -56,14 +56,6 @@ export function getAppleClientId(): string {
 }
 
 /**
- * 브라우저(웹)에서도 애플 로그인을 여나 — 운영 배포는 약관 시행일까지 닫아 둔다(#405).
- * 심사받는 새 앱에서는 이 값과 상관없이 보인다(`canUseAppleLogin`). 시행일에 이 함수와 쓰는 곳을 지운다.
- */
-export function isAppleLoginOpenOnWeb(): boolean {
-  return process.env.VERCEL_ENV !== 'production';
-}
-
-/**
  * `next.config.ts` 의 rewrites 가 빌드 때 쓰는 서버 API 주소.
  * CI 빌드처럼 값이 없으면 null — rewrites 를 걸지 않아 API 호출이 404 로 드러난다.
  */
