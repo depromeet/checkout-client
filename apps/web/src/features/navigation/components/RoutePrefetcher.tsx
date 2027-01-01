@@ -7,13 +7,17 @@
  * 화면 입구(`MemberGate`)가 들여보낸 회원일 때만 받는다 — 로그인 전에 부르면 401 이 난다.
  * 내 정보(A-5)는 스스로 부르지 않고 캐시만 읽는다(`enabled: false`, C-17 예외) — 받기 전 · 실패에는 아무것도 미리 받지 않는다.
  * 링크는 조회가 끝난 뒤에야 그려지기도 해서(현황 카드) 화면이 바뀔 때마다 다시 찾는다. 한 프레임에 한 번만 찾고,
- * 한 번 받은 조회는 다시 부르지 않는다(`prefetchOnce`).
+ * 한 번 받은 조회는 다시 부르지 않는다(`prefetchOnce`). 안 보는 조회는 5분 뒤 캐시에서 지워져 다시 받는데,
+ * 탈퇴를 보냈으면 받지 않는다 — 로그인이 지워진 뒤라 완료 화면 대신 로그인 화면으로 끌려간다(`isWithdrawingMember`).
  */
 import { useEffect } from 'react';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { memberQueries } from '@/features/member/member-queries';
+import {
+  isWithdrawingMember,
+  memberQueries,
+} from '@/features/member/member-queries';
 import {
   prefetchesForHref,
   prefetchOnce,
@@ -34,6 +38,7 @@ export function RoutePrefetcher() {
     const failed = new Set<string>();
     const prefetchLinked = () => {
       frame = 0;
+      if (isWithdrawingMember(queryClient)) return;
       for (const link of document.querySelectorAll(INTERNAL_LINK)) {
         const href = link.getAttribute('href');
         if (href === null) continue;
