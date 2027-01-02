@@ -8,7 +8,6 @@ export const ROUTES = {
   collectionBookmarked: '/collection/bookmarked',
   // "확인이 필요한 정보" 목록 — 대시보드 배너에서 들어온다
   collectionAttention: '/collection/attention',
-  import: '/import',
   // 다른 앱에서 한 번에 가져오기 — 이 주소 자체의 화면은 아직 없고, 아래 화면을 회원만 보게 막는 데 쓴다
   bulkImport: '/bulk-import',
   bulkImportKakaoTalkGuide: '/bulk-import/kakaotalk/guide',
@@ -40,7 +39,8 @@ export function collectionCategoryRoute(categoryCode: string) {
   return `${ROUTES.collectionAll}?category=${encodeURIComponent(categoryCode)}`;
 }
 
-/** 저장물 상세에 들어온 화면 — 상세 주소의 `from` 값. 돌아갈 곳 · 조회 기록 값은 `features/collection/utils.ts` */
+/** 저장물 상세에 들어온 화면 — 상세 주소의 `from` 값. 돌아갈 곳 · 조회 기록 값은 `features/collection/utils.ts`.
+ * `import` 는 이미 설치된 앱의 공유 시트 [보러가기]만 연다 — 웹은 이 값으로 보내지 않는다 */
 export type CollectionItemSource =
   | 'all'
   | 'category'

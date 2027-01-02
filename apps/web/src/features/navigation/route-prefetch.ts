@@ -8,7 +8,6 @@ import {
 
 import { chatQueries } from '@/features/chat/chat-queries';
 import { collectionQueries } from '@/features/collection/collection-queries';
-import { importQueries } from '@/features/import/import-queries';
 import { memberQueries } from '@/features/member/member-queries';
 import { itemQueries } from '@/lib/query/item-queries';
 import { COLLECTION_ITEM_PATH_PREFIX, ROUTES } from '@/lib/routes';
@@ -127,11 +126,6 @@ export const ROUTE_PREFETCH: Record<StaticRoute, readonly RoutePrefetch[]> = {
   [ROUTES.collectionAttention]: [
     routeInfiniteQuery(collectionQueries.attention('RETRY')),
     routeInfiniteQuery(collectionQueries.attention('MEMO')),
-    routeQuery(itemQueries.limits()),
-  ],
-  // 처음 보이는 필터(전체)의 목록과 남은 한도
-  [ROUTES.import]: [
-    routeInfiniteQuery(importQueries.items('ALL')),
     routeQuery(itemQueries.limits()),
   ],
   // 화면이 아직 없는 주소와 조회가 없는 가이드 화면

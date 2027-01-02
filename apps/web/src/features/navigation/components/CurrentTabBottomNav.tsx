@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * 지금 주소가 하단 탭을 두는 화면(`hasBottomNav`)이고, 화면 입구(`MemberGate`)가 들여보낸 회원일 때만 하단 탭을 둔다 —
+ * 지금 주소가 탭 첫 화면(`toActiveTab`)이고, 화면 입구(`MemberGate`)가 들여보낸 회원일 때만 하단 탭을 둔다 —
  * 루트 레이아웃은 서버라 주소를 못 읽어 여기서 가른다. 루트 레이아웃에 있어 탭을 옮겨도 하단 탭이 다시 그려지지 않는다.
  * 회원 확인 전 · 가입 동의가 남은 사람에게는 안쪽 화면처럼 하단 탭도 가린다. 입구 검사와 같은 내 정보(A-5) 캐시를 읽어 요청이 더 나가지 않는다.
  * 하단 탭이 없는 화면이면(로그인 등) 내 정보를 묻지 않는다 — 로그인 화면에서 물으면 401 → 다시 로그인 화면으로 맴돈다.
@@ -16,12 +16,13 @@ import { useQuery } from '@tanstack/react-query';
 
 import { memberQueries } from '@/features/member/member-queries';
 import { AppBottomNav } from '@/features/navigation/components/AppBottomNav';
-import { hasBottomNav, toActiveTab } from '@/features/navigation/utils';
+import { toActiveTab } from '@/features/navigation/utils';
 import { useBlockEdgeSwipe } from '@/lib/useBlockEdgeSwipe';
 
 export function CurrentTabBottomNav() {
   const pathname = usePathname();
-  const hasNav = hasBottomNav(pathname);
+  const activeTab = toActiveTab(pathname);
+  const hasNav = activeTab !== null;
   useBlockEdgeSwipe(hasNav);
   const { data } = useQuery({
     ...memberQueries.me(),
@@ -33,6 +34,6 @@ export function CurrentTabBottomNav() {
   const isMember = data !== undefined && !data.termsAgreementRequired;
 
   return (
-    hasNav && isMember && <AppBottomNav activeTab={toActiveTab(pathname)} />
+    activeTab !== null && isMember && <AppBottomNav activeTab={activeTab} />
   );
 }

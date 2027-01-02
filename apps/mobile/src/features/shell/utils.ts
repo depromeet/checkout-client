@@ -461,13 +461,7 @@ function parseUrl(url: string) {
 
 /** 로그인 화면 · 로그인해야 보는 화면 — `apps/web/src/lib/routes.ts` 와 맞춘다 */
 const LOGIN_PATH = '/login';
-const MEMBER_PATHS = [
-  '/bulk-import',
-  '/chat',
-  '/collection',
-  '/import',
-  '/mypage',
-];
+const MEMBER_PATHS = ['/bulk-import', '/chat', '/collection', '/mypage'];
 
 /**
  * 지금 화면이 로그인의 시작(`login`)인지, 로그인을 마치고 들어온 화면(`member`)인지. 둘 다 아니면 null.

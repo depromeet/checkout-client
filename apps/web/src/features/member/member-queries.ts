@@ -14,7 +14,6 @@ import {
 import { isConsentRequiredError } from '@/features/member/utils';
 import { clearSession } from '@/lib/api/session';
 import { sendToApp } from '@/lib/app-bridge';
-import { invalidateImportLists } from '@/lib/query/import-cache';
 import { useSingleFlightMutation } from '@/lib/query/useSingleFlightMutation';
 
 // 회원 조회 팩토리 · 뮤테이션 훅 — 서버 호출은 member-api.ts 에 있다.
@@ -83,19 +82,13 @@ export function useAgreeTerms() {
   });
 }
 
-/**
- * A-7 외부 AI 전송 동의 철회. 가져오기 목록도 다시 받게 한다 — 철회하면 정리 상태 확인(I-5)이 멈춰,
- * 철회 전에 받은 '정리 중' 칩이 그대로 남는다(#348). 서버는 멈춘 저장물을 정리 전으로 준다(PRD COMMON-03)
- */
+/** A-7 외부 AI 전송 동의 철회 */
 export function useWithdrawAiTransfer() {
   const queryClient = useQueryClient();
   return useSingleFlightMutation({
     mutationKey: memberMutationKeys.withdrawAiTransfer,
     mutationFn: withdrawAiTransfer,
-    onSuccess: () => {
-      invalidateImportLists(queryClient);
-      return refetchMember(queryClient);
-    },
+    onSuccess: () => refetchMember(queryClient),
   });
 }
 

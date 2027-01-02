@@ -2,12 +2,12 @@ import { z } from 'zod';
 
 import { failReasonSchema, platformSchema } from '@/lib/api/item.schema';
 
-// 가져오기 API(I-1 ~ I-5)가 같이 쓰는 조각 — 서버 `ImportDtos.kt` 의 `ImportCardResponse` · `ItemDailyLimitResponse`
+// 가져오기 API(I-1 · I-3 · I-4 · I-11)가 같이 쓰는 조각 — 서버 `ImportDtos.kt` 의 `ImportCardResponse` · `ItemDailyLimitResponse`
 
 /** 상태 칩. `PENDING` 정리 전, `PROCESSING` 정리 중(재분류 중 포함), `FAILED` 정리 실패 */
 export const importChipSchema = z.enum(['PENDING', 'PROCESSING', 'FAILED']);
 
-/** 정리 상태 카드 */
+/** 저장물의 정리 상태 카드 — 저장(I-1) · 다시 정리(I-3) 응답에 온다 */
 export const importCardSchema = z.object({
   itemId: z.number(),
   /** 사용자가 넣은 링크. 글이 섞여 있었으면 뽑은 링크다 */
@@ -33,7 +33,7 @@ export const importCardSchema = z.object({
   reclassifying: z.boolean(),
   /**
    * 참이면 컬렉션에 들어가 있다 — 정리가 끝난 미분류도 참이다(재분류 중이라 chip 이 PROCESSING 이어도 같다).
-   * 이미 저장한 링크 팝업의 [보러가기]가 이것으로 상세와 가져오기 목록을 가른다(스펙 I-1).
+   * 이미 저장한 링크의 [보러가기]는 이 값이 아니라 `chip` · `reclassifying` 으로 정한다(`isOrganizingCard`).
    * 스펙이 "참이면 … 이다"로 늘 참 · 거짓 둘 중 하나로 정의하고 서버 DTO 도 `Boolean`(null 아님)이라 nullable 로 두지 않는다
    */
   inCollection: z.boolean(),
@@ -48,15 +48,5 @@ export const itemDailyLimitSchema = z.object({
   resetAt: z.iso.datetime({ offset: true }),
 });
 
-/** 정리 상태 두 목록의 전체 개수 — 탭에 보인다 (I-2 · I-5 `counts`, PRD 4-1 '정리가 끝나지 않은 저장물') */
-export const importCountsSchema = z.object({
-  /** 전체 */
-  all: z.number().int(),
-  /** 미분류 */
-  unclassified: z.number().int(),
-});
-
-export type ImportChip = z.infer<typeof importChipSchema>;
 export type ImportCard = z.infer<typeof importCardSchema>;
 export type ItemDailyLimit = z.infer<typeof itemDailyLimitSchema>;
-export type ImportCounts = z.infer<typeof importCountsSchema>;

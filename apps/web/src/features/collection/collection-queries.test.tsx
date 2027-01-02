@@ -1,5 +1,5 @@
 // 잡으려는 실패: 같은 저장물에 같은 변경(메모 저장 · 카테고리 고르기 · 조회 기록)을 연타하면 서버로 두 번 간다 — 조회 기록이면 두 번 센다.
-// 연타 시험은 fetch 에서 받은 요청을 세고 409 로 끝낸다. 변경 성공 뒤 가져오기 목록이 기존 캐시를 계속 쓰는 것도 확인한다.
+// 연타 시험은 fetch 에서 받은 요청을 세고 409 로 끝낸다.
 // 잡으려는 실패: 카테고리를 바꾸고 대시보드로 돌아가면 진열대가 옛 개수로 보였다가 바뀐다(#446).
 // 잡으려는 실패: 이미지 상세를 보고 돌아가도 목록에 미확인 점과 개수가 남거나, 링크까지 확인으로 바꾸거나, 다시 받던 상세가 끊긴 채 남는다(#454).
 // 잡으려는 실패: 다른 탭에서 저장물을 지우고 돌아와도 현황 · 목록을 다시 받지 않아 지운 카드와 개수가 남는다(#299).
@@ -18,18 +18,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   collectionQueries,
   useChooseItemCategory,
-  useDeleteItem,
   useRecordItemView,
   useUpdateItemMemo,
 } from '@/features/collection/collection-queries';
 import { setAccessToken } from '@/lib/api/access-token';
-import { getImportItemsSchema } from '@/lib/api/get-import-items.schema';
-import { getImportLimitsSchema } from '@/lib/api/get-import-limits.schema';
 import { getItemSummarySchema } from '@/lib/api/get-item-summary.schema';
 import { getItemSchema } from '@/lib/api/get-item.schema';
 import { getItemsSchema } from '@/lib/api/get-items.schema';
 import { makeQueryClient } from '@/lib/query/get-query-client';
-import { importKeys } from '@/lib/query/item-cache-keys';
 
 const fetchMock = vi.fn<typeof fetch>();
 let answerAll: () => void = () => {};
@@ -127,74 +123,6 @@ describe('컬렉션 변경 요청', () => {
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
   });
-});
-
-describe('컬렉션 변경을 가져오기에 반영', () => {
-  it.each([
-    {
-      name: '메모 저장',
-      useHook: useUpdateItemMemo,
-      variables: '메모',
-      response: () => Response.json({ data: { memo: '메모' } }),
-    },
-    {
-      name: '카테고리 고르기',
-      useHook: useChooseItemCategory,
-      variables: 'PLACE',
-      response: () =>
-        Response.json({
-          data: { category: { code: 'PLACE', name: '맛집·장소' } },
-        }),
-    },
-    {
-      name: '삭제',
-      useHook: useDeleteItem,
-      variables: undefined,
-      response: () => new Response(null, { status: 204 }),
-    },
-  ] satisfies (Case & { response: () => Response })[])(
-    '$name 성공 뒤 가져오기 전체와 미분류 목록을 무효화한다',
-    async ({ useHook, variables, response }) => {
-      const client = makeQueryClient();
-      const listKeys = [
-        importKeys.items('ALL'),
-        importKeys.items('UNCLASSIFIED'),
-      ];
-      const page = getImportItemsSchema.parse({
-        counts: { all: 0, unclassified: 0 },
-        items: [],
-        nextCursor: null,
-      });
-      for (const key of listKeys)
-        client.setQueryData(key, { pages: [page], pageParams: [null] });
-      const limitsKey = importKeys.limits;
-      const limit = { used: 0, limit: 5, resetAt: '2026-12-12T15:00:00Z' };
-      client.setQueryData(
-        limitsKey,
-        getImportLimitsSchema.parse({
-          save: { ...limit, limit: 20 },
-          retry: limit,
-          reclassify: limit,
-        }),
-      );
-      fetchMock.mockResolvedValueOnce(response());
-      const { result } = renderWithClient(
-        (): MutationProbe => useHook(1),
-        client,
-      );
-
-      act(() => result.current.mutate(variables));
-      await waitFor(() => {
-        for (const key of listKeys)
-          expect(client.getQueryState(key)).toMatchObject({
-            isInvalidated: true,
-          });
-      });
-      expect(client.getQueryState(limitsKey)).toMatchObject({
-        isInvalidated: false,
-      });
-    },
-  );
 });
 
 describe('카테고리 고르기를 진열대에 반영', () => {

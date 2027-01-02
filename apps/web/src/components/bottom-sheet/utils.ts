@@ -2,7 +2,6 @@
  * 바텀시트 모션 — 시안 `Bottom Sheet` 설명(1팀 파일 Design System 페이지, 2026-12-11 동기화)의 값.
  * "열기 300ms · cubic-bezier(0.32, 0.72, 0, 1) · 닫기 250ms · cubic-bezier(0.4, 0, 1, 1) · 드래그: 손가락을 따라 이동 ·
  *  놓기: 30% 이상 내리거나 빠르게 쓸면 닫힘, 아니면 원위치 (250ms)"
- * 모달 시트(`BottomSheet`)는 닫힘, 가져오기 담기 영역(`SavePanel`)은 접힘이 "닫힘" 자리다.
  */
 
 export const SHEET_OPEN_MOTION = {

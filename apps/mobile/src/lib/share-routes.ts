@@ -14,8 +14,8 @@ const LOGIN_FROM_SHARE_QUERY = '?from=share';
 export const SHARE_ROUTES = {
   home: '/',
   login: '/login',
-  import: '/import',
-  item: (itemId: number) => `/collection/items/${itemId}?from=import`,
+  collectionAll: '/collection/all',
+  item: (itemId: number) => `/collection/items/${itemId}?from=duplicate`,
 } as const;
 
 /** 다른 앱도 이 스킴을 호출할 수 있다. 시트에서 쓰는 세 경로만 받아 앱이 정한 웹 주소 안에서 연다. */
@@ -23,7 +23,7 @@ export function sharePathFromUrl(url: string | null): string | null {
   if (url === null || !url.startsWith(APP_LINK_PREFIX)) return null;
   const path = url.slice(APP_LINK_PREFIX.length);
   if (path === SHARE_ROUTES.login) return path + LOGIN_FROM_SHARE_QUERY;
-  if (path === SHARE_ROUTES.import) return path;
-  if (/^\/collection\/items\/[1-9]\d*\?from=import$/.test(path)) return path;
+  if (path === SHARE_ROUTES.collectionAll) return path;
+  if (/^\/collection\/items\/[1-9]\d*\?from=duplicate$/.test(path)) return path;
   return null;
 }

@@ -13,4 +13,3 @@ export const failReasonSchema = z.enum([
 ]);
 
 export type Platform = z.infer<typeof platformSchema>;
-export type FailReason = z.infer<typeof failReasonSchema>;

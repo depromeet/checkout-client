@@ -14,8 +14,10 @@ export const savedCardSchema = z.object({
   title: z.string().nullable(),
   /** 처음 저장한 시각 */
   savedAt: z.iso.datetime({ offset: true }),
-  /** 참이면 컬렉션에 들어가 있다 — 이미 저장한 링크의 [보러가기]가 상세와 가져오기 목록을 가른다 */
-  inCollection: z.boolean(),
+  /** 상태 칩. `PENDING` 정리 전, `PROCESSING` 정리 중(메모로 분류 중 포함), `FAILED` 정리 실패, null 정리 완료 */
+  chip: z.enum(['PENDING', 'PROCESSING', 'FAILED']).nullable(),
+  /** 참이면 메모로 분류 중 — 정리는 끝나 상세를 볼 수 있다 */
+  reclassifying: z.boolean(),
 });
 
 export const saveItemSchema = z.object({

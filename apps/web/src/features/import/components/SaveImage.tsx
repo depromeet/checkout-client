@@ -283,7 +283,7 @@ export function SaveImage({
           <div className="-mt-8 flex h-56 items-center justify-between gap-8">
             <h2 className="typo-heading-2-bold text-gray-850">{TITLE}</h2>
             {/* 한도는 시트를 연 뒤에만 묻는다 */}
-            {open && <SaveLimitLabel variant="count" target="image" />}
+            {open && <SaveLimitLabel target="image" />}
           </div>
           <div className="flex flex-col gap-8 pb-12">
             {toast !== null && (

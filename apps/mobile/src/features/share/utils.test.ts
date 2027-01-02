@@ -69,7 +69,8 @@ function saveResult(alreadySaved: boolean) {
       originalUrl: 'https://www.instagram.com/p/abc/',
       title: null,
       savedAt: '2026-12-17T03:00:00Z',
-      inCollection: false,
+      chip: null,
+      reclassifying: false,
     },
     saveLimit: { used: 4, limit: 20, resetAt: '2026-12-17T15:00:00Z' },
   });
@@ -127,18 +128,28 @@ describe('shareToastDuration', () => {
 });
 
 describe('shareAppPath', () => {
-  it('보러가기는 컬렉션에 있으면 상세로, 없으면 가져오기 목록으로 간다', () => {
-    const result = saveResult(true);
-    const path = (inCollection: boolean) =>
-      shareAppPath(
-        shareReducer(savingWith(''), {
-          type: 'saveSucceeded',
-          result: { ...result, item: { ...result.item, inCollection } },
-        }),
-      );
-    expect(path(false)).toBe('/import');
-    expect(path(true)).toBe('/collection/items/41?from=import');
-  });
+  it.each([
+    ['정리 전', 'PENDING', false, '/collection/all'],
+    ['정리 중', 'PROCESSING', false, '/collection/all'],
+    [
+      '메모로 분류 중',
+      'PROCESSING',
+      true,
+      '/collection/items/41?from=duplicate',
+    ],
+    ['정리 실패', 'FAILED', false, '/collection/items/41?from=duplicate'],
+    ['정리 완료', null, false, '/collection/items/41?from=duplicate'],
+  ] as const)(
+    '%s인 저장물의 보러가기가 갈 곳',
+    (_name, chip, reclassifying, expected) => {
+      const result = saveResult(true);
+      const duplicate = shareReducer(savingWith(''), {
+        type: 'saveSucceeded',
+        result: { ...result, item: { ...result.item, chip, reclassifying } },
+      });
+      expect(shareAppPath(duplicate)).toBe(expected);
+    },
+  );
 
   it('앱을 열라는 안내는 로그인 화면을 열고 가입은 앱 첫 화면을 연다', () => {
     expect(shareAppPath({ kind: 'blocked', reason: 'signedOut' })).toBe(

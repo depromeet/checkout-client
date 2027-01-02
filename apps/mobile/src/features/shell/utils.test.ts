@@ -170,7 +170,6 @@ describe('canSwipeBack', () => {
     ['약관 동의 — 웹이 막는다', '/signup/consent', true],
     ['탭 아래 목록', '/collection/all', true],
     ['저장물 상세', '/collection/items/7?from=all', true],
-    ['가져오기', '/import', true],
     ['마이페이지 하위', '/mypage/account', true],
     ['약관', '/terms', true],
   ])('%s %s → %s', (_, path, expected) => {
@@ -480,7 +479,6 @@ describe('toLoginStep', () => {
     ['쿼리가 붙은 로그인', '/login?next=%2Fcollection', 'login'],
     ['챗봇', '/chat', 'member'],
     ['저장물 상세', '/collection/items/7?from=all', 'member'],
-    ['가져오기', '/import', 'member'],
     ['내보내기 가이드', '/bulk-import/kakaotalk/guide', 'member'],
     ['마이페이지 하위', '/mypage/account', 'member'],
     ['가입 동의', '/signup/consent', null],
@@ -540,7 +538,7 @@ describe('toRetryUrl', () => {
   const webUrl = new URL(WEB_ORIGIN);
 
   it('못 연 우리 화면은 주소 그대로 다시 연다', () => {
-    const url = `${WEB_ORIGIN}/collection/items/41?from=import`;
+    const url = `${WEB_ORIGIN}/collection/items/41?from=duplicate`;
     expect(toRetryUrl(url, webUrl)).toBe(url);
   });
 

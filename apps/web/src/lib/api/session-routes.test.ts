@@ -63,7 +63,6 @@ describe('toProxyRedirect', () => {
     ['/', '/login'],
     ['/chat', '/login?next=%2Fchat'],
     ['/collection/3', '/login?next=%2Fcollection%2F3'],
-    ['/import', '/login?next=%2Fimport'],
     ['/mypage/account', '/login?next=%2Fmypage%2Faccount'],
     // 가입 동의는 돌아갈 곳에서 빠진다 — 로그인 뒤 콜백이 동의가 남았으면 다시 보낸다
     ['/signup/consent', '/login'],

@@ -19,14 +19,6 @@ export function toActiveTab(pathname: string): TabRoute | null {
   return TAB_ROUTES.find((route) => route === pathname) ?? null;
 }
 
-/**
- * 하단 탭을 두는 화면인가 — 탭 첫 화면과 가져오기.
- * 가져오기는 탭에서 빠졌지만 뒤로 가기가 없는 화면이라, 켜진 탭 없이 하단 탭을 남겨 다른 화면으로 나갈 수 있게 한다
- */
-export function hasBottomNav(pathname: string): boolean {
-  return toActiveTab(pathname) !== null || pathname === ROUTES.import;
-}
-
 interface FirstScreenInput {
   /** C-1 의 `hasSavedItems` — 정리 중 · 정리 실패도 세고 지운 저장물은 뺀다(서버). 아직 못 받았으면 null */
   hasSavedItems: boolean | null;
@@ -70,7 +62,7 @@ interface TabMoveInput {
 /**
  * 앱의 탭 이동 — 지나온 탭을 기록에 쌓지 않는다. 쌓으면 Android 뒤로 가기가 지나온 탭을 하나씩 거슬러 간다.
  * 처음 열린 탭(채팅 또는 컬렉션, `toFirstScreen`)만 밑에 남겨, 다른 탭에서 뒤로 가면 그 탭이고 거기서 뒤로 가면 앱이 닫힌다(#478).
- * 가려는 탭이 이미 밑에 있으면(챗봇, 컬렉션에서 연 마이페이지 · 가져오기) 거기로 돌아간다 — 새로 열면 뒤로 갔을 때 같은 탭이 또 나온다.
+ * 가려는 탭이 이미 밑에 있으면(챗봇, 컬렉션에서 연 마이페이지) 거기로 돌아간다 — 새로 열면 뒤로 갔을 때 같은 탭이 또 나온다.
  * 마지막 로그인 화면보다 앞의 기록으로는 돌아가지 않는다 — 다른 계정으로 로그인했으면 앞 계정이 보던 화면이 저장된 채 되살아날 수 있다.
  * 기록을 모르면 처음 열린 탭도 알 수 없어 채팅에서만 쌓는다 — 모든 탭을 처음으로 보면 옮길 때마다 쌓인다
  */

@@ -8,7 +8,6 @@ import { describe, expect, it } from 'vitest';
 import {
   KEYBOARD_MIN_HEIGHT,
   isKeyboardOpen,
-  hasBottomNav,
   isTextEntry,
   toActiveTab,
   toFirstScreen,
@@ -54,7 +53,7 @@ describe('toTabMove', () => {
     ],
     [
       '사이에 다른 화면이 있어도 챗봇까지 돌아간다',
-      ['/chat', '/collection', '/import'],
+      ['/chat', '/collection', '/terms'],
       '/chat',
       { type: 'back', steps: 2 },
     ],
@@ -67,12 +66,6 @@ describe('toTabMove', () => {
     [
       '컬렉션에서 연 마이페이지 → 컬렉션은 밑의 컬렉션으로 돌아간다',
       ['/chat', '/collection', '/mypage'],
-      '/collection',
-      { type: 'back', steps: 1 },
-    ],
-    [
-      '가져오기 → 컬렉션은 밑의 컬렉션으로 돌아간다',
-      ['/chat', '/collection', '/import'],
       '/collection',
       { type: 'back', steps: 1 },
     ],
@@ -102,13 +95,13 @@ describe('toTabMove', () => {
     ],
     [
       '탭이 아닌 화면 위에 열린 첫 탭에서도 쌓는다',
-      ['/import', '/collection'],
+      ['/terms', '/collection'],
       '/chat',
       { type: 'push' },
     ],
     [
       '탭이 아닌 화면에서 탭으로 가면 바꿔 끼운다',
-      ['/import'],
+      ['/terms'],
       '/collection',
       { type: 'replace' },
     ],
@@ -177,22 +170,6 @@ describe('toTabMove', () => {
       }),
     ).toEqual({ type: 'push' });
   });
-});
-
-describe('hasBottomNav', () => {
-  it.each(['/collection', '/chat', '/mypage', '/import'])(
-    '탭 첫 화면과 가져오기(%s)에는 둔다',
-    (pathname) => {
-      expect(hasBottomNav(pathname)).toBe(true);
-    },
-  );
-
-  it.each(['/collection/3', '/mypage/account', '/login', '/chatting', '/'])(
-    '그 밖의 화면(%s)에는 두지 않는다',
-    (pathname) => {
-      expect(hasBottomNav(pathname)).toBe(false);
-    },
-  );
 });
 
 describe('isKeyboardOpen', () => {

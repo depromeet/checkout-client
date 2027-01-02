@@ -246,14 +246,17 @@ export function shareToastDuration(
 }
 
 /**
- * 앱의 어느 화면을 여나. [보러가기]는 웹과 같이 컬렉션에 있는 저장물만 상세로 보낸다. 가입은 앱 첫 화면에서 처리한다.
+ * 앱의 어느 화면을 여나. [보러가기]는 정리 중이면 컬렉션 전체 목록, 아니면 상세다(PRD 4-1 '이미 저장한 링크', 웹 `isOrganizingCard` 와 기준을 맞춘다). 가입은 앱 첫 화면에서 처리한다.
  * 앱을 열라는 안내의 [CheckOut 열기]는 로그인 화면을 연다 — 앱에 로그인돼 있으면 웹이 첫 화면으로 보낸다(웹 `toProxyRedirect`).
  */
 export function shareAppPath(state: ShareState): string {
   if (state.kind === 'duplicate') {
-    return state.item.inCollection
-      ? SHARE_ROUTES.item(state.item.itemId)
-      : SHARE_ROUTES.import;
+    const { itemId, chip, reclassifying } = state.item;
+    const isOrganizing =
+      chip === 'PENDING' || (chip === 'PROCESSING' && !reclassifying);
+    return isOrganizing
+      ? SHARE_ROUTES.collectionAll
+      : SHARE_ROUTES.item(itemId);
   }
   if (state.kind === 'blocked' && state.reason === 'signedOut')
     return SHARE_ROUTES.login;

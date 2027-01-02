@@ -53,7 +53,6 @@ import {
   shiftListCount,
   syncOpenedCollectionItem,
 } from '@/lib/query/collection-cache';
-import { invalidateImportLists } from '@/lib/query/import-cache';
 import { syncDeletedItem } from '@/lib/query/item-cache';
 import { collectionKeys } from '@/lib/query/item-cache-keys';
 import { invalidateItemLimits, setItemLimit } from '@/lib/query/item-queries';
@@ -438,8 +437,7 @@ export function useUpdateItemMemo(itemId: number) {
         });
       else removeAttentionItem(queryClient, itemId);
       // 메모를 바꾸면 서버가 재분류 버튼을 바꾸고, 정리 실패 저장물은 메모로 자동 분류를 시작한다(S-6) — 상세를 다시 받아
-      // 분류 중이면 5초 확인이 붙는다. 가져오기 정리 상태 카드도 메모 · 분류 상태를 보여 줘 다시 받는다
-      invalidateImportLists(queryClient);
+      // 분류 중이면 5초 확인이 붙는다
       return queryClient.invalidateQueries({
         queryKey: collectionQueries.detail(itemId).queryKey,
       });
@@ -450,7 +448,7 @@ export function useUpdateItemMemo(itemId: number) {
 /**
  * S-7 카테고리 직접 고르기. 상세 · 목록 카드 · 진열대의 카테고리 개수를 바로 고친다.
  * 고르면 서버가 재분류 버튼 · 결과도 바꾸므로(S-7) 상세를 다시 받는다.
- * 카테고리 없는 정리 실패 저장물은 고르면 컬렉션에 들어가고(S-7) 가져오기 정리 상태에서 빠져, 컬렉션 · 가져오기 목록도 다시 받는다.
+ * 카테고리 없는 정리 실패 저장물은 고르면 컬렉션에 들어가(S-7) 목록도 다시 받는다.
  * 실패(`ITEM_CATEGORY_NOT_EDITABLE` 등)는 화면이 `onError` 로 알린다
  */
 export function useChooseItemCategory(itemId: number) {
@@ -467,7 +465,6 @@ export function useChooseItemCategory(itemId: number) {
         collectionQueries.detail(itemId).queryKey,
         (item) => (item === undefined ? item : { ...item, category }),
       );
-      invalidateImportLists(queryClient);
       return queryClient.invalidateQueries({ queryKey: collectionQueries.all });
     },
   });
@@ -562,7 +559,7 @@ export function useLoadItemImage(itemId: number) {
 }
 
 /**
- * S-10 저장물 삭제. 지우면 컬렉션 목록 · 현황, 가져오기 정리 상태 목록에서 바로 빼고(가져오기 탭 개수는 다시 받는다),
+ * S-10 저장물 삭제. 지우면 컬렉션 목록 · 현황에서 바로 빼고,
  * 채팅은 다시 받아 이전 답변의 관련 저장물을 "삭제된 정보예요."로 보인다 (COMMON-02, 스펙 S-10).
  * 상세 캐시는 지금 화면이 쓰고 있어 지우지 않고 낡음으로만 둔다 — 다시 들어오면 새로 받아 404 로 빠진다.
  * 앞 화면으로 돌아가기는 부르는 쪽 `mutate(_, { onSuccess })`, 알림은 `CollectionReturnToast` (C-24)

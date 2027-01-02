@@ -921,7 +921,8 @@ const COLLECTION_ITEM_NAVIGATION = {
     backHref: ROUTES.collectionAttention,
     entryPath: 'ATTENTION',
   },
-  import: { backHref: ROUTES.import, entryPath: 'IMPORT_DETAIL' },
+  // 이미 설치된 앱의 공유 시트 [보러가기]가 여는 옛 값 — 이미 담은 것 안내에서 온 것이라 `duplicate` 와 같다
+  import: { backHref: ROUTES.collection, entryPath: 'DUPLICATE' },
   duplicate: { backHref: ROUTES.collection, entryPath: 'DUPLICATE' },
   chat: { backHref: ROUTES.chat, entryPath: 'CHAT' },
 } as const satisfies Record<

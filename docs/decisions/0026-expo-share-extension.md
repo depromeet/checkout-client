@@ -40,13 +40,13 @@
 - 웹에는 `apps/web/src/features/import/components/SaveLinkSheet.tsx` · `SaveLinkForm.tsx` 가 있고, 공유 확장에는 `apps/mobile/src/features/share/components/share-sheet.tsx` 가 있다. 완전히 같은 화면은 아니지만 링크 담기 · 메모 · 이미 담음 · 동의 안내가 겹친다.
 - 문구 · 시안 변경 PR 에서 작성자는 아래 웹 파일과 앱 `apps/mobile/src/features/share/share-messages.ts` · `components/share-panels.tsx` 를 함께 확인한다. 웹에서 흐름을 연결하는 `SaveLinkSheet` · `SaveLinkForm` 만 확인하면 문구가 있는 파일을 놓칠 수 있다.
 
-| 함께 맞출 내용              | 웹에서 확인할 파일 (`apps/web/src/` 기준)                                                          |
-| --------------------------- | -------------------------------------------------------------------------------------------------- |
-| 링크 담기 · 메모 입력       | `features/import/components/SaveLinkSheet.tsx` · `SaveLinkForm.tsx`                                |
-| 링크 오류 · 메모 200자 안내 | `features/import/components/SaveInputGroup.tsx`                                                    |
-| 이미 담음 안내              | `features/import/components/DuplicateDialog.tsx`                                                   |
-| 동의 안내                   | `features/consent/consent-copy.ts`                                                                 |
-| 저장 실패 안내              | `features/import/components/SaveLinkSheet.tsx` · `ImportScreen.tsx` · `features/chat/chat-copy.ts` |
+| 함께 맞출 내용              | 웹에서 확인할 파일 (`apps/web/src/` 기준)                                     |
+| --------------------------- | ----------------------------------------------------------------------------- |
+| 링크 담기 · 메모 입력       | `features/import/components/SaveLinkSheet.tsx` · `SaveLinkForm.tsx`           |
+| 링크 오류 · 메모 200자 안내 | `features/import/components/SaveInputGroup.tsx`                               |
+| 이미 담음 안내              | `features/import/components/DuplicateDialog.tsx`                              |
+| 동의 안내                   | `features/consent/consent-copy.ts`                                            |
+| 저장 실패 안내              | `features/import/components/SaveLinkSheet.tsx` · `features/chat/chat-copy.ts` |
 
 - 같은 요구사항이면 같은 PR 에 반영하고, OS 공유에만 해당하는 차이는 리뷰에 적는다. 색 · 글자 · 그림자는 공통 `designTokens` 를 따른다. RN 변경은 앱 빌드 배포가 필요하므로 웹 배포만으로 두 화면이 모두 바뀌었다고 보지 않는다.
 
