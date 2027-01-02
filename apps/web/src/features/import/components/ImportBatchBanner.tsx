@@ -1,8 +1,8 @@
 'use client';
 
 /**
- * 컬렉션 첫 화면의 진행 상황 배너 — 시안 `IMPORT-09 · 진행 상황 배너` 준비 중(7123:13879) · 뺄 것 고르기(7172:29619) · 담는 중(5491:18406) · 완료(5491:18407) · 모두 중복(7123:13671) · 실패(7123:13661), PRD IMPORT-08 · 09.
- * 담는 중에는 어디를 눌러도, 담을 수 있는 장수를 넘으면 [선택하기], 끝나면 [결과 보기]로 그 화면에 간다 — 결과를 보면 배너는 없어진다(I-9 · 이 기기만 아는 결과는 `useClearBatchSavingOnLeave`). 보여 줄 담기가 없으면 그리지 않는다.
+ * 컬렉션 첫 화면의 진행 상황 배너 — 시안 `IMPORT-09 · 진행 상황 배너` 준비 중(7123:13879) · 담는 중(5491:18406) · 완료(5491:18407) · 모두 중복(7123:13671) · 실패(7123:13661), PRD IMPORT-08 · 09.
+ * 담는 중에는 어디를 눌러도, 끝나면 [결과 보기]로 그 화면에 간다 — 결과를 보면 배너는 없어진다(I-9 · 이 기기만 아는 결과는 `useClearBatchSavingOnLeave`). 보여 줄 담기가 없으면 그리지 않는다.
  * 진행을 받기 전이거나 받지 못했을 때도 그리지 않는다 — 화면을 막지 않는 보조 조회다(C-17).
  * 링크도 이미지도 모두 담거나 하나도 담지 않아(I-7) 시안의 "N개 완료 · N개 실패"는 나올 수 없다.
  * 놓는 자리는 부르는 쪽이 정한다.
@@ -66,12 +66,11 @@ export function ImportBatchBanner() {
       />
     </Link>
   );
-  const renderAction = (
-    status: BannerStatus,
+  const renderResult = (
+    status: Extract<BannerStatus, 'done' | 'failed'>,
     type: ImportBatch['type'],
     title: string,
     description: string,
-    actionLabel: string,
   ) => (
     <div data-import-banner className={BANNER_CLASS}>
       <ImportBatchBannerContent
@@ -85,20 +84,13 @@ export function ImportBatchBanner() {
         className={cn(
           ACTION_LINK_CLASS,
           // 끝날 때 폴더가 닫히는 것과 함께 나타난다
-          (status === 'done' || status === 'failed') &&
-            'animate-banner-result motion-reduce:animate-none',
+          'animate-banner-result motion-reduce:animate-none',
         )}
       >
-        {actionLabel}
+        결과 보기
       </Link>
     </div>
   );
-  const renderResult = (
-    status: Extract<BannerStatus, 'done' | 'failed'>,
-    type: ImportBatch['type'],
-    title: string,
-    description: string,
-  ) => renderAction(status, type, title, description, '결과 보기');
 
   // 담기 전까지와 담지 못한 것은 이 기기만 안다. 담은 뒤에는 서버의 진행을 보인다
   if (saving !== null)
@@ -108,15 +100,6 @@ export function ImportBatchBanner() {
           'saving',
           'IMAGE',
           preparingLabel(saving.preparedCount, saving.totalCount),
-        );
-      // 다른 화면에 있는 동안 넘은 것을 알게 됐다 — 뺄 것을 골라야 담기 시작한다
-      case 'overLimit':
-        return renderAction(
-          'paused',
-          'IMAGE',
-          '이미지 담기 대기 중',
-          `${saving.previews.length - saving.limit}개 이상 제외해 주세요`,
-          '선택하기',
         );
       case 'uploading':
         return renderProgress('saving', saving.type, percentLabel(0));

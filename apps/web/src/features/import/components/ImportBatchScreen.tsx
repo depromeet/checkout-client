@@ -14,7 +14,6 @@ import { FloatingToast } from '@/components/toast/FloatingToast';
 import { Toast } from '@/components/toast/Toast';
 import { useCollectionAddMenu } from '@/features/collection/components/CollectionAddMenu';
 import { CollectionLoadError } from '@/features/collection/components/CollectionLoadError';
-import { ImagesOverLimit } from '@/features/import/components/ImagesOverLimit';
 import { ImportBatchFailure } from '@/features/import/components/ImportBatchFailure';
 import { ImportBatchHeader } from '@/features/import/components/ImportBatchHeader';
 import { ImportBatchProgress } from '@/features/import/components/ImportBatchProgress';
@@ -63,17 +62,6 @@ export function ImportBatchScreen() {
             onLeave={handleLeave}
           />
         </>
-      );
-    if (saving !== null && saving.kind === 'overLimit')
-      return (
-        <ImagesOverLimit
-          previews={saving.previews}
-          images={saving.images}
-          limit={saving.limit}
-          rejectedCount={rejectedCount}
-          onRejectedNoticeDone={handleDismissNotice}
-          onLeave={handleLeave}
-        />
       );
     if (saving !== null && saving.kind === 'uploading')
       return (
@@ -138,8 +126,7 @@ export function ImportBatchScreen() {
   return (
     <>
       {renderContent()}
-      {/* 제외 화면은 화면을 덮어 그 안에서 알린다 */}
-      {rejectedCount > 0 && saving !== null && saving.kind !== 'overLimit' && (
+      {rejectedCount > 0 && (
         <FloatingToast onDone={handleDismissNotice}>
           <Toast status="negative">
             {imagesExcludedMessage(rejectedCount)}

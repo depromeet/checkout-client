@@ -2,7 +2,6 @@ import { useEffect, useRef } from 'react';
 
 import {
   hashKey,
-  type Mutation,
   type MutationState,
   type QueryClient,
   queryOptions,
@@ -226,30 +225,29 @@ export function useSavePickedImage() {
   });
 }
 
-/** 한 번에 담을 이미지. `files` 는 방금 고른 파일이라 먼저 준비하고, `images` 는 이미 준비해 뺄 것까지 고른 것이다 */
-export type SaveImagesInput =
-  | { kind: 'files'; files: readonly File[] }
-  | { kind: 'images'; images: readonly PreparedImage[] };
-
-/** 준비한 이미지와 그 그림의 주소 */
-export interface ImagePreview {
-  prepared: PreparedImage;
-  previewUrl: string;
+/** 뺄 것을 고르는 동안 읽어 둔 파일 — 미리보기 때문에 먼저 준비한 것이 있으면 그 결과를 쓴다(`useOverLimitImages`) */
+interface ReadFile {
+  file: Promise<Blob>;
+  prepared: Promise<PrepareImageResult> | null;
 }
 
-/** 한 번에 담을 수 있는 장수보다 많이 고른 이미지 — 뺄 것을 골라야 담는다 */
-interface OverLimitImages {
-  kind: 'overLimit';
-  /** 뺄 것을 고를 이미지 — 같은 이미지는 한 장만 보인다. 주소는 `clearBatchSaving` 이 지운다 */
-  previews: ImagePreview[];
-  /** 담을 수 있는 이미지 전부. 같은 이미지도 들어 있어, 담을 때 중복으로 뺀 장수를 알릴 수 있다 */
-  images: PreparedImage[];
-  limit: number;
+export type PickedFile = Blob | ReadFile;
+
+async function preparePicked(picked: PickedFile): Promise<PrepareImageResult> {
+  if (picked instanceof Blob) return prepareImage(picked);
+  const file = await picked.file;
+  if (picked.prepared === null) return prepareImage(file);
+  // 미리보기 때의 실패(변환 도구를 받지 못함 등)로 담기까지 실패하지 않게 한 번 더 해 본다
+  return picked.prepared.catch(() => prepareImage(file));
 }
 
-/** 여러 장 담기 결과. `overLimit` 는 뺄 것을 골라야 하는 것, `allRejected` 는 모두 담을 수 없는 이미지라 새로 담지 않은 것이다 */
-export type SaveImagesResult =
-  OverLimitImages | { kind: 'allRejected' } | SaveBatchResult;
+/** 한 번에 담을 이미지 */
+export interface SaveImagesInput {
+  files: readonly PickedFile[];
+}
+
+/** 여러 장 담기 결과. `allRejected` 는 모두 담을 수 없는 이미지라 새로 담지 않은 것이다 */
+export type SaveImagesResult = { kind: 'allRejected' } | SaveBatchResult;
 
 /** 한 번에 담기 결과. `allDuplicate` 는 모두 이미 담은 것이라 새로 담지 않은 것이다 */
 export type SaveBatchResult =
@@ -289,7 +287,7 @@ export function readMaxImagesAtOnce(queryClient: QueryClient) {
  */
 async function prepareFiles(
   queryClient: QueryClient,
-  files: readonly File[],
+  files: readonly PickedFile[],
 ): Promise<PrepareImageResult[]> {
   const results: PrepareImageResult[] = [];
   for (const file of files)
@@ -298,7 +296,7 @@ async function prepareFiles(
         .getMutationCache()
         .build(queryClient, {
           mutationKey: importMutationKeys.prepareImage,
-          mutationFn: (picked: File) => prepareImage(picked),
+          mutationFn: preparePicked,
           gcTime: Infinity,
         })
         .execute(file),
@@ -306,28 +304,15 @@ async function prepareFiles(
   return results;
 }
 
-/** 고른 파일을 준비해 담는다. 한 번에 담을 수 있는 장수를 넘으면 담지 않고 뺄 것을 고르게 돌려준다(PRD IMPORT-09) */
+/** 고른 파일을 준비해 담는다 */
 async function prepareAndSaveImages(
   queryClient: QueryClient,
-  files: readonly File[],
+  files: readonly PickedFile[],
 ): Promise<SaveImagesResult> {
   const { images } = withoutRejected(await prepareFiles(queryClient, files));
-  if (images.length === 0) return { kind: 'allRejected' };
-  const max = readMaxImagesAtOnce(queryClient);
-  // 같은 이미지는 한 장만 담겨 장수에서도 한 번만 센다
-  const distinct = uniqueImages(images);
-  // 준비하는 사이 다른 기기에서 다 썼으면(0) 뺄 것이 없다 — 서버가 거절해 담지 못했다고 알린다
-  if (max !== null && max > 0 && distinct.length > max)
-    return {
-      kind: 'overLimit',
-      previews: distinct.map((prepared) => ({
-        prepared,
-        previewUrl: URL.createObjectURL(prepared.image),
-      })),
-      images,
-      limit: max,
-    };
-  return uploadAndSaveImages(images);
+  return images.length === 0
+    ? { kind: 'allRejected' }
+    : uploadAndSaveImages(images);
 }
 
 /** 모두 올린 뒤 한 번에 담는다 — 올리다 실패하면 던져 하나도 담지 않는다(PRD IMPORT-09) */
@@ -378,16 +363,10 @@ async function saveLinkBatch({
 /** 끝난 한 번에 담기의 결과를 지운다 — 새로 담기 시작했거나, 안내를 봤거나, 다른 담기를 보러 갈 때 */
 export function clearBatchSaving(queryClient: QueryClient) {
   const cache = queryClient.getMutationCache();
-  const ended = findBatchSavings(queryClient).filter(
-    ({ state }) => state.status !== 'pending',
-  );
-  for (const mutation of ended) {
-    const { data } = mutation.state;
-    if (data !== undefined && data.kind === 'overLimit')
-      for (const { previewUrl } of data.previews)
-        URL.revokeObjectURL(previewUrl);
-    cache.remove(mutation);
-  }
+  const ended = cache
+    .findAll({ mutationKey: importMutationKeys.saveBatch })
+    .filter(({ state }) => state.status !== 'pending');
+  for (const mutation of ended) cache.remove(mutation);
   // 새로 담기 시작했으면 그 준비를 세는 중이다
   if (!isSavingImages(queryClient)) clearPreparedImages(queryClient);
 }
@@ -399,17 +378,6 @@ function clearPreparedImages(queryClient: QueryClient) {
     mutationKey: importMutationKeys.prepareImage,
   }))
     cache.remove(mutation);
-}
-
-/** 이 기기의 한 번에 담기 — 진행 중인 것과 끝난 것 모두 */
-function findBatchSavings(queryClient: QueryClient) {
-  return (
-    queryClient
-      .getMutationCache()
-      .findAll({ mutationKey: importMutationKeys.saveBatch })
-      // 단언: 이 키는 useSaveBatch 만 쓴다 — 뮤테이션 캐시는 변수 · 결과의 타입을 모른다
-      .map((mutation) => mutation as Mutation<SaveImagesResult, Error>)
-  );
 }
 
 /** 이 기기에서 여러 장을 준비하거나 올리는 중인지 */
@@ -516,10 +484,7 @@ export function useSaveImages() {
   const queryClient = useQueryClient();
   return useSaveBatch(
     importMutationKeys.saveImages,
-    (input: SaveImagesInput) =>
-      input.kind === 'files'
-        ? prepareAndSaveImages(queryClient, input.files)
-        : uploadAndSaveImages(input.images),
+    ({ files }: SaveImagesInput) => prepareAndSaveImages(queryClient, files),
   );
 }
 
@@ -538,7 +503,6 @@ type BatchSavingStep =
       count: number;
       duplicateCount: number;
     }
-  | OverLimitImages
   | {
       kind: 'failed';
       type: ImportBatch['type'];
@@ -587,8 +551,6 @@ function toSavingStep(
         return { kind: 'allDuplicate', type };
       case 'allRejected':
         return { kind: 'allRejected', count: pickedCount };
-      case 'overLimit':
-        return data;
     }
   if (status === 'error') return { kind: 'failed', type, count };
   return { kind: 'uploading', ...picked };
@@ -607,14 +569,6 @@ function toBatchSaving(
     const count = variables.urls.length;
     return {
       ...toSavingStep(state, { type: 'LINK', count, duplicateCount: 0 }, count),
-      submittedAt,
-      rejectedCount: 0,
-    };
-  }
-  if (variables.kind === 'images') {
-    const { images } = variables;
-    return {
-      ...toSavingStep(state, imageCounts(images), images.length),
       submittedAt,
       rejectedCount: 0,
     };
@@ -657,7 +611,7 @@ export function useBatchSaving(): BatchSaving | null {
 }
 
 /**
- * 한 번에 담는 중인 것의 종류 — 준비하거나 보내는 중, 뺄 이미지를 고르는 중이거나 서버가 정리 중이다. 없으면 null.
+ * 한 번에 담는 중인 것의 종류 — 준비하거나 보내는 중이거나 서버가 정리 중이다. 없으면 null.
  * 이때는 또 한 번에 담을 수 없다(PRD 담기 메뉴)
  */
 export function savingBatchType(
@@ -666,13 +620,6 @@ export function savingBatchType(
   if (isSavingImages(queryClient)) return 'IMAGE';
   if (queryClient.isMutating({ mutationKey: importMutationKeys.saveLinks }) > 0)
     return 'LINK';
-  // 뺄 것을 고르기를 기다리는 담기도 아직 끝나지 않았다
-  if (
-    findBatchSavings(queryClient).some(
-      ({ state: { data } }) => data !== undefined && data.kind === 'overLimit',
-    )
-  )
-    return 'IMAGE';
   const current = queryClient.getQueryData(
     importQueries.currentBatch().queryKey,
   );

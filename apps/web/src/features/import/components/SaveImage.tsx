@@ -20,10 +20,13 @@ import { useQueryClient } from '@tanstack/react-query';
 
 import { BottomSheet } from '@/components/bottom-sheet/BottomSheet';
 import { Button } from '@/components/button/Button';
+import { leaveModalHistory } from '@/components/dialog/useModalHistory';
 import { LoadingIndicator } from '@/components/loading-indicator/LoadingIndicator';
+import { LoadingStatus } from '@/components/loading-indicator/LoadingStatus';
 import { TextArea } from '@/components/text-area/TextArea';
 import { Toast } from '@/components/toast/Toast';
 import type { UploadImageResult } from '@/features/import/api/upload-image.schema';
+import { CoverScreen } from '@/features/import/components/CoverScreen';
 import { ImagePickerSlot } from '@/features/import/components/ImagePickerSlot';
 import { SaveLimitDialog } from '@/features/import/components/SaveLimitDialog';
 import { SaveLimitLabel } from '@/features/import/components/SaveLimitLabel';
@@ -82,7 +85,7 @@ interface SaveImageProps {
   ref: Ref<SaveImageHandle>;
   /** 새로 담았을 때 — 시트는 이 컴포넌트가 닫는다 */
   onSaved: () => void;
-  /** 두 장 이상 골랐을 때 — 고른 파일을 그대로 준다. 준비하고 담는 것은 담는 중 화면이 보인다 */
+  /** 두 장 이상 골랐을 때 — 고른 파일을 그대로 준다. 한도를 받은 뒤에 부르며, 받지 못했으면 모르는 채 부른다 */
   onPickMany: (files: File[]) => void;
   /** 이미 담은 이미지일 때 — 시트는 이 컴포넌트가 닫는다 */
   onDuplicate: (image: DuplicateImage) => void;
@@ -108,6 +111,8 @@ export function SaveImage({
   // 고른 한 장을 기기에서 검사 · 변환하는 중인지
   const [isPreparing, setIsPreparing] = useState(false);
   const [memo, setMemo] = useState('');
+  // 여러 장을 골랐는데 한도를 아직 몰라 기다리는 중인지
+  const [isWaitingLimit, setIsWaitingLimit] = useState(false);
   const [isLimitDialogOpen, setIsLimitDialogOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -146,6 +151,7 @@ export function SaveImage({
   };
   const cancelPick = () => {
     pickTurnRef.current += 1;
+    setIsWaitingLimit(false);
     setIsPreparing(false);
   };
   useImperativeHandle(ref, () => ({ start }));
@@ -153,6 +159,8 @@ export function SaveImage({
   useCloseOnHide(() => {
     // 다른 화면에 갔다 돌아오면 떠 있던 실패 토스트는 닫혀 있다(#170)
     setToast(null);
+    // 기다리던 것도 그만둔다 — 늦게 온 한도가 다른 화면을 담는 중 화면으로 바꾸지 않게
+    if (isWaitingLimit) cancelPick();
   });
 
   const abortUpload = () => {
@@ -237,7 +245,30 @@ export function SaveImage({
     }
   };
 
-  const handlePickMany = (files: File[]) => {
+  const handlePickMany = async (files: File[]) => {
+    const limits = itemQueries.limits();
+    if (queryClient.getQueryData(limits.queryKey) !== undefined) {
+      passPickedMany(files);
+      return;
+    }
+    // 몇 장까지인지 알아야 뺄 것을 고르게 할 수 있다 — 화면을 덮고 기다린다
+    pickTurnRef.current += 1;
+    const turn = pickTurnRef.current;
+    setIsWaitingLimit(true);
+    try {
+      await queryClient.ensureQueryData(limits);
+    } catch {
+      // 받지 못하면 그대로 담는다 — 넘었으면 서버가 거절해 담지 못했다고 알린다
+    }
+    if (pickTurnRef.current !== turn) return;
+    // 덮은 화면이 쌓은 방문 기록을 걷은 뒤 다음 화면으로 넘어간다
+    leaveModalHistory(() => {
+      setIsWaitingLimit(false);
+      passPickedMany(files);
+    });
+  };
+
+  const passPickedMany = (files: File[]) => {
     // 고르는 사이 다른 기기에서 다 썼으면 뺄 것도 없다
     if (readMaxImagesAtOnce(queryClient) === 0) setIsLimitDialogOpen(true);
     else onPickMany(files);
@@ -247,7 +278,7 @@ export function SaveImage({
     const files = event.target.files === null ? [] : [...event.target.files];
     // 같은 사진을 다시 골라도 알 수 있게 비운다
     event.target.value = '';
-    if (files.length > 1) handlePickMany(files);
+    if (files.length > 1) void handlePickMany(files);
     else if (files.length === 1) void handlePick(files[0]);
   };
 
@@ -292,6 +323,9 @@ export function SaveImage({
         aria-label="담을 이미지"
         hidden
       />
+      <CoverScreen open={isWaitingLimit} aria-label={TITLE} onBack={cancelPick}>
+        {isWaitingLimit && <LoadingStatus />}
+      </CoverScreen>
       {hasOpened && (
         <BottomSheet
           open={open}

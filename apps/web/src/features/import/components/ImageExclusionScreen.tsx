@@ -2,58 +2,38 @@
 
 /**
  * 담을 수 있는 장수보다 많이 골랐을 때 뺄 이미지를 고르는 화면 — 시안 `IMPORT-09 · 한 번에 가져오기 · 선택한 사진 한도 초과 시`(5422:8891 · 5422:9124).
- * 고른 이미지는 주소로 넘길 수 없어 페이지 대신 화면을 덮는 모달 `<dialog>` 로 연다 — 기기 뒤로 가기 · Esc 는 `useModalDialog` 가 맡는다.
+ * 부모가 그리면 열린다. 고른 직후 준비하기 전에 연다 — 같은 이미지나 담을 수 없는 이미지는 준비해야 알 수 있어 고른 장수 그대로 센다.
  * 눌러도 목록에서 사라지지 않고 표시만 바뀐다. 제목의 개수는 처음 고른 개수 그대로이고, 버튼과 그 위 문구만 누를 때마다 바뀐다.
  * 제외 표시가 하나라도 있을 때 뒤로 가면 나갈지 묻는다(시안 5491:18408).
  */
 import { useId, useState } from 'react';
 
-import { AppBar } from '@/components/app-bar/AppBar';
 import { Button } from '@/components/button/Button';
 import { Cta } from '@/components/cta/Cta';
 import { Dialog } from '@/components/dialog/Dialog';
-import {
-  type ModalDialogMotion,
-  useModalDialog,
-} from '@/components/dialog/useModalDialog';
-import { IconButton } from '@/components/icon-button/IconButton';
-import { CaretLeftIcon } from '@/components/icons/CaretLeftIcon';
-import { FloatingToast } from '@/components/toast/FloatingToast';
-import { Toast } from '@/components/toast/Toast';
+import { CoverScreen } from '@/features/import/components/CoverScreen';
 import { ImageExclusionItem } from '@/features/import/components/ImageExclusionItem';
-import type { PreparedImage } from '@/features/import/import-image';
-import type { ImagePreview } from '@/features/import/import-queries';
-import { imagesExcludedMessage } from '@/features/import/utils';
-
-// 첫 포커스는 화면 자체로 — 열자마자 뒤로 가기 버튼에 포커스 테두리가 그려지지 않게. 여닫는 움직임은 시안에 없다
-const SCREEN_MOTION: ModalDialogMotion = {
-  enter: (screen) => screen.focus({ preventScroll: true }),
-  exit: () => null,
-};
+import type { PickedImage } from '@/features/import/useOverLimitImages';
 
 const NONE: ReadonlySet<number> = new Set();
 
 interface ImageExclusionScreenProps {
-  open: boolean;
   /** 고른 이미지 — 고른 순서대로 */
-  images: readonly ImagePreview[];
+  images: readonly PickedImage[];
   /** 담을 수 있는 장수 */
   limit: number;
-  /** 담을 수 없어 먼저 뺀 장수 — 0 이 아니면 토스트로 알린다. 화면을 덮어 밖의 토스트는 가린다 */
-  rejectedCount: number;
-  onRejectedNoticeDone: () => void;
+  /** 브라우저가 미리보기를 그리지 못했을 때 */
+  onPreviewError: (index: number) => void;
   /** 남긴 이미지를 담을 때 */
-  onSave: (images: PreparedImage[]) => void;
+  onSave: (images: PickedImage[]) => void;
   /** 담지 않고 나갈 때 */
   onClose: () => void;
 }
 
 export function ImageExclusionScreen({
-  open,
   images,
   limit,
-  rejectedCount,
-  onRejectedNoticeDone,
+  onPreviewError,
   onSave,
   onClose,
 }: ImageExclusionScreenProps) {
@@ -78,12 +58,6 @@ export function ImageExclusionScreen({
     else onClose();
   };
 
-  const { ref, handleCancel, handleClose } = useModalDialog(
-    open,
-    handleBack,
-    SCREEN_MOTION,
-  );
-
   const handleToggle = (index: number) => {
     const next = new Set(excluded);
     if (!next.delete(index)) next.add(index);
@@ -91,32 +65,13 @@ export function ImageExclusionScreen({
   };
 
   const handleSave = () => {
-    const kept = images.filter((_, index) => !excluded.has(index));
     setExcluded(NONE);
-    onSave(kept.map(({ prepared }) => prepared));
+    onSave(images.filter((_, index) => !excluded.has(index)));
   };
 
   return (
     <>
-      <dialog
-        ref={ref}
-        aria-labelledby={titleId}
-        onCancel={handleCancel}
-        onClose={handleClose}
-        tabIndex={-1}
-        // 폭과 양옆 색은 앱 화면 칸(`app/layout.tsx` 의 max-w-md · gray-100)과 같다
-        className="mx-auto my-0 h-dvh max-h-none w-full max-w-md flex-col bg-white outline-none backdrop:bg-gray-100 open:flex"
-      >
-        <AppBar
-          leading={
-            <IconButton
-              variant="ghost"
-              icon={CaretLeftIcon}
-              aria-label="뒤로 가기"
-              onClick={handleBack}
-            />
-          }
-        />
+      <CoverScreen open aria-labelledby={titleId} onBack={handleBack}>
         <div className="flex flex-1 flex-col gap-40 px-20 py-24">
           <div className="flex flex-col gap-12">
             <h2 id={titleId} className="typo-heading-1-bold text-gray-850">
@@ -131,10 +86,12 @@ export function ImageExclusionScreen({
             </p>
           </div>
           <div className="grid grid-cols-3 gap-4">
-            {images.map(({ previewUrl }, index) => (
+            {images.map(({ preview }, index) => (
               <ImageExclusionItem
-                key={previewUrl}
-                src={previewUrl}
+                // 고른 순서는 바뀌지 않는다
+                key={index}
+                preview={preview}
+                onPreviewError={() => onPreviewError(index)}
                 order={index + 1}
                 excluded={excluded.has(index)}
                 onToggle={() => handleToggle(index)}
@@ -171,14 +128,7 @@ export function ImageExclusionScreen({
             {keptCount}개 담기
           </Button>
         </Cta>
-        {open && rejectedCount > 0 && (
-          <FloatingToast onDone={onRejectedNoticeDone}>
-            <Toast status="negative">
-              {imagesExcludedMessage(rejectedCount)}
-            </Toast>
-          </FloatingToast>
-        )}
-      </dialog>
+      </CoverScreen>
       <Dialog
         open={isLeaveDialogOpen}
         onOpenChange={setIsLeaveDialogOpen}

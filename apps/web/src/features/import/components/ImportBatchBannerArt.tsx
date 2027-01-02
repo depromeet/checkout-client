@@ -12,7 +12,7 @@ import type { ReactNode } from 'react';
 import type { ImportBatch } from '@/features/import/api/import-batch.schema';
 import { cn } from '@/lib/cn';
 
-/** `paused` 는 끝나지 않았지만 멈춘 것 — 외부 AI 전송 동의를 철회한 동안(COMMON-03)이거나, 뺄 이미지를 고르기를 기다리는 동안(IMPORT-09)이다 */
+/** `paused` 는 끝나지 않았지만 멈춘 것 — 외부 AI 전송 동의를 철회한 동안이다(COMMON-03) */
 export type BannerStatus = 'saving' | 'paused' | 'done' | 'failed';
 
 interface ImportBatchBannerArtProps {
