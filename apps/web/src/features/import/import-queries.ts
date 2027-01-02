@@ -483,7 +483,7 @@ type ImagesSavingStep =
       count: number;
       duplicateCount: number;
     }
-  | (OverLimitImages & { totalCount: number })
+  | OverLimitImages
   | {
       kind: 'failed';
       /** 담지 못한 장수 — 준비를 마쳤으면 담을 수 없는 것과 겹친 것을 뺀 수다 */
@@ -513,7 +513,6 @@ function toSavingStep(
         batchId: data.batch.batchId,
         duplicateCount: data.duplicateCount,
       };
-    if (data.kind === 'overLimit') return { ...data, totalCount: pickedCount };
     return data.kind === 'allRejected' ? { ...data, count: pickedCount } : data;
   }
   const count = uniqueImages(images).length;

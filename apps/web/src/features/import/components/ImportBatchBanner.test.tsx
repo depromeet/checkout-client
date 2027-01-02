@@ -1,6 +1,7 @@
 // 잡으려는 실패: 준비 중 · 담는 중 · 완료 · 실패를 서로 바꿔 알리는 것, 담는 중 배너를 눌러도 담는 중 화면으로 가지 않는 것,
 // 보여 줄 담기가 없는데 배너가 남는 것, 이미 본 실패 · 결과를 배너가 다시 알리는 것,
-// 다른 화면에 있는 동안 모두 중복인 것을 알게 됐는데 말없이 사라지는 것, 누르면 뺀 중복 수를 잃는 것
+// 다른 화면에 있는 동안 모두 중복인 것을 알게 됐는데 말없이 사라지는 것, 누르면 뺀 중복 수를 잃는 것,
+// 뺄 것을 골라야 하는데 준비 중에서 멈춘 것처럼 보이는 것
 import { QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -149,6 +150,31 @@ describe('ImportBatchBanner', () => {
     expect(
       screen.getByRole('link', { name: /이미지 담는 중\s*준비 중 1\/2/ }),
     ).toHaveAttribute('href', '/collection/saving');
+  });
+
+  it('담을 수 있는 장수를 넘으면 몇 장을 빼야 하는지 알리고, [선택하기]로 담는 중 화면에 간다', async () => {
+    const images = [1, 2, 3, 4, 5].map((id) => ({
+      image: new Blob(),
+      originalHash: `hash-${id}`,
+    }));
+    await setup({
+      save: () =>
+        Promise.resolve({
+          kind: 'overLimit',
+          previews: images.map((prepared, index) => ({
+            prepared,
+            previewUrl: `blob:${index}`,
+          })),
+          images,
+          limit: 2,
+        }),
+    });
+    expect(screen.getByText('이미지 담기 대기 중')).toBeInTheDocument();
+    expect(screen.getByText('3개 이상 제외해 주세요')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '선택하기' })).toHaveAttribute(
+      'href',
+      '/collection/saving',
+    );
   });
 
   it('올리는 동안에도 담는 중이라고 알리고, 누르면 담는 중 화면으로 간다', async () => {
