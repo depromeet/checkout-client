@@ -116,7 +116,9 @@ beforeEach(() => {
   });
 });
 
-afterEach(() => {
+afterEach(async () => {
+  // 창을 닫으며 부른 뒤로 가기는 늦게 끝난다 — 남겨 두면 다음 시험에서 연 시트를 닫는다(#412)
+  await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
