@@ -22,7 +22,9 @@ export function ImportBatchFailure({
       type="IMAGE"
       title="이미지를 담지 못했어요"
       description="잠시 후 다시 시도해 주세요."
+      savedCount={0}
       lostCount={count}
+      attentionCount={0}
     >
       <Button onClick={onClose}>닫기</Button>
     </ImportBatchResult>

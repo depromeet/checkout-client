@@ -84,7 +84,9 @@ export function ImportBatchProgress({
         <ImportBatchResult
           type={batch.type}
           title={`${BATCH_TYPE_NAME[batch.type]} ${batch.totalCount}개를 담았어요`}
+          savedCount={batch.totalCount}
           lostCount={0}
+          attentionCount={batch.attentionCount}
         >
           <Button variant="secondary" onClick={onLeave}>
             닫기

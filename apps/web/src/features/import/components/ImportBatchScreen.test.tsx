@@ -3,7 +3,7 @@
 // 보여 줄 담기가 없는데 빈 화면에 남는 것, 담을 수 없어 뺀 수를 옮긴 화면에서 알리지 않는 것,
 // 다 끝났는데 결과를 보이지 않거나 확인을 알리지 않는 것, 확인한 순간 보던 결과가 사라지고 컬렉션으로 튕기는 것,
 // 정리 중인데 확인을 보내는 것, 담지 못한 개수 · 남은 개수를 틀리게 보이는 것, [다른 이미지 고르기]가 사진첩을 열지 않는 것,
-// [담은 이미지 보기]가 전체 목록으로 가지 않는 것
+// [담은 이미지 보기]가 전체 목록으로 가지 않는 것, 확인이 필요한 개수를 알리지 않는 것
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -244,6 +244,23 @@ describe('ImportBatchScreen', () => {
   it('보여 줄 담기가 없으면 컬렉션으로 보낸다', async () => {
     await renderScreen({ current: null });
     expect(replace).toHaveBeenCalledExactlyOnceWith('/collection');
+  });
+
+  it('확인이 필요한 것이 있으면 담은 개수와 함께 보이고 그 목록으로 잇는다', async () => {
+    await renderScreen({
+      current: {
+        ...batch,
+        status: 'DONE',
+        finishedCount: 214,
+        attentionCount: 2,
+      },
+    });
+    expect(
+      screen.getAllByRole('definition').map(({ textContent }) => textContent),
+    ).toEqual(['214개', '306 / 500']);
+    expect(
+      screen.getByRole('link', { name: '확인이 필요한 이미지 2개' }),
+    ).toHaveAttribute('href', '/collection/attention');
   });
 
   it('담을 수 없어 뺀 장수를 알린다', async () => {
