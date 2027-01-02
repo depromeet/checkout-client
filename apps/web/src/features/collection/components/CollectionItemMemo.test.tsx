@@ -5,6 +5,7 @@
 // 고치고 저장하지 않은 채 뒤로 갔는데 묻지 않고 나가는 것, [계속 쓰기] 뒤 다음 뒤로 가기에 묻지 않는 것, [나가기]로도 나가지 못하는 것,
 // 저장하는 중 · 지운 저장물 · 위에 열린 창을 닫는 뒤로 가기에도 묻는 것, 물을 칸을 걷을 때 화면이 튀는 것,
 // 뒤로 가지 않았는데 아이폰에서 한글을 쓰면 묻는 것, 쓴 글을 다 지웠는데 묻거나 뒤로 가기 · 누른 창이 한 번에 듣지 않는 것,
+// 아이폰 앱에서 쓰는 중에 왼쪽 끝을 밀면 화면이 넘어가다 묻는 것, 고치기 전 · 쓰기를 끝낸 뒤에도 밀기를 막는 것,
 // 동의를 철회한 동안 고치게 하거나 안내 창을 띄우지 않는 것, 칸을 누른 뒤 꺼진 칸에 포커스가 남는 것.
 // 메모 저장 요청만 흉내 낸다 (C-35). 뒤로 가기는 jsdom 의 진짜 방문 기록을 움직인다
 import { Activity, useState } from 'react';
@@ -18,8 +19,10 @@ import {
   waitFor,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { z } from 'zod';
+
+import { toAppUserAgent } from '@checkout/shared';
 
 import { Dialog } from '@/components/dialog/Dialog';
 import type { UpdateItemMemoResult } from '@/features/collection/api/update-item-memo.schema';
@@ -60,6 +63,9 @@ beforeEach(() => {
   // 앞 시험이 남긴 앞으로 가기 칸을 자르고, 상세 앞에 목록 기록을 둔다
   window.history.pushState(null, '', '/collection/all');
   window.history.pushState(null, '', '/collection/items/7');
+});
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
 const succeed = () =>
@@ -525,6 +531,46 @@ describe('저장하지 않고 나가기', () => {
     await userEvent.click(button('취소'));
 
     await waitFor(() => expect(window.history.scrollRestoration).toBe('auto'));
+  });
+});
+
+describe('아이폰 앱에서 왼쪽 끝 밀기', () => {
+  /** 왼쪽 끝에 손가락을 댄다. 화면이 밀기를 막았는지 돌려준다 */
+  const isSwipeBlocked = () => {
+    const event = new Event('touchstart', { bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'touches', { value: [{ clientX: 4 }] });
+    document.body.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+
+  beforeEach(() => {
+    vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(
+      `Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) ${toAppUserAgent('1.1.0')}`,
+    );
+  });
+
+  it('고치기 전에는 밀리고, 고치면 다 지워도 쓰기를 끝낼 때까지 막는다', async () => {
+    const { field } = renderMemo();
+    await userEvent.click(field);
+    expect(isSwipeBlocked()).toBe(false);
+
+    await userEvent.type(field, '!');
+    expect(isSwipeBlocked()).toBe(true);
+    await userEvent.type(field, '{Backspace}');
+    expect(isSwipeBlocked()).toBe(true);
+
+    await userEvent.click(button('취소'));
+    await waitFor(() => expect(isSwipeBlocked()).toBe(false));
+  });
+
+  it('저장하면 다시 밀린다', async () => {
+    succeed();
+    await userEvent.type(renderMemo().field, ' 두 군데');
+    expect(isSwipeBlocked()).toBe(true);
+
+    await userEvent.click(button('저장'));
+    await notified();
+    await waitFor(() => expect(isSwipeBlocked()).toBe(false));
   });
 });
 

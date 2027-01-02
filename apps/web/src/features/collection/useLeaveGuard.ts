@@ -4,6 +4,7 @@ import {
   leaveModalHistory,
   useModalHistory,
 } from '@/components/dialog/useModalHistory';
+import { useBlockEdgeSwipe } from '@/lib/useBlockEdgeSwipe';
 
 /** 위에 열린 시트 · 창 · 메뉴. 묻는 창도 여기에 든다 */
 const OPEN_ABOVE_SELECTOR = 'dialog[open], [role="menu"]';
@@ -35,6 +36,7 @@ interface LeaveGuard {
  * 글이 저장된 것과 같아져도 쓰기를 끝낼 때까지 쥔다 — 아이폰 한글 키보드는 "ㅎ" 을 지우고 "하" 를 넣어 그 틈에 한 번 같아진다.
  * 그때 걷으면 늦게 끝난 되돌리기를 사용자가 누른 뒤로 가기로 알고 묻는다.
  * 쓰는 쪽은 `isGuarded` 인 동안 칸에 `data-modal-history` 를 달아야 한다 — 위에 뜬 창이 닫힐 때 이 칸까지 걷지 않게.
+ * 아이폰 앱의 왼쪽 끝 밀기는 묻지 않고 막는다 — 화면이 밀려 나가다 돌아온 뒤에 창이 떠 어색하다(#538). 위 막대의 뒤로 가기는 눌리게 둔다.
  * 새로고침하거나 앱을 끄는 것은 막지 않는다 (PRD 4-3 제약).
  */
 export function useLeaveGuard({
@@ -81,6 +83,7 @@ export function useLeaveGuard({
     };
   }, [isGuarded]);
 
+  useBlockEdgeSwipe(isGuarded, { keepsHeaderTap: true });
   useModalHistory(isGuarded, () => {
     if (isLeavingRef.current) {
       isLeavingRef.current = false;
