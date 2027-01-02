@@ -834,6 +834,17 @@ describe('실패 (CHAT-06)', () => {
     expect(screen.getByText(CHAT_COPY.newChatFailed)).toBeInTheDocument();
   });
 
+  it('실패 토스트는 다 보이면 그 실패를 내려 저절로 사라진다', async () => {
+    const newChat = mutationDouble({ isError: true });
+    mutations.newChat = newChat;
+    renderScreen();
+
+    // 시안 시간 1.5초 + 퇴장 160ms
+    await waitFor(() => expect(newChat.reset).toHaveBeenCalledOnce(), {
+      timeout: 3_000,
+    });
+  });
+
   /** 앞 메시지 받기가 실패한 상태로 만든다 — 맨 위 스크롤로 다시 받는 흐름은 목록 시험이 본다 */
   const failOlderLoad = (
     queryClient: ReturnType<typeof renderScreen>['queryClient'],

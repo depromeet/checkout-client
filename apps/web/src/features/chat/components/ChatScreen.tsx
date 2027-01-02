@@ -18,6 +18,7 @@ import {
 } from '@tanstack/react-query';
 
 import { Toast } from '@/components/toast/Toast';
+import { ToastMotion } from '@/components/toast/ToastMotion';
 import { CHAT_COPY } from '@/features/chat/chat-copy';
 import {
   chatQueries,
@@ -133,17 +134,25 @@ export function ChatScreen() {
     isConsentWithdrawn &&
     (isConsentRequiredError(sendQuestion.error) ||
       isConsentRequiredError(retryAnswer.error));
-  // 입력창 위 토스트 문구. 앞 메시지 받기 실패와 겹치면 방금 누른 동작의 실패를 알린다
-  const actionErrorMessage = () => {
+  // 입력창 위 토스트의 문구와, 다 보인 뒤 내리는 일. 앞 메시지 받기 실패와 겹치면 방금 누른 동작의 실패를 먼저 알린다 —
+  // 보인 것만 내려 겹친 실패는 그다음에 뜬다
+  const toErrorToast = () => {
     if (isBlockedByWithdrawal) return null;
     // 보내기 실패는 그 질문이 보내지 못한 질문으로 대화에 남으면(저장 안 됨 확인 · 다시 보내기 실패) 안내가 대신한다
     if (sendQuestion.isError && unsentQuestion === null)
-      return CHAT_COPY.sendFailed;
-    if (retryAnswer.isError) return CHAT_COPY.tryAgainLater;
-    if (startNewChat.isError) return CHAT_COPY.newChatFailed;
-    return isOlderError ? CHAT_COPY.olderFailed : null;
+      return { message: CHAT_COPY.sendFailed, close: sendQuestion.reset };
+    if (retryAnswer.isError)
+      return { message: CHAT_COPY.tryAgainLater, close: retryAnswer.reset };
+    if (startNewChat.isError)
+      return { message: CHAT_COPY.newChatFailed, close: startNewChat.reset };
+    if (isOlderError)
+      return {
+        message: CHAT_COPY.olderFailed,
+        close: () => setClosedOlderErrorCount(chat.errorUpdateCount),
+      };
+    return null;
   };
-  const errorMessage = actionErrorMessage();
+  const errorToast = toErrorToast();
 
   // 새 동작을 시작하면 앞 동작의 실패 토스트는 내린다
   const clearActionErrors = () => {
@@ -302,10 +311,17 @@ export function ChatScreen() {
         empty={<ChatWelcome hasSavedItems={latest.hasSavedItems} />}
         footer={
           <>
-            {errorMessage !== null && (
-              <Toast status="negative" className="mx-20">
-                {errorMessage}
-              </Toast>
+            {errorToast !== null && (
+              <ToastMotion
+                // 떠 있는 동안 다른 실패로 바뀌면 처음부터 다시 센다
+                key={errorToast.message}
+                onDone={errorToast.close}
+                // 입력 묶음 위에 겹쳐 띄운다 — 자리를 차지하면 나타나고 사라질 때마다 대화가 밀린다.
+                // 입력창과의 사이 16 은 입력 묶음의 위 안쪽 여백이다. 키보드가 열려도 입력창을 따라간다
+                className="pointer-events-none absolute inset-x-0 bottom-full px-20"
+              >
+                <Toast status="negative">{errorToast.message}</Toast>
+              </ToastMotion>
             )}
             {/* 동의를 철회했을 때만 입력까지 막고, 답변을 기다리거나 저장물이 0개면 보내기만 막는다 (CHAT-05 · CHAT-06) */}
             <ChatComposer
