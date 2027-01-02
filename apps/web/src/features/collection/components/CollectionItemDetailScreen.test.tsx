@@ -1,11 +1,13 @@
 // 잡으려는 실패: 앱 안에서 눌러 들어와 상세를 받는 동안 로딩 없이 빈 화면인 것(#180), 기다리는 동안 뒤로 가기 머리까지 사라지는 것,
 // 한 번 받지 못한 상세가 나갔다 들어와도 실패로 남는 것, 보고 있는 동안 지워진 저장물에 머무는 것,
-// 동의를 철회해 분류가 멈췄는데 상세를 계속 다시 받는 것
+// 동의를 철회해 분류가 멈췄는데 상세를 계속 다시 받는 것,
+// 서버가 페이지를 그리며 로그인 없이 내 정보를 물어 401 을 받고, 브라우저가 그 부분을 다시 그리는 것(React 오류 419, #537)
 import { Activity } from 'react';
 
 import { type QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { z } from 'zod';
 
@@ -13,7 +15,10 @@ import { collectionQueries } from '@/features/collection/collection-queries';
 import { CollectionItemDetailScreen } from '@/features/collection/components/CollectionItemDetailScreen';
 import { CollectionReturnToast } from '@/features/collection/components/CollectionReturnToast';
 import { collectionItemNavigation } from '@/features/collection/utils';
-import { myInfoSchema } from '@/features/member/api/get-my-info.schema';
+import {
+  type MyInfo,
+  myInfoSchema,
+} from '@/features/member/api/get-my-info.schema';
 import { memberQueries } from '@/features/member/member-queries';
 import { ApiError } from '@/lib/api/api-error';
 import { type ItemDetail, getItemSchema } from '@/lib/api/get-item.schema';
@@ -21,13 +26,20 @@ import { makeQueryClient } from '@/lib/query/get-query-client';
 
 const { router, api } = vi.hoisted(() => ({
   router: { back: vi.fn(), replace: vi.fn() },
-  api: { getItem: vi.fn<() => Promise<ItemDetail>>() },
+  api: {
+    getItem: vi.fn<() => Promise<ItemDetail>>(),
+    getMyInfo: vi.fn<() => Promise<MyInfo>>(),
+  },
 }));
 vi.mock('next/navigation', () => ({ useRouter: () => router }));
 vi.mock('@/features/collection/collection-api', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   getItem: api.getItem,
   recordItemView: async () => null,
+}));
+vi.mock('@/features/member/member-api', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  getMyInfo: api.getMyInfo,
 }));
 
 const ITEM = getItemSchema.parse({
@@ -118,6 +130,18 @@ const title = () => screen.findByRole('heading', { name: ITEM.title ?? '' });
 const backButton = () => screen.getByRole('button', { name: '뒤로 가기' });
 
 describe('CollectionItemDetailScreen', () => {
+  it('서버에서 그릴 때는 내 정보를 묻지 않고 뒤로 가기 머리와 로딩을 그린다', () => {
+    api.getMyInfo.mockReturnValue(new Promise(() => {}));
+
+    const html = renderToString(
+      <Screen client={makeQueryClient()} mode="visible" />,
+    );
+
+    expect(api.getMyInfo).not.toHaveBeenCalled();
+    expect(html).toContain('뒤로 가기');
+    expect(html).toContain('불러오는 중');
+  });
+
   it('상세를 받는 동안 뒤로 가기 머리와 로딩을 보인다', () => {
     api.getItem.mockReturnValue(new Promise(() => {}));
 
