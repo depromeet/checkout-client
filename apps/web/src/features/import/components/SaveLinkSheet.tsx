@@ -3,10 +3,10 @@
 /**
  * 링크로 담기 시트 — 시안 `IMPORT-09 · 링크로 담기 바텀시트 · 기본`(5491:18405).
  * 입력 · 저장 · 이미 저장한 링크 · 오류 · 동의 철회는 `SaveLinkForm` 이 맡는다.
- * 새로 담으면 시트를 닫고 쓰는 쪽에 알린다. 담기 실패는 시트가 모달이라 시트 안 위에 토스트로 알린다.
+ * 새로 담으면 시트를 닫고 쓰는 쪽에 알린다. 담기 실패는 시트가 모달이라 시트 바로 위에 토스트로 알린다(`SheetToast`).
  * 담는 중에는 닫지 않는다 — 닫은 뒤 결과가 오면 실패 안내와 이미 저장한 링크 팝업이 닫힌 시트 안에 갇혀 보이지 않는다.
  */
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 import { useIsMutating } from '@tanstack/react-query';
 
@@ -14,13 +14,11 @@ import { BottomSheet } from '@/components/bottom-sheet/BottomSheet';
 import { Toast } from '@/components/toast/Toast';
 import { SaveLimitLabel } from '@/features/import/components/SaveLimitLabel';
 import { SaveLinkForm } from '@/features/import/components/SaveLinkForm';
+import { SheetToast } from '@/features/import/components/SheetToast';
 import { importMutationKeys } from '@/features/import/import-queries';
 import { useCloseOnHide } from '@/lib/useCloseOnHide';
 
 const TITLE = '링크로 담기';
-
-/** 담기 실패 토스트가 떠 있는 시간 (PRD 4-1 '저장 실패') */
-const SAVE_FAILED_TOAST_MS = 3_000;
 
 interface SaveLinkSheetProps {
   open: boolean;
@@ -41,13 +39,6 @@ export function SaveLinkSheet({
   const isSaving = useIsMutating({ mutationKey: importMutationKeys.save }) > 0;
   // 다른 화면에 갔다 돌아오면 떠 있던 담기 실패 토스트는 닫혀 있다(#170)
   useCloseOnHide(() => setSaveFailed(false));
-
-  // 토스트 내리기 타이머라 효과에서 한다(C-18)
-  useEffect(() => {
-    if (!saveFailed) return;
-    const id = setTimeout(() => setSaveFailed(false), SAVE_FAILED_TOAST_MS);
-    return () => clearTimeout(id);
-  }, [saveFailed]);
 
   const handleOpenChange = (next: boolean) => {
     if (!next && isSaving) return;
@@ -75,9 +66,11 @@ export function SaveLinkSheet({
       </div>
       <div className="flex flex-col gap-8 pb-12">
         {saveFailed && (
-          <Toast status="negative">
-            링크를 저장하지 못했어요. 다시 시도해주세요.
-          </Toast>
+          <SheetToast onDone={() => setSaveFailed(false)}>
+            <Toast status="negative">
+              링크를 저장하지 못했어요. 다시 시도해주세요.
+            </Toast>
+          </SheetToast>
         )}
         <SaveLinkForm
           onCancel={() => handleOpenChange(false)}
