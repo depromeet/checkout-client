@@ -62,6 +62,17 @@ export function useRefetchMeOnConsentBlock() {
   };
 }
 
+/**
+ * 이 문서에서 탈퇴를 보냈나(보내는 중 · 끝남) — 이때 회원 조회를 다시 부르면 401 이라 로그인 화면으로 끌려가 완료 화면을 못 본다.
+ * 탈퇴 화면이 떠 있는 동안은 결과가 뮤테이션 캐시에 남고, 다시 로그인하면 문서를 새로 연다
+ */
+export function isWithdrawingMember(queryClient: QueryClient) {
+  return queryClient
+    .getMutationCache()
+    .findAll({ mutationKey: memberMutationKeys.withdrawMember })
+    .some(({ state }) => state.status !== 'error');
+}
+
 /** A-4 약관 동의 — 가입 동의와, 외부 AI 전송 동의를 철회한 뒤 다시 동의할 때 */
 export function useAgreeTerms() {
   const queryClient = useQueryClient();

@@ -1,5 +1,6 @@
 // 잡으려는 실패: 가입 동의가 남은 회원이 안쪽 화면을 보는 것, 가입 동의로 보낼 때 돌아올 곳(지금 주소)을 잃는 것, 동의를 마친 회원을 가리는 것,
 // 확인 전에 안쪽 화면이 보이거나 아예 그려지지 않는 것, 확인 전에 로딩 없이 빈 화면인 것(#180)(서버에서도 그려 둬야 Next 가 페이지를 검증한다), 실패가 경계에 닿지 않는 것,
+// 이미 들여보낸 뒤 다시 받기가 실패했다고 쓰던 화면이 오류로 바뀌는 것(#519),
 // 가입 동의에서 뒤로 갔는데 가입 동의가 다시 뜨는 것 · 약관이 바뀐 회원까지 로그아웃시키는 것(#416),
 // 지금 주소를 라우터 훅으로 읽어 동적 주소(`[itemId]`) 아래에서 빌드가 멈추는 것(#104),
 // 내 정보가 화면보다 먼저 와서 서버 HTML 과 어긋나 로딩에서 멈추는 것(#527)
@@ -60,8 +61,9 @@ function makeClient(termsAgreementRequired: boolean | null) {
 }
 
 function renderGate(termsAgreementRequired: boolean | null) {
+  const queryClient = makeClient(termsAgreementRequired);
   render(
-    <QueryClientProvider client={makeClient(termsAgreementRequired)}>
+    <QueryClientProvider client={queryClient}>
       <QueryErrorBoundary>
         <MemberGate>
           <p>안쪽 화면</p>
@@ -69,6 +71,7 @@ function renderGate(termsAgreementRequired: boolean | null) {
       </QueryErrorBoundary>
     </QueryClientProvider>,
   );
+  return queryClient;
 }
 
 // 실패 시험은 일부러 던진다 — React 가 잡은 오류를 console.error 로 찍는다(C-49)
@@ -150,6 +153,29 @@ describe('MemberGate', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       '요청을 처리하지 못했어요.',
     );
+  });
+
+  it('들여보낸 뒤 내 정보를 다시 받다 실패하면 안쪽 화면을 그대로 둔다', async () => {
+    const error = new ApiError({
+      kind: 'http',
+      message: '요청을 처리하지 못했어요.',
+      url: '/members/me',
+      status: 400,
+      code: 'BAD_REQUEST',
+    });
+    getMyInfo.mockRejectedValue(error);
+    const queryClient = renderGate(false);
+
+    const { queryKey } = memberQueries.me();
+    await act(async () => {
+      await queryClient.invalidateQueries({ queryKey });
+      // React Query 는 결과를 다음 차례(setTimeout 0)에 화면에 알린다 — 그려진 뒤에 본다
+      await new Promise((resolve) => setTimeout(resolve));
+    });
+
+    expect(queryClient.getQueryState(queryKey)).toMatchObject({ error });
+    expect(screen.getByText('안쪽 화면')).toBeVisible();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   describe('가입 동의에서 뒤로 가 돌아왔을 때', () => {
