@@ -136,6 +136,8 @@ export const IMAGE_REJECT_MESSAGE: Record<ImageRejectReason, string> = {
   tooLarge: '10MB가 넘는 이미지는 담을 수 없어요.',
   unsupported: '지원하지 않는 파일 형식이에요.',
   broken: '파일이 손상되어 열 수 없어요.',
+  // 파일이 아니라 기기가 읽지 못한 것이라 다시 고르면 될 수 있다
+  unreadable: IMAGE_SAVE_FAILED_MESSAGE,
 };
 
 /** 여러 장을 골라 담을 수 없는 것만 뺐을 때의 토스트 (PRD IMPORT-09) */

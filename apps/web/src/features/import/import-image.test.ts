@@ -2,7 +2,7 @@
 // 잡으려는 실패: 서버가 거절하는 크기로 줄이는 것, 작은 이미지를 키우는 것, 긴 캡처를 일반 이미지처럼 줄여 글자가 뭉개지는 것,
 // 너무 긴 캡처를 올리는 것, 확장자만 바꾼 GIF 나 움직이는 WebP 를 받는 것, 줄여야 하는 사진의 원본을 그대로 올리는 것,
 // 고른 파일을 두 번 읽어 Android 크롬에서 멀쩡한 사진을 담지 못하는 것, 촬영 위치가 든 사진을 알아보지 못하는 것,
-// 지원하지 않는 형식과 깨진 파일을 섞어 틀린 안내를 띄우는 것
+// 지원하지 않는 형식과 깨진 파일을 섞어 틀린 안내를 띄우는 것, 기기가 못 읽은 한 장 때문에 여러 장을 모두 못 담는 것
 // 실제 변환(캔버스 · HEIC)은 브라우저에서만 돌아 여기서 보지 않는다. jsdom 의 Blob 에는 arrayBuffer 가 없어 node 로 돌린다
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -121,6 +121,16 @@ describe('prepareImage', () => {
     expect(await prepareImage(new ReadOnceBlob([content]))).toMatchObject({
       kind: 'ready',
       image: { size: content.length, type: 'image/jpeg' },
+    });
+  });
+
+  it('기기가 읽지 못한 파일은 던지지 않고 그 이미지만 담을 수 없다고 알린다', async () => {
+    const file = new File(['x'], 'a.jpg');
+    file.arrayBuffer = () =>
+      Promise.reject(new DOMException('', 'NotReadableError'));
+    expect(await prepareImage(file)).toEqual({
+      kind: 'rejected',
+      reason: 'unreadable',
     });
   });
 
