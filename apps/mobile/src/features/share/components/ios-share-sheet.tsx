@@ -6,6 +6,7 @@ import {
 } from 'react-native-safe-area-context';
 
 import { ShareOverlay } from '@/features/share/components/share-overlay';
+import { SharedFileHandoff } from '@/features/share/components/shared-file-handoff';
 import type { SharedContent } from '@/features/share/utils';
 
 /**
@@ -13,6 +14,9 @@ import type { SharedContent } from '@/features/share/utils';
  * 확장에서는 RN이 키보드 높이를 0으로 받아 네이티브에서 이 화면 전체를 올린다(expo-share-extension 의 Swift 패치).
  */
 export function IosShareSheet(props: SharedContent) {
+  const [fileUri] = props.files ?? [];
+  if (fileUri !== undefined) return <SharedFileHandoff uri={fileUri} />;
+
   return (
     <SafeAreaProvider initialMetrics={initialWindowMetrics}>
       <View style={styles.backdrop}>

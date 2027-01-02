@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { sharePathFromUrl } from '@/lib/share-routes';
+import { isSharedFileUrl, sharePathFromUrl } from '@/lib/share-routes';
 
 describe('sharePathFromUrl', () => {
   it('로그인 화면에는 공유 시트에서 왔다는 표시를 붙인다 — 웹이 온보딩을 건너뛴다', () => {
@@ -14,8 +14,19 @@ describe('sharePathFromUrl', () => {
     },
   );
 
+  it('공유받은 파일은 로그인 화면을 거쳐 링크 찾기로 간다 — 로그인하지 않았어도 이어진다', () => {
+    const url = 'checkoutapp:///bulk-import/kakaotalk';
+    expect(sharePathFromUrl(url)).toBe(
+      '/login?from=share&next=%2Fbulk-import%2Fkakaotalk',
+    );
+    expect(isSharedFileUrl(url)).toBe(true);
+    expect(isSharedFileUrl('checkoutapp:///login')).toBe(false);
+    expect(isSharedFileUrl(null)).toBe(false);
+  });
+
   it.each([
     null,
+    'checkoutapp:///bulk-import/kakaotalk?next=/',
     'checkoutapp:///',
     'checkoutapp://example.com/login',
     'https://example.com/collection/all',

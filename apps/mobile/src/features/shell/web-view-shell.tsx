@@ -21,6 +21,8 @@ import type {
   WebViewOpenWindowEvent,
 } from 'react-native-webview/lib/WebViewTypes';
 
+import type { WebToAppMessage } from '@checkout/shared';
+
 import {
   clearSessionAfterWithdrawal,
   endSessionAfterLogout,
@@ -45,7 +47,8 @@ import {
   toRetryUrl,
 } from '@/features/shell/utils';
 import { APP_USER_AGENT, WEB_URL } from '@/lib/config';
-import { sharePathFromUrl } from '@/lib/share-routes';
+import { isSharedFileUrl, sharePathFromUrl } from '@/lib/share-routes';
+import { deleteSharedFile, readSharedFilePart } from '@/lib/shared-file';
 import { flushWebViewCookies } from '@/lib/webview-cookies';
 
 // 스플래시는 첫 화면이 뜨거나 불러오지 못했을 때 셸이 내린다 — 기본은 RN 이 뜨자마자 내려가 흰 화면이 낀다(PRD COMMON-10)
@@ -53,6 +56,11 @@ void SplashScreen.preventAutoHideAsync();
 
 // react-native-webview 14.0.1 의 타입은 추가 속성 제네릭 기본값이 `undefined` 라 속성 타입이 never 가 된다 — 빈 객체로 정한다
 type ShellWebView = WebView<object>;
+
+type SharedFileRequest = Extract<
+  WebToAppMessage,
+  { type: 'READ_SHARED_FILE' }
+>['payload'];
 
 /** 웹뷰를 띄우고 화면이 다 뜨기를 기다리는 시간 — 서버가 응답 없이 멈추면 웹뷰가 실패를 알리지 않아 셸이 끊는다(결정 기록 0032) */
 const LOAD_TIMEOUT_MS = 15_000;
@@ -154,9 +162,11 @@ export function WebViewShell() {
   // 이미 떠 있는 앱에 새 요청이 먼저 도착하면 늦게 온 첫 주소로 덮어쓰지 않는다.
   useEffect(() => {
     let active = true;
+    let hasNewUrl = false;
     const subscription = Linking.addEventListener('url', ({ url }) => {
       const path = sharePathFromUrl(url);
       if (path === null) return;
+      hasNewUrl = true;
       // 이전 웹뷰에서 보류한 이동이 앱 복귀 시 공유 시트의 새 목적지를 덮지 않게 한다.
       heldUrlRef.current = null;
       canGoBackRef.current = false;
@@ -171,6 +181,8 @@ export function WebViewShell() {
       .catch(() => null)
       .then((url) => {
         if (!active) return;
+        // 공유받은 파일을 쓰다 말고 꺼졌던 앱이면 그 파일을 지운다. 켜지는 사이 새로 공유받은 파일은 남긴다
+        if (!isSharedFileUrl(url ?? null) && !hasNewUrl) deleteSharedFile();
         const path = sharePathFromUrl(url ?? null);
         const initialUrl = path === null ? WEB_URL.href : WEB_URL.origin + path;
         setStartUrl((current) => current ?? initialUrl);
@@ -257,6 +269,23 @@ export function WebViewShell() {
     canGoBackRef.current = false;
   }
 
+  /** 웹이 부탁한 구간을 공유받은 파일에서 읽어 돌려준다(결정 기록 0038) */
+  async function sendSharedFilePart({
+    requestId,
+    offset,
+    length,
+  }: SharedFileRequest) {
+    const part = await readSharedFilePart(offset, length);
+    const webView = webViewRef.current;
+    if (webView === null) return;
+    webView.injectJavaScript(
+      toAppToWebScript({
+        type: 'SHARED_FILE_PART',
+        payload: { requestId, part },
+      }),
+    );
+  }
+
   // 웹 → 앱 메시지 — 우리 웹이 보낸 것만 처리한다. `onMessage` 가 있어야 웹뷰가 페이지에 `window.ReactNativeWebView` 를 넣는다
   function handleMessage(event: WebViewMessageEvent) {
     handleWebMessage(event.nativeEvent, WEB_URL.origin, {
@@ -267,6 +296,8 @@ export function WebViewShell() {
       MODAL_CLOSED: () => {
         isModalOpenRef.current = false;
       },
+      READ_SHARED_FILE: ({ payload }) => void sendSharedFilePart(payload),
+      DELETE_SHARED_FILE: deleteSharedFile,
     });
   }
 

@@ -6,6 +6,7 @@ import {
 } from 'react-native-safe-area-context';
 
 import { ShareOverlay } from '@/features/share/components/share-overlay';
+import { SharedFileHandoff } from '@/features/share/components/shared-file-handoff';
 import type { SharedContent } from '@/features/share/utils';
 
 /**
@@ -13,6 +14,9 @@ import type { SharedContent } from '@/features/share/utils';
  * 화면 전체를 기준으로 키보드 높이만큼 줄인다.
  */
 export function AndroidShareSheet(props: SharedContent) {
+  const [fileUri] = props.files ?? [];
+  if (fileUri !== undefined) return <SharedFileHandoff uri={fileUri} />;
+
   return (
     <SafeAreaProvider initialMetrics={initialWindowMetrics}>
       <KeyboardAvoidingView behavior="padding" style={styles.backdrop}>

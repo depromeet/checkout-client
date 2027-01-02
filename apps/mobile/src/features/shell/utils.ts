@@ -414,7 +414,22 @@ export function toBackStep({
 }
 
 /** 웹 → 앱 메시지마다 셸이 할 일 — 메시지가 늘면 타입 오류로 빠진 곳이 드러난다 */
-export type BridgeHandlers = Record<WebToAppMessage['type'], () => void>;
+export type BridgeHandlers = {
+  [Type in WebToAppMessage['type']]: (message: MessageByType[Type]) => void;
+};
+
+type MessageByType = {
+  [Type in WebToAppMessage['type']]: Extract<WebToAppMessage, { type: Type }>;
+};
+
+/** 메시지의 종류와 내용이 짝이 맞는 것을 타입이 알게 나눈 함수다 */
+function runHandler<Type extends WebToAppMessage['type']>(
+  handlers: BridgeHandlers,
+  type: Type,
+  message: MessageByType[Type],
+) {
+  handlers[type](message);
+}
 
 interface ReceivedMessage {
   /** 메시지를 보낸 문서의 주소 */
@@ -435,7 +450,7 @@ export function handleWebMessage(
   if (sender === null || sender.origin !== webOrigin) return;
   const message = parseWebToAppMessage(data);
   if (message === null) return;
-  handlers[message.type]();
+  runHandler(handlers, message.type, message);
 }
 
 function isWebUrl(url: string) {

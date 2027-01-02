@@ -2,7 +2,7 @@
   "expo": {
     "slug": "checkout",
     "owner": "checkoutdev",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -105,7 +105,12 @@
         "expo-share-extension",
         {
           "backgroundColor": { "red": 0, "green": 0, "blue": 0, "alpha": 0 },
-          "preprocessingFile": "./share-preprocessing.js"
+          "preprocessingFile": "./share-preprocessing.js",
+          "activationRules": [
+            { "type": "text" },
+            { "type": "url" },
+            { "type": "file", "max": 1 }
+          ]
         }
       ],
       "./plugins/with-android-share-activity",
