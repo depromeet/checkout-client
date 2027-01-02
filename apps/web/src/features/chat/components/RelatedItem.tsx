@@ -85,6 +85,10 @@ export function RelatedItem({
       className={ITEM_CLASS}
       // 새 탭은 링크가 연다 — 그 뒤에 보낸다 (스펙 S-4)
       onClick={() => onOpen(reference.savedItemId)}
+      // 휠 클릭은 `onClick` 으로 오지 않는다
+      onAuxClick={(event) => {
+        if (event.button === 1) onOpen(reference.savedItemId);
+      }}
     >
       {body}
       <ArrowSquareOutIcon className="size-dimension-20 shrink-0 text-gray-300" />

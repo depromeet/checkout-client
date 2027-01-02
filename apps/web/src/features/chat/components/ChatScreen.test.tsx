@@ -5,7 +5,8 @@
 // 다른 탭에 갔다(화면이 <Activity> 로 숨겨짐) 돌아오면 이미 알린 실패 토스트가 다시 뜨거나, 숨겨진 동안 막힌 질문이 입력창에 돌아오지 않는 것(#170),
 // 돌아와도 입력칸 문구가 그대로인 것(#332),
 // 답변을 만드는 동안 입력까지 막히거나 보내지는 것, 그때 쓴 글이 답변이 끝나며 사라지는 것, 막힌 질문이 그사이 쓴 글 때문에 사라지는 것(#457),
-// 제목 없이 온 관련 저장물 하나 때문에 대화 응답 전체를 받지 못하는 것(#181).
+// 제목 없이 온 관련 저장물 하나 때문에 대화 응답 전체를 받지 못하는 것(#181),
+// 관련 저장물을 휠 클릭으로 열면 원문 열기가 기록되지 않는 것(#543).
 // 대화는 캐시에 심고 뮤테이션 훅만 흉내 낸다 (C-44). 진짜 서버로 못 만드는 상태(실패 · 0개 등)를 여기서 본다
 import { Activity } from 'react';
 
@@ -468,6 +469,28 @@ describe('답변 (CHAT-02 · CHAT-06)', () => {
     await user.click(link);
 
     expect(mutations.openOriginal.mutate).toHaveBeenCalledWith({
+      savedItemId: 9,
+      messageId: 7,
+    });
+  });
+
+  it('관련 저장물을 휠 클릭으로 열어도 원문 열기(S-4)를 부르고, 오른쪽 클릭에는 부르지 않는다', async () => {
+    const { user } = renderScreen({
+      messages: [
+        question,
+        buildMessage({
+          id: 7,
+          references: [buildReference({ savedItemId: 9, title: '쓴 것' })],
+        }),
+      ],
+    });
+    const link = screen.getByRole('link', { name: /쓴 것/ });
+
+    await user.pointer({ keys: '[MouseRight]', target: link });
+    expect(mutations.openOriginal.mutate).not.toHaveBeenCalled();
+
+    await user.pointer({ keys: '[MouseMiddle]', target: link });
+    expect(mutations.openOriginal.mutate).toHaveBeenCalledExactlyOnceWith({
       savedItemId: 9,
       messageId: 7,
     });
