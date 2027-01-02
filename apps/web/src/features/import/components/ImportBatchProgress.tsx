@@ -96,8 +96,12 @@ export function ImportBatchProgress({
           <Button variant="secondary" onClick={onLeave}>
             닫기
           </Button>
-          {/* 뒤로 가면 이미 확인한 결과로 돌아오지 않게 바꿔 끼운다 */}
-          <Link href={ROUTES.collectionAll} replace className={VIEW_LINK_CLASS}>
+          {/* 목록은 링크 탭이 먼저 열려, 담은 종류의 탭을 주소로 고른다. 뒤로 가면 이미 확인한 결과로 돌아오지 않게 바꿔 끼운다 */}
+          <Link
+            href={`${ROUTES.collectionAll}?type=${batch.type}`}
+            replace
+            className={VIEW_LINK_CLASS}
+          >
             담은 {BATCH_TYPE_NAME[batch.type]} 보기
           </Link>
         </ImportBatchResult>
