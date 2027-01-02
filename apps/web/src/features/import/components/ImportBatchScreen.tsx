@@ -39,7 +39,7 @@ export function ImportBatchScreen() {
       ? 0
       : saving.rejectedCount;
   const addMenu = useCollectionAddMenu();
-  const handleRejectedNoticeDone = () => {
+  const handleDismissNotice = () => {
     if (saving !== null) setNoticedAt(saving.submittedAt);
   };
   const handleLeave = () => goBackOrReplace(router, ROUTES.collection);
@@ -71,7 +71,7 @@ export function ImportBatchScreen() {
           images={saving.images}
           limit={saving.limit}
           rejectedCount={rejectedCount}
-          onRejectedNoticeDone={handleRejectedNoticeDone}
+          onRejectedNoticeDone={handleDismissNotice}
           onLeave={handleLeave}
         />
       );
@@ -133,7 +133,7 @@ export function ImportBatchScreen() {
       {renderContent()}
       {/* 제외 화면은 화면을 덮어 그 안에서 알린다 */}
       {rejectedCount > 0 && saving !== null && saving.kind !== 'overLimit' && (
-        <FloatingToast onDone={handleRejectedNoticeDone}>
+        <FloatingToast onDone={handleDismissNotice}>
           <Toast status="negative">
             {imagesExcludedMessage(rejectedCount)}
           </Toast>
