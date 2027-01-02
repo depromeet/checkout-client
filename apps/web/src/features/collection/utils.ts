@@ -808,14 +808,17 @@ function isDetailInProgress(item: ItemDetail) {
 
 /**
  * 상세를 다시 받을 간격. 끝나기를 기다리는 동안에는 5초마다다 — 머무는 동안 정리가 끝나면 정리 완료 · 실패 화면으로 바뀐다(#269).
+ * 외부 AI 전송 동의를 철회한 동안에는 정리가 멈춰 끝나지 않으므로 확인하지 않는다 (COMMON-03).
  * 오늘은 다시 정리할 수 없으면 자정에 한 번 받는다 — 보고 있어도 [다시 정리하기]로 바뀐다 (PRD 4-1 하루 한도, 시안 5804:27748)
  */
 export function detailPollInterval(
   item: ItemDetail,
+  consentWithdrawn: boolean,
   receivedAt: number,
   now: number,
 ): number | false {
-  if (isDetailInProgress(item)) return DETAIL_POLL_INTERVAL_MS;
+  if (isDetailInProgress(item))
+    return consentWithdrawn ? false : DETAIL_POLL_INTERVAL_MS;
   return detailStatus(item) === 'RETRY_TOMORROW'
     ? msUntilNextDay(receivedAt, now)
     : false;
