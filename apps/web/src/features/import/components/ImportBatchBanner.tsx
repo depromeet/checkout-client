@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * 컬렉션 첫 화면의 진행 상황 배너 — 시안 `IMPORT-09 · 진행 상황 배너` 준비 중(7123:13879) · 담는 중(5491:18406) · 완료(5491:18407) · 실패(7123:13661), PRD IMPORT-08 · 09.
+ * 컬렉션 첫 화면의 진행 상황 배너 — 시안 `IMPORT-09 · 진행 상황 배너` 준비 중(7123:13879) · 담는 중(5491:18406) · 완료(5491:18407) · 모두 중복(7123:13671) · 실패(7123:13661), PRD IMPORT-08 · 09.
  * 담는 중에는 어디를 눌러도, 끝나면 [결과 보기]로 그 화면에 가 결과를 본다 — 결과를 보면 배너는 없어진다(I-9 · 이 기기만 아는 결과는 `useClearImagesSavingOnLeave`). 보여 줄 담기가 없으면 그리지 않는다.
  * 진행을 받기 전이거나 받지 못했을 때도 그리지 않는다 — 화면을 막지 않는 보조 조회다(C-17).
  * 이미지는 모두 담거나 하나도 담지 않아(I-7) 시안의 "N개 완료 · N개 실패"는 나올 수 없다.
@@ -9,11 +9,10 @@
  */
 import Link from 'next/link';
 
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 
 import { ImportBatchBannerContent } from '@/features/import/components/ImportBatchBannerContent';
 import {
-  clearImagesSaving,
   importQueries,
   useImagesSaving,
 } from '@/features/import/import-queries';
@@ -35,23 +34,14 @@ const RESULT_LINK_CLASS =
   'inline-flex h-dimension-32 shrink-0 items-center justify-center rounded-8 bg-primary-500 px-12 typo-label-1-normal-bold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900 active:bg-primary-600';
 
 export function ImportBatchBanner() {
-  const queryClient = useQueryClient();
   const saving = useImagesSaving();
   const { data } = useQuery(importQueries.currentBatch());
-
-  // 앞서 고른 것이 모두 중복이었으면 그 안내가 남아, 배너가 알린 담기(다른 기기에서 담은 것) 대신 보인다.
-  // 담은 결과는 지우지 않는다 — 뺀 중복 수를 그 화면이 쓴다
-  const handleOpen = () => {
-    if (saving !== null && saving.kind === 'allDuplicate')
-      clearImagesSaving(queryClient);
-  };
 
   const renderProgress = (typeName: string, description: string) => (
     <Link
       // 배너가 있으면 화면 아래에 여백을 더한다(`CollectionAddFab`)
       data-import-banner
       href={ROUTES.collectionSaving}
-      onClick={handleOpen}
       className={cn(
         BANNER_CLASS,
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900',
@@ -66,11 +56,7 @@ export function ImportBatchBanner() {
   const renderResult = (title: string, description: string) => (
     <div data-import-banner className={BANNER_CLASS}>
       <ImportBatchBannerContent title={title} description={description} />
-      <Link
-        href={ROUTES.collectionSaving}
-        onClick={handleOpen}
-        className={RESULT_LINK_CLASS}
-      >
+      <Link href={ROUTES.collectionSaving} className={RESULT_LINK_CLASS}>
         결과 보기
       </Link>
     </div>
@@ -96,6 +82,7 @@ export function ImportBatchBanner() {
       case 'allRejected':
         return renderResult('이미지 담기 실패', '이미지를 담지 못했어요');
       case 'allDuplicate':
+        return renderResult('이미지 담기 완료', '모두 담아둔 이미지예요');
       case 'started':
         break;
     }
