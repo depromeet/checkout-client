@@ -29,6 +29,7 @@ export function KakaoTalkGuide() {
       <div className="flex flex-1 flex-col pt-24">
         <GuideSteps
           guide={KAKAO_TALK_GUIDES[kind]}
+          source="KAKAO_TALK"
           spacing={
             kind === 'androidWeb' || kind === 'iosWeb' ? 'default' : 'wide'
           }
@@ -53,6 +54,7 @@ export function KakaoTalkGuide() {
       <GuideSteps
         key={picked}
         guide={KAKAO_TALK_GUIDES[picked]}
+        source="KAKAO_TALK"
         spacing="compact"
       />
     </div>

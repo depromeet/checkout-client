@@ -4,7 +4,13 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 
+import { ExportFileProvider } from '@/features/bulk-import/components/ExportFileProvider';
 import { KakaoTalkGuide } from '@/features/bulk-import/components/KakaoTalkGuide';
+
+// jsdom 에는 Next 라우터가 없다
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ replace: vi.fn() }),
+}));
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -12,7 +18,7 @@ afterEach(() => {
 
 function renderOn(userAgent: string, maxTouchPoints = 0) {
   vi.stubGlobal('navigator', { userAgent, maxTouchPoints });
-  render(<KakaoTalkGuide />);
+  render(<KakaoTalkGuide />, { wrapper: ExportFileProvider });
 }
 
 it.each([

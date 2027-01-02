@@ -16,12 +16,15 @@ interface AiReagreeDialogProps {
   onOpenChange: (open: boolean) => void;
   /** 막은 버튼을 눌러 띄울 때만 바꾼다(`ConsentRequiredDialog`) */
   title?: string;
+  /** 다시 동의해 창이 닫힌 뒤 이어서 할 일 */
+  onAgreed?: () => void;
 }
 
 export function AiReagreeDialog({
   open,
   onOpenChange,
   title = AI_REAGREE_COPY.title,
+  onAgreed = () => {},
 }: AiReagreeDialogProps) {
   const agree = useAgreeTerms();
 
@@ -54,7 +57,10 @@ export function AiReagreeDialog({
             disabled={agree.isPending}
             onClick={() =>
               agree.mutate(['AI_TRANSFER'], {
-                onSuccess: () => handleOpenChange(false),
+                onSuccess: () => {
+                  handleOpenChange(false);
+                  onAgreed();
+                },
               })
             }
           >

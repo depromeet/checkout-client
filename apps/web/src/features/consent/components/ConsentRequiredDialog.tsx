@@ -9,17 +9,21 @@ import { CONSENT_REQUIRED_TITLE } from '@/features/consent/consent-copy';
 interface ConsentRequiredDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** 다시 동의한 뒤 막혔던 일을 이어서 할 때 */
+  onAgreed?: () => void;
 }
 
 export function ConsentRequiredDialog({
   open,
   onOpenChange,
+  onAgreed,
 }: ConsentRequiredDialogProps) {
   return (
     <AiReagreeDialog
       open={open}
       onOpenChange={onOpenChange}
       title={CONSENT_REQUIRED_TITLE}
+      onAgreed={onAgreed}
     />
   );
 }

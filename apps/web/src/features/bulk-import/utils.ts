@@ -1,9 +1,16 @@
 import { readAppVersion } from '@checkout/shared';
 
+import type { CheckLinksResult } from '@/features/bulk-import/api/check-links.schema';
 import type {
   BookmarkFolder,
   BookmarkLink,
 } from '@/features/bulk-import/bookmark-export';
+import type {
+  ExportFileFailure,
+  ExportFileResult,
+  ExportSource,
+  FoundExportLinks,
+} from '@/features/bulk-import/export-file';
 import type { KakaoTalkGuideKind } from '@/features/bulk-import/guides';
 import type { KakaoLink } from '@/features/bulk-import/kakao-export';
 import { startOfKoreaDayMonthsAgo } from '@/lib/korea-date';
@@ -100,6 +107,16 @@ export function extractUrls(text: string): string[] {
 export type ImportSite =
   'youtube' | 'blog' | 'instagram' | 'notion' | 'shopping' | 'etc';
 
+/** 화면에 보이는 순서와 이름 (시안 4865:30229) */
+export const IMPORT_SITES: readonly { site: ImportSite; label: string }[] = [
+  { site: 'youtube', label: '유튜브' },
+  { site: 'blog', label: '블로그' },
+  { site: 'instagram', label: '인스타그램' },
+  { site: 'notion', label: '노션' },
+  { site: 'shopping', label: '쇼핑' },
+  { site: 'etc', label: '기타' },
+];
+
 // 서버 `LinkSites.kt` 의 도메인 표와 맞춘다. 쇼핑은 그 표의 '쇼핑 · 선물' 묶음이다
 const SITE_BY_DOMAIN = new Map<string, ImportSite>([
   ['youtube.com', 'youtube'],
@@ -170,6 +187,93 @@ export function uniqueByUrl<T extends { url: string }>(
     seen.add(url);
     return true;
   });
+}
+
+/** 링크 하나의 확인 결과(I-6) */
+export interface LinkCheck extends Omit<
+  CheckLinksResult['results'][number],
+  'index'
+> {
+  url: string;
+}
+
+interface CheckedUrl {
+  /** 같은 링크(`linkKey`) 가운데 처음 나온 주소 — 주소 모양만 다른 링크를 하나로 본다 */
+  url: string;
+  alreadySaved: boolean;
+}
+
+/** 찾은 주소마다의 확인 결과. 링크로 볼 수 없는 주소(`INVALID`)는 없다 */
+export type CheckedUrls = ReadonlyMap<string, CheckedUrl>;
+
+/** 주소를 한 번에 보낼 수 있는 만큼(`size`)씩 차례로 확인해 주소마다의 결과로 잇는다. `index` 는 보낸 묶음 안의 순서다 */
+export async function checkInBatches(
+  urls: readonly string[],
+  size: number,
+  check: (batch: readonly string[]) => Promise<CheckLinksResult>,
+): Promise<LinkCheck[]> {
+  const checks: LinkCheck[] = [];
+  for (let start = 0; start < urls.length; start += size) {
+    const batch = urls.slice(start, start + size);
+    const { results } = await check(batch);
+    for (const { index, status, linkKey } of results)
+      checks.push({ url: batch[index], status, linkKey });
+  }
+  return checks;
+}
+
+export function indexLinkChecks(checks: readonly LinkCheck[]): CheckedUrls {
+  const firstUrlByKey = new Map<string, string>();
+  const checked = new Map<string, CheckedUrl>();
+  for (const { url, status, linkKey } of checks) {
+    if (linkKey === null) continue;
+    const firstUrl = firstUrlByKey.get(linkKey) ?? url;
+    firstUrlByKey.set(linkKey, firstUrl);
+    checked.set(url, {
+      url: firstUrl,
+      alreadySaved: status === 'ALREADY_SAVED',
+    });
+  }
+  return checked;
+}
+
+/** 담을 수 있는 링크 — 이미 담았거나 링크로 볼 수 없는 것을 빼고, 같은 링크는 주소를 하나로 맞춘다. 합치지는 않는다 */
+export function savableLinks<T extends { url: string }>(
+  links: readonly T[],
+  checkedUrls: CheckedUrls,
+): T[] {
+  return links.flatMap((link) => {
+    const checked = checkedUrls.get(link.url);
+    return checked === undefined || checked.alreadySaved
+      ? []
+      : [{ ...link, url: checked.url }];
+  });
+}
+
+/**
+ * 필터를 건 링크에서 담을 것만 남기고, 이미 담았거나 서로 겹쳐 뺀 개수를 센다.
+ * 필터를 건 뒤에 부른다 — 먼저 빼면 필터를 바꿨을 때 개수가 맞지 않는다 (PRD IMPORT-08)
+ */
+export function pickableLinks<T extends { url: string }>(
+  links: readonly T[],
+  checkedUrls: CheckedUrls,
+): { links: T[]; duplicateCount: number } {
+  const pickable = uniqueByUrl(savableLinks(links, checkedUrls));
+  const validCount = links.filter(({ url }) => checkedUrls.has(url)).length;
+  return { links: pickable, duplicateCount: validCount - pickable.length };
+}
+
+/** 뺀 링크 안내. 뺀 것이 없으면 null. 둘 다 있을 때의 줄바꿈은 시안 그대로다 (시안 5378:5010) */
+export function excludedLinksMessage(
+  duplicateCount: number,
+  tooLongCount: number,
+): string | null {
+  if (duplicateCount > 0 && tooLongCount > 0)
+    return `중복 링크 ${duplicateCount}개와 주소가 너무 긴 링크 ${tooLongCount}개는\n제외했어요.`;
+  if (duplicateCount > 0) return `중복 링크 ${duplicateCount}개는 제외했어요.`;
+  if (tooLongCount > 0)
+    return `주소가 너무 긴 링크 ${tooLongCount}개는 제외했어요.`;
+  return null;
 }
 
 /** 고른 개수가 이번 주 남은 개수를 몇 개 넘었나. 넘지 않았으면 0 */
@@ -280,19 +384,152 @@ export function countByFolder(
 }
 
 /**
- * 고른 폴더와 그 하위 폴더의 링크만 남긴다 (IMPORT-08). `null` 은 폴더에 들지 않은 링크다. 하나도 고르지 않았으면 빈 배열.
+ * 고른 폴더에 바로 든 링크만 남긴다 (IMPORT-08). 하위 폴더는 `toggleFolder` 가 함께 고른다 —
+ * 여기서 하위까지 넣으면 상위를 켠 채 끈 하위 폴더의 링크가 그대로 담긴다. 하나도 고르지 않았으면 빈 배열.
  * 같은 링크는 합치지 않는다 — 합치면 "중복 링크 N개는 제외했어요"의 개수를 셀 수 없다. 거른 뒤에 부르는 쪽이 합친다.
  * 먼저 합치면 두 폴더에 든 링크가 뒤 폴더만 골랐을 때 빠진다
  */
 export function filterByFolders(
   links: readonly BookmarkLink[],
-  folders: readonly BookmarkFolder[],
-  selected: ReadonlySet<number | null>,
+  selected: ReadonlySet<number>,
 ): BookmarkLink[] {
-  const parentById = toParentById(folders);
-  return links.filter(({ folderId }) =>
-    folderPath(folderId, parentById).some((id) => selected.has(id)),
+  return links.filter(
+    ({ folderId }) => folderId !== null && selected.has(folderId),
   );
+}
+
+/** 폴더를 누른 뒤의 선택 — 하위 폴더도 함께 켜고 끈다. 상위 폴더는 그대로 두어 거기 바로 든 링크는 남는다 */
+export function toggleFolder(
+  folders: readonly BookmarkFolder[],
+  selected: ReadonlySet<number>,
+  folderId: number,
+): Set<number> {
+  const parentById = toParentById(folders);
+  const next = new Set(selected);
+  for (const { id } of folders) {
+    if (!folderPath(id, parentById).includes(folderId)) continue;
+    if (selected.has(folderId)) next.delete(id);
+    else next.add(id);
+  }
+  return next;
+}
+
+// ── 고르기 ─────────────────────────────────────────────
+
+/** 고르기 화면의 필터. 가져온 곳에 없는 필터는 쓰지 않는다 */
+export interface LinkFilters extends KakaoLinkFilter {
+  folderIds: ReadonlySet<number>;
+  sites: ReadonlySet<ImportSite>;
+}
+
+/** 사이트를 뺀 필터를 건다 — 사이트별 개수는 이 결과로 센다 */
+function filterFound(
+  found: FoundExportLinks,
+  filters: LinkFilters,
+): readonly { url: string }[] {
+  if (found.source === 'KAKAO_TALK')
+    return filterKakaoLinks(found.links, filters);
+  if (found.source === 'NOTION') return found.links;
+  const { links, folders } = found;
+  // 폴더에 들지 않은 링크는 누를 칩이 없다. 폴더를 모두 골랐을 때(거르지 않을 때)만 넣어, 일부만 고르면 고른 폴더의 링크만 담긴다
+  return filters.folderIds.size === folders.length
+    ? links
+    : filterByFolders(links, filters.folderIds);
+}
+
+/** 필터를 건 뒤 담을 링크와 화면에 보일 개수 */
+export function pickLinks(
+  found: FoundExportLinks,
+  checkedUrls: CheckedUrls,
+  filters: LinkFilters,
+) {
+  const { links, duplicateCount } = pickableLinks(
+    filterFound(found, filters),
+    checkedUrls,
+  );
+  return {
+    /** 담을 링크의 주소. 원본 순서 그대로다 */
+    urls: filterBySites(links, filters.sites).map(({ url }) => url),
+    duplicateCount,
+    siteCounts: countBySite(links),
+    /** 보낸 사람 · 기간 · 폴더에 맞는 링크가 있는지 */
+    hasMatch: links.length > 0,
+  };
+}
+
+/** 폴더마다 골랐을 때 담기는 개수 */
+export function countSavableByFolder(
+  found: Extract<FoundExportLinks, { source: 'BROWSER_BOOKMARK' }>,
+  checkedUrls: CheckedUrls,
+) {
+  return countByFolder(savableLinks(found.links, checkedUrls), found.folders);
+}
+
+/** 고른 파일의 지금 단계 */
+export type ImportStep =
+  | { kind: 'finding' }
+  | { kind: 'failed'; failure: ExportFileFailure }
+  | { kind: 'allSaved' }
+  | { kind: 'picking'; found: FoundExportLinks; checkedUrls: CheckedUrls };
+
+/** 아직 받지 못한 값은 undefined 다 */
+export function toImportStep(
+  result: ExportFileResult | undefined,
+  checkedUrls: CheckedUrls | undefined,
+): ImportStep {
+  if (result === undefined) return { kind: 'finding' };
+  if (result.kind !== 'links') return { kind: 'failed', failure: result.kind };
+  // 찾은 링크가 모두 너무 길면 확인할 주소가 없다
+  if (result.links.length === 0) return { kind: 'failed', failure: 'noLinks' };
+  if (checkedUrls === undefined) return { kind: 'finding' };
+  if (savableLinks<{ url: string }>(result.links, checkedUrls).length > 0)
+    return { kind: 'picking', found: result, checkedUrls };
+  // 이미 담은 것도 없으면 모두 서버가 링크로 보지 않는 주소다
+  return checkedUrls.size > 0
+    ? { kind: 'allSaved' }
+    : { kind: 'failed', failure: 'noLinks' };
+}
+
+// ── 파일을 읽지 못함 ───────────────────────────────────
+
+/** 가져올 곳 이름 — 시트의 버튼과 화면 이름이 같이 쓴다 */
+export const EXPORT_SOURCE_LABEL: Record<ExportSource, string> = {
+  KAKAO_TALK: '카카오톡에서 가져오기',
+  NOTION: '노션에서 가져오기',
+  BROWSER_BOOKMARK: '브라우저 북마크에서 가져오기',
+};
+
+const EXPORTED_FROM: Record<ExportSource, string> = {
+  KAKAO_TALK: '카카오톡에서',
+  NOTION: '노션에서',
+  BROWSER_BOOKMARK: '브라우저에서',
+};
+
+interface ExportFailureCopy {
+  title: string;
+  description: string;
+}
+
+/** 파일에서 링크를 찾지 못한 까닭 — 시안의 예외 케이스 표(5425:15241) 문구 */
+export function exportFailureCopy(
+  failure: ExportFileFailure,
+  source: ExportSource,
+): ExportFailureCopy {
+  const copy: Record<ExportFileFailure, ExportFailureCopy> = {
+    unreadable: {
+      title: '파일을 읽지 못했어요',
+      description: `${EXPORTED_FROM[source]} 내보낸 파일이 맞는지 확인해 주세요.`,
+    },
+    tooLarge: {
+      title: '파일이 너무 커요',
+      description: '50MB까지 올릴 수 있어요.',
+    },
+    noLinks: {
+      title: '파일에서 링크를 찾지 못했어요',
+      description: '링크가 있는 다른 파일을 골라 주세요.',
+    },
+  };
+  return copy[failure];
 }
 
 // ── 내보내기 가이드 ────────────────────────────────────
@@ -315,6 +552,17 @@ export function toKakaoTalkGuideKind({
   if (/Windows NT/i.test(userAgent)) return 'windows';
   if (/CrOS/.test(userAgent) || maxTouchPoints === 0) return 'otherPc';
   return 'unknown';
+}
+
+/**
+ * 파일을 고를 때 받을 형식(`accept`). 휴대폰만 정한다 — 정하지 않으면 사진 · 카메라가 먼저 나온다. 다른 기기는 빈 문자열(막지 않음)이다.
+ * - 안드로이드: 받은 파일의 형식을 몰라도(`application/octet-stream`) 고를 수 있게 사진 · 동영상만 빠지도록 넓게 둔다.
+ * - iPhone: 확장자로 적는다. 안드로이드처럼 넓게 적으면 zip 이 골라지지 않는다(iPhone 14 실측). 북마크(html)는 휴대폰에서 꺼져 있어 뺐다
+ */
+export function toExportFileAccept(userAgent: string) {
+  if (/Android/i.test(userAgent)) return 'application/*,text/*';
+  if (/iPhone/i.test(userAgent)) return '.zip,.txt,.csv';
+  return '';
 }
 
 /** 이만큼(px) 옆으로 밀어야 단계를 넘긴다 — 누르다 살짝 움직인 것과 가른다 */

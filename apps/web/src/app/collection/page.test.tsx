@@ -15,6 +15,11 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn() }),
 }));
 
+// 가져올 곳 시트가 가이드로 옮긴다 — jsdom 에는 Next 라우터가 없다
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn() }),
+}));
+
 afterEach(() => {
   vi.unstubAllEnvs();
 });

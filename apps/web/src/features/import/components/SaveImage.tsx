@@ -24,8 +24,8 @@ import { LoadingIndicator } from '@/components/loading-indicator/LoadingIndicato
 import { TextArea } from '@/components/text-area/TextArea';
 import { Toast } from '@/components/toast/Toast';
 import type { UploadImageResult } from '@/features/import/api/upload-image.schema';
-import { ImageLimitDialog } from '@/features/import/components/ImageLimitDialog';
 import { ImagePickerSlot } from '@/features/import/components/ImagePickerSlot';
+import { SaveLimitDialog } from '@/features/import/components/SaveLimitDialog';
 import { SaveLimitLabel } from '@/features/import/components/SaveLimitLabel';
 import { SheetToast } from '@/features/import/components/SheetToast';
 import {
@@ -362,7 +362,8 @@ export function SaveImage({
           </div>
         </BottomSheet>
       )}
-      <ImageLimitDialog
+      <SaveLimitDialog
+        target="image"
         open={isLimitDialogOpen}
         onOpenChange={setIsLimitDialogOpen}
       />

@@ -1,4 +1,5 @@
-// 잡으려는 실패: 하단 탭이 있는 화면에서 왼쪽 끝을 밀어 다른 탭으로 가는 것, 안쪽 누르기 · 하단 탭이 없는 화면 · 브라우저 · Android 앱의 터치까지 막는 것, 왼쪽 끝에 걸친 버튼이 안 눌리는 것
+// 잡으려는 실패: 하단 탭이 있는 화면에서 왼쪽 끝을 밀어 다른 탭으로 가는 것, 안쪽 누르기 · 하단 탭이 없는 화면 · 브라우저 · Android 앱의 터치까지 막는 것, 왼쪽 끝에 걸친 버튼이 안 눌리는 것,
+// 머리의 버튼만 남기는 화면에서 본문 버튼 위로 시작한 밀기가 새는 것
 import { renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -47,6 +48,21 @@ describe('useBlockEdgeSwipe', () => {
     expect(touchAt(10, icon)).toBe(false);
     expect(touchAt(10)).toBe(true);
     button.remove();
+  });
+
+  it('머리의 버튼만 남기는 화면이면 본문 버튼 위의 터치는 막는다', () => {
+    stubUserAgent(`${IPHONE} ${toAppUserAgent('1.1.0')}`);
+    const header = document.createElement('header');
+    const headerButton = document.createElement('button');
+    const bodyButton = document.createElement('button');
+    header.append(headerButton);
+    document.body.append(header, bodyButton);
+    renderHook(() => useBlockEdgeSwipe(true, { keepsHeaderTap: true }));
+
+    expect(touchAt(10, headerButton)).toBe(false);
+    expect(touchAt(24, bodyButton)).toBe(true);
+    header.remove();
+    bodyButton.remove();
   });
 
   it('막지 않는 화면으로 옮기면 풀린다', () => {

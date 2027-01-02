@@ -10,9 +10,9 @@ export const ROUTES = {
   collectionAttention: '/collection/attention',
   // 여러 장 담는 중 · 결과 (IMPORT-09)
   collectionSaving: '/collection/saving',
-  // 다른 앱에서 한 번에 가져오기 — 이 주소 자체의 화면은 아직 없고, 아래 화면을 회원만 보게 막는 데 쓴다
+  // 다른 앱에서 한 번에 가져오기 — 올린 파일에서 링크를 고르는 화면이고, 아래 화면을 회원만 보게 막는 데도 쓴다
   bulkImport: '/bulk-import',
-  // 앱이 공유받은 카카오톡 파일로 링크를 찾는 화면 — 앱 셸이 연다(`apps/mobile/src/lib/share-routes.ts` 와 맞춘다). 화면은 아직 없다
+  // 앱이 공유받은 카카오톡 파일로 링크를 찾는 화면 — 앱 셸이 연다(`apps/mobile/src/lib/share-routes.ts` 와 맞춘다)
   bulkImportKakaoTalk: '/bulk-import/kakaotalk',
   bulkImportKakaoTalkGuide: '/bulk-import/kakaotalk/guide',
   bulkImportBrowserGuide: '/bulk-import/browser/guide',
