@@ -321,10 +321,10 @@ describe('고른 이미지 담기', () => {
 });
 
 describe('useSaveImages — 여러 장 한 번에 담기', () => {
-  const picked = ['a', 'b', 'c'].map((name) => ({
-    image: new Blob([name]),
-    originalHash: name.repeat(64),
-  }));
+  const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+  const picked = [1, 2, 3].map(
+    (content) => new Blob([new Uint8Array([...PNG_SIGNATURE, content])]),
+  );
   const limit = { used: 2, limit: 50, resetAt: '2027-01-03T15:00:00Z' };
   const batch = {
     batchId: 7,
@@ -361,17 +361,21 @@ describe('useSaveImages — 여러 장 한 번에 담기', () => {
 
   beforeEach(() => {
     vi.useFakeTimers({ shouldAdvanceTime: true, advanceTimeDelta: 200 });
+    // 시험 환경에는 이미지 디코더가 없다
+    vi.stubGlobal('createImageBitmap', () =>
+      Promise.resolve({ width: 800, height: 600, close: () => {} }),
+    );
   });
   afterEach(() => {
     vi.useRealTimers();
   });
 
-  async function save(images = picked) {
+  async function save(files = picked) {
     const { result } = renderWithClient(() => useSaveImages());
     let settled: unknown;
     await act(async () => {
       settled = await result.current
-        .mutateAsync({ kind: 'images', images })
+        .mutateAsync({ files })
         .catch((error: unknown) => ({ error }));
     });
     return settled;
@@ -410,10 +414,7 @@ describe('useSaveImages — 여러 장 한 번에 담기', () => {
     const options = importQueries.currentBatch();
     const oldRequest = queryClient.fetchQuery(options).catch(() => undefined);
     await act(async () => {
-      await result.current.mutateAsync({
-        kind: 'images',
-        images: [picked[0]],
-      });
+      await result.current.mutateAsync({ files: [picked[0]] });
       respondOld(respond({ batch: null }));
       await oldRequest;
     });
@@ -484,10 +485,7 @@ describe('useSaveImages — 여러 장 한 번에 담기', () => {
     const { result } = renderWithClient(() => useSaveImages(), queryClient);
     await act(async () => {
       await result.current
-        .mutateAsync({
-          kind: 'images',
-          images: [picked[0]],
-        })
+        .mutateAsync({ files: [picked[0]] })
         .catch(() => undefined);
     });
     expect(queryClient.getQueryState(queryKey)).toHaveProperty(
@@ -520,10 +518,7 @@ describe('useSaveImages — 여러 장 한 번에 담기', () => {
     }, queryClient);
     await act(async () => {
       await result.current
-        .mutateAsync({
-          kind: 'images',
-          images: [picked[0]],
-        })
+        .mutateAsync({ files: [picked[0]] })
         .catch(() => undefined);
     });
     await waitFor(() =>

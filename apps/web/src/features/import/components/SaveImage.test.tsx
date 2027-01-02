@@ -4,7 +4,8 @@
 // 닫은 뒤 늦게 온 올리기 결과가 창을 띄우는 것, 저장에 실패하면 이미지 · 메모를 잃거나 알림이 내려가지 않는 것,
 // 한도를 다 썼거나 동의를 철회했는데 사진첩이 열리는 것, 빼거나 닫은 이미지가 끝까지 올라가는 것,
 // 실패한 올리기를 쥐고 있어 [담기]를 눌러도 계속 실패하는 것,
-// 여러 장을 골랐는데 한 장만 넘기는 것, 시트에서 다시 고를 때 여러 장이 골라지는 것
+// 여러 장을 골랐는데 한 장만 넘기는 것, 시트에서 다시 고를 때 여러 장이 골라지는 것,
+// 한도를 모르는데 기다리지 않고 담기 시작하는 것, 받지 못하면 로딩에서 멈추는 것, 기다리다 나갔는데 담기 시작하는 것
 import { createRef } from 'react';
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -58,6 +59,8 @@ const onPickMany = vi.fn<(files: File[]) => void>();
 const onDuplicate = vi.fn();
 const onConsentRequired = vi.fn();
 let openPicker = vi.fn();
+let answerLimits: () => void = () => {};
+let failLimits: () => void = () => {};
 
 beforeEach(() => {
   // jsdom 은 dialog 의 showModal · close, 이미지 디코더, ResizeObserver, blob 주소가 없다
@@ -108,6 +111,7 @@ function renderSaveImage({
   aiTransferAgreed = true,
   savingMany = false,
   imageBatchMax = 20,
+  limitsReceived = true,
 } = {}) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { staleTime: Infinity, retry: false } },
@@ -128,16 +132,27 @@ function renderSaveImage({
         },
       }),
     );
-  queryClient.setQueryData(
-    itemQueries.limits().queryKey,
-    getImportLimitsSchema.parse({
-      save: count(0),
-      retry: count(0),
-      reclassify: count(0),
-      saveByType: { link: count(0), image: count(used) },
-      imageBatchMax,
-    }),
-  );
+  const limits = getImportLimitsSchema.parse({
+    save: count(0),
+    retry: count(0),
+    reclassify: count(0),
+    saveByType: { link: count(0), image: count(used) },
+    imageBatchMax,
+  });
+  if (limitsReceived)
+    queryClient.setQueryData(itemQueries.limits().queryKey, limits);
+  else
+    // 담기 메뉴가 먼저 부른 한도 조회가 아직 오지 않았다
+    void queryClient
+      .fetchQuery({
+        ...itemQueries.limits(),
+        queryFn: () =>
+          new Promise<typeof limits>((resolve, reject) => {
+            answerLimits = () => resolve(limits);
+            failLimits = () => reject(new Error('실패'));
+          }),
+      })
+      .catch(() => undefined);
   queryClient.setQueryData(
     memberQueries.me().queryKey,
     myInfoSchema.parse({
@@ -224,6 +239,54 @@ describe('SaveImage — 여러 장', () => {
         name: '이번 주에 담을 수 있는 이미지를 모두 썼어요.',
       }),
     ).toBeInTheDocument();
+  });
+
+  const waiting = () => screen.queryByText('불러오는 중');
+  const settle = (answer: () => void) =>
+    act(async () => {
+      answer();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+
+  it('한도를 아직 받지 못했으면 로딩을 보이며 기다렸다가 이어 간다', async () => {
+    renderSaveImage({ limitsReceived: false });
+    await pick(PNG, OTHER_PNG);
+    expect(waiting()).toBeInTheDocument();
+    expect(onPickMany).not.toHaveBeenCalled();
+
+    await settle(answerLimits);
+    expect(waiting()).not.toBeInTheDocument();
+    expect(onPickMany).toHaveBeenCalledExactlyOnceWith([PNG, OTHER_PNG]);
+    expect(window.history.state).not.toMatchObject({ modalDialog: true });
+  });
+
+  it('한도를 끝내 받지 못하면 멈추지 않고 그대로 담게 넘긴다', async () => {
+    renderSaveImage({ limitsReceived: false });
+    await pick(PNG, OTHER_PNG);
+    await settle(failLimits);
+    expect(waiting()).not.toBeInTheDocument();
+    expect(onPickMany).toHaveBeenCalledOnce();
+  });
+
+  it('기다려 받은 한도가 0이면 넘기지 않고 한도 안내 창을 연다', async () => {
+    renderSaveImage({ used: 20, limitsReceived: false });
+    await pick(PNG, OTHER_PNG);
+    await settle(answerLimits);
+    expect(onPickMany).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole('dialog', {
+        name: '이번 주에 담을 수 있는 이미지를 모두 썼어요.',
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it('기다리다 뒤로 가면 늦게 온 한도로 담기 시작하지 않는다', async () => {
+    renderSaveImage({ limitsReceived: false });
+    await pick(PNG, OTHER_PNG);
+    press('뒤로 가기');
+    expect(waiting()).not.toBeInTheDocument();
+    await settle(answerLimits);
+    expect(onPickMany).not.toHaveBeenCalled();
   });
 
   it('한 번에 담는 중에는 한 장만 고른다', () => {

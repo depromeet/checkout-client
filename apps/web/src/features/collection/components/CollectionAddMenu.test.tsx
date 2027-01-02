@@ -303,7 +303,6 @@ describe('CollectionAddMenu', () => {
     // 준비를 기다리지 않고 바로 옮긴다 — 준비는 담는 중 화면이 보인다
     expect(push).toHaveBeenCalledExactlyOnceWith('/collection/saving');
     expect(saveImages).toHaveBeenCalledExactlyOnceWith({
-      kind: 'files',
       files: [png, gif, png],
     });
   });

@@ -5,7 +5,7 @@
 // 정리 중인데 확인을 보내는 것, 담지 못한 개수 · 남은 개수를 틀리게 보이는 것, [다른 이미지 고르기]가 사진첩을 열지 않는 것,
 // [담은 이미지 보기]가 전체 목록의 이미지 탭을 열지 않는 것, 확인이 필요한 개수를 알리지 않는 것,
 // 준비하는 동안 아무 표시가 없는 것, 다시 골랐는데 앞에서 준비한 것까지 세는 것, 읽지 못한 한 장 때문에 나머지까지 못 담는 것, 한도를 넘었는데 그대로 담는 것,
-// 같은 이미지를 따로 세어 담을 수 있는데도 빼라고 하는 것, 제외 화면을 나갈 때 두 번 뒤로 가거나 방문 기록이 남는 것,
+// 뺄 이미지까지 준비하는 것, 미리보기와 준비가 파일을 두 번 읽는 것(Android 크롬은 실패한다), 브라우저가 그리지 못하는 이미지(HEIC)가 깨진 그림으로 남거나 두 번 변환하는 것, 제외 화면을 나갈 때 보던 화면까지 나가거나 방문 기록이 남는 것,
 // 링크를 담는데 이미지라고 쓰는 것, [다른 파일 고르기]가 가져올 곳을 열지 않는 것, 목록에서 모두 해결하고 돌아와도 옛 개수가 남는 것
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen } from '@testing-library/react';
@@ -19,7 +19,6 @@ import { ImportBatchScreen } from '@/features/import/components/ImportBatchScree
 import * as importApi from '@/features/import/import-api';
 import {
   importMutationKeys,
-  savingBatchType,
   type SaveLinksInput,
 } from '@/features/import/import-queries';
 import { myInfoSchema } from '@/features/member/api/get-my-info.schema';
@@ -78,10 +77,8 @@ const batch = {
   attentionCount: 0,
   createdAt: '2026-12-28T03:00:00Z',
 };
-const image = (name: string) => ({
-  image: new Blob([name]),
-  originalHash: name.repeat(64),
-});
+/** 세 장을 골랐고 두 장은 같은 이미지다 */
+const PICKED = ['a', 'b', 'a'];
 
 interface RenderOptions {
   current: unknown;
@@ -110,6 +107,21 @@ async function renderScreen({ current, save, links }: RenderOptions) {
   );
   queryClient.setQueryData(itemQueries.limits().queryKey, limits);
   queryClient.setQueryData(memberQueries.me().queryKey, me);
+  // 이미지는 준비를 모두 마친 뒤부터 본다
+  if (save !== undefined && links === undefined)
+    for (const name of PICKED)
+      await queryClient
+        .getMutationCache()
+        .build(queryClient, {
+          mutationKey: importMutationKeys.prepareImage,
+          mutationFn: () =>
+            Promise.resolve({
+              kind: 'ready',
+              image: new Blob([name]),
+              originalHash: name.repeat(64),
+            }),
+        })
+        .execute(undefined);
   if (save !== undefined)
     void queryClient
       .getMutationCache()
@@ -120,13 +132,7 @@ async function renderScreen({ current, save, links }: RenderOptions) {
             : importMutationKeys.saveLinks,
         mutationFn: save,
       })
-      // 세 장을 골랐고 두 장은 같은 이미지다
-      .execute(
-        links ?? {
-          kind: 'images',
-          images: [image('a'), image('b'), image('a')],
-        },
-      )
+      .execute(links ?? { files: PICKED.map((name) => new Blob([name])) })
       .catch(() => undefined);
   render(
     <QueryClientProvider client={queryClient}>
@@ -400,34 +406,154 @@ describe('ImportBatchScreen — 고른 파일을 준비해 담기', () => {
     expect(progress()).toHaveTextContent('준비 중 0/3');
   });
 
-  it('담을 수 있는 장수를 넘으면 뺄 것을 고른 뒤 남은 것만 담고, 남긴 것의 중복도 센다', async () => {
-    const queryClient = await pick(
-      [png(1), GIF, png(2), png(1)],
-      count(49, 50),
+  it('담을 수 있는 장수를 넘으면 준비하기 전에 뺄 것을 고르고, 남긴 것만 준비해 담는다', async () => {
+    const decode = vi.fn(() =>
+      Promise.resolve({ width: 800, height: 600, close: () => {} }),
     );
+    vi.stubGlobal('createImageBitmap', decode);
+    const files = [png(1), GIF, png(2), png(1)];
+    const reads = files.map((file) => vi.spyOn(file, 'arrayBuffer'));
+    await pick(files, count(47, 50));
+    // 담을 수 없는 것과 같은 것도 준비해야 알 수 있어 고른 장수 그대로 센다
     expect(
       screen.getByRole('dialog', {
-        name: '이미지 2개 중 1개 이상 제외해 주세요',
+        name: '이미지 4개 중 1개 이상 제외해 주세요',
       }),
     ).toBeInTheDocument();
-    expect(
-      screen.getByText('담을 수 없는 이미지 1개는 제외했어요.'),
-    ).toBeInTheDocument();
-    expect(upload).not.toHaveBeenCalled();
-    // 고르는 동안 다른 여러 장을 또 담기 시작하지 않는다
-    expect(savingBatchType(queryClient)).toBe('IMAGE');
+    expect(decode).not.toHaveBeenCalled();
 
-    press('2번째 이미지 제외');
-    press('1개 담기');
+    press('3번째 이미지 제외');
+    press('3개 담기');
     await wait();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(heading()).toHaveTextContent(
       '중복 1개를 제외한 이미지 1개를 담고 있어요',
     );
+    expect(
+      screen.getByText('담을 수 없는 이미지 1개는 제외했어요.'),
+    ).toBeInTheDocument();
+    expect(decode).toHaveBeenCalledTimes(2);
     expect(upload).toHaveBeenCalledOnce();
-    expect(URL.revokeObjectURL).toHaveBeenCalledTimes(2);
+    for (const read of reads) expect(read).toHaveBeenCalledOnce();
+    for (const file of files)
+      expect(URL.createObjectURL).not.toHaveBeenCalledWith(file);
+    expect(URL.revokeObjectURL).toHaveBeenCalledTimes(4);
     expect(window.history.state).not.toMatchObject({ modalDialog: true });
     expect(back).not.toHaveBeenCalled();
+  });
+
+  const item = (order: number) =>
+    screen.getByRole('button', { name: `${order}번째 이미지 제외` });
+  /** 브라우저가 그 칸의 그림을 그리지 못한다 */
+  const failToDraw = (order: number) => {
+    const preview = item(order).querySelector('img');
+    if (preview === null) throw new Error('미리보기가 없다');
+    fireEvent.error(preview);
+  };
+
+  it('브라우저가 그리지 못하는 이미지는 변환해 보이고, 담을 때 다시 변환하지 않는다', async () => {
+    let finish: () => void = () => {};
+    const held = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const decode = vi.fn(async () => {
+      await held;
+      return { width: 800, height: 600, close: () => {} };
+    });
+    vi.stubGlobal('createImageBitmap', decode);
+    await pick([png(1), png(2), png(3)], count(48, 50));
+    failToDraw(1);
+    await wait();
+    // 변환하는 동안에도 고를 수 있다
+    expect(item(1).querySelector('img')).toBeNull();
+    press('1번째 이미지 제외');
+    expect(item(1)).toHaveAttribute('aria-pressed', 'true');
+    press('1번째 이미지 제외');
+
+    finish();
+    await wait();
+    expect(item(1).querySelector('img')).not.toBeNull();
+    expect(decode).toHaveBeenCalledOnce();
+
+    press('3번째 이미지 제외');
+    press('2개 담기');
+    await wait();
+    expect(upload).toHaveBeenCalledTimes(2);
+    expect(decode).toHaveBeenCalledTimes(2);
+  });
+
+  it('변환이 끝나기 전에 담아도 이어서 담고, 차례를 기다리던 것도 빠뜨리지 않는다', async () => {
+    let finish: () => void = () => {};
+    const held = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const decode = vi.fn(async () => {
+      await held;
+      return { width: 800, height: 600, close: () => {} };
+    });
+    vi.stubGlobal('createImageBitmap', decode);
+    await pick([png(1), png(2), png(3)], count(48, 50));
+    failToDraw(1);
+    failToDraw(2);
+    await wait();
+    press('3번째 이미지 제외');
+    press('2개 담기');
+    await wait();
+    expect(progress()).toHaveTextContent('준비 중 0/2');
+
+    finish();
+    await wait();
+    expect(upload).toHaveBeenCalledTimes(2);
+    expect(decode).toHaveBeenCalledTimes(2);
+  });
+
+  it('미리보기로 시작한 준비가 담은 뒤에 실패해도 한 번 더 준비해 담는다', async () => {
+    let fail: () => void = () => {};
+    vi.spyOn(crypto.subtle, 'digest').mockImplementationOnce(
+      () =>
+        new Promise((_, reject) => {
+          fail = () => reject(new Error('실패'));
+        }),
+    );
+    await pick([png(1), png(2)], count(49, 50));
+    failToDraw(1);
+    await wait();
+    press('2번째 이미지 제외');
+    press('1개 담기');
+    await wait();
+    expect(upload).not.toHaveBeenCalled();
+
+    fail();
+    await wait();
+    expect(upload).toHaveBeenCalledOnce();
+  });
+
+  it('변환해도 그리지 못하면 되풀이하지 않고 자리 표시를 둔다', async () => {
+    const decode = vi.fn(() =>
+      Promise.resolve({ width: 800, height: 600, close: () => {} }),
+    );
+    vi.stubGlobal('createImageBitmap', decode);
+    await pick([png(1), png(2)], count(49, 50));
+    failToDraw(1);
+    await wait();
+    failToDraw(1);
+    await wait();
+    expect(item(1).querySelector('img')).toBeNull();
+    expect(decode).toHaveBeenCalledOnce();
+  });
+
+  it('미리보기를 읽지 못한 이미지도 고를 수 있고, 남기면 담을 수 없는 것으로 뺀다', async () => {
+    const unreadable = png(9);
+    unreadable.arrayBuffer = () =>
+      Promise.reject(new DOMException('', 'NotReadableError'));
+    await pick([unreadable, png(1), png(2)], count(48, 50));
+    press('3번째 이미지 제외');
+    press('2개 담기');
+    await wait();
+    expect(heading()).toHaveTextContent(/^이미지 1개를 담고 있어요$/);
+    expect(
+      screen.getByText('담을 수 없는 이미지 1개는 제외했어요.'),
+    ).toBeInTheDocument();
   });
 
   it('서버가 한 번에 받는 장수를 넘어도 빼게 한다', async () => {
@@ -443,15 +569,7 @@ describe('ImportBatchScreen — 고른 파일을 준비해 담기', () => {
     expect(screen.getByRole('button', { name: '2개 담기' })).toBeDisabled();
   });
 
-  it('같은 이미지는 한 장으로 세어, 남은 개수 안이면 빼라고 하지 않는다', async () => {
-    await pick([png(1), png(1), png(2)], count(48, 50));
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(heading()).toHaveTextContent(
-      '중복 1개를 제외한 이미지 2개를 담고 있어요',
-    );
-  });
-
-  it('뺄 것을 고르다 나가면 담지 않고 한 번만 뒤로 간다', async () => {
+  it('뺄 것을 고르다 나가면 담지 않고 보던 화면에 그대로 있다', async () => {
     window.history.pushState(null, '');
     await pick([png(1), png(2)], count(49, 50));
     press('1번째 이미지 제외');
@@ -460,8 +578,25 @@ describe('ImportBatchScreen — 고른 파일을 준비해 담기', () => {
     await wait();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(window.history.state).not.toMatchObject({ modalDialog: true });
-    expect(back).toHaveBeenCalledOnce();
+    expect(back).not.toHaveBeenCalled();
+    expect(URL.revokeObjectURL).toHaveBeenCalledTimes(2);
     expect(upload).not.toHaveBeenCalled();
+  });
+
+  it('미리보기를 읽는 중에 나가면 남은 파일은 읽지 않는다', async () => {
+    const [first, second] = [png(1), png(2)];
+    let finish: () => void = () => {};
+    first.arrayBuffer = () =>
+      new Promise((resolve) => {
+        finish = () => resolve(new ArrayBuffer(0));
+      });
+    const readSecond = vi.spyOn(second, 'arrayBuffer');
+    await pick([first, second], count(49, 50));
+    press('뒤로 가기');
+    await wait();
+    finish();
+    await wait();
+    expect(readSecond).not.toHaveBeenCalled();
   });
 });
 

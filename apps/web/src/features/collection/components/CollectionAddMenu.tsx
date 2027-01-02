@@ -7,6 +7,7 @@
  * 챗봇 [정보 담기]로 옮겨 온 요청(`CollectionAddMenuRequest`)이 있으면 메뉴를 연 채 보이고, 닫거나 다음으로 넘어가면 요청을 지운다(#457).
  * 한 번에 하나만 열린다. 메뉴에서 시트로 넘어갈 때 메뉴를 먼저 닫고 시트를 열도록 메뉴를 시트보다 앞에 그린다 —
  * 순서가 바뀌면 메뉴가 닫히며 포커스를 연 버튼으로 돌려보내 시트 밖에 포커스가 놓인다.
+ * 이미지를 한 번에 담을 수 있는 장수보다 많이 고르면 뺄 것부터 고른 뒤 담는다(#539).
  * 새로 담으면 토스트로 알린다(시안 4689:24482). 외부 AI 전송 동의를 철회한 동안은 안내 창을 띄운다(COMMON-03).
  */
 import { useRouter } from 'next/navigation';
@@ -22,6 +23,7 @@ import { useCollectionAddMenuRequest } from '@/features/collection/components/Co
 import { CollectionDuplicateImageSheet } from '@/features/collection/components/CollectionDuplicateImageSheet';
 import { ConsentRequiredDialog } from '@/features/consent/components/ConsentRequiredDialog';
 import type { ImportBatch } from '@/features/import/api/import-batch.schema';
+import { ImagesOverLimit } from '@/features/import/components/ImagesOverLimit';
 import {
   type DuplicateImage,
   SaveImage,
@@ -31,9 +33,15 @@ import { SaveLimitDialog } from '@/features/import/components/SaveLimitDialog';
 import { SaveLinkSheet } from '@/features/import/components/SaveLinkSheet';
 import { SavingInProgressDialog } from '@/features/import/components/SavingInProgressDialog';
 import {
+  type PickedFile,
+  readMaxImagesAtOnce,
   savingBatchType,
   useSaveImages,
 } from '@/features/import/import-queries';
+import {
+  type PickedImage,
+  useOverLimitImages,
+} from '@/features/import/useOverLimitImages';
 import { memberQueries } from '@/features/member/member-queries';
 import { isAiConsentWithdrawn } from '@/features/member/utils';
 import { isMobileDevice } from '@/lib/device';
@@ -109,6 +117,7 @@ export function CollectionAddMenu({
   useQuery({ ...itemQueries.limits(), enabled: opened === 'menu' });
   const router = useRouter();
   const saveImages = useSaveImages();
+  const overLimitImages = useOverLimitImages();
   // 다른 화면에 갔다 돌아오면 떠 있던 토스트는 닫혀 있다(#170)
   useCloseOnHide(() => setToast(null));
 
@@ -139,11 +148,22 @@ export function CollectionAddMenu({
     if (saveImageRef.current !== null) saveImageRef.current.start();
   };
   // 진행 · 결과는 담는 중 화면이 뮤테이션 캐시에서 읽는다
-  const handlePickMany = (files: File[]) => {
-    saveImages.mutate({ kind: 'files', files });
+  const startSavingImages = (files: readonly PickedFile[]) => {
+    saveImages.mutate({ files });
     // 담는 중 화면에서 다시 고른 것이면 이미 그 화면이다
     if (window.location.pathname !== ROUTES.collectionSaving)
       router.push(ROUTES.collectionSaving);
+  };
+  const handlePickMany = (files: File[]) => {
+    // 담지 않을 이미지까지 준비하지 않게 뺄 것부터 고른다. 한도를 받지 못했으면 그대로 담고 서버가 막는다
+    const limit = readMaxImagesAtOnce(queryClient);
+    if (limit !== null && files.length > limit)
+      overLimitImages.start(files, limit);
+    else startSavingImages(files);
+  };
+  const handleSaveKept = (kept: PickedImage[]) => {
+    overLimitImages.clear();
+    startSavingImages(kept);
   };
   const openSourceSheet = () => {
     // 앞서 담은 것의 정리까지 끝나야 또 한 번에 담을 수 있다 — 파일을 고르기 전에 알린다
@@ -203,6 +223,15 @@ export function CollectionAddMenu({
         onDuplicate={setDuplicateImage}
         onConsentRequired={() => openConsentDialog(false)}
       />
+      {overLimitImages.picked !== null && (
+        <ImagesOverLimit
+          images={overLimitImages.picked.images}
+          limit={overLimitImages.picked.limit}
+          onPreviewError={overLimitImages.convertPreview}
+          onSave={handleSaveKept}
+          onClose={overLimitImages.cancel}
+        />
+      )}
       {/* 담기 시트가 닫히며 넘어오므로 그 뒤에 그린다 */}
       {duplicateImage !== null && (
         <CollectionDuplicateImageSheet

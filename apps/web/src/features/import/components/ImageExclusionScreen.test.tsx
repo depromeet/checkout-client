@@ -6,8 +6,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ImageExclusionScreen } from '@/features/import/components/ImageExclusionScreen';
 
 const IMAGES = ['a', 'b', 'c', 'd'].map((hash) => ({
-  prepared: { image: new Blob([hash]), originalHash: hash },
-  previewUrl: `blob:http://localhost/${hash}`,
+  file: Promise.resolve(new Blob([hash])),
+  prepared: null,
+  preview: { kind: 'shown' as const, url: `blob:http://localhost/${hash}` },
 }));
 
 const onSave = vi.fn();
@@ -27,11 +28,9 @@ beforeEach(() => {
   onClose.mockReset();
   render(
     <ImageExclusionScreen
-      open
       images={IMAGES}
       limit={2}
-      rejectedCount={0}
-      onRejectedNoticeDone={vi.fn()}
+      onPreviewError={vi.fn()}
       onSave={onSave}
       onClose={onClose}
     />,
@@ -55,10 +54,7 @@ describe('ImageExclusionScreen', () => {
     fireEvent.click(image(1));
     expect(screen.queryByText(/초과/)).not.toBeInTheDocument();
     press('2개 담기');
-    expect(onSave).toHaveBeenCalledExactlyOnceWith([
-      IMAGES[1].prepared,
-      IMAGES[3].prepared,
-    ]);
+    expect(onSave).toHaveBeenCalledExactlyOnceWith([IMAGES[1], IMAGES[3]]);
   });
 
   it('다시 누르면 제외를 되돌린다', () => {
