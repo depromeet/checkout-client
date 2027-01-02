@@ -31,7 +31,11 @@ import {
 } from '@/lib/query/collection-cache';
 import { DEFAULT_STALE_MS } from '@/lib/query/get-query-client';
 import { LIMIT_RESET_DELAY_MS } from '@/lib/query/item-queries';
-import { type CollectionItemSource, ROUTES } from '@/lib/routes';
+import {
+  ATTENTION_BATCH_PARAM,
+  type CollectionItemSource,
+  ROUTES,
+} from '@/lib/routes';
 import { isSafeUrl } from '@/lib/safe-url';
 
 /**
@@ -1011,4 +1015,10 @@ export function isDoubleTap(first: Tap, second: Tap) {
     Math.hypot(second.at.x - first.at.x, second.at.y - first.at.y) <=
       DOUBLE_TAP_DISTANCE_PX
   );
+}
+
+/** 주소에 있는 한 번에 담기 번호 — 없거나 숫자가 아니면 null(모두 보인다) */
+export function attentionBatchIdOf(searchParams: URLSearchParams) {
+  const value = searchParams.get(ATTENTION_BATCH_PARAM);
+  return value !== null && /^[1-9]\d{0,14}$/.test(value) ? Number(value) : null;
 }

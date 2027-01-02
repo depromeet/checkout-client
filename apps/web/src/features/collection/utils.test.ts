@@ -24,6 +24,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { z } from 'zod';
 
 import {
+  attentionBatchIdOf,
   type BookmarkAction,
   advanceRetryJobs,
   bookmarkCountDelta,
@@ -1289,5 +1290,16 @@ describe('이미지 크게 보기', () => {
     expect(isDoubleTap(first, { time: 1_200, at: { x: 200, y: 100 } })).toBe(
       false,
     );
+  });
+});
+
+describe('attentionBatchIdOf', () => {
+  it.each([
+    ['batch=7', 7],
+    ['', null],
+    ['batch=0', null],
+    ['batch=7a', null],
+  ])('주소의 "%s" 에서 담기 번호를 읽는다', (search, expected) => {
+    expect(attentionBatchIdOf(new URLSearchParams(search))).toBe(expected);
   });
 });

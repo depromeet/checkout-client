@@ -351,6 +351,25 @@ describe('removeAttentionItem', () => {
     });
   });
 
+  it('이번에 담은 것만 모은 목록에서도 빼고, 배너의 개수는 한 번만 줄인다', () => {
+    seedAttention();
+    const batchKey = collectionKeys.attention('RETRY', 7);
+    client.setQueryData(
+      batchKey,
+      client.getQueryData(collectionKeys.attention('RETRY')),
+    );
+
+    removeAttentionItem(client, 1);
+
+    for (const key of [batchKey, collectionKeys.attention('RETRY')])
+      expect(client.getQueryData(key)).toMatchObject({
+        pages: [{ counts: { retry: 1 }, items: [{ card: { itemId: 2 } }] }],
+      });
+    expect(client.getQueryData(collectionKeys.summary)).toMatchObject({
+      attentionCount: 2,
+    });
+  });
+
   it('목록에 없는 저장물이면 개수를 그대로 둔다', () => {
     seedAttention();
 

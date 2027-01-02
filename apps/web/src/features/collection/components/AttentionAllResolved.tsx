@@ -14,10 +14,15 @@ const LEAVE_DELAY_MS = 160;
 interface AttentionAllResolvedProps {
   /** 마지막 카드가 흐려지는 중인가 — 다 흐려진 뒤에 떠난다 */
   isFading: boolean;
+  /** 담기 결과에서 들어왔나 — 앞 화면이 컬렉션이 아니라 결과다 */
+  isFromBatchResult: boolean;
 }
 
 /** 확인이 필요한 정보가 하나도 남지 않았다 — 컬렉션으로 옮기고 거기서 "모두 확인했어요."를 띄운다 (PRD 4-1) */
-export function AttentionAllResolved({ isFading }: AttentionAllResolvedProps) {
+export function AttentionAllResolved({
+  isFading,
+  isFromBatchResult,
+}: AttentionAllResolvedProps) {
   const router = useRouter();
   const notifyAllResolved = useNotifyAllResolved();
 
@@ -27,13 +32,17 @@ export function AttentionAllResolved({ isFading }: AttentionAllResolvedProps) {
   useEffect(() => {
     const task = window.setTimeout(
       () => {
-        leaveModalHistory(() => goBackOrReplace(router, ROUTES.collection));
+        leaveModalHistory(() => {
+          // 뒤로 가면 담기 결과가 나온다 — 어디서 들어왔든 컬렉션으로 옮긴다
+          if (isFromBatchResult) router.replace(ROUTES.collection);
+          else goBackOrReplace(router, ROUTES.collection);
+        });
         notifyAllResolved();
       },
       isFading ? LEAVE_DELAY_MS : 0,
     );
     return () => window.clearTimeout(task);
-  }, [isFading, notifyAllResolved, router]);
+  }, [isFading, isFromBatchResult, notifyAllResolved, router]);
 
   return <div aria-busy="true" className="flex-1" />;
 }

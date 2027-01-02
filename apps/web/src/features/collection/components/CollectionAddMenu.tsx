@@ -3,7 +3,7 @@
 /**
  * 컬렉션의 담기 — 담기 메뉴와 거기서 이어지는 링크로 담기 시트 · 이미지로 담기(#438) · 가져올 곳 시트 (시안 4694:9770 · 4694:9871, #379).
  * 화면을 감싸 두면 안쪽 버튼이 `useCollectionAddMenu` 로 메뉴를 연다 — 첫 화면의 + 버튼(`CollectionAddFab`).
- * 여러 장 담는 중 화면도 감싸, [다른 이미지 고르기]가 메뉴 없이 사진첩을 연다(#439).
+ * 한 번에 담는 중 화면도 감싸, [다른 이미지 고르기] · [다른 파일 고르기]가 메뉴 없이 사진첩 · 가져올 곳을 연다(#439).
  * 챗봇 [정보 담기]로 옮겨 온 요청(`CollectionAddMenuRequest`)이 있으면 메뉴를 연 채 보이고, 닫거나 다음으로 넘어가면 요청을 지운다(#457).
  * 한 번에 하나만 열린다. 메뉴에서 시트로 넘어갈 때 메뉴를 먼저 닫고 시트를 열도록 메뉴를 시트보다 앞에 그린다 —
  * 순서가 바뀌면 메뉴가 닫히며 포커스를 연 버튼으로 돌려보내 시트 밖에 포커스가 놓인다.
@@ -21,6 +21,7 @@ import { CollectionAddMenuDialog } from '@/features/collection/components/Collec
 import { useCollectionAddMenuRequest } from '@/features/collection/components/CollectionAddMenuRequest';
 import { CollectionDuplicateImageSheet } from '@/features/collection/components/CollectionDuplicateImageSheet';
 import { ConsentRequiredDialog } from '@/features/consent/components/ConsentRequiredDialog';
+import type { ImportBatch } from '@/features/import/api/import-batch.schema';
 import {
   type DuplicateImage,
   SaveImage,
@@ -28,7 +29,11 @@ import {
 } from '@/features/import/components/SaveImage';
 import { SaveLimitDialog } from '@/features/import/components/SaveLimitDialog';
 import { SaveLinkSheet } from '@/features/import/components/SaveLinkSheet';
-import { useSaveImages } from '@/features/import/import-queries';
+import { SavingInProgressDialog } from '@/features/import/components/SavingInProgressDialog';
+import {
+  savingBatchType,
+  useSaveImages,
+} from '@/features/import/import-queries';
 import { memberQueries } from '@/features/member/member-queries';
 import { isAiConsentWithdrawn } from '@/features/member/utils';
 import { isMobileDevice } from '@/lib/device';
@@ -45,6 +50,8 @@ interface CollectionAddMenuControl {
   open: () => void;
   /** 메뉴 없이 [이미지로 담기]를 바로 시작한다 — 누른 자리에서 불러야 사진첩이 열린다 */
   pickImage: () => void;
+  /** 메뉴 없이 [앱에서 가져오기]를 바로 시작한다 */
+  pickSource: () => void;
 }
 
 const CollectionAddMenuContext = createContext<CollectionAddMenuControl | null>(
@@ -86,6 +93,9 @@ export function CollectionAddMenu({
   // [앱에서 가져오기]에서 막혔으면 다시 동의한 뒤 가져올 곳 시트로 이어 간다
   const [resumesApp, setResumesApp] = useState(false);
   const [isLimitDialogOpen, setIsLimitDialogOpen] = useState(false);
+  const [isSavingDialogOpen, setIsSavingDialogOpen] = useState(false);
+  // 닫히는 동안에도 문구가 남게 창의 열림과 따로 둔다
+  const [savingType, setSavingType] = useState<ImportBatch['type']>('LINK');
   // 링크 시트는 처음 열 때부터 그린다 — 컬렉션에 들어올 때마다 저장 한도를 묻지 않게
   const [hasOpenedLink, setHasOpenedLink] = useState(false);
   // 기기는 누를 때 읽는다 — 그리는 중에는 읽지 않는다(C-18)
@@ -136,6 +146,14 @@ export function CollectionAddMenu({
       router.push(ROUTES.collectionSaving);
   };
   const openSourceSheet = () => {
+    // 앞서 담은 것의 정리까지 끝나야 또 한 번에 담을 수 있다 — 파일을 고르기 전에 알린다
+    const saving = savingBatchType(queryClient);
+    if (saving !== null) {
+      setOpened(null);
+      setSavingType(saving);
+      setIsSavingDialogOpen(true);
+      return;
+    }
     if (blockOnLinkLimit()) return;
     setIsMobile(isMobileDevice(window.navigator));
     setOpened('source');
@@ -157,6 +175,7 @@ export function CollectionAddMenu({
         isOpen: opened === 'menu',
         open: () => setOpened('menu'),
         pickImage: handleSelectImage,
+        pickSource: handleSelectApp,
       }}
     >
       {children}
@@ -205,6 +224,11 @@ export function CollectionAddMenu({
         open={isLimitDialogOpen}
         onOpenChange={setIsLimitDialogOpen}
         target="link"
+      />
+      <SavingInProgressDialog
+        open={isSavingDialogOpen}
+        onOpenChange={setIsSavingDialogOpen}
+        type={savingType}
       />
       {toast !== null && (
         <FloatingToast onDone={() => setToast(null)}>

@@ -16,10 +16,12 @@ export const collectionKeys = {
   list: (filter: ItemFilter, conditions: ListConditions = {}) =>
     [...COLLECTION_LISTS_KEY, filter, conditions] as const,
   summary: [...COLLECTION_KEY, 'summary'] as const,
-  /** 확인이 필요한 정보 두 묶음 — 하나만은 `attention` */
+  /** 확인이 필요한 정보 두 묶음 — 하나만은 `attention`. 한 번에 담은 것만 모은 목록은 그 뒤에 담기 번호가 붙는다 */
   attentions: COLLECTION_ATTENTIONS_KEY,
-  attention: (group: AttentionGroup) =>
-    [...COLLECTION_ATTENTIONS_KEY, group] as const,
+  attention: (group: AttentionGroup, batchId: number | null = null) =>
+    batchId === null
+      ? ([...COLLECTION_ATTENTIONS_KEY, group] as const)
+      : ([...COLLECTION_ATTENTIONS_KEY, group, batchId] as const),
   /** 저장물 상세 전부 — 하나만은 `detail` */
   details: COLLECTION_DETAILS_KEY,
   detail: (itemId: number) => [...COLLECTION_DETAILS_KEY, itemId] as const,

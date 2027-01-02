@@ -11,7 +11,7 @@ import { memberQueries } from '@/features/member/member-queries';
 import { isAiConsentWithdrawn } from '@/features/member/utils';
 
 /**
- * 한 번에 담은 것이 정리 중이면 5초마다 진행 상황(I-8)을 받는다. 현황 · 목록 · 담는 중 화면을 옮겨도 이어지게 컬렉션 레이아웃에 하나만 둔다.
+ * 한 번에 담은 것이 정리 중이면 5초마다 진행 상황(I-8)을 받는다. 현황 · 목록 · 담는 중 화면을 옮겨도 이어지게 컬렉션 · 가져오기 레이아웃에 하나씩만 둔다.
  * 동의를 철회한 동안은 정리가 멈춰 있어 다시 받지 않는다. 받지 못해도 화면을 막지 않는 보조 조회라 `useQuery` 를 쓴다(C-17) — 그리는 것은 없다
  */
 export function ImportBatchWatcher() {

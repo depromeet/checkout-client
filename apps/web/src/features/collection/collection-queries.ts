@@ -120,19 +120,19 @@ export const collectionQueries = {
     }),
 
   /**
-   * S-13 확인이 필요한 정보 한 묶음. 묶음마다 이어 불러온다. 개수(`counts`)는 첫 쪽에만 온다.
+   * S-13 확인이 필요한 정보 한 묶음. 묶음마다 이어 불러온다. `batchId` 를 주면 그때 한 번에 담은 것만 온다. 개수(`counts`)는 첫 쪽에만 온다.
    * 들어올 때마다 새로 받는다 — 모두 해결하고 나갔다가 새로 생겨 다시 들어왔는데, 앞서 받은 0개로 다시 내보내지 않게
    */
-  attention: (group: AttentionGroup) =>
+  attention: (group: AttentionGroup, batchId: number | null = null) =>
     infiniteQueryOptions({
-      queryKey: collectionKeys.attention(group),
+      queryKey: collectionKeys.attention(group, batchId),
       queryFn: ({
         pageParam,
         signal,
       }: {
         pageParam: ItemPageParam;
         signal: AbortSignal;
-      }) => getAttentionItems({ group, cursor: pageParam, signal }),
+      }) => getAttentionItems({ group, batchId, cursor: pageParam, signal }),
       initialPageParam: FIRST_PAGE,
       getNextPageParam: (page) => page.nextCursor,
       staleTime: ATTENTION_STALE_MS,

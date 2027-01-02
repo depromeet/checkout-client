@@ -33,8 +33,8 @@ import {
   prepareImage,
 } from '@/features/import/import-image';
 import {
-  isSavingMany,
   readMaxImagesAtOnce,
+  savingBatchType,
   useSavePickedImage,
   useUploadImage,
 } from '@/features/import/import-queries';
@@ -142,7 +142,7 @@ export function SaveImage({
       return;
     }
     // 한 번에 담는 중에는 한 장만 고른다(PRD 담기 메뉴)
-    openPicker({ multiple: !isSavingMany(queryClient) });
+    openPicker({ multiple: savingBatchType(queryClient) === null });
   };
   const cancelPick = () => {
     pickTurnRef.current += 1;

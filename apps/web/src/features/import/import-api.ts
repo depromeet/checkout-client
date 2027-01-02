@@ -91,6 +91,33 @@ export function createImageBatch(
   });
 }
 
+/** 링크를 찾은 곳 (I-7 `source`) — 서버는 지표에만 쓴다 */
+export type LinkBatchSource = 'KAKAO_TALK' | 'NOTION' | 'BROWSER_BOOKMARK';
+
+interface CreateLinkBatchInput {
+  /** 응답을 받지 못해 다시 보낼 때 같은 값을 쓴다 — 두 번 담기지 않는다 */
+  requestId: string;
+  /** 화면에 보일 순서대로 */
+  urls: readonly string[];
+  source: LinkBatchSource;
+}
+
+/** I-7 고른 링크를 한 번에 담기 */
+export function createLinkBatch({
+  requestId,
+  urls,
+  source,
+}: CreateLinkBatchInput): Promise<CreateImportBatchResult> {
+  return api.post(IMPORT_API.batches, createImportBatchSchema, {
+    body: {
+      requestId,
+      type: 'LINK',
+      links: urls.map((url) => ({ url })),
+      source,
+    },
+  });
+}
+
 /** I-8 가장 최근에 한 번에 담은 것의 진행 상황 — 다른 기기에서 담은 것도 준다 */
 export function getCurrentBatch(
   signal: AbortSignal,

@@ -6,6 +6,7 @@
 // 정리가 끝난 카드가 결과도 알리지 않고 갑자기 사라지는 것, 아직 정리 중인데 결과를 먼저 알리는 것, 다시 실패했는데 정리했다고 알리는 것(#453),
 // 한 번 받지 못한 화면이 다시 들어와도 실패로 남는 것, 다시 정리하고 상세에 다녀오면 결과를 알리지 않거나 지운 것을 정리했다고 알리는 것,
 // 목록 · 현황을 잠깐 받지 못했다고 정리하지 못했다고 알리거나 "정리 중"에 멈추는 것, 안내 창을 읽는 중에 다 정리되면 빈 화면에 갇히는 것(#453)
+// 이번에 담은 것만 보는데 모두를 받아 오는 것, [전체 다시 정리]가 함께 정리한 다른 정보까지 정리하지 못했다고 알리는 것
 // 진짜 조회 · 다시 정리 훅과 캐시를 쓰고 API 함수만 흉내 낸다(C-35)
 import { Activity } from 'react';
 
@@ -36,6 +37,7 @@ import * as itemApi from '@/lib/api/item-api';
 import { retryItemSchema } from '@/lib/api/retry-item.schema';
 import { removeAttentionItem } from '@/lib/query/collection-cache';
 import { makeQueryClient } from '@/lib/query/get-query-client';
+import { collectionKeys } from '@/lib/query/item-cache-keys';
 
 const { router } = vi.hoisted(() => ({
   router: { back: vi.fn(), replace: vi.fn() },
@@ -193,14 +195,15 @@ interface ScreenProps {
   client: QueryClient;
   /** 다른 화면에 가 있으면 숨긴다 — Next 가 화면을 옮길 때 하는 것과 같다 */
   mode: 'visible' | 'hidden';
+  batchId?: number | null;
 }
 
-function Screen({ client, mode }: ScreenProps) {
+function Screen({ client, mode, batchId = null }: ScreenProps) {
   return (
     <QueryClientProvider client={client}>
       <CollectionReturnToast>
         <Activity mode={mode}>
-          <CollectionAttentionScreen />
+          <CollectionAttentionScreen batchId={batchId} />
         </Activity>
       </CollectionReturnToast>
     </QueryClientProvider>
@@ -698,4 +701,81 @@ describe('안내 창', () => {
 
     await waitFor(() => expect(entries).toEqual([null]));
   });
+});
+
+it('이번에 담은 것만 볼 때는 두 묶음 모두 그 담기 번호로 받는다', async () => {
+  const client = makeQueryClient();
+  client.setQueryData(memberQueries.me().queryKey, ME);
+  render(<Screen client={client} mode="visible" batchId={7} />);
+  await screen.findByRole('heading', { level: 1 });
+  const calls = vi.mocked(collectionApi.getAttentionItems).mock.calls;
+  expect(new Set(calls.map(([{ group }]) => group))).toEqual(
+    new Set(['RETRY', 'MEMO']),
+  );
+  expect(calls.every(([{ batchId }]) => batchId === 7)).toBe(true);
+});
+
+it('이번에 담은 것만 볼 때 [전체 다시 정리]의 결과는 이 목록에 있던 것만 센다', async () => {
+  server = {
+    RETRY: [item(1, 'AVAILABLE'), item(2, 'AVAILABLE')],
+    MEMO: [],
+  };
+  // 목록 밖의 정보까지 다섯 개를 다시 정리했다
+  vi.mocked(collectionApi.retryAllItems).mockImplementation(async () => {
+    server.RETRY = server.RETRY.map(startRetry);
+    return retryAllItemsSchema.parse({ acceptedCount: 5, retryLimit: daily });
+  });
+  const client = makeQueryClient();
+  client.setQueryData(memberQueries.me().queryKey, ME);
+  render(<Screen client={client} mode="visible" batchId={7} />);
+  await userEvent.click(
+    await screen.findByRole('button', { name: '전체 다시 정리' }),
+  );
+  await waitFor(() =>
+    expect(screen.getAllByRole('button', { name: '정리 중' })).toHaveLength(2),
+  );
+
+  server.RETRY = [item(2, 'AVAILABLE')];
+  await act(() =>
+    client.invalidateQueries({ queryKey: collectionKeys.attentions }),
+  );
+  expect(
+    await screen.findByText('1개를 정리했어요. 1개는 정리하지 못했어요.'),
+  ).toBeInTheDocument();
+});
+
+it('이번에 담은 것만 볼 때 목록 밖의 것이 함께 정리돼도, 한도가 남지 않은 정보를 정리하지 못한 것으로 세지 않는다', async () => {
+  const limited = item(3, 'LIMIT_REACHED');
+  server = { RETRY: [item(1, 'AVAILABLE'), limited], MEMO: [] };
+  vi.mocked(collectionApi.retryAllItems).mockImplementation(async () => {
+    server.RETRY = [startRetry(item(1, 'AVAILABLE')), limited];
+    return retryAllItemsSchema.parse({ acceptedCount: 2, retryLimit: daily });
+  });
+  const client = makeQueryClient();
+  client.setQueryData(memberQueries.me().queryKey, ME);
+  render(<Screen client={client} mode="visible" batchId={7} />);
+  await userEvent.click(
+    await screen.findByRole('button', { name: '전체 다시 정리' }),
+  );
+  await screen.findByRole('button', { name: '정리 중' });
+
+  server.RETRY = [limited];
+  await act(() =>
+    client.invalidateQueries({ queryKey: collectionKeys.attentions }),
+  );
+  expect(await screen.findByText(/정리했어요/)).not.toHaveTextContent(
+    '정리하지 못했어요',
+  );
+});
+
+it('이번에 담은 것만 볼 때 마지막 정보를 해결하면 담기 결과가 아니라 컬렉션으로 옮긴다', async () => {
+  const client = makeQueryClient();
+  client.setQueryData(memberQueries.me().queryKey, ME);
+  render(<Screen client={client} mode="visible" batchId={7} />);
+
+  await saveMemo();
+
+  expect(await screen.findByText('모두 확인했어요.')).toBeInTheDocument();
+  expect(router.replace).toHaveBeenCalledExactlyOnceWith('/collection');
+  expect(router.back).not.toHaveBeenCalled();
 });

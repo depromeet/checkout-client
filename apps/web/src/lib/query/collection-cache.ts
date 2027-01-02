@@ -349,18 +349,25 @@ function withoutAttentionItem(
  */
 export function removeAttentionItem(queryClient: QueryClient, itemId: number) {
   for (const group of ['RETRY', 'MEMO'] as const) {
-    const queryKey = collectionKeys.attention(group);
-    const data = queryClient.getQueryData<AttentionListData>(queryKey);
-    const isListed =
-      data !== undefined &&
-      data.pages.some(({ items }) =>
-        items.some(({ card }) => card.itemId === itemId),
+    // 모두 모은 목록과 이번에 담은 것만 모은 목록에 같이 있을 수 있다
+    const listed = queryClient
+      .getQueriesData<AttentionListData>({
+        queryKey: collectionKeys.attention(group),
+      })
+      .flatMap(([queryKey, data]) =>
+        data !== undefined &&
+        data.pages.some(({ items }) =>
+          items.some(({ card }) => card.itemId === itemId),
+        )
+          ? [{ queryKey, data }]
+          : [],
       );
-    if (!isListed) continue;
-    queryClient.setQueryData<AttentionListData>(
-      queryKey,
-      withoutAttentionItem(data, group, itemId),
-    );
+    if (listed.length === 0) continue;
+    for (const { queryKey, data } of listed)
+      queryClient.setQueryData<AttentionListData>(
+        queryKey,
+        withoutAttentionItem(data, group, itemId),
+      );
     queryClient.setQueryData<ItemSummary>(collectionKeys.summary, (summary) =>
       summary === undefined
         ? summary

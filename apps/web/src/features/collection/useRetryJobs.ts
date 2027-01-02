@@ -17,7 +17,10 @@ import {
  * 목록의 새 응답마다 본다 — 쿼리 캐시의 받음 알림을 구독한다(C-18). 받지 못한 동안에는 끝났다고 판단하지 않는다.
  * 상세에 다녀와도 이어서 본다. 그사이 상세에서 지웠거나 메모 · 카테고리를 넣어 빠진 것은 결과로 세지 않는다(`advanceRetryJobs`)
  */
-export function useRetryJobs(onSettled: (outcome: RetryOutcome) => void) {
+export function useRetryJobs(
+  batchId: number | null,
+  onSettled: (outcome: RetryOutcome) => void,
+) {
   const queryClient = useQueryClient();
   const [jobs, setJobs] = useState<RetryJob[]>([]);
 
@@ -39,7 +42,7 @@ export function useRetryJobs(onSettled: (outcome: RetryOutcome) => void) {
   );
 
   useEffect(() => {
-    const { queryKey } = collectionQueries.attention('RETRY');
+    const { queryKey } = collectionQueries.attention('RETRY', batchId);
     let before = queryClient.getQueryData(queryKey);
     return queryClient.getQueryCache().subscribe((event) => {
       if (event.type !== 'updated' || event.action.type !== 'success') return;
@@ -54,7 +57,7 @@ export function useRetryJobs(onSettled: (outcome: RetryOutcome) => void) {
         handleReceived(before, after);
       before = after;
     });
-  }, [queryClient]);
+  }, [queryClient, batchId]);
 
   // 하나씩 누른 것과 [전체 다시 정리]가 겹치면 이미 지켜보는 저장물은 빼고 더한다 — 두 번 세지 않게
   const watch = (job: RetryJob) =>

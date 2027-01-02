@@ -3,7 +3,8 @@
 // 담았는데 시트가 남거나 알림이 없는 것, 담는 중에 시트가 닫혀 결과 안내를 볼 수 없는 것, 취소했는데 쓰던 글이 남는 것,
 // 컬렉션에 들어오기만 해도 저장 한도를 묻는 것, [이미지로 담기]가 사진첩을 열지 않거나 담을 수 없는 이미지를 골라도 알림이 없는 것,
 // 여러 장을 골랐는데 담지 않거나 담는 중 화면으로 가지 않는 것, 한도를 다 썼거나 동의를 철회했는데 시트가 열리는 것,
-// 다시 동의했는데 가져오기가 이어지지 않는 것, 고른 곳과 다른 가이드로 가는 것
+// 다시 동의했는데 가져오기가 이어지지 않는 것, 고른 곳과 다른 가이드로 가는 것,
+// 한 번에 담는 중인데 [앱에서 가져오기]가 열리거나 [링크로 담기]까지 막히는 것
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
@@ -17,11 +18,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CollectionAddFab } from '@/features/collection/components/CollectionAddFab';
 import { CollectionAddMenu } from '@/features/collection/components/CollectionAddMenu';
 import { CollectionAddMenuRequest } from '@/features/collection/components/CollectionAddMenuRequest';
+import { getCurrentBatchSchema } from '@/features/import/api/get-current-batch.schema';
 import { saveItemSchema } from '@/features/import/api/save-item.schema';
 import { importMutationKeys } from '@/features/import/import-queries';
 import { myInfoSchema } from '@/features/member/api/get-my-info.schema';
 import { memberQueries } from '@/features/member/member-queries';
 import { getImportLimitsSchema } from '@/lib/api/get-import-limits.schema';
+import { importKeys } from '@/lib/query/item-cache-keys';
 import { itemQueries } from '@/lib/query/item-queries';
 
 const { push, agree, saveImages } = vi.hoisted(() => ({
@@ -353,6 +356,38 @@ describe('CollectionAddMenu', () => {
     press(source);
     await waitFor(() => expect(push).toHaveBeenLastCalledWith(href));
   });
+
+  it.each([
+    ['LINK', '아직 다른 링크를 담고 있어요'],
+    ['IMAGE', '아직 다른 이미지를 담고 있어요'],
+  ])(
+    '%s 를 한 번에 담는 중이면 [앱에서 가져오기] 대신 안내 창을 열고, [링크로 담기]는 그대로 연다',
+    (type, title) => {
+      const queryClient = renderMenu();
+      queryClient.setQueryData(
+        importKeys.currentBatch,
+        getCurrentBatchSchema.parse({
+          batch: {
+            batchId: 7,
+            type,
+            status: 'PROCESSING',
+            totalCount: 3,
+            finishedCount: 1,
+            failedCount: 0,
+            attentionCount: 0,
+            createdAt: '2027-01-02T03:00:00Z',
+          },
+        }),
+      );
+      openFromMenu('앱에서 가져오기');
+      expect(screen.getByRole('dialog')).toHaveAccessibleName(title);
+      press('확인');
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+      openFromMenu('링크로 담기');
+      expect(openDialogs()).toEqual(['링크로 담기']);
+    },
+  );
 
   it('링크로 담기를 열기 전에는 저장 한도를 보지 않는다', () => {
     const queryClient = renderMenu();

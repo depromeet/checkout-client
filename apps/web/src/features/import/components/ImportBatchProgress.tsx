@@ -11,7 +11,7 @@ import { ImportBatchHeader } from '@/features/import/components/ImportBatchHeade
 import { ImportBatchResult } from '@/features/import/components/ImportBatchResult';
 import { SavingProgress } from '@/features/import/components/SavingProgress';
 import {
-  type ImagesSaving,
+  type BatchSaving,
   importQueries,
   useConfirmBatch,
 } from '@/features/import/import-queries';
@@ -29,13 +29,13 @@ const VIEW_LINK_CLASS =
 
 interface ImportBatchProgressProps {
   /** 이 기기에서 담은 것 — 뺀 중복 수는 담을 때만 알 수 있다 */
-  saving: ImagesSaving | null;
+  saving: BatchSaving | null;
   onLeave: () => void;
 }
 
 /**
  * 서버가 정리 중인 진행 상황(I-8)과 다 끝난 뒤의 결과. 보여 줄 것이 없으면(담은 적이 없거나 결과를 확인함) 컬렉션으로 보낸다.
- * 이미지는 모두 담거나 하나도 담지 않아(I-7) 시안의 일부 완료(5297:14103)는 나올 수 없다
+ * 링크도 이미지도 모두 담거나 하나도 담지 않아(I-7) 시안의 일부 완료(5297:14103)는 나올 수 없다
  */
 export function ImportBatchProgress({
   saving,
@@ -89,9 +89,8 @@ export function ImportBatchProgress({
         <ImportBatchResult
           type={batch.type}
           title={`${BATCH_TYPE_NAME[batch.type]} ${batch.totalCount}개를 담았어요`}
-          savedCount={batch.totalCount}
           lostCount={0}
-          attentionCount={batch.attentionCount}
+          attentionBatch={batch.attentionCount > 0 ? batch : undefined}
         >
           <Button variant="secondary" onClick={onLeave}>
             닫기

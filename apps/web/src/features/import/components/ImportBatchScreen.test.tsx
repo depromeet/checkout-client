@@ -5,11 +5,13 @@
 // 정리 중인데 확인을 보내는 것, 담지 못한 개수 · 남은 개수를 틀리게 보이는 것, [다른 이미지 고르기]가 사진첩을 열지 않는 것,
 // [담은 이미지 보기]가 전체 목록의 이미지 탭을 열지 않는 것, 확인이 필요한 개수를 알리지 않는 것,
 // 준비하는 동안 아무 표시가 없는 것, 다시 골랐는데 앞에서 준비한 것까지 세는 것, 읽지 못한 한 장 때문에 나머지까지 못 담는 것, 한도를 넘었는데 그대로 담는 것,
-// 같은 이미지를 따로 세어 담을 수 있는데도 빼라고 하는 것, 제외 화면을 나갈 때 두 번 뒤로 가거나 방문 기록이 남는 것
+// 같은 이미지를 따로 세어 담을 수 있는데도 빼라고 하는 것, 제외 화면을 나갈 때 두 번 뒤로 가거나 방문 기록이 남는 것,
+// 링크를 담는데 이미지라고 쓰는 것, [다른 파일 고르기]가 가져올 곳을 열지 않는 것, 목록에서 모두 해결하고 돌아와도 옛 개수가 남는 것
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import * as collectionApi from '@/features/collection/collection-api';
 import { CollectionAddMenu } from '@/features/collection/components/CollectionAddMenu';
 import { CollectionAddMenuRequest } from '@/features/collection/components/CollectionAddMenuRequest';
 import { getCurrentBatchSchema } from '@/features/import/api/get-current-batch.schema';
@@ -17,12 +19,13 @@ import { ImportBatchScreen } from '@/features/import/components/ImportBatchScree
 import * as importApi from '@/features/import/import-api';
 import {
   importMutationKeys,
-  isSavingMany,
+  savingBatchType,
+  type SaveLinksInput,
 } from '@/features/import/import-queries';
 import { myInfoSchema } from '@/features/member/api/get-my-info.schema';
 import { memberQueries } from '@/features/member/member-queries';
 import { getImportLimitsSchema } from '@/lib/api/get-import-limits.schema';
-import { importKeys } from '@/lib/query/item-cache-keys';
+import { collectionKeys, importKeys } from '@/lib/query/item-cache-keys';
 import { itemQueries } from '@/lib/query/item-queries';
 
 const { push, replace, back } = vi.hoisted(() => ({
@@ -84,6 +87,8 @@ interface RenderOptions {
   current: unknown;
   /** 이 기기에서 한 담기 — 없으면 새로고침했거나 다른 기기에서 담은 것이다 */
   save?: () => Promise<unknown>;
+  /** 담기로 보낸 것 — 없으면 이미지 세 장(두 장은 같은 이미지) */
+  links?: SaveLinksInput;
 }
 
 /**
@@ -95,7 +100,7 @@ async function flush() {
     await act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
 }
 
-async function renderScreen({ current, save }: RenderOptions) {
+async function renderScreen({ current, save, links }: RenderOptions) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { staleTime: Infinity, retry: false } },
   });
@@ -109,14 +114,19 @@ async function renderScreen({ current, save }: RenderOptions) {
     void queryClient
       .getMutationCache()
       .build(queryClient, {
-        mutationKey: importMutationKeys.saveImages,
+        mutationKey:
+          links === undefined
+            ? importMutationKeys.saveImages
+            : importMutationKeys.saveLinks,
         mutationFn: save,
       })
       // 세 장을 골랐고 두 장은 같은 이미지다
-      .execute({
-        kind: 'images',
-        images: [image('a'), image('b'), image('a')],
-      })
+      .execute(
+        links ?? {
+          kind: 'images',
+          images: [image('a'), image('b'), image('a')],
+        },
+      )
       .catch(() => undefined);
   render(
     <QueryClientProvider client={queryClient}>
@@ -252,7 +262,10 @@ describe('ImportBatchScreen', () => {
     expect(replace).toHaveBeenCalledExactlyOnceWith('/collection');
   });
 
-  it('확인이 필요한 것이 있으면 담은 개수와 함께 보이고 그 목록으로 잇는다', async () => {
+  it('확인이 필요한 것이 있으면 담은 개수와 함께 보이고 이번에 담은 것만 모은 목록으로 잇는다', async () => {
+    vi.spyOn(collectionApi, 'getAttentionItems').mockRejectedValue(
+      new Error('실패'),
+    );
     await renderScreen({
       current: {
         ...batch,
@@ -266,7 +279,7 @@ describe('ImportBatchScreen', () => {
     ).toEqual(['214개', '306 / 500']);
     expect(
       screen.getByRole('link', { name: '확인이 필요한 이미지 2개' }),
-    ).toHaveAttribute('href', '/collection/attention');
+    ).toHaveAttribute('href', '/collection/attention?batch=7');
   });
 });
 
@@ -402,7 +415,7 @@ describe('ImportBatchScreen — 고른 파일을 준비해 담기', () => {
     ).toBeInTheDocument();
     expect(upload).not.toHaveBeenCalled();
     // 고르는 동안 다른 여러 장을 또 담기 시작하지 않는다
-    expect(isSavingMany(queryClient)).toBe(true);
+    expect(savingBatchType(queryClient)).toBe('IMAGE');
 
     press('2번째 이미지 제외');
     press('1개 담기');
@@ -449,5 +462,93 @@ describe('ImportBatchScreen — 고른 파일을 준비해 담기', () => {
     expect(window.history.state).not.toMatchObject({ modalDialog: true });
     expect(back).toHaveBeenCalledOnce();
     expect(upload).not.toHaveBeenCalled();
+  });
+});
+
+describe('ImportBatchScreen — 링크 담기', () => {
+  const links: SaveLinksInput = {
+    urls: ['https://a.com', 'https://b.com'],
+    source: 'KAKAO_TALK',
+  };
+
+  it('링크를 보내는 동안에는 고른 개수로 링크를 담고 있다고 보인다', async () => {
+    await renderScreen({
+      current: null,
+      links,
+      save: () => new Promise(() => {}),
+    });
+    expect(heading()).toHaveTextContent(/^링크 2개를 담고 있어요$/);
+    expect(progress()).toHaveTextContent('0% 완료');
+  });
+
+  it('링크를 담지 못하면 링크라고 알린다', async () => {
+    await renderScreen({
+      current: null,
+      links,
+      save: () => Promise.reject(new Error('실패')),
+    });
+    expect(heading()).toHaveTextContent('링크를 담지 못했어요');
+    expect(screen.getByText('담지 못한 링크')).toBeInTheDocument();
+    expect(screen.getByText('2개')).toBeInTheDocument();
+  });
+
+  it('링크가 모두 이미 담은 것이면 [다른 파일 고르기]로 가져올 곳을 연다', async () => {
+    HTMLDialogElement.prototype.showModal = vi.fn(function (
+      this: HTMLDialogElement,
+    ) {
+      this.open = true;
+    });
+    await renderScreen({
+      current: null,
+      links,
+      save: () => Promise.resolve({ kind: 'allDuplicate' }),
+    });
+    expect(heading()).toHaveTextContent('새로 담을 링크가 없어요');
+    fireEvent.click(screen.getByRole('button', { name: '다른 파일 고르기' }));
+    expect(
+      screen.getByRole('dialog', { name: '어디서 가져올까요?' }),
+    ).toBeInTheDocument();
+  });
+
+  it('확인이 필요한 정보가 있으면 이번에 담은 것만 모은 목록으로 잇고, 모두 해결하면 그 줄을 뺀다', async () => {
+    const receive = (retry: number, memo: number) => ({
+      pages: [{ counts: { retry, memo }, items: [], nextCursor: null }],
+      pageParams: [null],
+    });
+    vi.spyOn(collectionApi, 'getAttentionItems').mockRejectedValue(
+      new Error('실패'),
+    );
+    const queryClient = await renderScreen({
+      current: {
+        ...batch,
+        type: 'LINK',
+        status: 'DONE',
+        finishedCount: 214,
+        attentionCount: 3,
+      },
+    });
+    // 목록의 개수를 받지 못하면 담기가 준 개수를 보인다
+    const link = screen.getByRole('link', { name: '확인이 필요한 링크 3개' });
+    expect(link).toHaveAttribute('href', '/collection/attention?batch=7');
+    expect(screen.getByText('담은 링크')).toBeInTheDocument();
+
+    act(() => {
+      queryClient.setQueryData(
+        collectionKeys.attention('RETRY', 7),
+        receive(1, 1),
+      );
+    });
+    await flush();
+    expect(link).toHaveAccessibleName('확인이 필요한 링크 2개');
+
+    act(() => {
+      queryClient.setQueryData(
+        collectionKeys.attention('RETRY', 7),
+        receive(0, 0),
+      );
+    });
+    await flush();
+    expect(link).not.toBeInTheDocument();
+    expect(screen.getByText('담은 링크')).toBeInTheDocument();
   });
 });
