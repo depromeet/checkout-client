@@ -1,25 +1,30 @@
 // @vitest-environment node
 // 잡으려는 실패: 함께 든 사진까지 메모리에 올리는 것, 압축하지 않고 담긴 파일을 못 읽는 것,
 // 상한을 사진까지 더해 재거나 여러 파일의 합으로 재지 않는 것, 잘린 zip 을 정상으로 읽는 것,
-// 목록의 크기를 속인 zip 이 상한을 넘겨 읽히거나 뒤가 말없이 잘리는 것
+// 목록의 크기를 속인 zip 이 상한을 넘겨 읽히거나 뒤가 말없이 잘리는 것, 안쪽 zip 을 열 때 그 안의 사진까지 읽는 것
 // jsdom 의 Blob 에는 arrayBuffer 가 없어 node 로 돌린다
 import { strFromU8, strToU8, type Zippable, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 
-import { readZipFiles } from '@/features/bulk-import/zip';
+import { openInnerZips, readZipFiles } from '@/features/bulk-import/zip';
 
 /** 읽은 양을 재는 Blob — 통째로 읽으면 전체 크기가 더해진다 */
 class MeteredBlob extends Blob {
-  readBytes = 0;
+  private meter = { bytes: 0 };
 
+  get readBytes() {
+    return this.meter.bytes;
+  }
+
+  // 자르기만 한 것은 읽은 것이 아니다 — 잘라 낸 조각을 읽은 양까지 처음 파일에 더한다
   override slice(start?: number, end?: number) {
-    const part = super.slice(start, end);
-    this.readBytes += part.size;
+    const part = new MeteredBlob([super.slice(start, end)]);
+    part.meter = this.meter;
     return part;
   }
 
   override arrayBuffer() {
-    this.readBytes += this.size;
+    this.meter.bytes += this.size;
     return super.arrayBuffer();
   }
 }
@@ -90,6 +95,33 @@ describe('readZipFiles', () => {
       );
 
       await expect(readTexts(file)).rejects.toThrow('크기가 실제와 다릅니다');
+    },
+  );
+});
+
+describe('openInnerZips', () => {
+  const inner = zipSync({
+    'photo.jpg': [photo, { level: 0 }],
+    'a.txt': strToU8('가나다'),
+  });
+
+  it('압축하지 않고 담긴 안쪽 zip 은 그 안의 사진을 읽지 않는다', async () => {
+    const file = zipOf({ 'Part-1.zip': [inner, { level: 0 }] });
+    const [zip] = await openInnerZips(file);
+
+    expect(await readTexts(zip)).toEqual({
+      kind: 'files',
+      files: [strToU8('가나다')],
+    });
+    expect(file.readBytes).toBeLessThan(PHOTO_BYTES);
+  });
+
+  it.each([10, inner.length + 10])(
+    '압축한 안쪽 zip 의 크기를 %i바이트로 속이면 던진다',
+    async (size) => {
+      await expect(
+        openInnerZips(zipWithListedSize({ 'Part-1.zip': inner }, size)),
+      ).rejects.toThrow('크기가 실제와 다릅니다');
     },
   );
 });

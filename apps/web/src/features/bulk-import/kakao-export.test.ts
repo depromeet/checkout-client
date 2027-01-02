@@ -1,15 +1,13 @@
 // @vitest-environment node
 // 잡으려는 실패: 기기마다 다른 내보내기 형식을 못 읽거나 다른 형식으로 읽는 것, 오전 · 오후 12시를 반대로 바꾸거나 24시간 표기를 못 읽는 것,
 // 둘째 줄에 있는 링크를 놓치거나 다른 메시지의 시각 · 보낸 사람을 붙이는 것, Windows 에서 날짜 구분선의 날짜를 잘못 합치는 것,
-// zip 안의 부가 정보를 대화로 읽거나 깨진 zip 에서 죽는 것, 읽을 수 없는 파일과 링크가 없는 파일을 섞는 것, 50MB 가 넘는 대화를 읽는 것
+// zip 안의 부가 정보를 대화로 읽거나 깨진 zip 에서 죽는 것, 읽을 수 없는 파일과 링크가 없는 파일을 섞는 것, 50MB 가 넘는 대화를 읽는 것, 너무 긴 링크를 말없이 빼는 것
 // jsdom 의 Blob 에는 arrayBuffer 가 없어 node 로 돌린다
 import { strToU8, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 
-import {
-  CHAT_MAX_BYTES,
-  parseKakaoExport,
-} from '@/features/bulk-import/kakao-export';
+import { parseKakaoExport } from '@/features/bulk-import/kakao-export';
+import { EXPORT_MAX_BYTES } from '@/features/bulk-import/utils';
 
 const parse = (text: string) => parseKakaoExport(new Blob([text]));
 
@@ -37,7 +35,11 @@ const IPHONE_LINKS = [
 
 describe('parseKakaoExport', () => {
   it('iPhone 텍스트를 읽고, 이어지는 줄의 링크에 앞 메시지의 시각과 사람을 붙인다', async () => {
-    expect(await parse(IPHONE)).toEqual({ kind: 'links', links: IPHONE_LINKS });
+    expect(await parse(IPHONE)).toEqual({
+      kind: 'links',
+      links: IPHONE_LINKS,
+      tooLongCount: 0,
+    });
   });
 
   it.each([
@@ -62,6 +64,7 @@ describe('parseKakaoExport', () => {
           sentAt: '2024-09-19T13:05:00+09:00',
         },
       ],
+      tooLongCount: 0,
     });
   });
 
@@ -89,6 +92,7 @@ https://a.example.com/1
           sentAt: '2022-05-18T20:40:00+09:00',
         },
       ],
+      tooLongCount: 0,
     });
   });
 
@@ -118,6 +122,7 @@ https://b.example.com/2`.replaceAll('\n', '\r\n'),
           sentAt: '2026-01-18T09:05:00+09:00',
         },
       ],
+      tooLongCount: 0,
     });
   });
 
@@ -148,6 +153,7 @@ https://b.example.com/2`.replaceAll('\n', '\r\n'),
           sentAt: '2024-10-03T08:01:00+09:00',
         },
       ],
+      tooLongCount: 0,
     });
   });
 
@@ -161,6 +167,7 @@ https://b.example.com/2`.replaceAll('\n', '\r\n'),
     expect(await parseKakaoExport(new Blob([zip]))).toEqual({
       kind: 'links',
       links: IPHONE_LINKS,
+      tooLongCount: 0,
     });
   });
 
@@ -169,6 +176,19 @@ https://b.example.com/2`.replaceAll('\n', '\r\n'),
       kind: 'noLinks',
     });
     expect(await parse('Date,User,Message\n')).toEqual({ kind: 'noLinks' });
+  });
+
+  it('2,048자를 넘는 링크는 빼고 몇 개인지 알려 준다', async () => {
+    const longest = 'https://a.com/'.padEnd(2048, 'x');
+
+    expect(
+      await parse(
+        `2024. 9. 19. 오전 9:57, 가나 : ${longest} ${longest}x https://b.com`,
+      ),
+    ).toMatchObject({
+      links: [{ url: longest }, { url: 'https://b.com' }],
+      tooLongCount: 1,
+    });
   });
 
   it('카톡 파일이 아니면 링크가 있어도 unreadable', async () => {
@@ -190,7 +210,7 @@ https://b.example.com/2`.replaceAll('\n', '\r\n'),
   });
 
   it('대화가 50MB 를 넘으면 zip 이든 아니든 tooLarge', async () => {
-    const chat = new Uint8Array(CHAT_MAX_BYTES + 1);
+    const chat = new Uint8Array(EXPORT_MAX_BYTES + 1);
 
     expect(await parseKakaoExport(new Blob([chat]))).toEqual({
       kind: 'tooLarge',

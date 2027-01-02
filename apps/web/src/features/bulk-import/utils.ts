@@ -1,9 +1,44 @@
 import { readAppVersion } from '@checkout/shared';
 
+import type {
+  BookmarkFolder,
+  BookmarkLink,
+} from '@/features/bulk-import/bookmark-export';
 import type { KakaoTalkGuideKind } from '@/features/bulk-import/guides';
 import type { KakaoLink } from '@/features/bulk-import/kakao-export';
 import { startOfKoreaDayMonthsAgo } from '@/lib/korea-date';
-import { isSafeUrl, toSafeExternalUrl, URL_MAX_LENGTH } from '@/lib/safe-url';
+import { toSafeExternalUrl, URL_MAX_LENGTH } from '@/lib/safe-url';
+
+// ── 내보내기 파일 ──────────────────────────────────────
+
+/** 읽을 수 있는 파일 크기 50MB (IMPORT-08) — zip 은 전체가 아니라 안에서 읽을 파일(카톡은 대화, 노션은 글)을 푼 크기로 잰다 */
+export const EXPORT_MAX_BYTES = 50 * 1024 * 1024;
+
+/** 파일을 읽은 결과. `noLinks` 는 읽었지만 링크가 하나도 없는 것 */
+export type FoundLinks<T> =
+  | {
+      kind: 'links';
+      /** 파일에 나온 순서. 찾은 링크가 모두 너무 길면 빈 배열이다 */
+      links: T[];
+      /** 2,048자를 넘어 뺀 개수 — "주소가 너무 긴 링크 N개는 제외했어요" */
+      tooLongCount: number;
+    }
+  | { kind: 'noLinks' };
+
+/** 서버가 받지 않는 2,048자 넘는 링크를 빼고 몇 개인지 센다 */
+export function toFoundLinks<T extends { url: string }>(
+  found: readonly T[],
+): FoundLinks<T> {
+  if (found.length === 0) return { kind: 'noLinks' };
+  const links = found.filter(({ url }) => url.length <= URL_MAX_LENGTH);
+  return { kind: 'links', links, tooLongCount: found.length - links.length };
+}
+
+/** 링크의 제목. 비었거나 제목 자리에 주소가 적혀 있으면 제목 없음(null)이다 */
+export function toLinkTitle(text: string): string | null {
+  const title = text.trim();
+  return title === '' || /^https?:\/\//i.test(title) ? null : title;
+}
 
 // ── 글에서 링크 뽑기 ───────────────────────────────────
 
@@ -52,11 +87,11 @@ function trimAttachedText(candidate: string) {
   return url;
 }
 
-/** 글에 있는 링크를 나온 순서대로 모두 뽑는다. 링크 앞뒤에 붙은 문장부호와 한글은 떼고, 서버가 받지 않는 2,048자 넘는 링크는 뺀다 */
+/** 글에 있는 링크를 나온 순서대로 모두 뽑는다. 링크 앞뒤에 붙은 문장부호와 한글은 뗀다. 너무 긴 링크도 준다 — 빼고 세는 것은 `toFoundLinks` */
 export function extractUrls(text: string): string[] {
   return Array.from(text.matchAll(URL_CANDIDATE), ([candidate]) =>
     trimAttachedText(candidate),
-  ).filter((url) => url.length <= URL_MAX_LENGTH && isSafeUrl(url));
+  ).filter((url) => toSafeExternalUrl(url) !== null);
 }
 
 // ── 사이트 ─────────────────────────────────────────────
@@ -176,9 +211,9 @@ export interface KakaoLinkFilter {
 }
 
 /**
- * 보낸 사람 · 기간으로 거르고, 같은 링크를 합쳐 최근에 보낸 순으로 준다 (IMPORT-08).
- * 필터를 건 뒤에 합친다 — 먼저 합치면 상대도 보낸 링크가 '내가 보낸 링크'에서 빠질 수 있다.
- * 여러 번 보낸 링크는 가장 최근 것이 남는다. 사이트별 개수(`countBySite`)는 이 결과로 세고, 사이트는 그 뒤에 거른다(`filterBySites`)
+ * 보낸 사람 · 기간으로 거르고, 최근에 보낸 순으로 준다 (IMPORT-08).
+ * 같은 링크는 합치지 않는다 — 합치면 "중복 링크 N개는 제외했어요"의 개수를 셀 수 없다. 거른 뒤에 부르는 쪽이 합친다(`uniqueByUrl` — 앞에 있는 최근 것이 남는다).
+ * 먼저 합치면 상대도 보낸 링크가 '내가 보낸 링크'에서 빠질 수 있다. 사이트별 개수(`countBySite`)는 합친 결과로 세고, 사이트는 그 뒤에 거른다(`filterBySites`)
  */
 export function filterKakaoLinks(
   links: readonly KakaoLink[],
@@ -189,16 +224,75 @@ export function filterKakaoLinks(
       ? -Infinity
       : startOfKoreaDayMonthsAgo(now, PERIOD_MONTHS[period]);
 
-  const recentFirst = links
-    .filter(
-      (link) =>
-        (sender === 'all' || isSentBy(link, myName)) &&
-        Date.parse(link.sentAt) >= since,
-    )
-    // 파일은 오래된 것부터라, 뒤집어 두면 시각이 같은 링크도 나중에 보낸 것이 위로 온다(sort 는 같은 값의 순서를 지킨다)
-    .reverse()
-    .sort((a, b) => Date.parse(b.sentAt) - Date.parse(a.sentAt));
-  return uniqueByUrl(recentFirst);
+  return (
+    links
+      .filter(
+        (link) =>
+          (sender === 'all' || isSentBy(link, myName)) &&
+          Date.parse(link.sentAt) >= since,
+      )
+      // 파일은 오래된 것부터라, 뒤집어 두면 시각이 같은 링크도 나중에 보낸 것이 위로 온다(sort 는 같은 값의 순서를 지킨다)
+      .reverse()
+      .sort((a, b) => Date.parse(b.sentAt) - Date.parse(a.sentAt))
+  );
+}
+
+// ── 북마크 폴더 ────────────────────────────────────────
+
+/** 링크가 든 폴더부터 맨 위 폴더까지. 폴더에 들지 않은 링크는 `[null]` */
+function folderPath(
+  folderId: number | null,
+  parentById: ReadonlyMap<number, number | null>,
+): (number | null)[] {
+  if (folderId === null) return [null];
+  const path: number[] = [];
+  let current: number | null | undefined = folderId;
+  while (typeof current === 'number') {
+    path.push(current);
+    current = parentById.get(current);
+  }
+  return path;
+}
+
+const toParentById = (folders: readonly BookmarkFolder[]) =>
+  new Map(folders.map(({ id, parentId }) => [id, parentId]));
+
+/**
+ * 폴더별 링크 개수. 상위 폴더에는 하위 폴더의 링크도 넣고, `null` 은 폴더에 들지 않은 링크다.
+ * 한 폴더 안에서 주소가 같은 링크는 하나로 센다 — 골랐을 때 담기는 개수와 맞춘다
+ */
+export function countByFolder(
+  links: readonly BookmarkLink[],
+  folders: readonly BookmarkFolder[],
+): Map<number | null, number> {
+  const parentById = toParentById(folders);
+  const urlsById = new Map<number | null, Set<string>>([
+    [null, new Set()],
+    ...folders.map(({ id }) => [id, new Set<string>()] as const),
+  ]);
+  for (const { url, folderId } of links) {
+    for (const id of folderPath(folderId, parentById)) {
+      const urls = urlsById.get(id);
+      if (urls !== undefined) urls.add(url);
+    }
+  }
+  return new Map(Array.from(urlsById, ([id, urls]) => [id, urls.size]));
+}
+
+/**
+ * 고른 폴더와 그 하위 폴더의 링크만 남긴다 (IMPORT-08). `null` 은 폴더에 들지 않은 링크다. 하나도 고르지 않았으면 빈 배열.
+ * 같은 링크는 합치지 않는다 — 합치면 "중복 링크 N개는 제외했어요"의 개수를 셀 수 없다. 거른 뒤에 부르는 쪽이 합친다.
+ * 먼저 합치면 두 폴더에 든 링크가 뒤 폴더만 골랐을 때 빠진다
+ */
+export function filterByFolders(
+  links: readonly BookmarkLink[],
+  folders: readonly BookmarkFolder[],
+  selected: ReadonlySet<number | null>,
+): BookmarkLink[] {
+  const parentById = toParentById(folders);
+  return links.filter(({ folderId }) =>
+    folderPath(folderId, parentById).some((id) => selected.has(id)),
+  );
 }
 
 // ── 내보내기 가이드 ────────────────────────────────────

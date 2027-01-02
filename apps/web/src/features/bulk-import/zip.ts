@@ -1,4 +1,4 @@
-import { inflateSync, strFromU8 } from 'fflate';
+import { Inflate, inflateSync, strFromU8 } from 'fflate';
 
 export type ZipReadResult =
   /** 고른 파일들의 압축을 푼 내용 — zip 목록에 있는 순서 */
@@ -33,11 +33,23 @@ const HEADER_LENGTH = 30;
 const METHOD_STORED = 0;
 const METHOD_DEFLATED = 8;
 
+/** 안쪽 zip 을 풀 때 한 번에 읽는 양 */
+const CHUNK_BYTES = 1024 * 1024;
+
 const SIZE_MISMATCH = 'zip 목록에 적힌 크기가 실제와 다릅니다';
+
+/** zip 의 첫 네 바이트(`PK\x03\x04`)로 본다 — 파일 이름은 바꿀 수 있어 믿지 않는다 */
+export async function isZip(file: Blob) {
+  const head = new Uint8Array(await file.slice(0, 4).arrayBuffer());
+  return [0x50, 0x4b, 0x03, 0x04].every((byte, index) => head[index] === byte);
+}
 
 async function readView(file: Blob, start: number, end: number) {
   return new DataView(await file.slice(start, end).arrayBuffer());
 }
+
+/** 맥이 압축할 때 끼워 넣는 부가 정보 — 원래 파일과 확장자가 같아 이름만 보면 섞인다 */
+const MAC_METADATA_PREFIX = '__MACOSX/';
 
 async function readDirectory(file: Blob) {
   const tailLength = END_LENGTH + END_COMMENT_MAX_LENGTH;
@@ -75,13 +87,16 @@ function readEntries(directory: DataView<ArrayBuffer>): ZipEntry[] {
     });
     at += DIRECTORY_LENGTH + nameLength + extraLength + commentLength;
   }
-  return entries;
+  return entries.filter(({ name }) => !name.startsWith(MAC_METADATA_PREFIX));
 }
 
-async function readEntry(
+/** zip 안에서 파일 하나가 놓인 부분 — 자르기만 하고 읽지 않는다 */
+async function sliceEntry(
   file: Blob,
   { method, compressedSize, size, headerOffset }: ZipEntry,
 ) {
+  if (method !== METHOD_STORED && method !== METHOD_DEFLATED)
+    throw new Error(`모르는 압축 방식입니다: ${method}`);
   // 압축하지 않은 파일은 두 크기가 같다. 다르면 상한을 잰 크기를 믿을 수 없어 읽기 전에 그만둔다
   if (method === METHOD_STORED && compressedSize !== size)
     throw new Error(SIZE_MISMATCH);
@@ -95,16 +110,57 @@ async function readEntry(
     HEADER_LENGTH +
     header.getUint16(26, true) +
     header.getUint16(28, true);
-  const { buffer } = await readView(file, start, start + compressedSize);
-  const data = new Uint8Array(buffer);
-  if (data.length !== compressedSize) throw new Error('zip 이 잘렸습니다');
-  if (method === METHOD_STORED) return data;
-  if (method !== METHOD_DEFLATED)
-    throw new Error(`모르는 압축 방식입니다: ${method}`);
+  const part = file.slice(start, start + compressedSize);
+  if (part.size !== compressedSize) throw new Error('zip 이 잘렸습니다');
+  return part;
+}
+
+async function readEntry(file: Blob, entry: ZipEntry) {
+  const part = await sliceEntry(file, entry);
+  const data = new Uint8Array(await part.arrayBuffer());
+  if (entry.method === METHOD_STORED) return data;
+  const { size } = entry;
   // 목록에 적힌 크기보다 한 칸만 더 준다 — 실제가 더 커도 상한을 넘겨 풀지 않고, 넘친 것은 길이로 안다(딱 맞게 주면 말없이 잘린다)
   const bytes = inflateSync(data, { out: new Uint8Array(size + 1) });
   if (bytes.length !== size) throw new Error(SIZE_MISMATCH);
   return bytes;
+}
+
+/** 압축된 부분을 조금씩 풀어 Blob 으로 모은다 — 사진이 든 안쪽 zip 은 수백 MB 여도 한꺼번에 펼치지 않는다 */
+async function inflateToBlob(part: Blob, size: number) {
+  const chunks: Blob[] = [];
+  let length = 0;
+  const inflate = new Inflate((chunk) => {
+    length += chunk.length;
+    if (length > size) throw new Error(SIZE_MISMATCH);
+    chunks.push(new Blob([chunk]));
+  });
+  for (let at = 0; at < part.size; at += CHUNK_BYTES) {
+    const { buffer } = await readView(part, at, at + CHUNK_BYTES);
+    inflate.push(new Uint8Array(buffer), at + CHUNK_BYTES >= part.size);
+  }
+  if (length !== size) throw new Error(SIZE_MISMATCH);
+  return new Blob(chunks);
+}
+
+/** zip 안에 든 zip 을 목록 순서대로 연다. 한 겹만 본다. 압축하지 않고 담겼으면 자리만 잘라 준다 */
+export async function openInnerZips(file: Blob): Promise<Blob[]> {
+  const zips: Blob[] = [];
+  for (const entry of readEntries(await readDirectory(file))) {
+    if (!entry.name.toLowerCase().endsWith('.zip')) continue;
+    const part = await sliceEntry(file, entry);
+    zips.push(
+      entry.method === METHOD_STORED
+        ? part
+        : await inflateToBlob(part, entry.size),
+    );
+  }
+  return zips;
+}
+
+/** zip 에 든 파일의 이름 — 내용은 풀지 않는다. 깨진 zip 이면 던진다 */
+export async function readZipNames(file: Blob): Promise<string[]> {
+  return readEntries(await readDirectory(file)).map(({ name }) => name);
 }
 
 /**
