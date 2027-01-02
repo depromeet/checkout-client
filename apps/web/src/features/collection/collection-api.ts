@@ -69,9 +69,15 @@ export const COLLECTION_API = {
 /** 목록을 한 번에 받을 수 — 서버 기본값과 같다 (1~50) */
 export const COLLECTION_PAGE_SIZE = 20;
 
+/** 정리가 끝나지 않은 것(정리 중 · 카테고리 없는 정리 실패)도 개수와 목록에 넣는다 (INSIGHT-01). 보내지 않으면 서버가 뺀다 */
+const INCLUDE_UNFINISHED = { includeUnfinished: true };
+
 /** S-1 현황 카드 */
 export function getItemSummary(signal: AbortSignal): Promise<ItemSummary> {
-  return api.get(COLLECTION_API.summary, getItemSummarySchema, { signal });
+  return api.get(COLLECTION_API.summary, getItemSummarySchema, {
+    query: INCLUDE_UNFINISHED,
+    signal,
+  });
 }
 
 /** S-15 인사이트 한 줄. 최근 30일 동안 3개 이상 담은 카테고리가 없으면 null */
@@ -102,7 +108,13 @@ export function getItems({
   signal,
 }: GetItemsParams): Promise<ItemPage> {
   return api.get(COLLECTION_API.items, getItemsSchema, {
-    query: { filter, ...conditions, cursor, size: COLLECTION_PAGE_SIZE },
+    query: {
+      filter,
+      ...conditions,
+      ...INCLUDE_UNFINISHED,
+      cursor,
+      size: COLLECTION_PAGE_SIZE,
+    },
     signal,
   });
 }

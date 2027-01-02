@@ -1,5 +1,5 @@
 // 잡으려는 실패: 링크 주소에 쿼리 문자열 · 해시가 붙으면 표를 못 찾아 미리 받지 않는 것,
-// 저장물 상세 주소를 못 알아보는 것, 표에 없는 주소 · 이름만 비슷한 주소에서 조회를 부르는 것,
+// 미리 받은 전체 목록의 조건이 화면과 달라 쓰지 못하고 로딩 표시가 다시 뜨는 것(#455), 저장물 상세 주소를 못 알아보는 것, 표에 없는 주소 · 이름만 비슷한 주소에서 조회를 부르는 것,
 // 이미 받은 조회를 화면이 바뀔 때마다 다시 받는 것,
 // 화면이 꺼 둔 조회(담기 메뉴의 한도)를 이미 받은 것으로 보고 건너뛰어 마이페이지의 한도 카드가 늦게 끼어드는 것,
 // 미리 받다 실패한 것이 캐시에 남아 그 화면에 들어갔을 때 다시 시도하지 않고 실패 화면이 뜨는 것, 실패한 조회를 화면이 바뀔 때마다 다시 부르는 것,
@@ -14,6 +14,8 @@ import { render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { QueryBoundary } from '@/components/query-boundary/QueryBoundary';
+import { collectionQueries } from '@/features/collection/collection-queries';
+import { firstItemType, toListConditions } from '@/features/collection/utils';
 import { termsAgreementsSchema } from '@/features/member/api/get-terms-agreements.schema';
 import { memberQueries } from '@/features/member/member-queries';
 import {
@@ -34,7 +36,7 @@ describe('prefetchesForHref', () => {
     );
   });
 
-  it.each(['?from=dashboard', '#top', '?a=1#top'])(
+  it.each(['?from=all', '#top', '?a=1#top'])(
     '주소 뒤에 %s 가 붙어도 같은 화면으로 본다',
     (suffix) => {
       expect(prefetchesForHref(`${ROUTES.collection}${suffix}`)).toBe(
@@ -42,6 +44,15 @@ describe('prefetchesForHref', () => {
       );
     },
   );
+
+  it('전체 목록은 화면이 처음 여는 탭과 같은 조건으로 받는다', () => {
+    expect(
+      prefetchesForHref(ROUTES.collectionAll).map(({ queryKey }) => queryKey),
+    ).toEqual([
+      collectionQueries.list('ALL', toListConditions(null, firstItemType(null)))
+        .queryKey,
+    ]);
+  });
 
   it('저장물 상세는 번호와 상관없이 상세의 조회', () => {
     expect(prefetchesForHref(collectionItemRoute(7, 'all'))).toBe(

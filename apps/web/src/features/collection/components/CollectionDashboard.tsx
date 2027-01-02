@@ -4,7 +4,6 @@
  * 컬렉션 첫 화면 — 인사이트 한 줄 · 현황 · "확인이 필요한 정보" 배너 · 카테고리 진열대 (INSIGHT-01, 시안 5804:26562).
  * 현황(S-1)과 인사이트(S-15)는 따로 받는다. 인사이트가 늦거나 실패해도 나머지는 그대로 쓴다.
  * 현황의 로딩 · 실패는 부르는 쪽 경계가 맡는다 — 로딩은 `DashboardSkeleton`. 인사이트는 `DashboardInsight` 가 스스로 그린다.
- * ⚠️ 아직 화면에 붙이지 않았다. 서버 값이 올라오면 `CollectionDashboardContent` 를 대신한다(#455)
  */
 import { usePrefetchQuery, useSuspenseQuery } from '@tanstack/react-query';
 
@@ -17,7 +16,10 @@ import { CategoryShelf } from '@/features/collection/components/CategoryShelf';
 import { CountCards } from '@/features/collection/components/CountCards';
 import { DashboardInsight } from '@/features/collection/components/DashboardInsight';
 import { InsightHeadline } from '@/features/collection/components/InsightHeadline';
-import { summaryPollInterval } from '@/features/collection/utils';
+import {
+  summaryPollInterval,
+  summaryStaleTime,
+} from '@/features/collection/utils';
 import { memberQueries } from '@/features/member/member-queries';
 import { isAiConsentWithdrawn } from '@/features/member/utils';
 
@@ -31,6 +33,7 @@ export function CollectionDashboard() {
     ...collectionQueries.summary(),
     refetchInterval: ({ state }) =>
       summaryPollInterval(state.data, consentWithdrawn),
+    staleTime: ({ state }) => summaryStaleTime(state.data, consentWithdrawn),
   });
   useSyncOrganizedItems();
   const totalCount = summary.total.count;

@@ -1,7 +1,6 @@
 import { MEMO_MAX_LENGTH } from '@/features/collection/api/update-item-memo.schema';
 import type { ViewEntryPath } from '@/features/collection/api/view-item.schema';
 import { ApiError, SessionExpiredError } from '@/lib/api/api-error';
-import type { ItemCard } from '@/lib/api/collection-item.schema';
 import type {
   AttentionGroup,
   AttentionItem,
@@ -30,6 +29,7 @@ import {
   attentionGroupCount,
   type ItemListData,
 } from '@/lib/query/collection-cache';
+import { DEFAULT_STALE_MS } from '@/lib/query/get-query-client';
 import { LIMIT_RESET_DELAY_MS } from '@/lib/query/item-queries';
 import { type CollectionItemSource, ROUTES } from '@/lib/routes';
 import { isSafeUrl } from '@/lib/safe-url';
@@ -244,6 +244,17 @@ export function summaryPollInterval(
 }
 
 /**
+ * 현황을 낡은 것으로 보기까지의 시간. 정리 중인 것을 확인하는 동안에는 확인 간격과 같게 둔다 —
+ * 간격은 화면에 들어올 때마다 처음부터 세어, 다른 화면에 다녀오거나 5초 안에 옮겨 다니면 정리가 끝난 것을 놓친다 (INSIGHT-01)
+ */
+export function summaryStaleTime(
+  ...conditions: Parameters<typeof summaryPollInterval>
+) {
+  const interval = summaryPollInterval(...conditions);
+  return interval === false ? DEFAULT_STALE_MS : interval;
+}
+
+/**
  * 오늘은 다시 정리할 수 없다고 받은 것을 다시 받을 때까지 남은 시간(ms) — 받은 날이 지나 하루 한도를 새로 센 뒤다 (PRD 4-1).
  * 지금이 아니라 받은 때로 센다 — 자정을 막 넘겨 다시 그려도 다음 날 자정으로 밀리지 않게
  */
@@ -301,90 +312,6 @@ export function hasOrganizingChange(
   return after.categories.some(
     ({ code, count }) => (countsBefore.get(code) ?? 0) !== count,
   );
-}
-
-/** 최근 담아둔 정보 진열 칸 수. 모양과 자리는 고정이다 (INSIGHT-03) */
-export const SHELF_SLOT_COUNT = 4;
-
-/**
- * 대체 그래픽의 + 버튼.
- * `none` + 없음 · `button` + 를 얹고 담기 메뉴를 여는 버튼 ·
- * `pointerOnly` 같은 버튼이지만 화면 낭독기와 Tab 순서에서는 뺀다 — 같은 이름 버튼이 여러 번 들리지 않게
- */
-export type ShelfAddButton = 'none' | 'button' | 'pointerOnly';
-
-/** 진열 칸 하나 — 저장물이거나, 남는 칸의 대체 그래픽 */
-export type ShelfSlot =
-  | { kind: 'item'; item: ItemCard }
-  | { kind: 'filler'; position: number; addButton: ShelfAddButton };
-
-/**
- * 최근 저장순 저장물로 진열 칸 4개를 채운다. 모자라는 칸은 대체 그래픽이다.
- * 대체 그래픽은 개수에 세지 않고 상세로 가지 않는다 (PRD 4-3 최근 저장한 정보 진열).
- * + 는 저장물이 0개면 모든 칸에, 1개 이상이면 다음에 채워질 빈 칸 하나에만 붙는다 (디자인 답변 12/8).
- * 화면 낭독기 · Tab 으로 닿는 + 버튼은 다음에 채워질 칸 하나뿐이다 — 0개일 때 나머지 + 칸은 `pointerOnly`
- */
-export function fillShelfSlots(recent: ItemCard[]): ShelfSlot[] {
-  return Array.from({ length: SHELF_SLOT_COUNT }, (_, position) => {
-    const item = recent.at(position);
-    return item === undefined
-      ? {
-          kind: 'filler',
-          position,
-          addButton: shelfAddButton(position, recent.length),
-        }
-      : { kind: 'item', item };
-  });
-}
-
-function shelfAddButton(position: number, itemCount: number): ShelfAddButton {
-  if (position === itemCount) return 'button';
-  return itemCount === 0 ? 'pointerOnly' : 'none';
-}
-
-/**
- * 미확인 카드 폴더에 넣을 썸네일 (PRD INSIGHT-03 미확인 썸네일).
- * 서버가 썸네일이 있는 미확인 저장물 중 가장 최근 1개를 미확인 전체에서 골라 준다(S-1 `thumbnailUrl`).
- * 없거나 안전하지 않은 주소면 null — 빈 폴더(NOT CHECKOUT)를 그린다.
- */
-export function unconfirmedThumbnail(thumbnailUrl: string | null) {
-  return thumbnailUrl !== null && isSafeUrl(thumbnailUrl) ? thumbnailUrl : null;
-}
-
-/** 진열 칸 저장물의 제목 줄. `isPlaceholder` 면 저장물 값이 아닌 기본 문구라 흐리게 보인다 */
-export interface ShelfItemTitle {
-  text: string;
-  isPlaceholder: boolean;
-}
-
-/**
- * 진열 칸 저장물의 제목 줄 (시안 "Collection Case별 Card").
- * A · B 는 제목, C 는 메모를 따옴표로 감싼다. 메모 없는 C 는 "{플랫폼}에서 담은 링크" 기본 문구다(디자인 답변).
- * 보여 줄 값이 없으면(제목 없는 A · B, 플랫폼 이름도 없는 C) null
- */
-export function shelfItemTitle(item: ItemCard): ShelfItemTitle | null {
-  if (item.cardType !== 'C') {
-    return item.title === null
-      ? null
-      : { text: item.title, isPlaceholder: false };
-  }
-  if (item.memo !== null) {
-    return { text: `“${item.memo}”`, isPlaceholder: false };
-  }
-  return item.platformName === null
-    ? null
-    : { text: `${item.platformName}에서 담은 링크`, isPlaceholder: true };
-}
-
-/**
- * 썸네일을 칸에 넣는 방법 (시안 "Collection Case별 Card" A / Blur · A / Crop, 디자인 답변).
- * `blur` — 가로형: 같은 이미지를 흐리게 깔고 원본 비율 그대로 가운데.
- * `crop` — 정사각형 · 세로형: 가운데를 기준으로 잘라 채운다.
- */
-export type ThumbnailFit = 'blur' | 'crop';
-
-export function thumbnailFit(width: number, height: number): ThumbnailFit {
-  return width > height ? 'blur' : 'crop';
 }
 
 const RECENT_DAYS = 7;
@@ -980,17 +907,12 @@ export function parseItemId(segment: string) {
 
 /** 들어온 화면마다 돌아갈 곳과 S-11 조회 기록 값 */
 const COLLECTION_ITEM_NAVIGATION = {
-  dashboard: { backHref: ROUTES.collection, entryPath: 'DASHBOARD' },
   all: { backHref: ROUTES.collectionAll, entryPath: 'COLLECTION' },
   // 앞 기록이 있으면 보던 카테고리로 돌아간다. 주소로 바로 들어왔을 때만 전체 목록이다
   category: { backHref: ROUTES.collectionAll, entryPath: 'CATEGORY' },
-  unconfirmed: {
-    backHref: ROUTES.collectionUnconfirmed,
-    entryPath: 'COLLECTION',
-  },
   bookmarked: {
     backHref: ROUTES.collectionBookmarked,
-    entryPath: 'COLLECTION',
+    entryPath: 'BOOKMARK',
   },
   attention: {
     backHref: ROUTES.collectionAttention,

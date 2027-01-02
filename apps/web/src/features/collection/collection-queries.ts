@@ -75,12 +75,12 @@ const REFETCH_ON_RETURN = 'always';
 export const collectionQueries = {
   /** 컬렉션 전체 — 무효화용 */
   all: collectionKeys.all,
-  /** 목록 셋 모두 — 무효화 · 취소용 */
+  /** 전체 · 북마크 목록 모두 — 무효화 · 취소용 */
   lists: collectionKeys.lists,
 
   /**
    * S-1 현황 — 전체 · 북마크 · 카테고리별 · 확인이 필요한 정보 · 정리 중인 개수와 최근 저장한 정보.
-   * 정리 중일 때 5초마다 다시 받는 것은 동의 상태를 아는 대시보드가 붙인다(`summaryPollInterval`)
+   * 정리 중일 때 5초마다 다시 받고 들어올 때 새로 받는 것은 동의 상태를 아는 화면이 붙인다(`summaryPollInterval` · `summaryStaleTime`)
    */
   summary: () =>
     queryOptions({
@@ -568,7 +568,7 @@ export function useLoadItemImage(itemId: number) {
 }
 
 /**
- * S-10 저장물 삭제. 지우면 컬렉션 세 목록 · 현황, 가져오기 정리 상태 목록에서 바로 빼고(가져오기 탭 개수는 다시 받는다),
+ * S-10 저장물 삭제. 지우면 컬렉션 목록 · 현황, 가져오기 정리 상태 목록에서 바로 빼고(가져오기 탭 개수는 다시 받는다),
  * 채팅은 다시 받아 이전 답변의 관련 저장물을 "삭제된 정보예요."로 보인다 (COMMON-02, 스펙 S-10).
  * 상세 캐시는 지금 화면이 쓰고 있어 지우지 않고 낡음으로만 둔다 — 다시 들어오면 새로 받아 404 로 빠진다.
  * 앞 화면으로 돌아가기는 부르는 쪽 `mutate(_, { onSuccess })`, 알림은 `CollectionReturnToast` (C-24)

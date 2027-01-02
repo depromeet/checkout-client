@@ -40,7 +40,7 @@ vi.mock('@/features/collection/collection-queries', () => ({
   useDeleteItem: () => ({ ...deleteState, mutate: deleteItem }),
 }));
 
-const BACK_HREF = '/collection/unconfirmed';
+const BACK_HREF = '/collection/bookmarked';
 
 function renderMenu() {
   return render(<CollectionItemDeleteMenu itemId={7} backHref={BACK_HREF} />);

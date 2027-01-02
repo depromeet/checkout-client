@@ -41,8 +41,17 @@ it('삭제한 저장물은 목록에서 빼고, 열린 상세는 다시 받지 �
     reclassifyResult: null,
   });
   const collectionList = getItemsSchema.parse({
-    items: [card],
+    items: [
+      {
+        ...card,
+        itemType: 'LINK',
+        originalUrl: 'https://example.com/post',
+        category: null,
+        processStatus: 'FAILED',
+      },
+    ],
     count: 1,
+    counts: null,
     nextCursor: null,
   });
   const importList = getImportItemsSchema.parse({
@@ -65,6 +74,9 @@ it('삭제한 저장물은 목록에서 빼고, 열린 상세는 다시 받지 �
     total: { count: 1 },
     bookmarked: { count: 0 },
     recent: [card],
+    categories: [],
+    attentionCount: 0,
+    inProgressCount: 0,
   });
 
   const detailKey = collectionKeys.detail(itemId);

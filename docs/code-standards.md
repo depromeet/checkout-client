@@ -522,7 +522,7 @@
   `router.back()` 만 부르지 않는다 — 주소로 바로 들어와 앞 기록이 없으면 앱 밖으로 나간다.
   로그인이 끝나 앞 화면으로 돌아가면 안 되는 곳(가입 동의에서 나가기 · 탈퇴 완료)은 갈 곳으로 바꿔 끼운다(`replace`).
 - 왜: 앞 화면을 새로 열면 방문 기록에 한 칸이 더 쌓여, 거기서 기기 뒤로 가기 · 밀기를 했을 때 방금 나온 화면으로 다시 들어간다. 화면만 봐서는 안 보이고 한 번 더 뒤로 가 봐야 드러난다.
-- 예시: `apps/web/src/features/navigation/components/BackPageHeader.tsx` · `apps/web/src/features/collection/components/CollectionListHeader.tsx`.
+- 예시: `apps/web/src/features/navigation/components/BackPageHeader.tsx` · `apps/web/src/features/collection/components/CollectionListTitleBar.tsx`.
 
 ### C-68 화면의 첫 조회는 경로 표에 적는다 — 링크가 보일 때 미리 받아 로딩 표시를 띄우지 않는다 · `기계`(일부)
 

@@ -112,13 +112,22 @@ export const ROUTE_PREFETCH: Record<StaticRoute, readonly RoutePrefetch[]> = {
   // 저장물이 있는지 보고 채팅 · 컬렉션으로 보낸다(`FirstScreenRedirect`)
   [ROUTES.home]: [routeInfiniteQuery(chatQueries.current())],
   [ROUTES.chat]: [routeInfiniteQuery(chatQueries.current())],
-  [ROUTES.collection]: [routeQuery(collectionQueries.summary())],
-  [ROUTES.collectionAll]: [routeInfiniteQuery(collectionQueries.list('ALL'))],
-  [ROUTES.collectionUnconfirmed]: [
-    routeInfiniteQuery(collectionQueries.list('UNCONFIRMED')),
+  [ROUTES.collection]: [
+    routeQuery(collectionQueries.summary()),
+    routeQuery(collectionQueries.insight()),
+  ],
+  // 처음 여는 링크 탭의 목록. 카테고리를 고른 목록은 주소의 값에 따라 달라져 적지 않는다(C-68)
+  [ROUTES.collectionAll]: [
+    routeInfiniteQuery(collectionQueries.list('ALL', { itemType: 'LINK' })),
   ],
   [ROUTES.collectionBookmarked]: [
     routeInfiniteQuery(collectionQueries.list('BOOKMARKED')),
+  ],
+  // 두 묶음. 남은 횟수는 기다리는 조회는 아니지만 받아 두면 "오늘 N회 남음"이 늦게 끼어들지 않는다
+  [ROUTES.collectionAttention]: [
+    routeInfiniteQuery(collectionQueries.attention('RETRY')),
+    routeInfiniteQuery(collectionQueries.attention('MEMO')),
+    routeQuery(itemQueries.limits()),
   ],
   // 처음 보이는 필터(전체)의 목록과 남은 한도
   [ROUTES.import]: [
@@ -126,7 +135,6 @@ export const ROUTE_PREFETCH: Record<StaticRoute, readonly RoutePrefetch[]> = {
     routeQuery(itemQueries.limits()),
   ],
   // 화면이 아직 없는 주소와 조회가 없는 가이드 화면
-  [ROUTES.collectionAttention]: NONE,
   [ROUTES.bulkImport]: NONE,
   [ROUTES.bulkImportKakaoTalkGuide]: NONE,
   [ROUTES.bulkImportBrowserGuide]: NONE,

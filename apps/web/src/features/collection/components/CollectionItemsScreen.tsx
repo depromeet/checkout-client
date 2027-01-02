@@ -1,13 +1,12 @@
 'use client';
 
 /**
- * 새 목록 화면 — 제목 · 탭 · "N개"와 "미확인만 보기" · 카테고리 선택 시트 (INSIGHT-02 · INSIGHT-04, 시안 5804:27937 · 5804:28017).
+ * 목록 화면 — 제목 · 탭 · "N개"와 "미확인만 보기" · 카테고리 선택 시트 (INSIGHT-02 · INSIGHT-04, 시안 5804:27937 · 5804:28017).
  * 고른 카테고리 · 탭 · "미확인만 보기"는 주소에서 읽고 쓴다.
  * ⚠️ C-17 위반: 목록을 경계에 맡기지 않고 여기서 받는다. 경계에 맡기면 실패한 동안 이 조회를 보는 곳이 없어,
  * 나갔다 들어오거나 다른 탭을 보고 오거나 정리가 끝나도 다시 받지 않고 실패 화면이 남는다. #484 에서 경계를 고치면 되돌린다.
  * 받기 전이나 실패하면 탭은 이름만 보이고 "N개"와 "미확인만 보기"는 숨긴다 (PRD 4-3 화면 상태).
  * 개수는 늘 "미확인만 보기"를 끈 목록의 것이다. 켜도 탭 개수가 바뀌지 않고, 미확인이 0개가 됐는지도 여기서 안다.
- * ⚠️ 아직 화면에 붙이지 않았다. 서버 값이 올라오면 `CollectionListScreen` 을 대신한다(#455)
  */
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useEffectEvent, useState } from 'react';
@@ -37,6 +36,7 @@ import {
   listTotals,
   listViewHref,
   summaryPollInterval,
+  summaryStaleTime,
   toListConditions,
   toListView,
 } from '@/features/collection/utils';
@@ -116,14 +116,13 @@ export function CollectionItemsScreen({ kind }: CollectionItemsScreenProps) {
   // 카테고리 이름과 고를 카테고리. 정리 중인 것이 있으면 5초마다 다시 받고, 결과가 바뀌면 목록을 다시 받는다 (INSIGHT-01).
   // 카드의 정리 상태 확인(S-12)은 부르지 않는다 — 정리 중인 카드가 없는 카테고리 목록까지 현황 하나로 같게 안다.
   // 받지 못해도 목록은 쓸 수 있어 기다리지 않는다 — 그동안 카테고리 이름은 비고 선택 화살표는 없다
+  const isListOrganizing = queries.some(({ data }) => hasOrganizingCard(data));
   const { data: summary } = useQuery({
     ...collectionQueries.summary(),
     refetchInterval: ({ state }) =>
-      summaryPollInterval(
-        state.data,
-        isConsentWithdrawn,
-        queries.some(({ data }) => hasOrganizingCard(data)),
-      ),
+      summaryPollInterval(state.data, isConsentWithdrawn, isListOrganizing),
+    staleTime: ({ state }) =>
+      summaryStaleTime(state.data, isConsentWithdrawn, isListOrganizing),
   });
   useSyncOrganizedItems();
 

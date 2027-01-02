@@ -34,7 +34,6 @@ import {
 import { makeQueryClient } from '@/lib/query/get-query-client';
 
 // 시안 "② 목록 · 카테고리별 보기 (INSIGHT-02 · 04 · 06)" 프레임과 나란히 보려고 둔다 — 제목 문구 · 개수는 시안 값.
-// 서버 값이 올라오면 이 화면을 목록에 붙인다(#455)
 const SHORT_TITLE = '콘텐츠 제목 두 줄까지 표시';
 const LONG_TITLE = '콘텐츠 제목 두 줄까지 표시 콘텐츠 제목 두 줄까지 표시';
 
@@ -115,6 +114,7 @@ function seededClient(args: ListStoryArgs) {
       bookmarked: { count: 0 },
       recent: [],
       categories: CATEGORIES,
+      attentionCount: 0,
       inProgressCount: args.items.filter(isOrganizing).length,
     }),
   );

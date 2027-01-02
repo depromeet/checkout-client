@@ -3,7 +3,8 @@
 // 썸네일을 불러오지 못한 자리가 깨진 그림으로 남는 것,
 // 인사이트 하나가 실패해 현황 · 진열대까지 막히는 것, 다시 받다 또 실패했는데 알리지 않는 것,
 // 한 번 실패한 인사이트가 대시보드에 다시 들어오거나 정리가 끝나도 실패 화면으로 남는 것(#446), 확인이 필요한 정보가 없는데 배너가 남는 것,
-// 정리가 끝나 개수가 바뀌었는데 인사이트 · 목록이 옛 값으로 남거나, 그대로인데 5초마다 인사이트까지 다시 받는 것(#446)
+// 정리가 끝나 개수가 바뀌었는데 인사이트 · 목록이 옛 값으로 남거나, 그대로인데 5초마다 인사이트까지 다시 받는 것(#446),
+// 다른 화면에 다녀온 사이 정리가 끝났는데 진열대가 옛 개수로 남는 것(#508)
 import { QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
@@ -13,17 +14,21 @@ import {
   screen,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { z } from 'zod';
 
-import { getItemInsightSchema } from '@/features/collection/api/get-item-insight.schema';
+import {
+  getItemInsightSchema,
+  type ItemInsight,
+} from '@/features/collection/api/get-item-insight.schema';
+import * as collectionApi from '@/features/collection/collection-api';
 import { collectionQueries } from '@/features/collection/collection-queries';
 import { CategoryShelf } from '@/features/collection/components/CategoryShelf';
 import { CollectionDashboard } from '@/features/collection/components/CollectionDashboard';
 import { InsightHeadline } from '@/features/collection/components/InsightHeadline';
 import { myInfoSchema } from '@/features/member/api/get-my-info.schema';
 import { memberQueries } from '@/features/member/member-queries';
-import { setAccessToken } from '@/lib/api/access-token';
+import { ApiError } from '@/lib/api/api-error';
 import {
   getItemSummarySchema,
   summaryCategorySchema,
@@ -115,30 +120,21 @@ describe('CategoryShelf', () => {
 });
 
 describe('CollectionDashboard', () => {
-  const fetchMock = vi.fn<typeof fetch>();
+  const received: ItemInsight = {
+    category: { code: 'PLACE', name: '맛집·장소' },
+    count: 7,
+    thumbnailUrls: [],
+  };
+  // 실제 조회와 구독을 쓰고, 서버에 묻는 자리에서 답만 정한다. 현황은 아래 `receive` 로만 바뀐다
+  const getInsight = vi.spyOn(collectionApi, 'getItemInsight');
+  const getSummary = vi.spyOn(collectionApi, 'getItemSummary');
 
   beforeEach(() => {
-    vi.stubGlobal('fetch', fetchMock);
-    // 토큰이 없으면 요청 전에 재발급부터 한다
-    setAccessToken('test-token');
-    fetchMock.mockImplementation(() =>
-      Promise.resolve(
-        Response.json({
-          data: {
-            insight: {
-              category: { code: 'PLACE', name: '맛집·장소' },
-              count: 7,
-              thumbnailUrls: [],
-            },
-          },
-        }),
-      ),
-    );
+    getInsight.mockReset().mockResolvedValue(received);
+    getSummary.mockReset().mockReturnValue(new Promise(() => {}));
   });
-  afterEach(() => {
-    vi.unstubAllGlobals();
+  afterAll(() => {
     vi.restoreAllMocks();
-    fetchMock.mockReset();
   });
 
   const summary = (patch: Partial<z.input<typeof getItemSummarySchema>>) =>
@@ -172,7 +168,14 @@ describe('CollectionDashboard', () => {
     );
     client.setQueryData(collectionQueries.summary().queryKey, current);
     client.setQueryData(collectionQueries.list('ALL').queryKey, {
-      pages: [getItemsSchema.parse({ count: 0, items: [], nextCursor: null })],
+      pages: [
+        getItemsSchema.parse({
+          count: 0,
+          counts: null,
+          items: [],
+          nextCursor: null,
+        }),
+      ],
       pageParams: [null],
     });
     if (!insightFailed)
@@ -206,29 +209,18 @@ describe('CollectionDashboard', () => {
     const retryButton = () =>
       screen.findByRole('button', { name: '다시 불러오기' });
 
+    // 4xx 는 되풀이하지 않아 바로 실패로 끝난다
+    const failure = ApiError.fromResponse(400, null, '/items/insight');
+
     /** 다음 응답을 붙잡아 두었다가 돌려주는 함수로 끝낸다 */
     function hold() {
-      let answer: (response: Response) => void = () => {};
-      fetchMock.mockImplementationOnce(
-        () => new Promise((resolve) => (answer = resolve)),
-      );
-      return (response: Response) => act(async () => answer(response));
+      const { promise, resolve } = Promise.withResolvers<ItemInsight | null>();
+      getInsight.mockReturnValueOnce(promise);
+      return () => act(async () => resolve(received));
     }
-    const insightResponse = () =>
-      Response.json({
-        data: {
-          insight: {
-            category: { code: 'PLACE', name: '맛집·장소' },
-            count: 7,
-            thumbnailUrls: [],
-          },
-        },
-      });
-    // 4xx 는 되풀이하지 않아 바로 실패로 끝난다
-    const failedResponse = () => new Response(null, { status: 400 });
 
     async function renderFailed() {
-      fetchMock.mockResolvedValueOnce(failedResponse());
+      getInsight.mockRejectedValueOnce(failure);
       const client = renderDashboard(summary({}), { insightFailed: true });
       await retryButton();
       return client;
@@ -248,9 +240,9 @@ describe('CollectionDashboard', () => {
       await userEvent.click(await retryButton());
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 
-      await answer(insightResponse());
+      await answer();
       expect(await screen.findByText('7개 담았어요')).toBeVisible();
-      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(getInsight).toHaveBeenCalledTimes(2);
     });
 
     it('다시 받다 또 실패하면 실패 화면으로 돌아와 토스트로 알린다', async () => {
@@ -259,7 +251,7 @@ describe('CollectionDashboard', () => {
         screen.queryByText('잠시 후 다시 시도해 주세요.'),
       ).not.toBeInTheDocument();
 
-      fetchMock.mockResolvedValueOnce(failedResponse());
+      getInsight.mockRejectedValueOnce(failure);
       await userEvent.click(await retryButton());
 
       expect(
@@ -291,7 +283,7 @@ describe('CollectionDashboard', () => {
       await userEvent.click(await retryButton());
 
       cleanup();
-      await answer(insightResponse());
+      await answer();
       show(client);
 
       expect(await screen.findByText('7개 담았어요')).toBeVisible();
@@ -337,12 +329,32 @@ describe('CollectionDashboard', () => {
     expect(listState(client)).toMatchObject({ isInvalidated: true });
   });
 
+  it.each([
+    { name: '있으면 현황을 바로 다시 받는다', inProgressCount: 1, requests: 1 },
+    { name: '없으면 다시 받지 않는다', inProgressCount: 0, requests: 0 },
+  ])(
+    '다른 화면에 10초 다녀왔을 때 정리 중인 것이 $name',
+    ({ inProgressCount, requests }) => {
+      const client = renderDashboard(summary({ inProgressCount }));
+      cleanup();
+      client.setQueryData(
+        collectionQueries.summary().queryKey,
+        summary({ inProgressCount }),
+        { updatedAt: Date.now() - 10_000 },
+      );
+
+      show(client);
+
+      expect(getSummary).toHaveBeenCalledTimes(requests);
+    },
+  );
+
   it('받은 현황이 그대로면 인사이트와 목록을 다시 받지 않는다', async () => {
     const client = renderDashboard(summary({ inProgressCount: 1 }));
 
     await receive(client, summary({ inProgressCount: 1 }));
 
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(getInsight).not.toHaveBeenCalled();
     expect(listState(client)).toMatchObject({ isInvalidated: false });
   });
 });

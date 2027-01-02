@@ -18,7 +18,7 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ back, replace }),
 }));
 
-const BACK_HREF = '/collection/unconfirmed';
+const BACK_HREF = '/collection/bookmarked';
 
 function renderMissing(
   canGoBack: boolean,

@@ -7,7 +7,6 @@
  * 이 화면에서 다시 정리한 것은 끝나면 토스트로 알리고(`useRetryJobs`), 빠진 카드는 접는다(`useLeavingCards`).
  * ⚠️ C-17 위반: 두 묶음을 경계에 맡기지 않고 여기서 받는다. 경계에 맡기면 실패한 동안 이 조회를 보는 곳이 없어,
  * 나갔다 들어오거나 다른 탭을 보고 와도 다시 받지 않고 실패 화면이 남는다. #484 에서 경계를 고치면 되돌린다(`CollectionItemsScreen` 과 같다).
- * ⚠️ 아직 경로에 붙이지 않았다. #455 에서 `/collection/attention` 에 붙인다
  */
 import { useState } from 'react';
 
