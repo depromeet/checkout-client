@@ -21,7 +21,7 @@ export interface ExportFile {
   /** 고를 때마다 다른 값 — 같은 파일을 다시 골라도 새로 읽는다 */
   id: number;
   source: ExportSource;
-  /** `'shared'` 는 앱이 공유받아 들고 있는 파일 — 읽을 때 앱에서 연다(결정 기록 0037) */
+  /** `'shared'` 는 앱이 공유받아 들고 있는 파일 — 읽을 때 앱에서 연다(결정 기록 0038) */
   file: File | 'shared';
 }
 
