@@ -11,6 +11,8 @@ import Link from 'next/link';
 
 import { useQuery } from '@tanstack/react-query';
 
+import type { ImportBatch } from '@/features/import/api/import-batch.schema';
+import type { BannerStatus } from '@/features/import/components/ImportBatchBannerArt';
 import { ImportBatchBannerContent } from '@/features/import/components/ImportBatchBannerContent';
 import {
   importQueries,
@@ -22,6 +24,8 @@ import {
   percentLabel,
   preparingLabel,
 } from '@/features/import/utils';
+import { memberQueries } from '@/features/member/member-queries';
+import { isAiConsentWithdrawn } from '@/features/member/utils';
 import { cn } from '@/lib/cn';
 import { ROUTES } from '@/lib/routes';
 
@@ -36,8 +40,15 @@ const ACTION_LINK_CLASS =
 export function ImportBatchBanner() {
   const saving = useImagesSaving();
   const { data } = useQuery(importQueries.currentBatch());
+  // 받기 전이거나 받지 못했으면 동의한 것으로 보고 움직인다 — 그림만 바뀌는 보조 조회다(C-17)
+  const { data: me } = useQuery(memberQueries.me());
+  const isConsentWithdrawn = me !== undefined && isAiConsentWithdrawn(me);
 
-  const renderProgress = (typeName: string, description: string) => (
+  const renderProgress = (
+    status: Extract<BannerStatus, 'saving' | 'paused'>,
+    type: ImportBatch['type'],
+    description: string,
+  ) => (
     <Link
       // 배너가 있으면 화면 아래에 여백을 더한다(`CollectionAddFab`)
       data-import-banner
@@ -48,55 +59,97 @@ export function ImportBatchBanner() {
       )}
     >
       <ImportBatchBannerContent
-        title={`${typeName} 담는 중`}
+        status={status}
+        type={type}
+        title={`${BATCH_TYPE_NAME[type]} 담는 중`}
         description={description}
       />
     </Link>
   );
   const renderAction = (
+    status: BannerStatus,
+    type: ImportBatch['type'],
     title: string,
     description: string,
     actionLabel: string,
   ) => (
     <div data-import-banner className={BANNER_CLASS}>
-      <ImportBatchBannerContent title={title} description={description} />
-      <Link href={ROUTES.collectionSaving} className={ACTION_LINK_CLASS}>
+      <ImportBatchBannerContent
+        status={status}
+        type={type}
+        title={title}
+        description={description}
+      />
+      <Link
+        href={ROUTES.collectionSaving}
+        className={cn(
+          ACTION_LINK_CLASS,
+          // 끝날 때 폴더가 닫히는 것과 함께 나타난다
+          (status === 'done' || status === 'failed') &&
+            'animate-banner-result motion-reduce:animate-none',
+        )}
+      >
         {actionLabel}
       </Link>
     </div>
   );
-  const renderResult = (title: string, description: string) =>
-    renderAction(title, description, '결과 보기');
+  const renderResult = (
+    status: Extract<BannerStatus, 'done' | 'failed'>,
+    type: ImportBatch['type'],
+    title: string,
+    description: string,
+  ) => renderAction(status, type, title, description, '결과 보기');
 
   // 담기 전까지와 담지 못한 것은 이 기기만 안다. 담은 뒤에는 서버의 진행을 보인다
   if (saving !== null)
     switch (saving.kind) {
       case 'preparing':
         return renderProgress(
-          BATCH_TYPE_NAME.IMAGE,
+          'saving',
+          'IMAGE',
           preparingLabel(saving.preparedCount, saving.totalCount),
         );
       // 다른 화면에 있는 동안 넘은 것을 알게 됐다 — 뺄 것을 골라야 담기 시작한다
       case 'overLimit':
         return renderAction(
+          'paused',
+          'IMAGE',
           '이미지 담기 대기 중',
           `${saving.previews.length - saving.limit}개 이상 제외해 주세요`,
           '선택하기',
         );
       case 'uploading':
-        return renderProgress(BATCH_TYPE_NAME.IMAGE, percentLabel(0));
+        return renderProgress('saving', 'IMAGE', percentLabel(0));
       case 'failed':
       case 'allRejected':
-        return renderResult('이미지 담기 실패', '이미지를 담지 못했어요');
+        return renderResult(
+          'failed',
+          'IMAGE',
+          '이미지 담기 실패',
+          '이미지를 담지 못했어요',
+        );
       case 'allDuplicate':
-        return renderResult('이미지 담기 완료', '모두 담아둔 이미지예요');
+        return renderResult(
+          'done',
+          'IMAGE',
+          '이미지 담기 완료',
+          '모두 담아둔 이미지예요',
+        );
       case 'started':
         break;
     }
   if (data === undefined || data.batch === null) return null;
   const { batch } = data;
-  const typeName = BATCH_TYPE_NAME[batch.type];
   return batch.status === 'PROCESSING'
-    ? renderProgress(typeName, percentLabel(batchPercent(batch)))
-    : renderResult(`${typeName} 담기 완료`, `${batch.totalCount}개 완료`);
+    ? renderProgress(
+        isConsentWithdrawn ? 'paused' : 'saving',
+        batch.type,
+        percentLabel(batchPercent(batch)),
+      )
+    : renderResult(
+        'done',
+        batch.type,
+        `${BATCH_TYPE_NAME[batch.type]} 담기 완료`,
+        `${batch.totalCount}개 완료`,
+      );
 }
