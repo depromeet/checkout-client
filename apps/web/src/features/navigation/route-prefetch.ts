@@ -8,6 +8,7 @@ import {
 
 import { chatQueries } from '@/features/chat/chat-queries';
 import { collectionQueries } from '@/features/collection/collection-queries';
+import { importQueries } from '@/features/import/import-queries';
 import { memberQueries } from '@/features/member/member-queries';
 import { itemQueries } from '@/lib/query/item-queries';
 import { COLLECTION_ITEM_PATH_PREFIX, ROUTES } from '@/lib/routes';
@@ -128,6 +129,7 @@ export const ROUTE_PREFETCH: Record<StaticRoute, readonly RoutePrefetch[]> = {
     routeInfiniteQuery(collectionQueries.attention('MEMO')),
     routeQuery(itemQueries.limits()),
   ],
+  [ROUTES.collectionSaving]: [routeQuery(importQueries.currentBatch())],
   // 화면이 아직 없는 주소와 조회가 없는 가이드 화면
   [ROUTES.bulkImport]: NONE,
   [ROUTES.bulkImportKakaoTalkGuide]: NONE,

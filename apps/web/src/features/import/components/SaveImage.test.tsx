@@ -1,14 +1,17 @@
-// 잡으려는 실패: 담을 수 없는 이미지인데 시트가 열리거나 까닭을 알리지 않는 것, 시트 안에서 다시 고르다 막히면 앞 이미지까지 잃는 것,
+// 잡으려는 실패: 이미지를 준비하는 동안 메모를 못 쓰거나 [담기]가 눌리는 것, 담을 수 없는 이미지인데 까닭을 알리지 않거나 쓰던 메모를 잃는 것,
+// 시트 안에서 다시 고르다 막히면 앞 이미지까지 잃는 것,
 // 이미지를 뺐는데 담을 수 있거나 메모까지 사라지는 것, 이미 담은 이미지인데 메모를 다 쓴 뒤에야 알리는 것,
 // 닫은 뒤 늦게 온 올리기 결과가 창을 띄우는 것, 저장에 실패하면 이미지 · 메모를 잃거나 알림이 내려가지 않는 것,
 // 한도를 다 썼거나 동의를 철회했는데 사진첩이 열리는 것, 빼거나 닫은 이미지가 끝까지 올라가는 것,
-// 실패한 올리기를 쥐고 있어 [담기]를 눌러도 계속 실패하는 것
+// 실패한 올리기를 쥐고 있어 [담기]를 눌러도 계속 실패하는 것,
+// 여러 장을 골랐는데 한 장만 넘기는 것, 시트에서 다시 고를 때 여러 장이 골라지는 것
 import { createRef } from 'react';
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { getCurrentBatchSchema } from '@/features/import/api/get-current-batch.schema';
 import type { UploadImageResult } from '@/features/import/api/upload-image.schema';
 import {
   SaveImage,
@@ -19,6 +22,7 @@ import { myInfoSchema } from '@/features/member/api/get-my-info.schema';
 import { memberQueries } from '@/features/member/member-queries';
 import { ApiError } from '@/lib/api/api-error';
 import { getImportLimitsSchema } from '@/lib/api/get-import-limits.schema';
+import { importKeys } from '@/lib/query/item-cache-keys';
 import { itemQueries } from '@/lib/query/item-queries';
 
 interface SaveCallbacks {
@@ -46,10 +50,11 @@ const count = (used: number) => ({ used, limit: 20, resetAt: RESET_AT });
 
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 const PNG = new File([new Uint8Array(PNG_SIGNATURE)], 'a.png');
+const OTHER_PNG = new File([new Uint8Array([...PNG_SIGNATURE, 1])], 'b.png');
 const GIF = new File(['GIF89a'], 'a.gif');
 
 const onSaved = vi.fn();
-const onPickFailed = vi.fn();
+const onPickMany = vi.fn<(files: File[]) => void>();
 const onDuplicate = vi.fn();
 const onConsentRequired = vi.fn();
 let openPicker = vi.fn();
@@ -81,25 +86,48 @@ beforeEach(() => {
   upload.mockResolvedValue({ alreadySaved: false, imageId: 'img' });
 });
 
-afterEach(() => {
+afterEach(async () => {
   vi.useRealTimers();
+  // 닫은 시트의 `history.back()` 은 늦게 끝난다 — 다음 시험이 연 시트를 닫지 않게 기다린다
+  await new Promise((resolve) => setTimeout(resolve, 20));
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   for (const mock of [
     upload,
     save,
     onSaved,
-    onPickFailed,
+    onPickMany,
     onDuplicate,
     onConsentRequired,
   ])
     mock.mockReset();
 });
 
-function renderSaveImage({ used = 0, aiTransferAgreed = true } = {}) {
+function renderSaveImage({
+  used = 0,
+  aiTransferAgreed = true,
+  savingMany = false,
+  imageBatchMax = 20,
+} = {}) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { staleTime: Infinity, retry: false } },
   });
+  if (savingMany)
+    queryClient.setQueryData(
+      importKeys.currentBatch,
+      getCurrentBatchSchema.parse({
+        batch: {
+          batchId: 1,
+          type: 'LINK',
+          status: 'PROCESSING',
+          totalCount: 2,
+          finishedCount: 0,
+          failedCount: 0,
+          attentionCount: 0,
+          createdAt: '2026-12-28T03:00:00Z',
+        },
+      }),
+    );
   queryClient.setQueryData(
     itemQueries.limits().queryKey,
     getImportLimitsSchema.parse({
@@ -107,6 +135,7 @@ function renderSaveImage({ used = 0, aiTransferAgreed = true } = {}) {
       retry: count(0),
       reclassify: count(0),
       saveByType: { link: count(0), image: count(used) },
+      imageBatchMax,
     }),
   );
   queryClient.setQueryData(
@@ -127,7 +156,7 @@ function renderSaveImage({ used = 0, aiTransferAgreed = true } = {}) {
       <SaveImage
         ref={ref}
         onSaved={onSaved}
-        onPickFailed={onPickFailed}
+        onPickMany={onPickMany}
         onDuplicate={onDuplicate}
         onConsentRequired={onConsentRequired}
       />
@@ -139,11 +168,30 @@ function renderSaveImage({ used = 0, aiTransferAgreed = true } = {}) {
     });
 }
 
-async function pick(file: File) {
-  const input = screen.getByLabelText('담을 이미지');
+/** 이미지 디코더를 멈춰 두고, 이어 갈 함수를 준다 */
+function holdDecoding() {
+  let release: () => void = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  vi.stubGlobal('createImageBitmap', async () => {
+    await held;
+    return { width: 800, height: 600, close: () => {} };
+  });
+  return () =>
+    act(async () => {
+      release();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+}
+
+const fileInput = () => screen.getByLabelText<HTMLInputElement>('담을 이미지');
+
+async function pick(...files: File[]) {
+  const input = fileInput();
   await act(async () => {
     fireEvent.change(input, {
-      target: { files: { item: () => file, length: 1 } },
+      target: { files },
     });
     // 파일 읽기 · 해시는 마이크로태스크로 끝나지 않는다
     await new Promise((resolve) => setTimeout(resolve, 50));
@@ -158,6 +206,43 @@ const press = (name: string) =>
 const writeMemo = (value: string) =>
   fireEvent.change(memoBox(), { target: { value } });
 
+describe('SaveImage — 여러 장', () => {
+  it('두 장 이상 고르면 시트 없이 고른 파일을 그대로 넘긴다', async () => {
+    renderSaveImage();
+    await pick(PNG, GIF, OTHER_PNG);
+    expect(onPickMany).toHaveBeenCalledExactlyOnceWith([PNG, GIF, OTHER_PNG]);
+    expect(sheet()).not.toBeInTheDocument();
+    expect(upload).not.toHaveBeenCalled();
+  });
+
+  it('고르는 사이 한도를 다 썼으면 넘기지 않고 한도 안내 창을 연다', async () => {
+    renderSaveImage({ used: 20 });
+    await pick(PNG, OTHER_PNG);
+    expect(onPickMany).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole('dialog', {
+        name: '이번 주에 담을 수 있는 이미지를 모두 썼어요.',
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it('한 번에 담는 중에는 한 장만 고른다', () => {
+    const start = renderSaveImage({ savingMany: true });
+    start();
+    expect(fileInput().multiple).toBe(false);
+  });
+
+  it('처음에는 여러 장, 시트에서 다시 고를 때는 한 장만 고른다', async () => {
+    const start = renderSaveImage();
+    start();
+    expect(fileInput().multiple).toBe(true);
+    await pick(PNG);
+    press('이미지 빼기');
+    press('이미지 고르기');
+    expect(fileInput().multiple).toBe(false);
+  });
+});
+
 describe('SaveImage', () => {
   it('고르면 시트를 열고 이미지 한도에서 남은 개수를 보인다', async () => {
     renderSaveImage({ used: 3 });
@@ -170,13 +255,40 @@ describe('SaveImage', () => {
     );
   });
 
-  it('처음 고른 이미지를 담을 수 없으면 시트를 열지 않고 까닭을 알린다', async () => {
+  it('준비하는 동안 메모를 쓸 수 있고, 준비되면 [담기]가 켜진다', async () => {
+    const finishDecoding = holdDecoding();
+    renderSaveImage();
+    await pick(PNG);
+    expect(screen.getByText('불러오는 중')).toBeInTheDocument();
+    expect(saveButton()).toBeDisabled();
+    writeMemo('부산 여행');
+
+    await finishDecoding();
+    expect(screen.queryByText('불러오는 중')).not.toBeInTheDocument();
+    expect(saveButton()).toBeEnabled();
+    expect(memoBox()).toHaveValue('부산 여행');
+  });
+
+  it('준비하는 중에 이미지를 빼면 늦게 준비된 이미지를 버린다', async () => {
+    const finishDecoding = holdDecoding();
+    renderSaveImage();
+    await pick(PNG);
+    press('이미지 빼기');
+    await finishDecoding();
+    expect(
+      screen.getByRole('button', { name: '이미지 고르기' }),
+    ).toBeInTheDocument();
+    expect(upload).not.toHaveBeenCalled();
+  });
+
+  it('처음 고른 이미지를 담을 수 없으면 시트에서 까닭을 알리고 다시 고르게 한다', async () => {
     renderSaveImage();
     await pick(GIF);
-    expect(sheet()).not.toBeInTheDocument();
-    expect(onPickFailed).toHaveBeenCalledExactlyOnceWith(
-      'GIF는 담을 수 없어요.',
-    );
+    expect(screen.getByText('GIF는 담을 수 없어요.')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: '이미지 고르기' }),
+    ).toBeInTheDocument();
+    expect(saveButton()).toBeDisabled();
   });
 
   it('이미지를 빼면 담을 수 없고, 다시 고르다 막혀도 메모가 남는다', async () => {
@@ -189,7 +301,6 @@ describe('SaveImage', () => {
 
     await pick(GIF);
     expect(screen.getByText('GIF는 담을 수 없어요.')).toBeInTheDocument();
-    expect(onPickFailed).not.toHaveBeenCalled();
 
     await pick(PNG);
     expect(saveButton()).toBeEnabled();

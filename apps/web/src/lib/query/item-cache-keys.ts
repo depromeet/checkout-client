@@ -28,6 +28,7 @@ export const collectionKeys = {
 export const importKeys = {
   all: IMPORT_KEY,
   limits: [...IMPORT_KEY, 'limits'] as const,
+  currentBatch: [...IMPORT_KEY, 'current-batch'] as const,
 };
 
 export const chatKeys = {

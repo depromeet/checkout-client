@@ -1,5 +1,11 @@
-import type { ImageRejectReason } from '@/features/import/import-image';
+import type { ImportBatch } from '@/features/import/api/import-batch.schema';
+import type {
+  ImageRejectReason,
+  PreparedImage,
+  PrepareImageResult,
+} from '@/features/import/import-image';
 import { ApiError } from '@/lib/api/api-error';
+import type { ImportLimits } from '@/lib/api/get-import-limits.schema';
 import type { ImportCard, ItemDailyLimit } from '@/lib/api/import-card.schema';
 import { remainingCount } from '@/lib/query/utils';
 import { URL_MAX_LENGTH } from '@/lib/safe-url';
@@ -130,9 +136,117 @@ export const IMAGE_REJECT_MESSAGE: Record<ImageRejectReason, string> = {
   tooLarge: '10MB가 넘는 이미지는 담을 수 없어요.',
   unsupported: '지원하지 않는 파일 형식이에요.',
   broken: '파일이 손상되어 열 수 없어요.',
+  // 파일이 아니라 기기가 읽지 못한 것이라 다시 고르면 될 수 있다
+  unreadable: IMAGE_SAVE_FAILED_MESSAGE,
 };
+
+/** 여러 장을 골라 담을 수 없는 것만 뺐을 때의 토스트 (PRD IMPORT-09) */
+export const imagesExcludedMessage = (count: number) =>
+  `담을 수 없는 이미지 ${count}개는 제외했어요.`;
+
+/**
+ * 잠시 뒤 다시 보내면 될 수 있는 실패인지 — 연결이 끊겼거나 서버가 잠깐 받지 못했다(스펙 I-10 의 503).
+ * 한도 초과(429)는 다시 보내도 같아 `isPermanent` 대신 따로 본다
+ */
+export function isTemporaryFailure(error: unknown) {
+  if (!(error instanceof ApiError)) return false;
+  if (error.kind === 'network' || error.kind === 'timeout') return true;
+  return error.kind === 'http' && error.status !== null && error.status >= 500;
+}
 
 /** 올린 이미지를 더 쓸 수 없는지 — 올린 지 24시간이 지났거나 담은 뒤 지웠다 (스펙 I-11). 다시 올리면 담을 수 있다 */
 export function isUploadedImageGone(error: unknown) {
   return error instanceof ApiError && error.code === 'ITEM_IMAGE_NOT_FOUND';
+}
+
+/** 앞서 한 번에 담은 것의 정리가 끝나지 않아 거절됐는지 — 다른 기기에서 담은 것도 같다 (스펙 I-7) */
+export function isBatchInProgress(error: unknown) {
+  return error instanceof ApiError && error.code === 'ITEM_BATCH_IN_PROGRESS';
+}
+
+export interface PreparedImages {
+  /** 담을 수 있는 이미지 — 고른 순서 그대로다 */
+  images: PreparedImage[];
+  /** 담을 수 없어 뺀 장수 */
+  rejectedCount: number;
+}
+
+/** 여러 장을 준비한 결과에서 담을 수 없는 것만 뺀다 (PRD IMPORT-09) */
+export function withoutRejected(
+  results: readonly PrepareImageResult[],
+): PreparedImages {
+  const images = results.flatMap((result) =>
+    result.kind === 'ready'
+      ? [{ image: result.image, originalHash: result.originalHash }]
+      : [],
+  );
+  return { images, rejectedCount: results.length - images.length };
+}
+
+/** 원본이 같은 이미지는 한 장만 남긴다. 고른 순서를 지킨다 */
+export function uniqueImages(
+  images: readonly PreparedImage[],
+): PreparedImage[] {
+  // Map 은 처음 넣은 순서를 지킨다
+  return [
+    ...new Map(images.map((image) => [image.originalHash, image])).values(),
+  ];
+}
+
+/** 한 번에 담은 것의 진행 상황(I-8)을 다시 받는 간격 */
+export const BATCH_POLL_INTERVAL_MS = 5_000;
+
+/** 정리가 끝난 비율(%). 하나라도 남았으면 100 이 되지 않게 내린다. 먼저 나누면 소수 오차로 1 낮아질 수 있어(57/100 → 56) 곱한 뒤 나눈다 */
+export function batchPercent({
+  finishedCount,
+  totalCount,
+}: Pick<ImportBatch, 'finishedCount' | 'totalCount'>): number {
+  return totalCount === 0 ? 0 : Math.floor((finishedCount * 100) / totalCount);
+}
+
+/** 앞서 본 것과 같은 담기이고 정리가 더 끝났는지 */
+export function hasBatchProgressed(
+  previous: ImportBatch | null,
+  current: ImportBatch | null,
+): boolean {
+  return (
+    previous !== null &&
+    current !== null &&
+    previous.batchId === current.batchId &&
+    previous.finishedCount !== current.finishedCount
+  );
+}
+
+/** 정리가 끝난 비율을 알리는 글 — 담는 중 화면과 배너가 같이 쓴다 */
+export const percentLabel = (percent: number) => `${percent}% 완료`;
+
+/** 담기 전 이미지를 준비하는 동안의 진행 — 담는 중 화면과 배너가 같이 쓴다 (디자인 답변) */
+export const preparingLabel = (preparedCount: number, totalCount: number) =>
+  `준비 중 ${preparedCount}/${totalCount}`;
+
+export const BATCH_TYPE_NAME: Record<ImportBatch['type'], string> = {
+  LINK: '링크',
+  IMAGE: '이미지',
+};
+
+/** 담은 종류의 이번 주 한도. 서버가 종류별 한도를 주지 않으면 null */
+export function weeklyLimitOf(
+  { saveByType }: ImportLimits,
+  type: ImportBatch['type'],
+): ItemDailyLimit | null {
+  if (saveByType === null) return null;
+  return type === 'IMAGE' ? saveByType.image : saveByType.link;
+}
+
+/**
+ * 한 번에 담을 수 있는 이미지 장수 — 이번 주 남은 개수와 서버의 한 번 최대 장수 중 작은 값(PRD IMPORT-09). 둘 다 모르면 null.
+ * 최대 장수 0 은 이미지 API 를 끈 서버라 장수로 보지 않는다 — 몇 장을 빼도 담을 수 없어, 올리기 실패로 알린다
+ */
+export function maxImagesAtOnce(limits: ImportLimits): number | null {
+  const weekly = weeklyLimitOf(limits, 'IMAGE');
+  const counts = [
+    weekly === null ? null : remainingCount(weekly),
+    limits.imageBatchMax === 0 ? null : limits.imageBatchMax,
+  ].filter((count) => count !== null);
+  return counts.length === 0 ? null : Math.min(...counts);
 }

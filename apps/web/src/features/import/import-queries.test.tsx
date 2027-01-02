@@ -2,16 +2,28 @@
 // 연타 시험은 fetch 에서 받은 요청을 세고 409 로 끝낸다.
 // 새 링크 저장 뒤 컬렉션 현황 · 채팅이 기존 캐시를 계속 써, 정리 중인 개수가 늘지 않고 정리 결과 확인이 시작되지 않는 것도 본다.
 // 고를 때 올리지 못한 이미지를 다시 올리지 않아 [담기]가 계속 실패하는 것, 이미 담은 이미지를 새로 담았다고 알리는 것도 본다(#438).
+// 여러 장 중 하나를 올리지 못했는데 나머지만 담는 것, 응답이 끊겨 다시 보내다 두 번 담는 것, 뺀 중복 수가 틀리는 것,
+// 다른 기기에서 담는 중이거나 동의를 철회해 거절됐는데 그것을 모른 채 남아 계속 실패하는 것도 본다(#439).
 import type { ReactNode } from 'react';
 
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  QueryClient,
+  QueryClientProvider,
+  useQuery,
+} from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
 
 import {
+  importQueries,
+  isSavingMany,
+  useSaveImages,
   useSaveItem,
   useSavePickedImage,
 } from '@/features/import/import-queries';
+import { myInfoSchema } from '@/features/member/api/get-my-info.schema';
+import { memberQueries } from '@/features/member/member-queries';
 import { setAccessToken } from '@/lib/api/access-token';
 import { getCurrentChatSchema } from '@/lib/api/get-current-chat.schema';
 import { getItemSummarySchema } from '@/lib/api/get-item-summary.schema';
@@ -302,5 +314,218 @@ describe('고른 이미지 담기', () => {
     });
     expect(saved).toEqual({ kind: 'duplicate', itemId: 7 });
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('useSaveImages — 여러 장 한 번에 담기', () => {
+  const picked = ['a', 'b', 'c'].map((name) => ({
+    image: new Blob([name]),
+    originalHash: name.repeat(64),
+  }));
+  const limit = { used: 2, limit: 50, resetAt: '2027-01-03T15:00:00Z' };
+  const batch = {
+    batchId: 7,
+    type: 'IMAGE',
+    status: 'PROCESSING',
+    totalCount: 2,
+    finishedCount: 0,
+    failedCount: 0,
+    attentionCount: 0,
+    createdAt: '2026-12-28T03:00:00Z',
+  };
+  const respond = (data: unknown) =>
+    new Response(JSON.stringify({ data }), { status: 200 });
+  const fail = (status: number) =>
+    new Response(JSON.stringify({ code: 'IMAGE_UNAVAILABLE', message: '' }), {
+      status,
+    });
+  const uploaded = (imageId: string) =>
+    respond({ alreadySaved: false, imageId });
+  const alreadySaved = () => respond({ alreadySaved: true, savedItemId: 1 });
+  const batchBodies = () =>
+    fetchMock.mock.calls
+      .filter(([url]) => String(url).includes('/import/batches'))
+      .map(([, init]) => {
+        const body = init === undefined ? null : init.body;
+        return z
+          .object({
+            requestId: z.uuid(),
+            type: z.string(),
+            imageIds: z.array(z.string()),
+          })
+          .parse(typeof body === 'string' ? JSON.parse(body) : null);
+      });
+
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, advanceTimeDelta: 200 });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  async function save(images = picked) {
+    const { result } = renderWithClient(() => useSaveImages());
+    let settled: unknown;
+    await act(async () => {
+      settled = await result.current
+        .mutateAsync({ kind: 'images', images })
+        .catch((error: unknown) => ({ error }));
+    });
+    return settled;
+  }
+
+  it('모두 올린 뒤 고른 순서대로 한 번에 담고, 뺀 중복을 모두 더한다', async () => {
+    fetchMock
+      .mockResolvedValueOnce(uploaded('1'))
+      .mockResolvedValueOnce(alreadySaved())
+      .mockResolvedValueOnce(uploaded('3'))
+      .mockResolvedValueOnce(respond({ batch, duplicateCount: 1, limit }));
+    // 같은 원본을 두 번 골랐다 — 한 번만 올린다
+    expect(await save([...picked, picked[0]])).toEqual({
+      kind: 'started',
+      batch,
+      duplicateCount: 3,
+      imageLimit: limit,
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+    expect(batchBodies()).toEqual([
+      expect.objectContaining({ type: 'IMAGE', imageIds: ['1', '3'] }),
+    ]);
+  });
+
+  it('담기 전에 받던 진행 상황이 늦게 와도 방금 담은 것을 덮지 않는다', async () => {
+    let respondOld: (response: Response) => void = () => {};
+    fetchMock.mockImplementation((url) => {
+      if (String(url).includes('/batches/current'))
+        return new Promise((resolve) => (respondOld = resolve));
+      if (String(url).includes('/import/images'))
+        return Promise.resolve(uploaded('1'));
+      return Promise.resolve(respond({ batch, duplicateCount: 0, limit }));
+    });
+    const queryClient = new QueryClient();
+    const { result } = renderWithClient(() => useSaveImages(), queryClient);
+    const options = importQueries.currentBatch();
+    const oldRequest = queryClient.fetchQuery(options).catch(() => undefined);
+    await act(async () => {
+      await result.current.mutateAsync({
+        kind: 'images',
+        images: [picked[0]],
+      });
+      respondOld(respond({ batch: null }));
+      await oldRequest;
+    });
+    expect(queryClient.getQueryData(options.queryKey)).toEqual({ batch });
+  });
+
+  it('모두 이미 담은 이미지면 담기를 부르지 않는다', async () => {
+    fetchMock.mockImplementation(() => Promise.resolve(alreadySaved()));
+    expect(await save()).toEqual({ kind: 'allDuplicate' });
+    expect(batchBodies()).toEqual([]);
+  });
+
+  it('올리다 잠깐 실패하면 다시 올리고, 또 실패하면 하나도 담지 않는다', async () => {
+    fetchMock
+      .mockResolvedValueOnce(fail(503))
+      .mockResolvedValueOnce(uploaded('1'))
+      .mockImplementation(() => Promise.resolve(fail(503)));
+    expect(await save()).toHaveProperty('error');
+    // 첫 장 두 번 · 둘째 장 두 번, 셋째 장은 올리지 않는다
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+    expect(batchBodies()).toEqual([]);
+  });
+
+  it('담기 응답을 받지 못하면 같은 requestId 로 다시 보낸다', async () => {
+    fetchMock
+      .mockResolvedValueOnce(uploaded('1'))
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValueOnce(respond({ batch, duplicateCount: 0, limit }));
+    expect(await save([picked[0]])).toHaveProperty('kind', 'started');
+    const [first, second] = batchBodies();
+    expect(second.requestId).toBe(first.requestId);
+  });
+
+  it('한도를 넘었으면 다시 보내지 않는다', async () => {
+    fetchMock
+      .mockResolvedValueOnce(uploaded('1'))
+      .mockImplementation(() => Promise.resolve(fail(429)));
+    expect(await save([picked[0]])).toHaveProperty('error');
+    expect(batchBodies()).toHaveLength(1);
+  });
+
+  it('올리는 사이 동의를 철회했으면 내 정보를 다시 받게 한다', async () => {
+    fetchMock.mockImplementation(() =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify({
+            code: 'AUTH_TERMS_AGREEMENT_REQUIRED',
+            message: '',
+          }),
+          { status: 403 },
+        ),
+      ),
+    );
+    const queryClient = new QueryClient();
+    const { queryKey } = memberQueries.me();
+    queryClient.setQueryData(
+      queryKey,
+      myInfoSchema.parse({
+        memberId: 1,
+        nickname: '나현',
+        loginProvider: 'KAKAO',
+        email: null,
+        joinedAt: '2026-11-20T01:00:00Z',
+        termsAgreementRequired: false,
+        aiTransferAgreed: true,
+      }),
+    );
+    const { result } = renderWithClient(() => useSaveImages(), queryClient);
+    await act(async () => {
+      await result.current
+        .mutateAsync({
+          kind: 'images',
+          images: [picked[0]],
+        })
+        .catch(() => undefined);
+    });
+    expect(queryClient.getQueryState(queryKey)).toHaveProperty(
+      'isInvalidated',
+      true,
+    );
+    expect(batchBodies()).toEqual([]);
+  });
+
+  it('다른 기기에서 담는 중이라 거절되면 그 진행 상황을 받아 온다', async () => {
+    fetchMock.mockImplementation((url) => {
+      if (String(url).includes('/batches/current'))
+        return Promise.resolve(respond({ batch }));
+      if (String(url).includes('/import/images'))
+        return Promise.resolve(uploaded('1'));
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({ code: 'ITEM_BATCH_IN_PROGRESS', message: '' }),
+          { status: 409 },
+        ),
+      );
+    });
+    const queryClient = new QueryClient();
+    const options = importQueries.currentBatch();
+    queryClient.setQueryData(options.queryKey, { batch: null });
+    const { result } = renderWithClient(() => {
+      // 컬렉션 레이아웃이 진행 상황을 보고 있다(`ImportBatchWatcher`)
+      useQuery({ ...options, staleTime: Infinity });
+      return useSaveImages();
+    }, queryClient);
+    await act(async () => {
+      await result.current
+        .mutateAsync({
+          kind: 'images',
+          images: [picked[0]],
+        })
+        .catch(() => undefined);
+    });
+    await waitFor(() =>
+      expect(queryClient.getQueryData(options.queryKey)).toEqual({ batch }),
+    );
+    expect(isSavingMany(queryClient)).toBe(true);
   });
 });

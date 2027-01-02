@@ -2,15 +2,9 @@
 // 휴대폰에서 브라우저 북마크를 누를 수 있거나 PC 에서 막히는 것, 링크로 담기 시트의 문구가 시안과 다른 것,
 // 담았는데 시트가 남거나 알림이 없는 것, 담는 중에 시트가 닫혀 결과 안내를 볼 수 없는 것, 취소했는데 쓰던 글이 남는 것,
 // 컬렉션에 들어오기만 해도 저장 한도를 묻는 것, [이미지로 담기]가 사진첩을 열지 않거나 담을 수 없는 이미지를 골라도 알림이 없는 것,
-// 이미지를 준비하는 사이 연 다른 시트 위로 이미지 시트가 겹쳐 뜨는 것
+// 여러 장을 골랐는데 담지 않거나 담는 중 화면으로 가지 않는 것
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import {
-  act,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CollectionAddFab } from '@/features/collection/components/CollectionAddFab';
@@ -23,10 +17,13 @@ import { memberQueries } from '@/features/member/member-queries';
 import { getImportLimitsSchema } from '@/lib/api/get-import-limits.schema';
 import { itemQueries } from '@/lib/query/item-queries';
 
-vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn() }),
+const { push, saveImages } = vi.hoisted(() => ({
+  push: vi.fn(),
+  saveImages: vi.fn<(input: unknown) => void>(),
 }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
 
+const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 const RESET_AT = '2026-12-25T00:00:00+09:00';
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)';
 const WINDOWS = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0';
@@ -73,6 +70,7 @@ vi.mock('@/features/import/import-queries', async (importOriginal) => {
     await importOriginal<typeof import('@/features/import/import-queries')>();
   return {
     ...actual,
+    useSaveImages: () => ({ mutate: saveImages }),
     useSaveItem: () => ({
       isPending: false,
       mutate: (
@@ -243,10 +241,18 @@ describe('CollectionAddMenu', () => {
     expect(openDialogs()).toEqual(['링크로 담기']);
   });
 
-  it('[이미지로 담기]를 누르면 메뉴를 닫고 사진첩을 열며, 담을 수 없는 이미지면 까닭을 알린다', async () => {
+  it('[이미지로 담기]를 누르면 메뉴를 닫고 사진첩을 열며, 담을 수 없는 이미지면 시트에서 까닭을 알린다', async () => {
     const openPicker = vi
       .spyOn(HTMLInputElement.prototype, 'click')
       .mockImplementation(() => {});
+    // jsdom 에는 ResizeObserver 가 없다 — 시트의 토스트가 자리를 잡을 때 쓴다
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    );
     renderMenu();
     openFromMenu('이미지로 담기');
     expect(openDialogs()).toEqual([]);
@@ -254,42 +260,29 @@ describe('CollectionAddMenu', () => {
 
     const gif = new File(['GIF89a'], 'a.gif');
     fireEvent.change(screen.getByLabelText('담을 이미지'), {
-      target: { files: { item: () => gif, length: 1 } },
+      target: { files: [gif] },
     });
     expect(
       await screen.findByText('GIF는 담을 수 없어요.'),
     ).toBeInTheDocument();
-    expect(openDialogs()).toEqual([]);
+    expect(openDialogs()).toEqual(['이미지로 담기']);
   });
 
-  it('고른 이미지를 준비하는 사이 링크로 담기를 열면 이미지 시트가 겹쳐 뜨지 않는다', async () => {
-    let finishDecoding: () => void = () => {};
-    const decode = vi.fn(
-      () =>
-        new Promise((resolve) => {
-          finishDecoding = () =>
-            resolve({ width: 800, height: 600, close: () => {} });
-        }),
-    );
-    vi.stubGlobal('createImageBitmap', decode);
-    URL.createObjectURL = vi.fn(() => 'blob:http://localhost/preview');
+  it('여러 장을 고르면 담기 시작하고 담는 중 화면으로 간다', () => {
+    vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => {});
     renderMenu();
-    const png = new File(
-      [new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])],
-      'a.png',
-    );
+    openFromMenu('이미지로 담기');
+    const png = new File([new Uint8Array(PNG_SIGNATURE)], 'a.png');
+    const gif = new File(['GIF89a'], 'a.gif');
     fireEvent.change(screen.getByLabelText('담을 이미지'), {
-      target: { files: { item: () => png, length: 1 } },
+      target: { files: [png, gif, png] },
     });
-    await waitFor(() => expect(decode).toHaveBeenCalled());
-
-    openFromMenu('링크로 담기');
-    await act(async () => {
-      finishDecoding();
-      // 남은 준비(해시)는 마이크로태스크로 끝나지 않는다
-      await new Promise((resolve) => setTimeout(resolve, 50));
+    // 준비를 기다리지 않고 바로 옮긴다 — 준비는 담는 중 화면이 보인다
+    expect(push).toHaveBeenCalledExactlyOnceWith('/collection/saving');
+    expect(saveImages).toHaveBeenCalledExactlyOnceWith({
+      kind: 'files',
+      files: [png, gif, png],
     });
-    expect(openDialogs()).toEqual(['링크로 담기']);
   });
 
   it('링크로 담기를 열기 전에는 저장 한도를 보지 않는다', () => {

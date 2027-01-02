@@ -2,19 +2,31 @@
 // 한도가 다시 채워지기 전에 다시 받거나 이미 지난 시각에 음수로 기다리는 것,
 // 남은 저장 횟수의 강조 · 끄기 경계(4 → 3, 1 → 0)를 어긋나게 잡는 것,
 // 메모 글자 수를 서버와 다르게 세거나 [담기]를 꺼 둘 때 켜는 것,
-// 글이 섞인 링크를 잘못된 링크로 막거나 http(s) 가 없는 글을 통과시키는 것, 2,048자 경계를 어긋나게 잡는 것
+// 글이 섞인 링크를 잘못된 링크로 막거나 http(s) 가 없는 글을 통과시키는 것, 2,048자 경계를 어긋나게 잡는 것,
+// 여러 장 담기의 비율을 다 끝나기 전에 100% 로 올리는 것, 주소의 이상한 값을 뺀 장수로 읽는 것, 다른 담기를 진행으로 보는 것,
+// 다시 보내도 안 될 실패를 다시 보내는 것, 같은 이미지를 두 장으로 세거나 순서를 바꾸는 것, 이미지 한도 대신 링크 한도를 보이는 것,
+// 서버가 한 번에 받는 장수보다 많이 담게 두거나, 이미지를 끈 서버의 0 을 장수로 읽는 것
 import { describe, expect, it } from 'vitest';
 
+import { importBatchSchema } from '@/features/import/api/import-batch.schema';
 import {
+  batchPercent,
+  hasBatchProgressed,
   isOrganizingCard,
   isSaveDisabled,
+  isTemporaryFailure,
+  maxImagesAtOnce,
   memoLength,
   saveCountLabel,
   saveLimitStatus,
   toSaveErrorKind,
+  uniqueImages,
   urlInputError,
+  weeklyLimitOf,
+  withoutRejected,
 } from '@/features/import/utils';
 import { ApiError } from '@/lib/api/api-error';
+import { getImportLimitsSchema } from '@/lib/api/get-import-limits.schema';
 import { LIMIT_RESET_DELAY_MS, msUntilReset } from '@/lib/query/item-queries';
 import { URL_MAX_LENGTH } from '@/lib/safe-url';
 
@@ -175,5 +187,149 @@ describe('urlInputError', () => {
     expect(atLimit).toHaveLength(URL_MAX_LENGTH);
     expect(urlInputError(`메모 ${atLimit} 끝`)).toBeNull();
     expect(urlInputError(`${atLimit}a`)).toBe('urlTooLong');
+  });
+});
+
+describe('batchPercent', () => {
+  it('하나라도 남았으면 100 이 되지 않는다', () => {
+    expect(batchPercent({ finishedCount: 499, totalCount: 500 })).toBe(99);
+    expect(batchPercent({ finishedCount: 500, totalCount: 500 })).toBe(100);
+  });
+
+  it('나누어떨어지는 비율이 소수 오차로 1 낮아지지 않는다', () => {
+    expect(batchPercent({ finishedCount: 57, totalCount: 100 })).toBe(57);
+    expect(batchPercent({ finishedCount: 29, totalCount: 50 })).toBe(58);
+  });
+
+  it('담은 것이 없으면 0 이다', () => {
+    expect(batchPercent({ finishedCount: 0, totalCount: 0 })).toBe(0);
+  });
+});
+
+describe('uniqueImages', () => {
+  it('원본이 같은 이미지는 한 장만 남기고 고른 순서를 지킨다', () => {
+    const [b, a] = ['b', 'a'].map((name) => ({
+      image: new Blob([name]),
+      originalHash: name,
+    }));
+    expect(
+      uniqueImages([b, a, b]).map(({ originalHash }) => originalHash),
+    ).toEqual(['b', 'a']);
+  });
+});
+
+describe('withoutRejected', () => {
+  it('담을 수 없는 것만 빼고 고른 순서와 뺀 장수를 준다', () => {
+    const ready = (originalHash: string) => ({
+      kind: 'ready' as const,
+      image: new Blob([originalHash]),
+      originalHash,
+    });
+    const { images, rejectedCount } = withoutRejected([
+      ready('b'),
+      { kind: 'rejected', reason: 'gif' },
+      ready('a'),
+      { kind: 'rejected', reason: 'unreadable' },
+    ]);
+    expect(images.map(({ originalHash }) => originalHash)).toEqual(['b', 'a']);
+    expect(rejectedCount).toBe(2);
+  });
+});
+
+describe('hasBatchProgressed', () => {
+  const batch = importBatchSchema.parse({
+    batchId: 7,
+    type: 'IMAGE',
+    status: 'PROCESSING',
+    totalCount: 4,
+    finishedCount: 1,
+    failedCount: 0,
+    attentionCount: 0,
+    createdAt: '2026-12-28T03:00:00Z',
+  });
+
+  it('같은 담기의 정리가 더 끝났을 때만 참이다', () => {
+    expect(hasBatchProgressed(batch, { ...batch, finishedCount: 2 })).toBe(
+      true,
+    );
+    expect(hasBatchProgressed(batch, batch)).toBe(false);
+  });
+
+  it('처음 받았거나 다른 담기로 바뀌었으면 거짓이다', () => {
+    expect(hasBatchProgressed(null, batch)).toBe(false);
+    expect(
+      hasBatchProgressed(batch, { ...batch, batchId: 8, finishedCount: 2 }),
+    ).toBe(false);
+  });
+});
+
+describe('isTemporaryFailure', () => {
+  const failure = (
+    kind: 'http' | 'network' | 'timeout',
+    status: number | null,
+  ) => new ApiError({ kind, message: '', url: '', status, code: null });
+
+  it('연결이 끊겼거나 서버 오류면 다시 보낼 수 있다', () => {
+    expect(isTemporaryFailure(failure('network', null))).toBe(true);
+    expect(isTemporaryFailure(failure('timeout', null))).toBe(true);
+    expect(isTemporaryFailure(failure('http', 503))).toBe(true);
+  });
+
+  it('요청이 거절된 것은 다시 보내지 않는다', () => {
+    expect(isTemporaryFailure(failure('http', 403))).toBe(false);
+    expect(isTemporaryFailure(failure('http', 429))).toBe(false);
+    expect(isTemporaryFailure(new Error('실패'))).toBe(false);
+  });
+});
+
+describe('weeklyLimitOf', () => {
+  const count = (used: number) => ({
+    used,
+    limit: 500,
+    resetAt: '2027-01-04T00:00:00+09:00',
+  });
+  const limits = getImportLimitsSchema.parse({
+    save: count(0),
+    retry: count(0),
+    reclassify: count(0),
+    saveByType: { link: count(1), image: count(2) },
+  });
+
+  it('담은 종류의 한도를 준다', () => {
+    expect(weeklyLimitOf(limits, 'LINK')).toHaveProperty('used', 1);
+    expect(weeklyLimitOf(limits, 'IMAGE')).toHaveProperty('used', 2);
+  });
+
+  it('서버가 종류별 한도를 주지 않으면 null 이다', () => {
+    expect(weeklyLimitOf({ ...limits, saveByType: null }, 'IMAGE')).toBeNull();
+  });
+});
+
+describe('maxImagesAtOnce', () => {
+  const limitsOf = (used: number, imageBatchMax?: number) => {
+    const count = { used, limit: 50, resetAt: '2027-01-04T00:00:00+09:00' };
+    return getImportLimitsSchema.parse({
+      save: count,
+      retry: count,
+      reclassify: count,
+      saveByType: { link: count, image: count },
+      imageBatchMax,
+    });
+  };
+
+  it.each([
+    ['남은 개수가 넉넉하면 한 번 최대 장수', limitsOf(0, 20), 20],
+    ['남은 개수가 더 적으면 남은 개수', limitsOf(45, 20), 5],
+    ['다 썼으면 0', limitsOf(50, 20), 0],
+    ['최대 장수를 주지 않는 서버면 남은 개수', limitsOf(0), 50],
+    ['이미지를 끈 서버의 0 은 장수로 보지 않는다', limitsOf(0, 0), 50],
+    [
+      '종류별 한도를 주지 않는 서버면 최대 장수',
+      { ...limitsOf(0, 20), saveByType: null },
+      20,
+    ],
+    ['둘 다 모르면 null', { ...limitsOf(0), saveByType: null }, null],
+  ])('%s', (_, limits, max) => {
+    expect(maxImagesAtOnce(limits)).toBe(max);
   });
 });

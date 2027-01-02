@@ -6,6 +6,7 @@ import { CollectionDashboard } from '@/features/collection/components/Collection
 import { CollectionHeader } from '@/features/collection/components/CollectionHeader';
 import { CollectionQueryBoundary } from '@/features/collection/components/CollectionQueryBoundary';
 import { DashboardSkeleton } from '@/features/collection/components/DashboardSkeleton';
+import { ImportBatchBanner } from '@/features/import/components/ImportBatchBanner';
 import { isProductionDeploy } from '@/lib/env';
 
 export default function CollectionPage() {
@@ -20,7 +21,7 @@ export default function CollectionPage() {
         <CollectionDashboard />
       </CollectionQueryBoundary>
       {/* 현황을 받는 중이거나 받지 못해도 담을 수 있게 경계 밖에 둔다 */}
-      <CollectionAddFab />
+      <CollectionAddFab banner={<ImportBatchBanner />} />
     </CollectionAddMenu>
   );
 }
