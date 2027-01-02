@@ -44,6 +44,12 @@ interface MemberGateProps {
 
 export function MemberGate({ children }: MemberGateProps) {
   const path = useSyncExternalStore(subscribe, readPath, readServerPath);
+  // 첫 그리기는 서버가 보낸 HTML(로딩)과 같아야 한다 — 내 정보가 먼저 와서 어긋나면 React 가 안쪽 화면의 `Activity` 에서 끝없이 다시 그려 로딩에서 멈춘다(#527)
+  const isBrowser = useSyncExternalStore(
+    subscribe,
+    () => true,
+    () => false,
+  );
   const { data, isFetching } = useQuery({
     ...memberQueries.me(),
     throwOnError: true,
@@ -54,7 +60,7 @@ export function MemberGate({ children }: MemberGateProps) {
     data === undefined || isFetching ? null : data.termsAgreementRequired,
   );
   const action =
-    data === undefined || isCanceling
+    !isBrowser || data === undefined || isCanceling
       ? 'wait'
       : toGateAction(data.termsAgreementRequired, isFetching);
 
