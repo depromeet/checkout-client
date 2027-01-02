@@ -72,22 +72,25 @@ export function ChatComposer({
 
   return (
     // ⚠️ C-56 예외: 그라데이션이 흰색에 닿는 자리(65.87%)는 시안 `Chat/Composer` 의 채움 값 그대로다 — 토큰이 없다
-    <div className="flex flex-col gap-16 bg-linear-to-b from-white/0 to-white to-[65.87%] px-20 py-16">
-      {notice}
-      <ChatInput
-        glass
-        value={value}
-        onChange={(event) => updateValue(event.target.value)}
-        onKeyDown={handleKeyDown}
-        // 휴대폰 키보드의 엔터 키를 "보내기"로 — 엔터가 보내기인 동작과 맞춘다
-        enterKeyHint="send"
-        onSend={handleSend}
-        disabled={disabled}
-        sendDisabled={sendDisabled}
-        placeholder={placeholder}
-        aria-label={placeholder}
-        sendLabel={CHAT_COPY.sendLabel}
-      />
+    <div className="bg-linear-to-b from-white/0 to-white to-[65.87%] px-20 py-16">
+      {/* 화면 아래에 뜨는 토스트(`FloatingToast`)가 안내와 입력창을 덮지 않고 그 위 16 에 뜨게 한다 — 위 투명 여백은 재지 않는다 */}
+      <div data-bottom-bar className="flex flex-col gap-16">
+        {notice}
+        <ChatInput
+          glass
+          value={value}
+          onChange={(event) => updateValue(event.target.value)}
+          onKeyDown={handleKeyDown}
+          // 휴대폰 키보드의 엔터 키를 "보내기"로 — 엔터가 보내기인 동작과 맞춘다
+          enterKeyHint="send"
+          onSend={handleSend}
+          disabled={disabled}
+          sendDisabled={sendDisabled}
+          placeholder={placeholder}
+          aria-label={placeholder}
+          sendLabel={CHAT_COPY.sendLabel}
+        />
+      </div>
     </div>
   );
 }

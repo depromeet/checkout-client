@@ -16,6 +16,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 
 import { LoadingStatus } from '@/components/loading-indicator/LoadingStatus';
+import { FloatingToast } from '@/components/toast/FloatingToast';
 import { Toast } from '@/components/toast/Toast';
 import { AppleLoginButton } from '@/features/auth/components/AppleLoginButton';
 import { KakaoLoginButton } from '@/features/auth/components/KakaoLoginButton';
@@ -41,7 +42,7 @@ import { subscribeAppMessages } from '@/lib/app-bridge';
  */
 const KAKAO_TALK_WAIT_MS = 3_000;
 
-/** 로그인 실패 토스트가 떠 있는 시간 — 가져오기 저장 실패 토스트와 같다 */
+/** 로그인 실패 토스트가 떠 있는 시간 (PRD COMMON-01) */
 const LOGIN_ERROR_TOAST_MS = 3_000;
 
 // 사용자 에이전트는 화면이 떠 있는 동안 바뀌지 않아 구독할 것이 없다
@@ -109,16 +110,6 @@ export function LoginPanel() {
     return () => window.clearTimeout(id);
   }, [kakaoTalkPhase]);
 
-  // 토스트 닫기는 타이머라 효과에서 한다(C-18)
-  useEffect(() => {
-    if (errorCode === null) return;
-    const id = window.setTimeout(
-      () => setErrorCode(null),
-      LOGIN_ERROR_TOAST_MS,
-    );
-    return () => window.clearTimeout(id);
-  }, [errorCode]);
-
   if (isKakaoTalkLoginLoading(kakaoTalkPhase))
     return (
       <main className="flex min-h-dvh flex-col bg-white">
@@ -145,11 +136,13 @@ export function LoginPanel() {
                 nextKakaoTalkLoginPhase(phase, 'press'),
               )
             }
-            onStart={() =>
+            onStart={() => {
+              // 로딩이 덮는다 — 남겨 두면 로그인 화면으로 되돌아왔을 때 지난 실패가 처음부터 다시 뜬다
+              setErrorCode(null);
               setKakaoTalkPhase((phase) =>
                 nextKakaoTalkLoginPhase(phase, 'start'),
-              )
-            }
+              );
+            }}
             onStartFail={() =>
               setKakaoTalkPhase((phase) =>
                 nextKakaoTalkLoginPhase(phase, 'fail'),
@@ -173,16 +166,17 @@ export function LoginPanel() {
         </div>
       )}
 
-      {/* 시안 Toast 공통 규칙(2981:22855) — 아래 고정 요소가 없으니 안전 영역 위 16(`bottom-16` + 안전 영역만큼 띄우는 여백).
-          ⚠️ C-56 예외: 아래 안전 영역(env(safe-area-inset-bottom)) — 기기 값이라 토큰이 없다 */}
       {errorCode !== null && (
-        <div className="fixed inset-x-0 bottom-16 z-10 mx-auto mb-[env(safe-area-inset-bottom)] max-w-md px-20">
+        <FloatingToast
+          onDone={() => setErrorCode(null)}
+          durationMs={LOGIN_ERROR_TOAST_MS}
+        >
           <Toast status="negative">
             <span className="whitespace-pre-line">
               {LOGIN_ERROR_MESSAGES[errorCode]}
             </span>
           </Toast>
-        </div>
+        </FloatingToast>
       )}
     </main>
   );

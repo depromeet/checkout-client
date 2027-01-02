@@ -165,10 +165,11 @@ describe('LoginPanel', () => {
     });
     render(<LoginPanel />);
 
-    act(() => vi.advanceTimersByTime(2_999));
+    act(() => vi.advanceTimersByTime(3_000));
     expect(screen.getByRole('status')).toBeInTheDocument();
 
-    act(() => vi.advanceTimersByTime(1));
+    // 퇴장 모션 160ms 가 끝나면 내린다
+    act(() => vi.advanceTimersByTime(160));
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
