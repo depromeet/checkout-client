@@ -269,7 +269,7 @@ export function WebViewShell() {
     canGoBackRef.current = false;
   }
 
-  /** 웹이 부탁한 구간을 공유받은 파일에서 읽어 돌려준다(결정 기록 0037) */
+  /** 웹이 부탁한 구간을 공유받은 파일에서 읽어 돌려준다(결정 기록 0038) */
   async function sendSharedFilePart({
     requestId,
     offset,

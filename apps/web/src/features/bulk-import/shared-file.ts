@@ -7,7 +7,7 @@ import {
 
 import { sendToApp, subscribeAppMessages } from '@/lib/app-bridge';
 
-// 앱이 공유받은 카카오톡 파일을 웹에서 읽는다(결정 기록 0037). 파일은 기기에 그대로 있고, 읽는 구간만 앱에 부탁해 받는다.
+// 앱이 공유받은 카카오톡 파일을 웹에서 읽는다(결정 기록 0038). 파일은 기기에 그대로 있고, 읽는 구간만 앱에 부탁해 받는다.
 
 /** 카카오톡 파일을 공유받을 수 있는 가장 낮은 앱 버전 — 그 전 앱은 파일을 공유할 때 CheckOut 이 나오지 않고, 아래 부탁에도 답하지 않는다 */
 const SHARED_FILE_MIN_APP_VERSION = '1.2.0';

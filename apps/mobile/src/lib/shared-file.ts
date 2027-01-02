@@ -1,12 +1,12 @@
 import { Platform } from 'react-native';
 
 import { Directory, File, Paths } from 'expo-file-system';
-// 구간을 네이티브에서 바로 base64 로 읽는 것은 아직 이쪽에만 있다 — 새 API 로 읽어 자바스크립트로 바꾸면 1MB 에 0.2초가 걸린다(결정 기록 0037)
+// 구간을 네이티브에서 바로 base64 로 읽는 것은 아직 이쪽에만 있다 — 새 API 로 읽어 자바스크립트로 바꾸면 1MB 에 0.2초가 걸린다(결정 기록 0038)
 import { readAsStringAsync } from 'expo-file-system/legacy';
 
 import { APP_GROUP } from '@/lib/app-variant';
 
-// 공유받은 카카오톡 대화 파일 — 공유 시트가 두고, 앱 셸이 웹의 부탁을 받아 읽고 지운다(결정 기록 0037).
+// 공유받은 카카오톡 대화 파일 — 공유 시트가 두고, 앱 셸이 웹의 부탁을 받아 읽고 지운다(결정 기록 0038).
 // 한 번에 하나만 둔다. 대화와 상대방 이름이 들었으니 파일 이름 · 내용 · 오류(경로가 들어 있다)를 로그에 남기지 않는다.
 
 /** iOS 는 expo-share-extension 의 Swift 가 이 이름으로 정해 둔 폴더다 — 바꾸지 않는다 */
