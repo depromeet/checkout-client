@@ -11,6 +11,7 @@
 // 로그인에서 밀어서 뒤로 가기가 켜지거나, 탭 첫 화면 · 약관 동의(끄면 그 위 화면에서 밀 때 뒤가 하얗다) · 안쪽 화면에서 꺼짐 ·
 // 앱 → 웹 메시지가 웹의 받는 쪽에 JSON 문자열로 닿지 않음 · 받는 쪽이 없는 페이지에서 오류가 남
 // 로그인을 마친 화면을 못 알아봐 Android 뒤로 가기가 로그인 화면으로 감 · 가입 동의 · 약관을 마친 화면으로 봐 뒤로 가면 로그인 화면 대신 앱이 닫힘(#398) ·
+// 로그인 직후 저절로 뜬 안내가 Android 뒤로 가기에 닫히지 않음 · 로그인 기록을 지우기 전에 누른 뒤로 가기가 로그인 화면으로 감(#532) ·
 // 웹에 창 · 시트가 열려 있는데 Android 뒤로 가기가 앱을 닫거나 앞 화면으로 감(#431)
 import { describe, expect, it, vi } from 'vitest';
 
@@ -23,6 +24,7 @@ import {
   toAppToWebScript,
   toBackStep,
   toLoadUrlScript,
+  toLoginPhase,
   toLoginStep,
   toNavigationTarget,
   toOtherAppSteps,
@@ -501,26 +503,84 @@ describe('toLoginStep', () => {
 describe('toBackStep', () => {
   it('창 · 시트가 열려 있으면 돌아갈 기록이 있든 없든 그것만 닫는다', () => {
     expect(
-      toBackStep({ isLoadFailed: false, isModalOpen: true, canGoBack: false }),
+      toBackStep({
+        isLoadFailed: false,
+        isModalOpen: true,
+        canGoBack: false,
+        hasLoginHistory: false,
+      }),
     ).toBe('close-modal');
     expect(
-      toBackStep({ isLoadFailed: false, isModalOpen: true, canGoBack: true }),
+      toBackStep({
+        isLoadFailed: false,
+        isModalOpen: true,
+        canGoBack: true,
+        hasLoginHistory: false,
+      }),
     ).toBe('close-modal');
   });
 
   it('열린 것이 없으면 앞 화면으로 가고, 첫 화면이면 OS 에 맡긴다', () => {
     expect(
-      toBackStep({ isLoadFailed: false, isModalOpen: false, canGoBack: true }),
+      toBackStep({
+        isLoadFailed: false,
+        isModalOpen: false,
+        canGoBack: true,
+        hasLoginHistory: false,
+      }),
     ).toBe('go-back');
     expect(
-      toBackStep({ isLoadFailed: false, isModalOpen: false, canGoBack: false }),
+      toBackStep({
+        isLoadFailed: false,
+        isModalOpen: false,
+        canGoBack: false,
+        hasLoginHistory: false,
+      }),
     ).toBe('leave-app');
   });
 
   it('불러오기 실패 화면이 떠 있으면 가려진 웹뷰를 움직이지 않고 OS 에 맡긴다', () => {
     expect(
-      toBackStep({ isLoadFailed: true, isModalOpen: true, canGoBack: true }),
+      toBackStep({
+        isLoadFailed: true,
+        isModalOpen: true,
+        canGoBack: true,
+        hasLoginHistory: false,
+      }),
     ).toBe('leave-app');
+  });
+});
+
+describe('toBackStep — 로그인 기록이 남은 동안', () => {
+  const state = { isLoadFailed: false, canGoBack: true, hasLoginHistory: true };
+
+  it('로그인 화면으로 돌아가지 않고 OS 에 맡긴다', () => {
+    expect(toBackStep({ ...state, isModalOpen: false })).toBe('leave-app');
+  });
+
+  it('저절로 뜬 안내가 열려 있으면 그것만 닫는다', () => {
+    expect(toBackStep({ ...state, isModalOpen: true })).toBe('close-modal');
+  });
+});
+
+describe('toLoginPhase', () => {
+  it('로그인 화면을 지나 회원 화면에 닿으면 마친 것으로 본다', () => {
+    expect(toLoginPhase('none', 'login')).toBe('logging-in');
+    expect(toLoginPhase('logging-in', 'member')).toBe('signed-in');
+  });
+
+  it('카카오 · 애플 · 가입 동의에서는 아직 마치지 않았다', () => {
+    expect(toLoginPhase('logging-in', null)).toBe('logging-in');
+  });
+
+  it('로그인 화면을 거치지 않고 연 회원 화면은 지울 기록이 없다', () => {
+    expect(toLoginPhase('none', 'member')).toBe('none');
+  });
+
+  it('마친 뒤 화면을 옮겨도 지울 때까지 그대로고, 로그아웃해 로그인 화면으로 가면 처음부터 센다', () => {
+    expect(toLoginPhase('signed-in', 'member')).toBe('signed-in');
+    expect(toLoginPhase('signed-in', null)).toBe('signed-in');
+    expect(toLoginPhase('signed-in', 'login')).toBe('logging-in');
   });
 });
 
