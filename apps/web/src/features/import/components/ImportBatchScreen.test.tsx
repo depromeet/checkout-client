@@ -4,7 +4,7 @@
 // 다 끝났는데 결과를 보이지 않거나 확인을 알리지 않는 것, 확인한 순간 보던 결과가 사라지고 컬렉션으로 튕기는 것,
 // 정리 중인데 확인을 보내는 것, 담지 못한 개수 · 남은 개수를 틀리게 보이는 것, [다른 이미지 고르기]가 사진첩을 열지 않는 것,
 // [담은 이미지 보기]가 전체 목록으로 가지 않는 것, 확인이 필요한 개수를 알리지 않는 것,
-// 준비하는 동안 아무 표시가 없는 것, 읽지 못한 한 장 때문에 나머지까지 못 담는 것, 한도를 넘었는데 그대로 담는 것,
+// 준비하는 동안 아무 표시가 없는 것, 다시 골랐는데 앞에서 준비한 것까지 세는 것, 읽지 못한 한 장 때문에 나머지까지 못 담는 것, 한도를 넘었는데 그대로 담는 것,
 // 같은 이미지를 따로 세어 담을 수 있는데도 빼라고 하는 것, 제외 화면을 나갈 때 두 번 뒤로 가거나 방문 기록이 남는 것
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen } from '@testing-library/react';
@@ -375,6 +375,16 @@ describe('ImportBatchScreen — 고른 파일을 준비해 담기', () => {
       screen.getByText('담을 수 없는 이미지 2개는 제외했어요.'),
     ).toBeInTheDocument();
     expect(upload).not.toHaveBeenCalled();
+  });
+
+  it('다시 고르면 앞에서 준비한 것을 세지 않는다', async () => {
+    await pick([GIF, GIF]);
+    vi.stubGlobal('createImageBitmap', () => new Promise(() => {}));
+    fireEvent.change(screen.getByLabelText('담을 이미지'), {
+      target: { files: [png(1), png(2), png(3)] },
+    });
+    await wait();
+    expect(progress()).toHaveTextContent('준비 중 0/3');
   });
 
   it('담을 수 있는 장수를 넘으면 뺄 것을 고른 뒤 남은 것만 담고, 남긴 것의 중복도 센다', async () => {

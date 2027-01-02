@@ -1,4 +1,4 @@
-// 잡으려는 실패: 담는 중 · 완료 · 실패를 서로 바꿔 알리는 것, 담는 중 배너를 눌러도 담는 중 화면으로 가지 않는 것,
+// 잡으려는 실패: 준비 중 · 담는 중 · 완료 · 실패를 서로 바꿔 알리는 것, 담는 중 배너를 눌러도 담는 중 화면으로 가지 않는 것,
 // 보여 줄 담기가 없는데 배너가 남는 것, 이미 본 실패 · 결과를 배너가 다시 알리는 것,
 // 다른 화면에 있는 동안 모두 중복인 것을 알게 됐는데 말없이 사라지는 것, 누르면 뺀 중복 수를 잃는 것
 import { QueryClientProvider } from '@tanstack/react-query';
@@ -11,7 +11,10 @@ import { getCurrentBatchSchema } from '@/features/import/api/get-current-batch.s
 import { ImportBatchBanner } from '@/features/import/components/ImportBatchBanner';
 import { ImportBatchScreen } from '@/features/import/components/ImportBatchScreen';
 import * as importApi from '@/features/import/import-api';
-import { importMutationKeys } from '@/features/import/import-queries';
+import {
+  importMutationKeys,
+  type SaveImagesInput,
+} from '@/features/import/import-queries';
 import { myInfoSchema } from '@/features/member/api/get-my-info.schema';
 import { memberQueries } from '@/features/member/member-queries';
 import { getImportLimitsSchema } from '@/lib/api/get-import-limits.schema';
@@ -56,9 +59,15 @@ const advance = (ms: number) =>
 interface SetupOptions {
   current?: typeof NO_BATCH;
   save?: () => Promise<unknown>;
+  /** 담으려고 고른 것 — 기본은 이미 준비한 이미지다 */
+  input?: SaveImagesInput;
 }
 
-async function setup({ current = NO_BATCH, save }: SetupOptions) {
+async function setup({
+  current = NO_BATCH,
+  save,
+  input = { kind: 'images', images: [] },
+}: SetupOptions) {
   const client = makeQueryClient();
   client.setQueryData(importKeys.currentBatch, current);
   client.setQueryData(
@@ -89,7 +98,7 @@ async function setup({ current = NO_BATCH, save }: SetupOptions) {
         mutationKey: importMutationKeys.saveImages,
         mutationFn: save,
       })
-      .execute({ kind: 'images', images: [] })
+      .execute(input)
       .catch(() => undefined);
   const view = (screenName: 'collection' | 'saving') => (
     <QueryClientProvider client={client}>
@@ -107,6 +116,7 @@ async function setup({ current = NO_BATCH, save }: SetupOptions) {
   const { rerender } = render(view('collection'));
   await advance(10);
   return {
+    client,
     show: async (screenName: 'collection' | 'saving') => {
       rerender(view(screenName));
       await advance(10);
@@ -118,6 +128,27 @@ describe('ImportBatchBanner', () => {
   it('담은 것이 없으면 그리지 않는다', async () => {
     await setup({});
     expect(screen.queryByText(/담/)).not.toBeInTheDocument();
+  });
+
+  it('준비하는 동안 몇 장을 준비했는지 보이고, 누르면 담는 중 화면으로 간다', async () => {
+    const { client } = await setup({
+      save: () => new Promise(() => {}),
+      input: { kind: 'files', files: [new File([], 'a'), new File([], 'b')] },
+    });
+    await act(async () => {
+      await client
+        .getMutationCache()
+        .build(client, {
+          mutationKey: importMutationKeys.prepareImage,
+          mutationFn: () =>
+            Promise.resolve({ kind: 'rejected', reason: 'gif' }),
+        })
+        .execute(undefined);
+    });
+    await advance(10);
+    expect(
+      screen.getByRole('link', { name: /이미지 담는 중\s*준비 중 1\/2/ }),
+    ).toHaveAttribute('href', '/collection/saving');
   });
 
   it('올리는 동안에도 담는 중이라고 알리고, 누르면 담는 중 화면으로 간다', async () => {
