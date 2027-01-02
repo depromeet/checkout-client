@@ -3,7 +3,7 @@ import { fn } from 'storybook/test';
 
 import { Toast } from '@/components/toast/Toast';
 
-// 글자는 시안 그대로 — "메시지" · 액션 "실행취소". 띄우고 닫는 시간은 시안에 없어 모양만
+// 글자는 시안 그대로 — "메시지" · 액션 "실행취소". 띄우고 닫는 시간 · 움직임은 `ToastMotion` 이 맡아 모양만
 const BASE_ARGS = {
   variant: 'toast',
   status: 'default',

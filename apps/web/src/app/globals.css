@@ -83,6 +83,20 @@ html[data-keyboard-open] dialog:modal {
   max-height: var(--visual-viewport-height);
 }
 
+/* 토스트 등장(`ToastMotion`) — 시안 Toast 공통 규칙(2981:22855): 220ms ease-out, 아래 12 → 0 · 투명 → 불투명.
+   `starting:translate-y-12` 로 쓰지 않는다 — iPhone Safari 가 `@starting-style` 안의 Tailwind 변수를 읽지 못해 올라오지 않고 투명도만 바뀐다(실기기 iOS 27 확인).
+   끝난 뒤에는 값을 붙잡지 않는다(backwards) — 붙잡으면 퇴장의 투명도가 먹지 않는다 */
+@theme {
+  --animate-toast-enter: toast-enter 220ms var(--ease-out) backwards;
+
+  @keyframes toast-enter {
+    from {
+      opacity: 0;
+      translate: 0 12px;
+    }
+  }
+}
+
 /* 불러오는 동안 빈 자리 위를 지나가는 빛 — 1.2초 지나가고 0.8초 쉰다 (시안 5804:28662, 노트 5804:26750) */
 @theme {
   --animate-skeleton-shine: skeleton-shine 2s linear infinite;

@@ -6,6 +6,7 @@
  */
 import { FloatingToast } from '@/components/toast/FloatingToast';
 import { Toast } from '@/components/toast/Toast';
+import { SNACKBAR_DURATION_MS } from '@/components/toast/ToastMotion';
 import type { DetailToast } from '@/features/collection/utils';
 
 const UNDO_LABEL = '실행취소';
@@ -25,7 +26,10 @@ export function CollectionDetailToast({
   };
 
   return (
-    <FloatingToast onDone={onDone}>
+    <FloatingToast
+      onDone={onDone}
+      durationMs={undo === null ? undefined : SNACKBAR_DURATION_MS}
+    >
       {undo === null ? (
         <Toast status={status}>{message}</Toast>
       ) : (
