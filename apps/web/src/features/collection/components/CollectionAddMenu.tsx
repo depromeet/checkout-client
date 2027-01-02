@@ -27,20 +27,13 @@ import {
   type SaveImageHandle,
 } from '@/features/import/components/SaveImage';
 import { SaveLinkSheet } from '@/features/import/components/SaveLinkSheet';
-import type { PreparedImage } from '@/features/import/import-image';
 import { useSaveImages } from '@/features/import/import-queries';
-import { savingHref } from '@/features/import/utils';
 import { isMobileDevice } from '@/lib/device';
 import { itemQueries } from '@/lib/query/item-queries';
 import { ROUTES } from '@/lib/routes';
 import { useCloseOnHide } from '@/lib/useCloseOnHide';
 
 type OpenedPanel = 'menu' | 'link' | 'source';
-
-interface AddToast {
-  status: 'positive' | 'negative';
-  message: string;
-}
 
 interface CollectionAddMenuControl {
   /** 담기 메뉴가 열려 있는지 */
@@ -80,9 +73,6 @@ export function CollectionAddMenu({
   const setOpened = (panel: OpenedPanel | null) => {
     addMenuRequest.clear();
     setSelected(panel);
-    // 고른 이미지를 준비하는 동안 다른 창을 열면 그 이미지는 버린다 — 나중에 그 위로 겹쳐 뜨지 않게 한다
-    if (panel !== null && saveImageRef.current !== null)
-      saveImageRef.current.cancelPick();
   };
   const [isConsentDialogOpen, setIsConsentDialogOpen] = useState(false);
   // 링크 시트는 처음 열 때부터 그린다 — 컬렉션에 들어올 때마다 저장 한도를 묻지 않게
@@ -92,7 +82,7 @@ export function CollectionAddMenu({
   const [duplicateImage, setDuplicateImage] = useState<DuplicateImage | null>(
     null,
   );
-  const [toast, setToast] = useState<AddToast | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
   // 이미지 한도를 다 썼는지는 사진첩을 열기 전에 알아야 해 메뉴가 열리면 받아 둔다. 그리지 않는 보조 조회라
   // 받기 전 · 실패 때는 고르게 두고 서버가 막는다(C-17)
   useQuery({ ...itemQueries.limits(), enabled: opened === 'menu' });
@@ -114,13 +104,11 @@ export function CollectionAddMenu({
     if (saveImageRef.current !== null) saveImageRef.current.start();
   };
   // 진행 · 결과는 담는 중 화면이 뮤테이션 캐시에서 읽는다
-  const handlePickMany = (images: PreparedImage[], rejectedCount: number) => {
-    saveImages.mutate(images);
-    const href = savingHref(rejectedCount);
-    // 담는 중 화면에서 다시 고른 것이면 같은 화면이 방문 기록에 두 번 남지 않게 바꿔 끼운다
-    if (window.location.pathname === ROUTES.collectionSaving)
-      router.replace(href);
-    else router.push(href);
+  const handlePickMany = (files: File[]) => {
+    saveImages.mutate({ kind: 'files', files });
+    // 담는 중 화면에서 다시 고른 것이면 이미 그 화면이다
+    if (window.location.pathname !== ROUTES.collectionSaving)
+      router.push(ROUTES.collectionSaving);
   };
   const handleSelectApp = () => {
     setIsMobile(isMobileDevice(window.navigator));
@@ -148,18 +136,13 @@ export function CollectionAddMenu({
         <SaveLinkSheet
           open={opened === 'link'}
           onOpenChange={handleOpenChange}
-          onSaved={() =>
-            setToast({ status: 'positive', message: '링크를 담았어요.' })
-          }
+          onSaved={() => setToast('링크를 담았어요.')}
           onConsentRequired={() => setIsConsentDialogOpen(true)}
         />
       )}
       <SaveImage
         ref={saveImageRef}
-        onSaved={() =>
-          setToast({ status: 'positive', message: '이미지를 담았어요.' })
-        }
-        onPickFailed={(message) => setToast({ status: 'negative', message })}
+        onSaved={() => setToast('이미지를 담았어요.')}
         onPickMany={handlePickMany}
         onDuplicate={setDuplicateImage}
         onConsentRequired={() => setIsConsentDialogOpen(true)}
@@ -182,7 +165,7 @@ export function CollectionAddMenu({
       />
       {toast !== null && (
         <FloatingToast onDone={() => setToast(null)}>
-          <Toast status={toast.status}>{toast.message}</Toast>
+          <Toast status="positive">{toast}</Toast>
         </FloatingToast>
       )}
     </CollectionAddMenuContext>

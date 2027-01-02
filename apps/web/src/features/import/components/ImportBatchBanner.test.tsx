@@ -89,7 +89,7 @@ async function setup({ current = NO_BATCH, save }: SetupOptions) {
         mutationKey: importMutationKeys.saveImages,
         mutationFn: save,
       })
-      .execute([])
+      .execute({ kind: 'images', images: [] })
       .catch(() => undefined);
   const view = (screenName: 'collection' | 'saving') => (
     <QueryClientProvider client={client}>

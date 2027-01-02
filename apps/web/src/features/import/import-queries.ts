@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 
 import {
   hashKey,
+  type Mutation,
   type MutationState,
   type QueryClient,
   queryOptions,
@@ -20,15 +21,21 @@ import {
   saveItem,
   uploadImage,
 } from '@/features/import/import-api';
-import type { PreparedImage } from '@/features/import/import-image';
+import {
+  type PreparedImage,
+  prepareImage,
+  type PrepareImageResult,
+} from '@/features/import/import-image';
 import {
   BATCH_POLL_INTERVAL_MS,
   hasBatchProgressed,
   isBatchInProgress,
   isTemporaryFailure,
   isUploadedImageGone,
+  maxImagesAtOnce,
   toSaveErrorKind,
   uniqueImages,
+  withoutRejected,
 } from '@/features/import/utils';
 import { useRefetchMeOnConsentBlock } from '@/features/member/member-queries';
 import type { ItemDailyLimit } from '@/lib/api/import-card.schema';
@@ -36,6 +43,7 @@ import { syncSavedItemToChat } from '@/lib/query/item-cache';
 import { collectionKeys, importKeys } from '@/lib/query/item-cache-keys';
 import {
   invalidateItemLimits,
+  itemQueries,
   setImageLimit,
   setItemLimit,
 } from '@/lib/query/item-queries';
@@ -95,6 +103,7 @@ export const importMutationKeys = {
   uploadImage: ['import', 'upload-image'] as const,
   saveImage: ['import', 'save-image'] as const,
   saveImages: ['import', 'save-images'] as const,
+  prepareImage: ['import', 'prepare-image'] as const,
   confirmBatch: ['import', 'confirm-batch'] as const,
 };
 
@@ -207,8 +216,31 @@ export function useSavePickedImage() {
   });
 }
 
-/** 한 번에 담기 결과. `allDuplicate` 는 모두 이미 담은 이미지라 새로 담지 않은 것이다 */
+/** 한 번에 담을 이미지. `files` 는 방금 고른 파일이라 먼저 준비하고, `images` 는 이미 준비해 뺄 것까지 고른 것이다 */
+export type SaveImagesInput =
+  | { kind: 'files'; files: readonly File[] }
+  | { kind: 'images'; images: readonly PreparedImage[] };
+
+/** 준비한 이미지와 그 그림의 주소 */
+export interface ImagePreview {
+  prepared: PreparedImage;
+  previewUrl: string;
+}
+
+/** 한 번에 담을 수 있는 장수보다 많이 고른 이미지 — 뺄 것을 골라야 담는다 */
+interface OverLimitImages {
+  kind: 'overLimit';
+  /** 뺄 것을 고를 이미지 — 같은 이미지는 한 장만 보인다. 주소는 `clearImagesSaving` 이 지운다 */
+  previews: ImagePreview[];
+  /** 담을 수 있는 이미지 전부. 같은 이미지도 들어 있어, 담을 때 중복으로 뺀 장수를 알릴 수 있다 */
+  images: PreparedImage[];
+  limit: number;
+}
+
+/** 한 번에 담기 결과. `allDuplicate` 는 모두 이미 담은 이미지, `allRejected` 는 모두 담을 수 없는 이미지라 새로 담지 않은 것이다 */
 export type SaveImagesResult =
+  | OverLimitImages
+  | { kind: 'allRejected' }
   | {
       kind: 'started';
       batch: ImportBatch;
@@ -229,6 +261,60 @@ async function retryOnce<T>(send: () => Promise<T>): Promise<T> {
     await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
     return send();
   }
+}
+
+/** 지금 한 번에 담을 수 있는 이미지 장수 — 한도를 아직 받지 못했으면 null */
+export function readMaxImagesAtOnce(queryClient: QueryClient) {
+  const limits = queryClient.getQueryData(itemQueries.limits().queryKey);
+  return limits === undefined ? null : maxImagesAtOnce(limits);
+}
+
+/**
+ * 고른 파일을 준비한다. 함께 펼치면 휴대폰 메모리가 모자랄 수 있어 한 장씩 한다.
+ * 몇 장을 준비했는지 어느 화면에서나 보이게 한 장을 뮤테이션 하나로 돌려 캐시에서 센다(C-27).
+ * 담을 수 없는 이미지는 빼지만, 파일과 상관없는 실패(HEIC 디코더를 받지 못함 등)는 던져 하나도 담지 않는다
+ */
+async function prepareFiles(
+  queryClient: QueryClient,
+  files: readonly File[],
+): Promise<PrepareImageResult[]> {
+  const results: PrepareImageResult[] = [];
+  for (const file of files)
+    results.push(
+      await queryClient
+        .getMutationCache()
+        .build(queryClient, {
+          mutationKey: importMutationKeys.prepareImage,
+          mutationFn: (picked: File) => prepareImage(picked),
+          gcTime: Infinity,
+        })
+        .execute(file),
+    );
+  return results;
+}
+
+/** 고른 파일을 준비해 담는다. 한 번에 담을 수 있는 장수를 넘으면 담지 않고 뺄 것을 고르게 돌려준다(PRD IMPORT-09) */
+async function prepareAndSaveImages(
+  queryClient: QueryClient,
+  files: readonly File[],
+): Promise<SaveImagesResult> {
+  const { images } = withoutRejected(await prepareFiles(queryClient, files));
+  if (images.length === 0) return { kind: 'allRejected' };
+  const max = readMaxImagesAtOnce(queryClient);
+  // 같은 이미지는 한 장만 담겨 장수에서도 한 번만 센다
+  const distinct = uniqueImages(images);
+  // 준비하는 사이 다른 기기에서 다 썼으면(0) 뺄 것이 없다 — 서버가 거절해 담지 못했다고 알린다
+  if (max !== null && max > 0 && distinct.length > max)
+    return {
+      kind: 'overLimit',
+      previews: distinct.map((prepared) => ({
+        prepared,
+        previewUrl: URL.createObjectURL(prepared.image),
+      })),
+      images,
+      limit: max,
+    };
+  return uploadAndSaveImages(images);
 }
 
 /** 모두 올린 뒤 한 번에 담는다 — 올리다 실패하면 던져 하나도 담지 않는다(PRD IMPORT-09) */
@@ -260,11 +346,45 @@ async function uploadAndSaveImages(
 /** 끝난 여러 장 담기의 결과를 지운다 — 새로 담기 시작했거나, 안내를 봤거나, 다른 담기를 보러 갈 때 */
 export function clearImagesSaving(queryClient: QueryClient) {
   const cache = queryClient.getMutationCache();
+  const ended = findImagesSavings(queryClient).filter(
+    ({ state }) => state.status !== 'pending',
+  );
+  for (const mutation of ended) {
+    const { data } = mutation.state;
+    if (data !== undefined && data.kind === 'overLimit')
+      for (const { previewUrl } of data.previews)
+        URL.revokeObjectURL(previewUrl);
+    cache.remove(mutation);
+  }
+  // 새로 담기 시작했으면 그 준비를 세는 중이다
+  if (!isSavingImages(queryClient)) clearPreparedImages(queryClient);
+}
+
+/** 준비를 마친 기록을 지운다 — 새로 담을 때 앞에서 준비한 것까지 세지 않게 한다 */
+function clearPreparedImages(queryClient: QueryClient) {
+  const cache = queryClient.getMutationCache();
   for (const mutation of cache.findAll({
-    mutationKey: importMutationKeys.saveImages,
-    predicate: ({ state }) => state.status !== 'pending',
+    mutationKey: importMutationKeys.prepareImage,
   }))
     cache.remove(mutation);
+}
+
+/** 이 기기의 여러 장 담기 — 진행 중인 것과 끝난 것 모두 */
+function findImagesSavings(queryClient: QueryClient) {
+  return (
+    queryClient
+      .getMutationCache()
+      .findAll({ mutationKey: importMutationKeys.saveImages })
+      // 단언: 이 키는 useSaveImages 만 쓴다 — 뮤테이션 캐시는 변수 · 결과의 타입을 모른다
+      .map((mutation) => mutation as Mutation<SaveImagesResult, Error>)
+  );
+}
+
+/** 이 기기에서 여러 장을 준비하거나 올리는 중인지 */
+function isSavingImages(queryClient: QueryClient) {
+  return (
+    queryClient.isMutating({ mutationKey: importMutationKeys.saveImages }) > 0
+  );
 }
 
 /**
@@ -313,7 +433,8 @@ export function useConfirmBatch() {
 }
 
 /**
- * 고른 이미지 여러 장을 한 번에 담는다 — 올리기(I-10)를 모두 마친 뒤 담기(I-7).
+ * 고른 이미지 여러 장을 한 번에 담는다 — 모두 준비하고, 올리기(I-10)를 모두 마친 뒤 담기(I-7).
+ * 준비도 여기서 해 화면을 떠나도 이어진다(디자인 답변 "컬렉션으로 이동해도 계속 담아요").
  * 다른 화면에 있는 동안 끝나도 결과를 알 수 있게 뮤테이션 캐시에서 지우지 않는다(`gcTime`). 다시 담으면 앞 결과를 지운다
  */
 export function useSaveImages() {
@@ -321,9 +442,15 @@ export function useSaveImages() {
   const refetchMeOnConsentBlock = useRefetchMeOnConsentBlock();
   return useSingleFlightMutation({
     mutationKey: importMutationKeys.saveImages,
-    mutationFn: uploadAndSaveImages,
+    mutationFn: (input: SaveImagesInput) =>
+      input.kind === 'files'
+        ? prepareAndSaveImages(queryClient, input.files)
+        : uploadAndSaveImages(input.images),
     gcTime: Infinity,
-    onMutate: () => clearImagesSaving(queryClient),
+    onMutate: () => {
+      clearImagesSaving(queryClient);
+      clearPreparedImages(queryClient);
+    },
     onSuccess: async (result) => {
       if (result.kind !== 'started') return;
       // 받는 중이던 진행 상황은 담기 전 값일 수 있다 — 취소가 끝난 뒤에 넣어야 되돌려지지 않는다
@@ -348,65 +475,111 @@ export function useSaveImages() {
 }
 
 /** 이 기기에서 여러 장 담기가 어디까지 왔는지. `started` 뒤의 진행은 서버(I-8)가 안다 */
-export type ImagesSaving =
+type ImagesSavingStep =
+  | { kind: 'preparing'; preparedCount: number; totalCount: number }
   | {
       kind: 'uploading';
       /** 담을 장수 — 이미 담은 이미지는 다 올려야 알 수 있어, 고른 것 중 겹친 것만 뺀 수다 */
       count: number;
       duplicateCount: number;
     }
+  | (OverLimitImages & { totalCount: number })
   | {
       kind: 'failed';
-      /** 담지 못한 장수 — 고른 것 중 겹친 것은 뺀 수다 */
+      /** 담지 못한 장수 — 준비를 마쳤으면 담을 수 없는 것과 겹친 것을 뺀 수다 */
       count: number;
     }
+  | { kind: 'allRejected'; count: number }
   | { kind: 'allDuplicate' }
   | { kind: 'started'; batchId: number; duplicateCount: number };
 
-function toImagesSaving({
-  status,
-  variables,
-  data,
-}: MutationState<
-  SaveImagesResult,
-  Error,
-  readonly PreparedImage[]
->): ImagesSaving {
-  if (data !== undefined)
-    return data.kind === 'allDuplicate'
-      ? data
-      : {
-          kind: 'started',
-          batchId: data.batch.batchId,
-          duplicateCount: data.duplicateCount,
-        };
-  const images = variables === undefined ? [] : variables;
+export type ImagesSaving = ImagesSavingStep & {
+  /** 담기를 시작한 시각 — 어느 담기의 일을 이미 알렸는지 가린다 */
+  submittedAt: number;
+  /** 준비하며 담을 수 없어 뺀 장수. 준비가 끝나기 전에는 0 */
+  rejectedCount: number;
+};
+
+/** 담을 이미지가 정해진 뒤의 단계 */
+function toSavingStep(
+  { status, data }: MutationState<SaveImagesResult>,
+  images: readonly PreparedImage[],
+  pickedCount: number,
+): ImagesSavingStep {
+  if (data !== undefined) {
+    if (data.kind === 'started')
+      return {
+        kind: 'started',
+        batchId: data.batch.batchId,
+        duplicateCount: data.duplicateCount,
+      };
+    if (data.kind === 'overLimit') return { ...data, totalCount: pickedCount };
+    return data.kind === 'allRejected' ? { ...data, count: pickedCount } : data;
+  }
   const count = uniqueImages(images).length;
   if (status === 'error') return { kind: 'failed', count };
   return { kind: 'uploading', count, duplicateCount: images.length - count };
 }
 
-/** 마지막 여러 장 담기의 상태. 이 문서에서 담은 적이 없으면 null — 담는 중 화면과 배너가 같이 읽는다(C-27) */
-export function useImagesSaving(): ImagesSaving | null {
-  const latest = useMutationState({
-    filters: { mutationKey: importMutationKeys.saveImages },
-    select: ({ state }) =>
-      toImagesSaving(
-        // 단언: 이 키는 useSaveImages 만 쓴다 — 뮤테이션 캐시는 변수 · 결과의 타입을 모른다
-        state as MutationState<
-          SaveImagesResult,
-          Error,
-          readonly PreparedImage[]
-        >,
-      ),
-  }).at(-1);
-  return latest === undefined ? null : latest;
+function toImagesSaving(
+  state: MutationState<SaveImagesResult, Error, SaveImagesInput>,
+  prepared: readonly PrepareImageResult[],
+): ImagesSaving | null {
+  const { status, submittedAt, variables } = state;
+  if (variables === undefined) return null;
+  if (variables.kind === 'images') {
+    const { images } = variables;
+    return {
+      ...toSavingStep(state, images, images.length),
+      submittedAt,
+      rejectedCount: 0,
+    };
+  }
+  const totalCount = variables.files.length;
+  if (prepared.length < totalCount)
+    return {
+      ...(status === 'error'
+        ? { kind: 'failed', count: totalCount }
+        : { kind: 'preparing', preparedCount: prepared.length, totalCount }),
+      submittedAt,
+      rejectedCount: 0,
+    };
+  const { images, rejectedCount } = withoutRejected(prepared);
+  return {
+    ...toSavingStep(state, images, totalCount),
+    submittedAt,
+    rejectedCount,
+  };
 }
 
-/** 여러 장을 담는 중인지 — 올리는 중이거나 서버가 정리 중이다. 이때는 한 장만 고를 수 있다(PRD 담기 메뉴) */
+/** 마지막 여러 장 담기의 상태. 이 문서에서 담은 적이 없으면 null — 담는 중 화면과 배너가 같이 읽는다(C-27) */
+export function useImagesSaving(): ImagesSaving | null {
+  // 앞 담기의 것은 새로 담을 때 지워, 지금 담기에서 준비한 것만 있다
+  const prepared = useMutationState({
+    filters: {
+      mutationKey: importMutationKeys.prepareImage,
+      status: 'success',
+    },
+    // 단언: 이 키는 prepareFiles 만 쓴다 — 뮤테이션 캐시는 결과의 타입을 모른다
+    select: ({ state }) => state.data as PrepareImageResult,
+  });
+  const latest = useMutationState({
+    filters: { mutationKey: importMutationKeys.saveImages },
+    // 단언: 이 키는 useSaveImages 만 쓴다 — 뮤테이션 캐시는 변수 · 결과의 타입을 모른다
+    select: ({ state }) =>
+      state as MutationState<SaveImagesResult, Error, SaveImagesInput>,
+  }).at(-1);
+  return latest === undefined ? null : toImagesSaving(latest, prepared);
+}
+
+/** 여러 장을 담는 중인지 — 준비하거나 올리는 중, 뺄 것을 고르는 중이거나 서버가 정리 중이다. 이때는 한 장만 고를 수 있다(PRD 담기 메뉴) */
 export function isSavingMany(queryClient: QueryClient): boolean {
+  if (isSavingImages(queryClient)) return true;
+  // 뺄 것을 고르기를 기다리는 담기도 아직 끝나지 않았다
   if (
-    queryClient.isMutating({ mutationKey: importMutationKeys.saveImages }) > 0
+    findImagesSavings(queryClient).some(
+      ({ state: { data } }) => data !== undefined && data.kind === 'overLimit',
+    )
   )
     return true;
   const current = queryClient.getQueryData(

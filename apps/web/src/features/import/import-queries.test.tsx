@@ -368,7 +368,7 @@ describe('useSaveImages — 여러 장 한 번에 담기', () => {
     let settled: unknown;
     await act(async () => {
       settled = await result.current
-        .mutateAsync(images)
+        .mutateAsync({ kind: 'images', images })
         .catch((error: unknown) => ({ error }));
     });
     return settled;
@@ -407,7 +407,10 @@ describe('useSaveImages — 여러 장 한 번에 담기', () => {
     const options = importQueries.currentBatch();
     const oldRequest = queryClient.fetchQuery(options).catch(() => undefined);
     await act(async () => {
-      await result.current.mutateAsync([picked[0]]);
+      await result.current.mutateAsync({
+        kind: 'images',
+        images: [picked[0]],
+      });
       respondOld(respond({ batch: null }));
       await oldRequest;
     });
@@ -477,7 +480,12 @@ describe('useSaveImages — 여러 장 한 번에 담기', () => {
     );
     const { result } = renderWithClient(() => useSaveImages(), queryClient);
     await act(async () => {
-      await result.current.mutateAsync([picked[0]]).catch(() => undefined);
+      await result.current
+        .mutateAsync({
+          kind: 'images',
+          images: [picked[0]],
+        })
+        .catch(() => undefined);
     });
     expect(queryClient.getQueryState(queryKey)).toHaveProperty(
       'isInvalidated',
@@ -508,7 +516,12 @@ describe('useSaveImages — 여러 장 한 번에 담기', () => {
       return useSaveImages();
     }, queryClient);
     await act(async () => {
-      await result.current.mutateAsync([picked[0]]).catch(() => undefined);
+      await result.current
+        .mutateAsync({
+          kind: 'images',
+          images: [picked[0]],
+        })
+        .catch(() => undefined);
     });
     await waitFor(() =>
       expect(queryClient.getQueryData(options.queryKey)).toEqual({ batch }),

@@ -15,7 +15,11 @@ import {
   importQueries,
   useConfirmBatch,
 } from '@/features/import/import-queries';
-import { BATCH_TYPE_NAME, batchPercent } from '@/features/import/utils';
+import {
+  BATCH_TYPE_NAME,
+  batchPercent,
+  percentLabel,
+} from '@/features/import/utils';
 import { ROUTES } from '@/lib/routes';
 
 // 이동이라 `Button` 대신 링크로 그린다(C-42) — 모양은 `Button` Primary · Large 와 같다
@@ -76,6 +80,7 @@ export function ImportBatchProgress({
             count={batch.totalCount}
             duplicateCount={isSavedHere ? saving.duplicateCount : 0}
             percent={batchPercent(batch)}
+            progressLabel={percentLabel(batchPercent(batch))}
             onLeave={onLeave}
           />
         </>

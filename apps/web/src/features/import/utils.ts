@@ -2,12 +2,12 @@ import type { ImportBatch } from '@/features/import/api/import-batch.schema';
 import type {
   ImageRejectReason,
   PreparedImage,
+  PrepareImageResult,
 } from '@/features/import/import-image';
 import { ApiError } from '@/lib/api/api-error';
 import type { ImportLimits } from '@/lib/api/get-import-limits.schema';
 import type { ImportCard, ItemDailyLimit } from '@/lib/api/import-card.schema';
 import { remainingCount } from '@/lib/query/utils';
-import { ROUTES } from '@/lib/routes';
 import { URL_MAX_LENGTH } from '@/lib/safe-url';
 
 /** 링크 저장(I-1) 실패를 화면 상태로 나눈 값. 안내 문구는 화면이 붙인다 */
@@ -164,6 +164,25 @@ export function isBatchInProgress(error: unknown) {
   return error instanceof ApiError && error.code === 'ITEM_BATCH_IN_PROGRESS';
 }
 
+export interface PreparedImages {
+  /** 담을 수 있는 이미지 — 고른 순서 그대로다 */
+  images: PreparedImage[];
+  /** 담을 수 없어 뺀 장수 */
+  rejectedCount: number;
+}
+
+/** 여러 장을 준비한 결과에서 담을 수 없는 것만 뺀다 (PRD IMPORT-09) */
+export function withoutRejected(
+  results: readonly PrepareImageResult[],
+): PreparedImages {
+  const images = results.flatMap((result) =>
+    result.kind === 'ready'
+      ? [{ image: result.image, originalHash: result.originalHash }]
+      : [],
+  );
+  return { images, rejectedCount: results.length - images.length };
+}
+
 /** 원본이 같은 이미지는 한 장만 남긴다. 고른 순서를 지킨다 */
 export function uniqueImages(
   images: readonly PreparedImage[],
@@ -185,21 +204,6 @@ export function batchPercent({
   return totalCount === 0 ? 0 : Math.floor((finishedCount * 100) / totalCount);
 }
 
-const EXCLUDED_PARAM = 'excluded';
-
-/** 담는 중 화면의 주소 — 담을 수 없어 뺀 장수를 함께 넘겨 옮긴 화면이 알리게 한다 */
-export function savingHref(rejectedCount: number): string {
-  return rejectedCount === 0
-    ? ROUTES.collectionSaving
-    : `${ROUTES.collectionSaving}?${EXCLUDED_PARAM}=${rejectedCount}`;
-}
-
-/** 담는 중 화면이 알릴, 담을 수 없어 뺀 장수. 주소에 없거나 숫자가 아니면 0 */
-export function rejectedCountOf(searchParams: URLSearchParams): number {
-  const value = searchParams.get(EXCLUDED_PARAM);
-  return value !== null && /^[1-9]\d{0,3}$/.test(value) ? Number(value) : 0;
-}
-
 /** 앞서 본 것과 같은 담기이고 정리가 더 끝났는지 */
 export function hasBatchProgressed(
   previous: ImportBatch | null,
@@ -212,6 +216,13 @@ export function hasBatchProgressed(
     previous.finishedCount !== current.finishedCount
   );
 }
+
+/** 정리가 끝난 비율을 알리는 글 — 담는 중 화면과 배너가 같이 쓴다 */
+export const percentLabel = (percent: number) => `${percent}% 완료`;
+
+/** 담기 전 이미지를 준비하는 동안의 진행 — 담는 중 화면과 배너가 같이 쓴다 (디자인 답변) */
+export const preparingLabel = (preparedCount: number, totalCount: number) =>
+  `준비 중 ${preparedCount}/${totalCount}`;
 
 export const BATCH_TYPE_NAME: Record<ImportBatch['type'], string> = {
   LINK: '링크',

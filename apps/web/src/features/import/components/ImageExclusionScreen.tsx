@@ -22,6 +22,7 @@ import { FloatingToast } from '@/components/toast/FloatingToast';
 import { Toast } from '@/components/toast/Toast';
 import { ImageExclusionItem } from '@/features/import/components/ImageExclusionItem';
 import type { PreparedImage } from '@/features/import/import-image';
+import type { ImagePreview } from '@/features/import/import-queries';
 import { imagesExcludedMessage } from '@/features/import/utils';
 
 // 첫 포커스는 화면 자체로 — 열자마자 뒤로 가기 버튼에 포커스 테두리가 그려지지 않게. 여닫는 움직임은 시안에 없다
@@ -31,11 +32,6 @@ const SCREEN_MOTION: ModalDialogMotion = {
 };
 
 const NONE: ReadonlySet<number> = new Set();
-
-export interface ImagePreview {
-  prepared: PreparedImage;
-  previewUrl: string;
-}
 
 interface ImageExclusionScreenProps {
   open: boolean;

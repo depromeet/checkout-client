@@ -17,14 +17,13 @@ import {
   isTemporaryFailure,
   maxImagesAtOnce,
   memoLength,
-  rejectedCountOf,
   saveCountLabel,
   saveLimitStatus,
-  savingHref,
   toSaveErrorKind,
   uniqueImages,
   urlInputError,
   weeklyLimitOf,
+  withoutRejected,
 } from '@/features/import/utils';
 import { ApiError } from '@/lib/api/api-error';
 import { getImportLimitsSchema } from '@/lib/api/get-import-limits.schema';
@@ -219,19 +218,22 @@ describe('uniqueImages', () => {
   });
 });
 
-describe('rejectedCountOf', () => {
-  it('담는 중 화면의 주소에 실은 장수를 읽는다', () => {
-    const { searchParams } = new URL(savingHref(2), 'http://localhost');
-    expect(rejectedCountOf(searchParams)).toBe(2);
-    expect(savingHref(0)).not.toContain('?');
+describe('withoutRejected', () => {
+  it('담을 수 없는 것만 빼고 고른 순서와 뺀 장수를 준다', () => {
+    const ready = (originalHash: string) => ({
+      kind: 'ready' as const,
+      image: new Blob([originalHash]),
+      originalHash,
+    });
+    const { images, rejectedCount } = withoutRejected([
+      ready('b'),
+      { kind: 'rejected', reason: 'gif' },
+      ready('a'),
+      { kind: 'rejected', reason: 'unreadable' },
+    ]);
+    expect(images.map(({ originalHash }) => originalHash)).toEqual(['b', 'a']);
+    expect(rejectedCount).toBe(2);
   });
-
-  it.each(['', 'excluded=0', 'excluded=-1', 'excluded=abc', 'excluded=12345'])(
-    '"%s" 는 0 으로 본다',
-    (query) => {
-      expect(rejectedCountOf(new URLSearchParams(query))).toBe(0);
-    },
-  );
 });
 
 describe('hasBatchProgressed', () => {
