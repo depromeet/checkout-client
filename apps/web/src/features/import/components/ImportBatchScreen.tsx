@@ -13,11 +13,11 @@ import { QueryBoundary } from '@/components/query-boundary/QueryBoundary';
 import { FloatingToast } from '@/components/toast/FloatingToast';
 import { Toast } from '@/components/toast/Toast';
 import { useCollectionAddMenu } from '@/features/collection/components/CollectionAddMenu';
+import { CollectionLoadError } from '@/features/collection/components/CollectionLoadError';
 import { ImagesOverLimit } from '@/features/import/components/ImagesOverLimit';
 import { ImportBatchFailure } from '@/features/import/components/ImportBatchFailure';
 import { ImportBatchHeader } from '@/features/import/components/ImportBatchHeader';
 import { ImportBatchProgress } from '@/features/import/components/ImportBatchProgress';
-import { ImportLoadError } from '@/features/import/components/ImportLoadError';
 import { NoNewImages } from '@/features/import/components/NoNewImages';
 import { SavingProgress } from '@/features/import/components/SavingProgress';
 import { useImagesSaving } from '@/features/import/import-queries';
@@ -119,7 +119,7 @@ export function ImportBatchScreen() {
         renderError={({ retry }) => (
           <>
             <ImportBatchHeader onBack={handleLeave} />
-            <ImportLoadError onRetry={retry} />
+            <CollectionLoadError onRetry={retry} />
           </>
         )}
       >
